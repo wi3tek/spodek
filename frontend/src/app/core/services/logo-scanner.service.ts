@@ -1,5 +1,17 @@
 import { Injectable } from '@angular/core';
-import { BadgeShape, PatternType } from '../models/team.model';
+
+export type BadgeShape =
+  | 'SHIELD'
+  | 'SQUARE'
+  | 'CIRCLE'
+  | 'TRIANGLE'
+  | 'WIDE_TRIANGLE'
+  | 'DIAMOND'
+  | 'FLAG'
+  | 'CREST_WITH_RIBBON'
+  | 'OVAL_SHIELD'
+  | 'ELLIPSE';
+export type PatternType = 'PLAIN' | 'SASH' | 'STRIPES_V' | 'STRIPES_H' | 'CHECKER';
 
 export interface ScannedLogo {
   shapeType: BadgeShape;
@@ -11,21 +23,34 @@ export interface ScannedLogo {
   quinaryColor: string;
 }
 
+interface Bounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  w: number;
+  h: number;
+  solidPixels: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class LogoScannerService {
   public scanImage(url: string): Promise<ScannedLogo> {
+    return this.loadImage(url)
+      .catch(() => {
+        console.warn('Wykryto blokadę CORS. Automatyczne przekierowanie przez zastępcze proxy...');
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+        return this.loadImage(proxyUrl);
+      })
+      .then((img) => this.extractShapeAndColors(img));
+  }
+
+  private loadImage(url: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = 'Anonymous';
-      img.onload = () => {
-        try {
-          const result = this.extractShapeAndColors(img);
-          resolve(result);
-        } catch (error) {
-          reject(error);
-        }
-      };
-      img.onerror = () => reject('Błąd wczytywania obrazka. Prawdopodobnie blokada CORS.');
+      img.onload = () => resolve(img);
+      img.onerror = () => reject('Błąd wczytywania obrazka. Link uszkodzony lub podwójna blokada.');
       img.src = url;
     });
   }
@@ -42,8 +67,19 @@ export class LogoScannerService {
     ctx.drawImage(img, 0, 0);
 
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const shape = this.detectSmartShape(imageData);
-    const pattern = this.detectPattern(imageData);
+
+    // NOWE: Dokładne docinanie tła do kształtów
+    const bounds = this.getTightBounds(imageData);
+
+    if (bounds.w <= 0 || bounds.h <= 0) {
+      return this.getDefaultScannedLogo();
+    }
+
+    // NOWE: Algorytmy oparte na ciasnych "bounds" dla lepszego wyłapywania rombów/flag
+    const shape = this.detectSmartShape(imageData, bounds);
+    const pattern = this.detectPattern(imageData, bounds);
+
+    // STARE: Twój oryginalny, lepszy ekstraktor kolorów
     const colors = this.extractSpatialColors(imageData.data, canvas.width, canvas.height);
 
     return {
@@ -57,63 +93,20 @@ export class LogoScannerService {
     };
   }
 
-  private quantizeColor(r: number, g: number, b: number): string {
-    if (r > 220 && g > 220 && b > 220) return '#ffffff';
-    if (r < 35 && g < 35 && b < 35) return '#494949';
-    const step = 32;
-    return this.rgbToHex(
-      Math.round(r / step) * step,
-      Math.round(g / step) * step,
-      Math.round(b / step) * step,
-    );
-  }
-
-  private detectPattern(imageData: ImageData): PatternType {
-    const data = imageData.data;
-    const w = imageData.width;
-    const h = imageData.height;
-
-    const getChanges = (isVertical: boolean, fixedPos: number) => {
-      let changes = 0;
-      let lastHex = '';
-      let streak = 0;
-      const length = isVertical ? h : w;
-      const start = Math.floor(length * 0.2);
-      const end = Math.floor(length * 0.8);
-
-      for (let i = start; i < end; i += 2) {
-        const x = isVertical ? fixedPos : i;
-        const y = isVertical ? i : fixedPos;
-        const idx = (y * w + x) * 4;
-
-        if (data[idx + 3] < 200) continue; // Ignoruj półprzezroczyste krawędzie
-        const hex = this.quantizeColor(data[idx], data[idx + 1], data[idx + 2]);
-
-        if (hex === lastHex) {
-          streak++;
-        } else {
-          // Wymagamy dłuższego paska (min 4% szerokości/wysokości) aby uznać to za zmianę wzoru (eliminuje brudne krawędzie)
-          if (streak > length * 0.04 && lastHex !== '') changes++;
-          lastHex = hex;
-          streak = 1;
-        }
-      }
-      return changes;
+  private getDefaultScannedLogo(): ScannedLogo {
+    return {
+      shapeType: 'SHIELD',
+      patternType: 'PLAIN',
+      primaryColor: '#B0B0B0',
+      secondaryColor: '#CCCCCC',
+      tertiaryColor: '#464646',
+      quaternaryColor: '#ffffff',
+      quinaryColor: '#FFD700',
     };
-
-    const vChanges =
-      (getChanges(false, Math.floor(h * 0.4)) + getChanges(false, Math.floor(h * 0.6))) / 2;
-    const hChanges =
-      (getChanges(true, Math.floor(w * 0.4)) + getChanges(true, Math.floor(w * 0.6))) / 2;
-
-    if (vChanges >= 2 && hChanges >= 2) return 'CHECKER';
-    if (vChanges >= 2 && hChanges <= 1.5) return 'STRIPES_V';
-    if (hChanges >= 2 && vChanges <= 1.5) return 'STRIPES_H';
-    if (vChanges > 0.5 || hChanges > 0.5) return 'SASH';
-    return 'PLAIN';
   }
 
-  private detectSmartShape(imageData: ImageData): BadgeShape {
+  // --- KROK 1: CIASNE ODCINANIE PRZEZROCZYSTEGO TŁA ---
+  private getTightBounds(imageData: ImageData): Bounds {
     const data = imageData.data;
     const w = imageData.width;
     const h = imageData.height;
@@ -124,10 +117,9 @@ export class LogoScannerService {
       maxY = 0;
     let solidPixels = 0;
 
-    // 1. Znalezienie Bounding Boxa i policzenie widocznych pikseli
-    for (let y = 0; y < h; y += 2) {
-      for (let x = 0; x < w; x += 2) {
-        if (data[(y * w + x) * 4 + 3] > 128) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] > 50) {
           solidPixels++;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
@@ -137,82 +129,124 @@ export class LogoScannerService {
       }
     }
 
-    const boxWidth = maxX - minX;
-    const boxHeight = maxY - minY;
-    if (boxWidth <= 0 || boxHeight <= 0) return 'SHIELD';
+    return {
+      minX,
+      maxX,
+      minY,
+      maxY,
+      w: Math.max(maxX - minX, 1),
+      h: Math.max(maxY - minY, 1),
+      solidPixels,
+    };
+  }
 
-    const aspectRatio = boxWidth / boxHeight;
+  // --- KROK 2: WYKRYWANIE KSZTAŁTU NA BAZIE MATEMATYCZNEGO PROFILU ---
+  private detectSmartShape(imageData: ImageData, bounds: Bounds): BadgeShape {
+    const data = imageData.data;
+    const imgW = imageData.width;
+    const { minX, maxX, minY, w, h, solidPixels } = bounds;
 
-    // Obliczenie współczynnika wypełnienia prostokąta
-    const totalBoxPixels = (boxWidth / 2) * (boxHeight / 2);
+    const aspectRatio = w / h;
+    const totalBoxPixels = w * h;
     const fillRatio = solidPixels / totalBoxPixels;
 
-    const getAvgWidth = (yStartPct: number, yEndPct: number) => {
-      const startY = Math.floor(minY + boxHeight * yStartPct);
-      const endY = Math.floor(minY + boxHeight * yEndPct);
-      let totalW = 0,
-        count = 0;
-      for (let y = startY; y <= endY; y += 2) {
-        let rMin = w,
-          rMax = 0;
-        for (let x = minX; x <= maxX; x += 2) {
-          if (data[(y * w + x) * 4 + 3] > 128) {
-            if (x < rMin) rMin = x;
-            if (x > rMax) rMax = x;
-          }
-        }
-        if (rMax >= rMin) {
-          totalW += rMax - rMin;
-          count++;
+    const getRowWidth = (yPct: number) => {
+      const y = Math.floor(minY + h * yPct);
+      let rMin = imgW,
+        rMax = 0;
+      for (let x = minX; x <= maxX; x++) {
+        if (data[(y * imgW + x) * 4 + 3] > 100) {
+          if (x < rMin) rMin = x;
+          if (x > rMax) rMax = x;
         }
       }
-      return count > 0 ? totalW / count : 0;
+      return rMax >= rMin ? rMax - rMin : 0;
     };
 
-    const widthTop = getAvgWidth(0.02, 0.15);
-    const widthMid = getAvgWidth(0.45, 0.55);
-    const widthLowMid = getAvgWidth(0.7, 0.85);
-    const widthBottomEdge = getAvgWidth(0.92, 1.0);
+    const w10 = getRowWidth(0.1);
+    const w25 = getRowWidth(0.25);
+    const w50 = getRowWidth(0.5);
+    const w75 = getRowWidth(0.75);
+    const w90 = getRowWidth(0.9);
 
-    // SZEROKIE LOGA (PSV, Flagi)
-    if (aspectRatio > 1.2) {
-      // Jeśli wypełnia prawie cały prostokąt, to jest to flaga. Jeśli rogów nie ma, to pozioma Elipsa (PSV).
-      if (fillRatio > 0.85) return 'FLAG';
-      return 'ELLIPSE';
+    if (aspectRatio > 1.25) {
+      if (fillRatio > 0.75) return 'ELLIPSE';
+      return 'FLAG';
     }
 
-    // ROMB (Diament) - mało pikseli w rogach, wąski top i bottom
-    if (fillRatio < 0.6 && widthTop < boxWidth * 0.4 && widthLowMid < boxWidth * 0.4) {
+    if (w50 > w10 * 1.8 && w50 > w90 * 1.8 && fillRatio < 0.65) {
       return 'DIAMOND';
     }
 
-    // WSTĘGA NA DOLE (West Ham)
-    if (widthBottomEdge > widthLowMid * 1.15) {
+    if (aspectRatio >= 0.85 && aspectRatio <= 1.15 && fillRatio > 0.7 && fillRatio < 0.88) {
+      if (w10 < w * 0.8 && w90 < w * 0.8 && w50 > w * 0.9) {
+        return 'CIRCLE';
+      }
+    }
+
+    if (w90 > w75 * 1.15 || (w10 > w * 0.8 && w90 > w * 0.6 && w75 < w * 0.55)) {
       return 'CREST_WITH_RIBBON';
     }
 
-    // TRÓJKĄTY
-    if (widthTop > boxWidth * 0.85 && widthLowMid < boxWidth * 0.35) {
-      if (aspectRatio > 1.0) return 'WIDE_TRIANGLE';
+    if (w10 > w50 && w50 > w90 * 1.5) {
       return 'TRIANGLE';
     }
 
-    // KOŁA I OWALE
-    // Koło ma idealny Fill Ratio = Pi/4 (ok. 0.78) i zaokrąglone rogi (wąska góra i dół).
-    if (widthTop < boxWidth * 0.75 && widthBottomEdge < boxWidth * 0.75) {
-      if (aspectRatio >= 0.9 && aspectRatio <= 1.1) return 'CIRCLE';
-      if (aspectRatio < 0.9) return 'OVAL_SHIELD'; // Pionowy owal (Milan)
-      return 'ELLIPSE'; // Poziomy owal, ale nie na tyle szeroki co PSV (rzadkie, ale łapiemy to)
-    }
-
-    // KWADRATOWE TARCZE
-    if (widthTop > widthMid * 0.9 && widthLowMid > widthMid * 0.85) {
-      return 'SQUARE';
-    }
+    if (fillRatio > 0.92) return 'SQUARE';
 
     return 'SHIELD';
   }
 
+  // --- KROK 3: WYKRYWANIE WZORU NA BAZIE RDZENIA HERBU ---
+  private detectPattern(imageData: ImageData, bounds: Bounds): PatternType {
+    const data = imageData.data;
+    const imgW = imageData.width;
+
+    const coreMinX = Math.floor(bounds.minX + bounds.w * 0.35);
+    const coreMaxX = Math.floor(bounds.minX + bounds.w * 0.65);
+    const coreMinY = Math.floor(bounds.minY + bounds.h * 0.35);
+    const coreMaxY = Math.floor(bounds.minY + bounds.h * 0.65);
+
+    const getTransitions = (isVertical: boolean, fixedPos: number) => {
+      let changes = 0;
+      let lastHex = '';
+      const start = isVertical ? coreMinY : coreMinX;
+      const end = isVertical ? coreMaxY : coreMaxX;
+
+      for (let i = start; i <= end; i += 3) {
+        const x = isVertical ? fixedPos : i;
+        const y = isVertical ? i : fixedPos;
+        const idx = (y * imgW + x) * 4;
+
+        if (data[idx + 3] < 150) continue;
+
+        const hex = this.quantizeColor(data[idx], data[idx + 1], data[idx + 2]);
+
+        if (lastHex !== '' && hex !== lastHex) {
+          changes++;
+        }
+        lastHex = hex;
+      }
+      return changes;
+    };
+
+    const midX1 = Math.floor(bounds.minX + bounds.w * 0.4);
+    const midX2 = Math.floor(bounds.minX + bounds.w * 0.6);
+    const midY1 = Math.floor(bounds.minY + bounds.h * 0.4);
+    const midY2 = Math.floor(bounds.minY + bounds.h * 0.6);
+
+    const hChanges = (getTransitions(false, midY1) + getTransitions(false, midY2)) / 2;
+    const vChanges = (getTransitions(true, midX1) + getTransitions(true, midX2)) / 2;
+
+    if (hChanges >= 1.5 && vChanges >= 1.5) return 'CHECKER';
+    if (hChanges >= 1.5 && vChanges < 1.0) return 'STRIPES_V';
+    if (vChanges >= 1.5 && hChanges < 1.0) return 'STRIPES_H';
+    if (hChanges > 0.5 || vChanges > 0.5) return 'SASH';
+
+    return 'PLAIN';
+  }
+
+  // --- KROK 4: EKSTRAKCJA KOLORÓW (Oryginalna, sprawdzona wersja) ---
   private extractSpatialColors(data: Uint8ClampedArray, width: number, height: number) {
     let minX = width,
       maxX = 0,
@@ -303,6 +337,18 @@ export class LogoScannerService {
 
     if (!quinary) quinary = '#FFD700';
     return { primary, secondary, tertiary, quaternary, quinary };
+  }
+
+  // (Oryginalna, sprawdzona wersja kwantyzacji)
+  private quantizeColor(r: number, g: number, b: number): string {
+    if (r > 220 && g > 220 && b > 220) return '#ffffff';
+    if (r < 35 && g < 35 && b < 35) return '#494949';
+    const step = 32;
+    return this.rgbToHex(
+      Math.round(r / step) * step,
+      Math.round(g / step) * step,
+      Math.round(b / step) * step,
+    );
   }
 
   private rgbToHex(r: number, g: number, b: number): string {

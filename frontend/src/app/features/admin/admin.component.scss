@@ -1,37 +1,33 @@
 /* ==========================================================================
    KLASYCZNE ZAKŁADKI (Folder Tabs)
    ========================================================================== */
-
 .admin-layout {
   display: flex;
   flex-direction: column;
-  /* ZMIANA: Usunięto przerwę! Zakładki muszą dotykać białego panelu */
   gap: 0;
 }
 
 .tabs-container {
   display: flex;
-  justify-content: flex-start; /* Zakładki uciekają do lewej krawędzi */
+  justify-content: flex-start;
   margin-bottom: 0;
   position: relative;
-  z-index: 2; /* Zakładki muszą być o jedno piętro wyżej niż panel, by przykryć jego ramkę */
+  z-index: 2;
 }
 
 .tabs {
   display: flex;
-  gap: 4px; /* Minimalny odstęp między sąsiadującymi zakładkami */
+  gap: 4px;
   background: transparent;
   padding: 0;
-
-  /* TRIK: Przesuwamy zakładki 1 piksel w dół, żeby najechały na ramkę panelu .admin-section */
-  margin-bottom: -1px;
+  margin-bottom: -1px; /* Zakładki nachodzą na ramkę panelu */
 
   .tab-btn {
-    background: var(--app-bg); /* Lekko szare tło dla NIEAKTYWNEJ zakładki */
+    background: var(--app-bg);
     border: 1px solid var(--border-color);
-    border-bottom: none; /* Zakładki nigdy nie mają ramki od dołu */
+    border-bottom: none;
     padding: 12px 24px;
-    border-radius: 12px 12px 0 0; /* Zaokrąglenie TYLKO na górnych rogach! */
+    border-radius: 12px 12px 0 0;
     font-weight: 700;
     color: var(--text-muted);
     cursor: pointer;
@@ -39,11 +35,10 @@
     font-size: 1rem;
     box-shadow: none;
 
-    /* Aktywna zakładka zlewa się z panelem poniżej */
     &.active {
-      background: var(--card-bg); /* Śnieżnobiałe tło, identyczne jak w .admin-section */
+      background: var(--card-bg);
       color: var(--primary-brown);
-      border-bottom: 1px solid var(--card-bg); /* Ten 1px zakrywa i "zamazuje" ramkę głównego panelu */
+      border-bottom: 1px solid var(--card-bg);
     }
 
     &:hover:not(.active) {
@@ -51,7 +46,6 @@
     }
   }
 
-  /* RWD: Na telefonach zakładki dzielą się na równe połowy, dla łatwego trafienia palcem */
   @media (max-width: 600px) {
     width: 100%;
     .tab-btn {
@@ -64,17 +58,13 @@
 
 .admin-section {
   background: var(--card-bg);
-
-  /* KLASYCZNY FOLDER: Zdejmujemy zaokrąglenie lewego górnego rogu, żeby zakładka gładko zeszła do rogu panelu! */
   border-radius: 0 12px 12px 12px;
-
   padding: 20px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
-  border: 1px solid var(--border-color); /* Ramka zamykająca teczkę */
+  border: 1px solid var(--border-color);
   position: relative;
   z-index: 1;
 
-  /* Reszta bez zmian */
   h2 {
     color: var(--primary-brown);
     border-bottom: 2px solid var(--border-color);
@@ -83,6 +73,9 @@
   }
 }
 
+/* ==========================================================================
+   LISTA DRUŻYN I WYSZUKIWANIE
+   ========================================================================== */
 .team-header-flex {
   display: flex;
   justify-content: space-between;
@@ -103,217 +96,8 @@
       border-color: var(--beer-gold);
     }
   }
-}
 
-.add-card {
-  background: var(--app-bg);
-  border: 1px solid var(--border-color);
-  padding: 15px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-
-  h3 {
-    font-size: 14px;
-    margin: 0 0 10px 0;
-    color: #777;
-  }
-
-  /* ZMIANA: Na mobilkach wejścia zejdą jedno pod drugie */
-  .input-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-
-    input {
-      flex: 1;
-      min-width: 140px;
-      padding: 8px;
-      background-color: var(--app-bg);
-      color: var(--text-dark);
-      border: 1px solid var(--border-color);
-      border-radius: 6px;
-    }
-
-    button {
-      flex-shrink: 0;
-    }
-  }
-}
-
-/* Dodatkowe style dla panelu podglądu herbu */
-.shield-preview-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 30px;
-  margin-top: 20px;
-  padding: 15px;
-  background: var(--card-bg);
-  border: 1px dashed var(--border-color);
-  border-radius: 8px;
-
-  p {
-    margin: 0 0 10px 0;
-    font-size: 12px;
-    color: var(--text-muted);
-    text-align: center;
-  }
-
-  .preview-box {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 80px;
-
-    .preview-img {
-      width: 60px;
-      height: 60px;
-      object-fit: contain;
-    }
-
-    .generated-shield {
-      width: 60px;
-      height: auto;
-
-      .shield-svg {
-        width: 100%;
-        height: auto;
-        display: block;
-        filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.2));
-      }
-    }
-  }
-
-  .preview-controls {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-
-    .shape-select {
-      padding: 6px;
-      border: 1px solid var(--beer-gold);
-      border-radius: 6px;
-      background: var(--app-bg);
-      color: var(--text-dark);
-      outline: none;
-      font-weight: bold;
-    }
-  }
-
-  /* RWD na telefony */
   @media (max-width: 600px) {
-    flex-direction: column;
-    gap: 15px;
-  }
-}
-
-/* NOWY AWATAR ZE ZDJĘCIEM */
-.player-avatar-img {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--beer-gold);
-  flex-shrink: 0;
-}
-
-.team-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 15px;
-  border-bottom: 1px solid #f8f8f8;
-  transition: all 0.2s;
-
-  &:hover {
-    background: #fcfcfc;
-  }
-
-  &.editing {
-    background: #fffbeb;
-  }
-
-  .team-left-group {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex: 1;
-
-    .logo-small {
-      width: 30px;
-      height: 30px;
-      object-fit: contain;
-    }
-
-    .player-avatar {
-      font-size: 18px;
-      background: #e2e8f0;
-      width: 32px;
-      height: 32px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    .team-names {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      flex: 1;
-
-      .info {
-        strong {
-          font-size: 14px;
-          color: var(--text-dark);
-        }
-        small {
-          font-size: 11px;
-          color: var(--text-muted);
-        }
-      }
-
-      .sm-input {
-        width: 100%;
-        max-width: 250px;
-        padding: 6px;
-        background-color: var(--app-bg);
-        color: var(--text-dark);
-        border: 1px solid var(--border-color);
-        border-radius: 4px;
-        font-size: 12px;
-      }
-
-      .asset-id {
-        font-size: 9px;
-        color: #bbb;
-        font-weight: bold;
-      }
-    }
-  }
-
-  .team-right-group {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    .ratings {
-      font-size: 11px;
-      color: var(--text-muted);
-      font-weight: 600;
-      background: #f1f5f9;
-      padding: 4px 8px;
-      border-radius: 6px;
-    }
-  }
-}
-
-/* =======================================================
-   WIDOK MOBILNY (Naprawa ucinania paneli edycji)
-   ======================================================= */
-@media (max-width: 600px) {
-  .team-header-flex {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
@@ -321,59 +105,6 @@
     .search-input {
       width: 100%;
       box-sizing: border-box;
-    }
-  }
-
-  .team-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-
-    .team-left-group {
-      width: 100%;
-      .team-names .sm-input { max-width: 100%; }
-    }
-
-    .team-right-group {
-      width: 100%;
-      justify-content: flex-end; /* Wyrównanie przycisków na prawo */
-      padding-top: 10px;
-      border-top: 1px dashed var(--border-color);
-    }
-  }
-
-  .add-card .input-row {
-    flex-direction: column;
-    button { width: 100%; }
-  }
-}
-
-/* ... (resztę pliku np. przyciski .btn-save-sm zostaw bez zmian) */
-
-.add-card {
-  background: var(--app-bg); /* zamiast #fdfdfd */
-  border: 1px solid var(--border-color); /* zamiast #ddd lub #eee */
-  padding: 15px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-
-  h3 {
-    font-size: 14px;
-    margin: 0 0 10px 0;
-    color: #777;
-  }
-
-  .input-row {
-    display: flex;
-    gap: 10px;
-
-    input {
-      flex: 1;
-      padding: 8px;
-      background-color: var(--app-bg); /* Ciemne tło w trybie dark */
-      color: var(--text-dark); /* Jasny tekst w trybie dark */
-      border: 1px solid var(--border-color);
-      border-radius: 6px;
     }
   }
 }
@@ -398,6 +129,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    flex: 1;
 
     .logo-small {
       width: 30px;
@@ -414,18 +146,19 @@
       align-items: center;
       justify-content: center;
       border-radius: 50%;
+      flex-shrink: 0;
     }
 
     .team-names {
       display: flex;
       flex-direction: column;
+      flex: 1;
 
       .info {
         strong {
           font-size: 14px;
           color: #333;
         }
-
         small {
           font-size: 11px;
           color: #999;
@@ -433,10 +166,12 @@
       }
 
       .sm-input {
+        width: 100%;
+        max-width: 250px;
         margin: 2px 0;
         padding: 4px;
-        background-color: var(--app-bg); /* Ciemne tło w trybie dark */
-        color: var(--text-dark); /* Jasny tekst w trybie dark */
+        background-color: var(--app-bg);
+        color: var(--text-dark);
         border: 1px solid var(--border-color);
         border-radius: 4px;
         font-size: 12px;
@@ -463,12 +198,110 @@
       padding: 2px 6px;
       border-radius: 4px;
     }
+
+    .btn-icon[title="Anuluj"]:hover {
+      color: #64748b;
+    }
+  }
+
+  /* RWD: Wymuszony układ poziomy na mobile */
+  @media (max-width: 600px) {
+    flex-wrap: nowrap;
+    padding: 12px 10px;
+
+    .team-left-group {
+      width: auto;
+      min-width: 0;
+
+      .team-names .info {
+        /* Pozwalamy na zawijanie wierszy, brak ucinania i zepsutego ellipsis */
+        white-space: normal;
+      }
+    }
+
+    .team-right-group {
+      width: auto;
+      justify-content: flex-end;
+      padding-top: 0;
+      border-top: none;
+
+      .ratings {
+        display: none; /* Ukrywamy na mobile dla oszczędności miejsca */
+      }
+    }
   }
 }
 
-/* Opcjonalnie: poprawka dla przycisku Anuluj (X) w trybie edycji */
-.team-right-group .btn-icon[title="Anuluj"]:hover {
-  color: #64748b;
+/* ==========================================================================
+   FORMULARZE I KARTY
+   ========================================================================== */
+.add-card {
+  background: var(--app-bg);
+  border: 1px solid var(--border-color);
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+
+  h3 {
+    font-size: 14px;
+    margin: 0 0 10px 0;
+    color: #777;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+
+    input {
+      flex: 1;
+      min-width: 140px;
+      padding: 8px;
+      background-color: var(--app-bg);
+      color: var(--text-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+    }
+
+    button {
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 600px) {
+      flex-direction: column;
+      button { width: 100%; }
+    }
+  }
+}
+
+/* ==========================================================================
+   PRZYCISKI, AWATARY I UI
+   ========================================================================== */
+.player-avatar-img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--beer-gold);
+  flex-shrink: 0;
+}
+
+.title-group {
+  display: flex;
+  flex-direction: column;
+
+  .btn-back-link {
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 0.8rem;
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
+
+    &:hover {
+      color: var(--primary-brown);
+    }
+  }
 }
 
 .pagination {
@@ -504,13 +337,39 @@
       width: 45px;
       text-align: center;
       padding: 4px;
-      background-color: var(--app-bg); /* Ciemne tło w trybie dark */
-      color: var(--text-dark); /* Jasny tekst w trybie dark */
+      background-color: var(--app-bg);
+      color: var(--text-dark);
       border: 1px solid var(--border-color);
       border-radius: 4px;
       font-weight: bold;
     }
   }
+}
+
+.btn-primary {
+  background: var(--primary-brown, #5d4037);
+  border: none;
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 6px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: opacity 0.2s;
+
+  &:hover { opacity: 0.9; }
+}
+
+.btn-secondary {
+  background: #e2e8f0;
+  color: #334155;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: background 0.2s;
+
+  &:hover { background: #cbd5e1; }
 }
 
 .btn-save-sm {
@@ -535,35 +394,20 @@
     transform: scale(1.1);
   }
 
-  /* Styl specjalny dla usuwania */
   &.delete-btn:hover {
-    color: #ef4444; /* Czerwony kolor destrukcyjny */
+    color: #ef4444;
   }
 }
 
-.title-group {
-  display: flex;
-  flex-direction: column;
-
-  .btn-back-link {
-    background: none;
-    border: none;
-    color: #64748b;
-    font-size: 0.8rem;
-    cursor: pointer;
-    text-align: left;
-    padding: 0;
-
-    &:hover {
-      color: var(--primary-brown);
-    }
-  }
-
-
+.text-truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
 }
 
 /* ==========================================================================
-   MODALE I EFEKT BLUR
+   MODALE GŁÓWNE (Tło i Bazy)
    ========================================================================== */
 .modal-overlay {
   position: fixed;
@@ -571,18 +415,13 @@
   left: 0;
   width: 100%;
   height: 100%;
-  /* Półprzezroczysta czerń i efekt zmrożonego szkła */
   background: rgba(15, 23, 42, 0.4);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-
-  /* Flexbox na środek ekranu */
   display: flex;
   justify-content: center;
   align-items: center;
-
-  /* Z-index wyższy niż interfejs roboczy, ale mniejszy niż ew. globalny Header (zazwyczaj 1000+) */
-  z-index: 900;
+  z-index: 10005; /* Absolutny wierzch (nad Headerem) */
   animation: fadeIn 0.2s ease-out;
 }
 
@@ -622,31 +461,309 @@
   }
 }
 
-/* Standaryzacja pickera kolorów z zaokrąglonymi rogami */
-.color-picker-ui {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  cursor: pointer;
-  overflow: hidden;
-
-  &::-webkit-color-swatch-wrapper {
-    padding: 0;
-  }
-  &::-webkit-color-swatch {
-    border: none;
-  }
-}
-
 @keyframes fadeIn {
   from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
 }
 
 /* ==========================================================================
-   PICKERY KOLORÓW (Wbudowany HEX + Schowek)
+   NOWOCZESNY MODAL DRUŻYNY (Wizytówka + Inline Edit)
+   ========================================================================== */
+.modern-team-modal {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: 650px;
+  overflow: hidden;
+  position: relative;
+
+  .close-btn {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    z-index: 20;
+    font-size: 16px;
+    background: var(--app-bg);
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  }
+
+  @media (max-width: 600px) {
+    /* Sztywny tryb Native-App na telefonie */
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+
+    .modal-sticky-header {
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .modal-scroll-body {
+      flex: 1;
+      max-height: none;
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      flex-shrink: 0;
+      padding-bottom: max(15px, env(safe-area-inset-bottom));
+    }
+  }
+}
+
+.modal-sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--card-bg);
+  padding: 25px 20px 15px 20px;
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+.shield-showcase {
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));
+}
+
+.identity-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  .inline-edit-input {
+    appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    width: 100%;
+    outline: none;
+    transition: all 0.2s;
+    font-family: inherit;
+
+    &:hover {
+      background: rgba(0,0,0,0.02);
+      border-color: rgba(0,0,0,0.05);
+    }
+
+    &:focus {
+      background: var(--app-bg);
+      border-color: var(--beer-gold, #ffc107);
+      box-shadow: 0 0 0 2px rgba(255, 193, 7, 0.1);
+    }
+  }
+
+  .name-input {
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--text-dark, #1f2937);
+    margin-bottom: 2px;
+    padding: 2px 6px;
+
+    @media (max-width: 600px) { text-align: center; font-size: 22px; }
+  }
+
+  .alias-input {
+    font-size: 14px;
+    font-style: italic;
+    color: #64748b;
+    font-weight: 500;
+    padding: 2px 6px;
+
+    @media (max-width: 600px) { text-align: center; }
+  }
+
+  .magic-tools {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+
+    @media (max-width: 600px) { justify-content: center; }
+
+    .tool-btn {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 11px;
+      font-weight: bold;
+      border: 1px solid #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      transition: all 0.2s;
+
+      &:hover {
+        background: #e2e8f0;
+        transform: translateY(-1px);
+      }
+    }
+  }
+
+  .error-msg {
+    color: #ef4444;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 8px;
+  }
+}
+
+.modal-scroll-body {
+  padding: 20px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: #fcfcfc;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ==========================================================================
+   ELEMENTY FORMULARZA (Grupy, Kafelki, Kolory)
+   ========================================================================== */
+.form-group {
+  display: flex;
+  flex-direction: column;
+
+  .group-label {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748b;
+    margin-bottom: 10px;
+  }
+}
+
+.dual-row {
+  flex-direction: row;
+  gap: 15px;
+
+  .half-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.tiles-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .tile-btn {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: #334155;
+    font-weight: 600;
+    font-size: 12px;
+
+    .icon { font-size: 14px; }
+
+    &:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+    }
+
+    &.active {
+      border-color: var(--beer-gold, #ffc107);
+      background: rgba(255, 193, 7, 0.08);
+      color: var(--primary-brown, #5d4037);
+    }
+  }
+}
+
+.color-bubbles-grid {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.color-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+
+  .color-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+}
+
+.native-color-picker {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid #e2e8f0;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+  background: none;
+
+  &.small {
+    width: 34px;
+    height: 34px;
+  }
+
+  &::-webkit-color-swatch-wrapper { padding: 0; }
+  &::-webkit-color-swatch { border: none; border-radius: 50%; }
+}
+
+.standard-input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 13px;
+  background: var(--app-bg);
+  color: var(--text-dark);
+  outline: none;
+
+  &:focus { border-color: var(--beer-gold, #ffc107); }
+}
+
+.select-color-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.modal-footer {
+  padding: 15px 20px;
+  background: var(--card-bg);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   KLASYCZNE KONTROLKI KOLORÓW (z HEX)
    ========================================================================== */
 .colors-grid {
   display: flex;
@@ -720,11 +837,75 @@
     align-items: center;
     justify-content: center;
 
-    &:hover {
-      opacity: 1;
+    &:hover { opacity: 1; }
+    &:active { transform: scale(0.9); }
+  }
+}
+
+/* ==========================================================================
+   STARY PODGLĄD TARCZY I INNE
+   ========================================================================== */
+.shield-preview-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 20px;
+  padding: 15px;
+  background: var(--card-bg);
+  border: 1px dashed var(--border-color);
+  border-radius: 8px;
+
+  p {
+    margin: 0 0 10px 0;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .preview-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 80px;
+
+    .preview-img {
+      width: 60px;
+      height: 60px;
+      object-fit: contain;
     }
-    &:active {
-      transform: scale(0.9);
+
+    .generated-shield {
+      width: 60px;
+      height: auto;
+
+      .shield-svg {
+        width: 100%;
+        height: auto;
+        display: block;
+        filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.2));
+      }
     }
+  }
+
+  .preview-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    .shape-select {
+      padding: 6px;
+      border: 1px solid var(--beer-gold);
+      border-radius: 6px;
+      background: var(--app-bg);
+      color: var(--text-dark);
+      outline: none;
+      font-weight: bold;
+    }
+  }
+
+  @media (max-width: 600px) {
+    flex-direction: column;
+    gap: 15px;
   }
 }

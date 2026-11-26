@@ -1,0 +1,75 @@
+<section class="admin-section animate-in">
+  <div class="section-header team-header-flex">
+    <h2>⚽ Zarządzanie Drużynami</h2>
+    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+      <input type="text" class="search-input" placeholder="Szukaj drużyny..."
+             (input)="teamSearchTerm.set($any($event.target).value); teamCurrentPage.set(1)">
+      <button class="btn-primary" (click)="openModal(null)">+ Dodaj Drużynę</button>
+    </div>
+  </div>
+
+  <div class="list-container">
+    @for (team of paginatedTeams(); track team.id) {
+      <div class="team-row">
+        <div class="team-left-group" style="align-items: center;">
+
+          <!-- LOGIKA WYŚWIETLANIA HERBU -->
+          @if (team.logoUrl) {
+            <img [src]="team.logoUrl" class="logo-small" alt="" style="margin-right: 15px; width: 40px; height: 40px; border-radius: 4px; object-fit: contain;">
+          } @else if (team.primaryColor && team.shapeType) {
+            <div style="margin-right: 15px;">
+              <app-team-shield
+                [teamId]="'list-' + team.id"
+                [shape]="team.shapeType"
+                [pattern]="team.patternType"
+                [topElement]="team.topElement || 'NONE'"
+                [centerElement]="team.centerElement || 'NONE'"
+                [initial]="team.alias ? team.alias.charAt(0).toUpperCase() : (team.name ? team.name.charAt(0).toUpperCase() : null)"
+                [color1]="team.primaryColor"
+                [color2]="team.secondaryColor"
+                [color3]="team.tertiaryColor"
+                [color4]="team.quaternaryColor"
+                [color5]="team.quinaryColor"
+                [topColor]="team.topElementColor"
+                [centerColor]="team.centerElementColor"
+                size="40">
+              </app-team-shield>
+            </div>
+          } @else {
+            <img [src]="'/logos/light/' + team.assetId + '.png'" class="logo-small" alt="" style="margin-right: 15px; width: 40px; height: 40px;">
+          }
+
+          <div class="team-names">
+            <div class="info">
+              <strong>{{ team.alias || team.name }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="team-right-group">
+          <div class="ratings" title="Ocena ogólna (ATK - OBR)">
+            {{team.overallRating}} ({{team.attackRating}} - {{team.defenseRating}})
+          </div>
+          <button class="btn-icon" (click)="openModal(team)" title="Edytuj (Otwiera Kreator)">✏️</button>
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="pagination" *ngIf="totalTeamPages() > 1">
+    <button class="btn-page" [disabled]="teamCurrentPage() === 1" (click)="teamCurrentPage.set(teamCurrentPage() - 1)">«</button>
+    <div class="page-jumper">
+      <input type="number" [value]="teamCurrentPage()" (change)="goToPage($event)" class="page-input">
+      <span>z {{ totalTeamPages() }}</span>
+    </div>
+    <button class="btn-page" [disabled]="teamCurrentPage() === totalTeamPages()" (click)="teamCurrentPage.set(teamCurrentPage() + 1)">»</button>
+  </div>
+</section>
+
+@if (isModalOpen()) {
+  <app-team-modal
+    [team]="editingTeam()"
+    (closeOut)="closeModal()"
+    (savedOut)="handleModalSaved()">
+  </app-team-modal>
+}

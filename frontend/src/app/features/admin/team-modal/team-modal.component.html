@@ -1,0 +1,219 @@
+<div class="modal-overlay">
+  <div class="modal-content modern-team-modal" (click)="$event.stopPropagation()">
+
+    <button class="btn-icon close-btn" (click)="close()" title="Zamknij">✖</button>
+
+    <!-- WIZYTÓWKA (Sticky na górze) -->
+    <div class="modal-sticky-header">
+
+      <!-- HERBY (PORÓWNANIE: ORYGINAŁ -> WEKTOR) -->
+      <div class="shield-showcase" style="display: flex; align-items: center; gap: 12px; filter: none;">
+
+        <!-- Pokaż oryginał, tylko jeśli jest wgrany -->
+        @if (formData().logoUrl && !corsError()) {
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+            <span style="font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Oryginał</span>
+            <img
+              [src]="formData().logoUrl"
+              crossorigin="anonymous"
+              style="width: 70px; height: 70px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));"
+              alt="Oryginał"
+            >
+          </div>
+
+          <div style="color: #cbd5e1; font-size: 16px; font-weight: bold; margin-top: 14px;">➔</div>
+        }
+
+        <!-- Wektor (Wynik) -->
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+          @if (formData().logoUrl && !corsError()) {
+            <span style="font-size: 9px; font-weight: 800; color: var(--primary-brown); text-transform: uppercase; letter-spacing: 0.5px;">Wektor</span>
+          }
+          <div style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));">
+            <app-team-shield
+              teamId="preview-shield"
+              [shape]="formData().shapeType"
+              [pattern]="formData().patternType"
+              [topElement]="formData().topElement"
+              [centerElement]="formData().centerElement"
+              [initial]="formData().alias ? formData().alias.charAt(0).toUpperCase() : (formData().name ? formData().name.charAt(0).toUpperCase() : '')"
+              [color1]="formData().primaryColor"
+              [color2]="formData().secondaryColor"
+              [color3]="formData().tertiaryColor"
+              [color4]="formData().quaternaryColor"
+              [color5]="formData().quinaryColor"
+              [topColor]="formData().topElementColor"
+              [centerColor]="formData().centerElementColor"
+              size="90">
+            </app-team-shield>
+          </div>
+        </div>
+      </div>
+
+      <!-- NAZWA, ALIAS I SZYBKIE AKCJE -->
+      <div class="identity-container">
+        <!-- Inline Edit -->
+        <input
+          [ngModel]="formData().name"
+          (ngModelChange)="updateField('name', $event)"
+          class="inline-edit-input name-input"
+          placeholder="Podaj nazwę drużyny..."
+        />
+        <input
+          [ngModel]="formData().alias"
+          (ngModelChange)="updateField('alias', $event)"
+          class="inline-edit-input alias-input"
+          placeholder="Wewnętrzna nazwa dla ekipy (np. Orły Orlika)..."
+        />
+
+        <!-- Narzędzia Magiczne -->
+        <div class="magic-tools">
+          <label class="tool-btn" title="Wgraj obrazek">
+            📂 Wgraj z dysku
+            <input type="file" (change)="onFileUpload($event)" accept="image/*" hidden />
+          </label>
+          <button class="tool-btn" (click)="shuffleColors()" title="Przetasuj kolory herbu">
+            🔀 Przetasuj kolory
+          </button>
+        </div>
+
+        @if (corsError()) {
+          <div class="error-msg">⚠️ Zewnętrzny URL blokowany (CORS). Zapisz i wgraj z dysku.</div>
+        }
+      </div>
+    </div>
+
+    <!-- EDYTOR (Scrollowany) -->
+    <div class="modal-scroll-body">
+
+      <!-- SKANER URL -->
+      <div class="form-group inline-url">
+        <span class="group-label">🌐 Zaciągnij kolory z URL (Inteligentny Skaner)</span>
+        <input
+          [ngModel]="formData().logoUrl"
+          (ngModelChange)="onLogoUrlChange($event)"
+          class="standard-input"
+          placeholder="Wklej publiczny URL obrazka..."
+        />
+      </div>
+
+      <!-- SEKCJA: KOLORY -->
+      <div class="form-group">
+        <span class="group-label">🎨 Barwy klubowe</span>
+        <div class="color-bubbles-grid">
+          <div class="color-bubble">
+            <label class="color-label">C1</label>
+            <input
+              type="color"
+              [ngModel]="formData().primaryColor"
+              (ngModelChange)="updateField('primaryColor', $event)"
+              class="native-color-picker"
+            />
+          </div>
+          <div class="color-bubble">
+            <label class="color-label">C2</label>
+            <input
+              type="color"
+              [ngModel]="formData().secondaryColor"
+              (ngModelChange)="updateField('secondaryColor', $event)"
+              class="native-color-picker"
+            />
+          </div>
+          <div class="color-bubble">
+            <label class="color-label">C3</label>
+            <input
+              type="color"
+              [ngModel]="formData().tertiaryColor"
+              (ngModelChange)="updateField('tertiaryColor', $event)"
+              class="native-color-picker"
+            />
+          </div>
+          <div class="color-bubble">
+            <label class="color-label">C4</label>
+            <input
+              type="color"
+              [ngModel]="formData().quaternaryColor"
+              (ngModelChange)="updateField('quaternaryColor', $event)"
+              class="native-color-picker"
+            />
+          </div>
+          <div class="color-bubble">
+            <label class="color-label">C5</label>
+            <input
+              type="color"
+              [ngModel]="formData().quinaryColor"
+              (ngModelChange)="updateField('quinaryColor', $event)"
+              class="native-color-picker"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- SEKCJA: GEOMETRIA -->
+      <div class="form-group">
+        <span class="group-label">📐 Kształt tarczy</span>
+        <div class="tiles-grid">
+          @for (shape of shapes; track shape.value) {
+            <button
+              class="tile-btn"
+              [class.active]="formData().shapeType === shape.value"
+              (click)="updateField('shapeType', shape.value)">
+              <span class="icon">{{ shape.icon }}</span>
+              <span class="label">{{ shape.label }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- SEKCJA: WZÓR -->
+      <div class="form-group">
+        <span class="group-label">🖌️ Wypełnienie</span>
+        <div class="tiles-grid">
+          @for (pattern of patterns; track pattern.value) {
+            <button
+              class="tile-btn text-only"
+              [class.active]="formData().patternType === pattern.value"
+              (click)="updateField('patternType', pattern.value)">
+              {{ pattern.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- SEKCJA: DODATKI -->
+      <div class="form-group dual-row">
+        <div class="half-col">
+          <span class="group-label">👑 Zwieńczenie</span>
+          <div class="select-color-row">
+            <select [ngModel]="formData().topElement" (ngModelChange)="updateField('topElement', $event)" class="standard-input select">
+              <option value="NONE">Brak</option>
+              <option value="STAR">Gwiazda</option>
+              <option value="CROWN">Korona</option>
+            </select>
+            <input type="color" [ngModel]="formData().topElementColor" (ngModelChange)="updateField('topElementColor', $event)" class="native-color-picker small" />
+          </div>
+        </div>
+
+        <div class="half-col">
+          <span class="group-label">⚽ Środek (Centrum)</span>
+          <div class="select-color-row">
+            <select [ngModel]="formData().centerElement" (ngModelChange)="updateField('centerElement', $event)" class="standard-input select">
+              <option value="NONE">Brak</option>
+              <option value="BALL">Piłka (Telstar)</option>
+              <option value="INITIAL">Inicjał (Litera)</option>
+            </select>
+            <input type="color" [ngModel]="formData().centerElementColor" (ngModelChange)="updateField('centerElementColor', $event)" class="native-color-picker small" />
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- STOPKA AKCJI -->
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="close()">Anuluj</button>
+      <button class="btn-primary" (click)="save()">{{ isEditMode() ? 'Zapisz Zmiany' : 'Stwórz Drużynę' }}</button>
+    </div>
+
+  </div>
+</div>

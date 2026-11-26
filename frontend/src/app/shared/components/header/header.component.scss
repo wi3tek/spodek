@@ -9,16 +9,12 @@
   box-sizing: border-box;
 
   background: var(--card-bg);
-  border-bottom: 1px solid var(--border-color); /* Bardzo delikatny, szary border */
+  border-bottom: 1px solid var(--border-color);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.01);
-
-  /* Płynna animacja kurczenia (wysokości i cienia) */
   transition: padding 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
 
-  /* DUŻY ROZMIAR STARTOWY (GÓRA STRONY) */
   padding: 10px 0;
 
-  /* KIEDY DESKTOP ZJEDZIE W DÓŁ */
   &.scrolled {
     padding: 2px 0;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
@@ -26,12 +22,11 @@
     background: color-mix(in srgb, var(--card-bg) 95%, transparent);
   }
 
-  /* WEWNĘTRZNY KONTENER CENTRALNY (Wyrównanie do krawędzi tabel/kart) */
   .header-inner {
     max-width: 1400px;
     margin: 0 auto;
     width: 100%;
-    padding: 0 20px; /* Identyczny margines boczny jak reszta aplikacji */
+    padding: 0 20px;
     box-sizing: border-box;
     display: flex;
     justify-content: space-between;
@@ -43,19 +38,14 @@
     align-items: center;
     gap: 15px;
 
-
-    /* LOGO: Maleje płynnie przy scrollu */
     .app-logo {
       width: 100px;
       height: 100px;
-      object-fit: cover; /* Zmień na 'fill', jeśli chcesz zignorować proporcje i po prostu naciągnąć obrazek */
+      object-fit: cover;
       object-position: center;
       transition: width 0.5s ease, height 0.5s ease;
       border-radius: 10px;
       background-color: transparent;
-
-      /* UWAGA: Tutaj nie ma żadnych reguł image-rendering ani transform!
-         Zostawiamy przeglądarce wolną rękę do użycia najlepszego wygładzania. */
     }
 
     .title-group {
@@ -76,13 +66,12 @@
         }
       }
 
-      /* TYTUŁ: Zmniejsza się przy scrollu */
       .app-title {
         font-family: "Tourney", sans-serif;
         font-optical-sizing: auto;
-        font-weight: 800; /* Maksymalnie gruba */
+        font-weight: 800;
         font-style: unset;
-        font-variation-settings: "wdth" 125; /* Maksymalnie szeroka */
+        font-variation-settings: "wdth" 125;
         margin: 0;
         font-size: 2.4rem;
         color: var(--primary-brown);
@@ -93,7 +82,6 @@
     }
   }
 
-  /* REAKCJA ELEMENTÓW NA SCROLL NA DESKTOPIE */
   &.scrolled .brand {
     .app-logo {
       width: 60px;
@@ -174,14 +162,13 @@
       }
     }
 
-    /* --- NOWE: ROZWIJANY PRZYCISK INSTALACJI (DESKTOP) --- */
     .btn-install-pwa {
       display: flex;
       align-items: center;
       background: var(--surface-bg);
       border: 1px solid var(--border-color);
       color: var(--text-dark);
-      padding: 6px; /* Wąski padding, ukrywający tekst */
+      padding: 6px;
       border-radius: 20px;
       cursor: pointer;
       font-weight: 700;
@@ -197,7 +184,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 18px; /* Sztywna szerokość ikony */
+        width: 18px;
         transition: transform 0.3s ease;
       }
 
@@ -205,45 +192,36 @@
         max-width: 0;
         opacity: 0;
         margin-left: 0;
-        /* Płynnie powiększa kontener i odsłania tekst */
         transition: max-width 0.3s ease, opacity 0.3s ease, margin-left 0.3s ease;
       }
 
-      /* AKCJA PO NAJECHANIU */
       &:hover {
-        background: var(--primary-brown); /* Użycie głównego koloru motywu */
+        background: var(--primary-brown);
         color: white;
         border-color: var(--primary-brown);
-        padding: 6px 14px; /* Zwiększenie przestrzeni na tekst */
+        padding: 6px 14px;
 
         .install-icon {
-          transform: scale(1.1); /* Lekkie uwydatnienie ikony */
+          transform: scale(1.1);
         }
 
         .install-text {
-          max-width: 100px; /* Limit szerokości ujawnionego tekstu */
+          max-width: 100px;
           opacity: 1;
           margin-left: 6px;
         }
       }
     }
 
-    /* --- NOWE: STYL PRZYCISKU W MENU BOCZNYM (MOBILE) --- */
     .install-link {
-      color: var(--primary-brown) !important; /* Wyróżnienie akcji instalacji */
+      color: var(--primary-brown) !important;
       background: rgba(0, 0, 0, 0.02) !important;
     }
   }
 }
 
-/* --- RWD: SZYWNY, MINIMALISTYCZNY PASEK NA TABLET + MOBILE (<1100px) --- */
-.desktop-only {
-  display: flex;
-}
-
-.mobile-only {
-  display: none;
-}
+.desktop-only { display: flex; }
+.mobile-only { display: none; }
 
 .hamburger-btn {
   background: transparent;
@@ -255,23 +233,14 @@
 }
 
 @media (max-width: 1100px) {
-  .desktop-only {
-    display: none !important;
-  }
-  .mobile-only {
-    display: block;
-  }
+  .desktop-only { display: none !important; }
+  .mobile-only { display: block; }
 
-  /* Wymuszamy, aby na mobile pasek ZAWSZE (nawet z klasą .scrolled) miał sztywne, wygodne wymiary */
   .main-header, .main-header.scrolled {
     padding: 10px 0 !important;
     background: var(--card-bg) !important;
     backdrop-filter: none !important;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
-
-    .header-inner {
-      //padding: 0 15px; /* Mniejsze marginesy boczne dedykowane smartfonom */
-    }
 
     .brand {
       gap: 10px;
@@ -294,7 +263,7 @@
   }
 }
 
-/* --- SIDE DRAWER (MENU BOCZNE - BEZ ZMIAN) --- */
+/* --- SIDE DRAWER --- */
 .mobile-overlay {
   position: fixed;
   inset: 0;
@@ -387,18 +356,6 @@
   }
 }
 
-@keyframes pulse-warning {
-  0% {
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
-  }
-}
-
 .ios-instruction-tooltip {
   position: absolute;
   top: 130%;
@@ -444,97 +401,211 @@
 }
 
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-/* --- DOLICZONY CZAS SESJI (OSTATNIE 5 MIN) --- */
+/* ==========================================================================
+   TABLICA SĘDZIOWSKA LED (SESJA)
+   ========================================================================== */
 .session-overtime-overlay {
   position: fixed;
   bottom: 24px;
   right: 24px;
   z-index: 10000;
-  animation: slideInUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  animation: slideInUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 
   @media (max-width: 768px) {
-    bottom: 20px;
-    right: 15px;
-    left: 15px; /* Wyśrodkowanie na mobile */
+    bottom: auto;
+    top: 20px;
+    right: 0;
+    left: 0;
+    display: flex;
+    justify-content: center;
+  }
+}
+
+.referee-board {
+  /* Realistyczny, matowy antracyt (ciemnoszary plastik) zamiast czystej czerni */
+  background: #2b2d31;
+  border: 3px solid #1a1b1e;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow:
+    0 15px 30px rgba(0,0,0,0.4),
+    inset 0 2px 4px rgba(255,255,255,0.1), /* Refleks światła na plastiku */
+    0 0 0 2px #111; /* Zewnętrzna, twarda ramka chroniąca brzeg */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  min-width: 260px;
+
+  /* Górny uchwyt tablicy (Rączka sędziego) */
+  &::before {
+    content: '';
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100px;
+    height: 12px;
+    background: #232427;
+    border: 2px solid #111;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    box-shadow: inset 0 2px 2px rgba(255,255,255,0.05);
   }
 
-  .overtime-box {
-    background: var(--surface-bg);
-    border: 2px solid var(--sash-red);
-    border-radius: 12px;
-    padding: 16px 20px;
-    box-shadow: 0 10px 25px rgba(220, 38, 38, 0.2);
-    display: flex;
-    align-items: center;
-    gap: 15px;
+  /* Okienko z napisem / nagłówek (Tabliczka wkręcona w obudowę) */
+  .board-top-label {
+    background: #1a1b1e;
+    padding: 4px 20px;
+    border-radius: 4px;
+    margin-top: 4px;
+    border: 1px solid #111;
 
-    .icon-whistle {
-      font-size: 2rem;
-      animation: gentleShake 2s infinite;
-    }
-
-    .overtime-text {
-      flex: 1;
-
-      h3 {
-        margin: 0 0 4px 0;
-        color: var(--sash-red);
-        font-size: 1.05rem;
-        font-weight: 800;
-        text-transform: uppercase;
-      }
-      p {
-        margin: 0;
-        color: var(--text-dark);
-        font-size: 0.9rem;
-
-        strong {
-          color: var(--sash-red);
-        }
-      }
-    }
-
-    .btn-dogrywka {
-      background: var(--sash-red);
-      color: white;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 8px;
+    span {
+      color: #a1a1aa;
+      font-size: 0.7rem;
       font-weight: 800;
-      cursor: pointer;
       text-transform: uppercase;
-      transition: all 0.2s;
+      letter-spacing: 3px;
+    }
+  }
 
-      &:hover {
-        transform: scale(1.05);
-        box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+  /* Ekran LED */
+  .board-led-display {
+    background-color: #121316; /* Gładki, bardzo ciemny grafit */
+    border-radius: 6px;
+    padding: 20px 30px;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: center;
+    border: 3px solid #090a0b;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.5); /* Cień rzucany przez ramkę na matrycę */
+    position: relative;
+    overflow: hidden;
+
+    /* MASKA LED (Wybitny trik CSS)
+       Wypełniamy ekran kolorem #121316, zostawiając małe, okrągłe PRZEZROCZYSTE luki.
+       Dzięki temu tekst znajdujący się pod spodem widać tylko przez te luki, co tworzy idealne piksele LED! */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(transparent 1.5px, #121316 2px);
+      background-size: 5px 5px; /* Wyraźne, duże diody */
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Wyłączone (szare) diody w tle dla realizmu */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1.5px);
+      background-size: 5px 5px;
+      z-index: 0;
+      pointer-events: none;
+    }
+  }
+
+  /* Tekst doliczonego czasu (Czerwony) */
+  .led-time {
+    font-family: 'Consolas', 'Courier New', monospace; /* Techniczny font */
+    font-size: 4rem;
+    font-weight: 900;
+    color: #ff453a; /* Naturalna, przyjemna dla oka czerwień */
+    /* Zmiękczona, podwójna poświata */
+    text-shadow:
+      0 0 10px rgba(255, 69, 58, 0.6),
+      0 0 20px rgba(255, 69, 58, 0.3);
+    line-height: 1;
+    margin: 0;
+    letter-spacing: 4px;
+    position: relative;
+    z-index: 1;
+    animation: blink-soft 2s infinite;
+  }
+
+  /* Przycisk DOGRYWKA zintegrowany z obudową, wyglądający jak zielony ekran LED */
+  .btn-dogrywka {
+    width: 100%;
+    background-color: #121316;
+    border: 2px solid #090a0b;
+    padding: 15px;
+    border-radius: 6px;
+    color: #30d158; /* Miękka, neonowa zieleń */
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-weight: 900;
+    font-size: 1.4rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    transition: all 0.2s;
+    box-shadow: inset 0 0 15px rgba(0,0,0,0.5);
+    position: relative;
+    overflow: hidden;
+
+    /* Nakładamy identyczną maskę LED (wycinanie dziurek) na przycisk */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(transparent 1.5px, #121316 2px);
+      background-size: 5px 5px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Wyłączone diody tła */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1.5px);
+      background-size: 5px 5px;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .text-wrapper {
+      position: relative;
+      z-index: 1;
+      text-shadow:
+        0 0 10px rgba(48, 209, 88, 0.6),
+        0 0 20px rgba(48, 209, 88, 0.3);
+    }
+
+    .led-plus {
+      font-size: 1.6rem;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    &:hover {
+      background-color: #17181c;
+      .text-wrapper {
+        text-shadow: 0 0 12px rgba(48, 209, 88, 0.9), 0 0 25px rgba(48, 209, 88, 0.5);
+        color: #34e060;
       }
-      &:active {
-        transform: scale(0.95);
-      }
+    }
+
+    &:active {
+      transform: scale(0.98);
     }
   }
 }
 
 @keyframes slideInUp {
-  from { transform: translateY(150%); opacity: 0; }
+  from { transform: translateY(150px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
 
-@keyframes gentleShake {
-  0% { transform: rotate(0); }
-  25% { transform: rotate(-10deg); }
-  50% { transform: rotate(10deg); }
-  75% { transform: rotate(-10deg); }
-  100% { transform: rotate(0); }
+@keyframes blink-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; } /* Subtelne przygasanie typowe dla ekranów, a nie stroboskop */
 }

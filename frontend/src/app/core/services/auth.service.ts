@@ -19,7 +19,7 @@ export class AuthService {
   public showSessionWarning = signal<boolean>(false);
   private timerRef: any;
 
-  timeleft = 60 * 5;
+  timeleft = 60 * 5 *15;
 
   constructor() {
     this.checkSessionOnStart();

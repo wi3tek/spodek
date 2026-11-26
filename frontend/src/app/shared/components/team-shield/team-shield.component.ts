@@ -78,44 +78,45 @@ const DEFAULT_COLOR_5 = '#FFD700';
             d="M 50 5 C 85 5 95 30 95 60 C 95 90 70 110 50 115 C 30 110 5 90 5 60 C 5 30 15 5 50 5 Z"
           />
         </g>
-
         <g id="shape-ELLIPSE"><ellipse cx="50" cy="57.5" rx="50" ry="36" /></g>
         <g id="shape-CREST_WITH_RIBBON">
           <path
             d="M 5 5 L 95 5 L 95 60 C 95 75 85 80 100 85 L 105 95 Q 50 120 -5 95 L 0 85 C 15 80 5 75 5 60 Z"
           />
         </g>
+
+        <!-- Czysta, falująca flaga na prostym, pionowym maszcie -->
         <g id="shape-FLAG">
-          <path d="M 17 15 Q 40 5 65 15 T 95 10 V 85 Q 70 95 45 85 T 17 90 Z" />
+          <path d="M 20 15 C 45 5 70 25 95 15 L 95 75 C 70 85 45 65 20 75 Z" />
         </g>
       </defs>
 
+      <!-- GŁÓWNE TŁO BORDERU (Zewnętrzny kolor C3) -->
       <use [attr.href]="'#shape-' + shape()" [attr.fill]="c3()" />
 
-      @if (shape() === 'FLAG') {
-        <path d="M 10 5 H 18 V 110 H 10 Z" [attr.fill]="c3()" />
-      }
-
+      <!-- WEWNĘTRZNE TŁO (KOLOR 4) -->
       <use
         [attr.href]="'#shape-' + shape()"
         [attr.fill]="c4()"
-        style="transform-origin: 50px 57.5px;"
-        [style.transform]="shape() === 'FLAG' ? 'scale(0.82) translate(1px, 0)' : 'scale(0.8)'"
+        [style.transform-origin]="shape() === 'FLAG' ? '57.5px 45px' : '50px 57.5px'"
+        [style.transform]="shape() === 'FLAG' ? 'scale(0.85)' : 'scale(0.8)'"
       />
 
+      <!-- WYPEŁNIENIE WZOREM (KOLOR 1 / 2) -->
       <use
         [attr.href]="'#shape-' + shape()"
         [attr.fill]="fillUrl()"
-        style="transform-origin: 50px 57.5px;"
-        [style.transform]="shape() === 'FLAG' ? 'scale(0.68) translate(2px, 0)' : 'scale(0.7)'"
+        [style.transform-origin]="shape() === 'FLAG' ? '57.5px 45px' : '50px 57.5px'"
+        [style.transform]="shape() === 'FLAG' ? 'scale(0.75)' : 'scale(0.7)'"
       />
 
-      <use
-        [attr.href]="'#shape-' + shape()"
-        fill="none"
-        stroke="var(--primary-brown)"
-        stroke-width="1.5"
-      />
+      <!-- PROSTY, PIONOWY MASZT DLA FLAGI (Na wierzchu) -->
+      @if (shape() === 'FLAG') {
+        <g [attr.fill]="c3()">
+          <rect x="14" y="-10" width="8" height="115" rx="4" />
+          <circle cx="18" cy="-10" r="7" />
+        </g>
+      }
 
       <!-- ========================================== -->
       <!-- ELEMENTY GÓRNE Z DYNAMICZNYM OFFSETEM      -->
@@ -177,7 +178,6 @@ const DEFAULT_COLOR_5 = '#FFD700';
       <!-- ========================================== -->
       <g [attr.transform]="centerTransform()">
         @if (centerElement() === 'BALL') {
-          <!-- Skalowanie piłki do 80% rozmiaru -->
           <g
             style="filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.4)); transform-origin: 50px 57.5px; transform: scale(0.8);"
           >
@@ -199,7 +199,6 @@ const DEFAULT_COLOR_5 = '#FFD700';
         }
 
         @if (centerElement() === 'INITIAL' && initial()) {
-          <!-- Mniejszy font i zaktualizowany punkt osi Y -->
           <text
             x="50"
             y="69"
@@ -223,7 +222,8 @@ const DEFAULT_COLOR_5 = '#FFD700';
       .shield-icon {
         height: auto;
         display: block;
-        filter: drop-shadow(0px 4px 8px rgba(0, 0, 0, 0.25));
+        /* Ten subtelny cień podbija kształt SVG nad tło interfejsu */
+        filter: drop-shadow(0px 4px 6px rgba(0, 0, 0, 0.15));
       }
     `,
   ],
@@ -269,7 +269,7 @@ export class TeamShieldComponent {
       DIAMOND: 'translate(0, -13)',
       OVAL_SHIELD: 'translate(0, -10)',
       CREST_WITH_RIBBON: 'translate(0, -10)',
-      FLAG: 'translate(6, -2)',
+      FLAG: 'translate(8, -12)',
       ELLIPSE: 'translate(0, 10)',
     };
     return offsets[this.shape()] || 'translate(0, 0)';
@@ -285,7 +285,7 @@ export class TeamShieldComponent {
       DIAMOND: 'translate(0, 0)',
       OVAL_SHIELD: 'translate(0, -2)',
       CREST_WITH_RIBBON: 'translate(0, -10)',
-      FLAG: 'translate(6, -7)',
+      FLAG: 'translate(8, -12)',
       ELLIPSE: 'translate(0, 0)',
     };
     return offsets[this.shape()] || 'translate(0, 0)';
