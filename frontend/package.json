@@ -31,5 +31,11 @@
     "@angular/compiler-cli": "^22.3.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "@oxc-parser/binding-wasm32-wasi": {
+      "@emnapi/core": "2.0.0-beta.2",
+      "@emnapi/runtime": "2.0.0-beta.2"
+    }
   }
 }
