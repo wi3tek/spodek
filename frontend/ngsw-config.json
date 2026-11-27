@@ -2,8 +2,8 @@
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
   "appData": {
-    "version": "0.3.70",
-    "changelog": "aktualizacja projektu, poprawa zabezpieczeń "
+    "version": "0.3.71",
+    "changelog": "aktualizacja projektu, zabezpieczenia, podatności "
   },
   "assetGroups": [
     {
