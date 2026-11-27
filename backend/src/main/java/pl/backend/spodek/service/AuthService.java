@@ -17,11 +17,14 @@ import pl.backend.spodek.config.JwtService;
 import pl.backend.spodek.dto.AuthConfigResponse;
 import pl.backend.spodek.dto.LoginRequest;
 import pl.backend.spodek.dto.LoginResponse;
+import pl.backend.spodek.dto.OnboardingRequest;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.RefreshToken;
+import pl.backend.spodek.model.SupportThread;
 import pl.backend.spodek.repository.RefreshTokenRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.GoogleTokenVerifierService;
+import pl.backend.spodek.security.LeagueAccessService;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -48,6 +51,8 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final GoogleTokenVerifierService googleTokenVerifierService;
     private final CacheManager cacheManager;
+    private final SupportService supportService;
+    private final LeagueAccessService leagueAccessService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -152,17 +157,40 @@ public class AuthService {
         clearRefreshCookie(response);
     }
 
+    public LoginResponse completeOnboarding(OnboardingRequest request, HttpServletResponse response) {
+        AppUser user = leagueAccessService.getCurrentUser();
+        user.setOnboardingCompleted(true);
+
+        if (request.playedBefore()) {
+            String alias = request.requestedPlayerAlias() != null ? request.requestedPlayerAlias().trim() : "";
+            String desc = request.description() != null ? request.description().trim() : "";
+            String message = desc.isBlank()
+                    ? "Prośba o powiązanie konta z profilem gracza: " + (alias.isBlank() ? user.getName() : alias)
+                    : desc;
+            supportService.createThreadForUser(user, SupportThread.TYPE_LINK_PLAYER, alias, message);
+        } else if (AppUser.ROLE_USER.equals(user.getEffectiveRole())) {
+            user.setRole(AppUser.ROLE_PLAYER);
+        }
+
+        AppUser saved = userRepository.save(user);
+        evictUserDetailsCache(saved);
+        return issueSession(saved, response);
+    }
+
     private LoginResponse issueSession(AppUser user, HttpServletResponse response) {
         String accessToken = jwtService.generateToken(user);
         String rawRefresh = createAndSaveRefreshToken(user.getId());
         setRefreshCookie(response, rawRefresh, Duration.ofMillis(refreshExpirationMs));
 
-        String effectiveRole = (user.getRole() != null && !user.getRole().isBlank()) ? user.getRole() : "ROLE_USER";
         return new LoginResponse(
                 accessToken,
+                user.getId(),
                 user.getEmail(),
                 user.getName(),
-                effectiveRole,
+                user.getEffectiveRole(),
+                user.getEffectivePlan(),
+                user.isOnboardingDone(),
+                user.getWatchedLeagueIdsSafe(),
                 user.getAvatarUrl(),
                 jwtService.getExpirationSeconds()
         );
@@ -207,7 +235,9 @@ public class AuthService {
         AppUser user = AppUser.builder()
                 .email(googleUser.email())
                 .name(uniqueName)
-                .role(shouldBeAdmin ? "ROLE_ADMIN" : "ROLE_USER")
+                .role(shouldBeAdmin ? AppUser.ROLE_ADMIN : AppUser.ROLE_USER)
+                .plan(shouldBeAdmin ? AppUser.PLAN_PRO : AppUser.PLAN_FREE)
+                .onboardingCompleted(shouldBeAdmin)
                 .authProvider("GOOGLE")
                 .googleSub(googleUser.sub())
                 .avatarUrl(googleUser.pictureUrl())

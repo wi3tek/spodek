@@ -1,33 +1,37 @@
 import { Router } from '@angular/router';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { LeagueService } from '../../../core/services/league.service';
-// 1. Zaktualizowany import z @angular/forms
 import { NonNullableFormBuilder, Validators, ReactiveFormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common'; // 2. Dodajemy CommonModule
+import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-league-form',
-  // 3. Wrzucamy moduły do tablicy:
   imports: [ReactiveFormsModule, CommonModule],
   templateUrl: './league-form.component.html',
-  styleUrl: './league-form.component.scss'
+  styleUrl: './league-form.component.scss',
 })
 export class LeagueFormComponent {
   private fb = inject(NonNullableFormBuilder);
   private leagueService = inject(LeagueService);
   private router = inject(Router);
 
+  errorMsg = signal<string | null>(null);
+
   leagueForm = this.fb.group({
-    name: ['', [Validators.required, Validators.minLength(3)]]
+    name: ['', [Validators.required, Validators.minLength(3)]],
+    visibility: ['PRIVATE' as 'PRIVATE' | 'PUBLIC'],
   });
 
   onSubmit() {
     if (this.leagueForm.valid) {
+      this.errorMsg.set(null);
       this.leagueService.createLeague(this.leagueForm.getRawValue()).subscribe({
         next: () => {
           this.router.navigate(['/dashboard']);
         },
-        error: (err) => console.error('Błąd zapisu', err)
+        error: (err) => {
+          this.errorMsg.set(err?.error?.message || 'Nie udało się utworzyć ligi.');
+        },
       });
     }
   }

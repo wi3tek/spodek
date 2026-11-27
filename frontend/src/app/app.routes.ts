@@ -13,6 +13,19 @@ const authGuard = () => {
   return router.parseUrl('/login');
 };
 
+const onboardingGuard = () => {
+  const router = inject(Router);
+  const authService = inject(AuthService);
+
+  if (!authService.isTokenValid()) {
+    return router.parseUrl('/login');
+  }
+  if (!authService.onboardingCompleted()) {
+    return router.parseUrl('/welcome');
+  }
+  return true;
+};
+
 const adminGuard = () => {
   const router = inject(Router);
   const authService = inject(AuthService);
@@ -31,7 +44,7 @@ const guestGuard = () => {
   const authService = inject(AuthService);
 
   if (authService.isTokenValid()) {
-    return router.parseUrl('/dashboard');
+    return router.parseUrl(authService.onboardingCompleted() ? '/dashboard' : '/welcome');
   }
 
   localStorage.removeItem('access_token');
@@ -45,15 +58,32 @@ export const routes: Routes = [
     canActivate: [guestGuard],
   },
   {
+    path: 'welcome',
+    loadComponent: () =>
+      import('./features/auth/welcome/welcome.component').then((m) => m.WelcomeComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'privacy',
     loadComponent: () =>
       import('./features/privacy/privacy.component').then((m) => m.PrivacyComponent),
   },
   {
+    path: 'guide',
+    loadComponent: () =>
+      import('./features/guide/guide.component').then((m) => m.GuideComponent),
+  },
+  {
+    path: 'messages',
+    loadComponent: () =>
+      import('./features/support/messages.component').then((m) => m.MessagesComponent),
+    canActivate: [onboardingGuard],
+  },
+  {
     path: 'dashboard',
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
-    canActivate: [authGuard],
+    canActivate: [onboardingGuard],
   },
 
   { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
@@ -64,7 +94,7 @@ export const routes: Routes = [
       import('./features/leagues/league-form/league-form.component').then(
         (m) => m.LeagueFormComponent,
       ),
-    canActivate: [adminGuard],
+    canActivate: [onboardingGuard],
   },
   {
     path: 'admin',
@@ -84,13 +114,13 @@ export const routes: Routes = [
       import('./features/league-seasons/league-seasons.component').then(
         (m) => m.LeagueSeasonsComponent,
       ),
-    canActivate: [authGuard],
+    canActivate: [onboardingGuard],
   },
   {
     path: 'season/:id',
     loadComponent: () =>
       import('./features/season/season.component').then((m) => m.SeasonComponent),
-    canActivate: [authGuard],
+    canActivate: [onboardingGuard],
   },
   {
     path: 'live/:code',

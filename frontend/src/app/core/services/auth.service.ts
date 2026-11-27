@@ -7,11 +7,21 @@ import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
 export interface AuthResponse {
   token: string;
+  userId: string;
   email: string;
   name: string;
   role: string;
+  plan: 'FREE' | 'PRO';
+  onboardingCompleted: boolean;
+  watchedLeagueIds: string[];
   avatarUrl?: string | null;
   expiresIn: number;
+}
+
+export interface OnboardingPayload {
+  playedBefore: boolean;
+  requestedPlayerAlias?: string;
+  description?: string;
 }
 
 export interface AuthConfig {
@@ -26,11 +36,20 @@ export class AuthService {
   private apiUrl = environment.apiUrl;
 
   private accessToken = signal<string | null>(null);
+  public userId = signal<string | null>(null);
   public userEmail = signal<string | null>(null);
   public userName = signal<string | null>(null);
   public userRole = signal<string | null>(null);
+  public userPlan = signal<'FREE' | 'PRO'>('FREE');
+  public onboardingCompleted = signal<boolean>(true);
+  public watchedLeagueIds = signal<string[]>([]);
   public userAvatarUrl = signal<string | null>(null);
+
   public isAdmin = computed(() => this.userRole() === 'ROLE_ADMIN');
+  public isPlayer = computed(
+    () => this.userRole() === 'ROLE_PLAYER' || this.userRole() === 'ROLE_ADMIN',
+  );
+  public isPro = computed(() => this.userPlan() === 'PRO' || this.isAdmin());
 
   public sessionTimeLeft = signal<number | null>(null);
   public showSessionWarning = signal<boolean>(false);
@@ -122,7 +141,7 @@ export class AuthService {
       .pipe(
         tap((response) => {
           this.handleAuthentication(response);
-          this.router.navigate(['/dashboard']);
+          this.router.navigate([response.onboardingCompleted ? '/dashboard' : '/welcome']);
         }),
       );
   }
@@ -133,16 +152,35 @@ export class AuthService {
       .pipe(
         tap((response) => {
           this.handleAuthentication(response);
+          this.router.navigate([response.onboardingCompleted ? '/dashboard' : '/welcome']);
+        }),
+      );
+  }
+
+  public completeOnboarding(payload: OnboardingPayload): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${this.apiUrl}/auth/onboarding`, payload, { withCredentials: true })
+      .pipe(
+        tap((response) => {
+          this.handleAuthentication(response);
           this.router.navigate(['/dashboard']);
         }),
       );
   }
 
+  public setWatchedLeagueIds(ids: string[]) {
+    this.watchedLeagueIds.set(ids || []);
+  }
+
   public handleAuthentication(res: AuthResponse) {
     this.accessToken.set(res.token);
+    this.userId.set(res.userId ?? null);
     this.userEmail.set(res.email);
     this.userName.set(res.name);
     this.userRole.set(res.role || 'ROLE_USER');
+    this.userPlan.set(res.plan === 'PRO' ? 'PRO' : 'FREE');
+    this.onboardingCompleted.set(res.onboardingCompleted ?? true);
+    this.watchedLeagueIds.set(res.watchedLeagueIds || []);
     this.userAvatarUrl.set(res.avatarUrl ?? null);
 
     const expiresInSeconds = this.calculateRemainingSecondsFromToken(res.token);
@@ -229,9 +267,13 @@ export class AuthService {
   private clearLocalSession() {
     this.clearTimer();
     this.accessToken.set(null);
+    this.userId.set(null);
     this.userEmail.set(null);
     this.userName.set(null);
     this.userRole.set(null);
+    this.userPlan.set('FREE');
+    this.onboardingCompleted.set(true);
+    this.watchedLeagueIds.set([]);
     this.userAvatarUrl.set(null);
     this.sessionTimeLeft.set(null);
     this.showSessionWarning.set(false);

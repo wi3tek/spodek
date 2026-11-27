@@ -2,5 +2,7 @@ export interface Player {
   id?: string;
   name: string;
   alias: string;
-  imageUrl?: string; // <--- NOWE
+  imageUrl?: string;
+  leagueId?: string | null;
+  userId?: string | null;
 }

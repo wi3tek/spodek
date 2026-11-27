@@ -17,7 +17,7 @@ import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs'
 import { QRCodeComponent } from 'angularx-qrcode';
 
 // Komponenty i Serwisy
-import { SeasonService } from '../../core/services/season.service';
+import { SeasonPermissions, SeasonService } from '../../core/services/season.service';
 import { MatchService } from '../../core/services/match.service';
 import { AdminService } from '../../core/services/admin.service';
 import { MatchweekService } from '../../core/services/matchweek.service';
@@ -65,7 +65,19 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private headerService = inject(HeaderService);
   public authService = inject(AuthService);
 
-  canEdit = computed(() => !this.isReadOnly() && this.authService.isAdmin());
+  permissions = signal<SeasonPermissions>({
+    canManageLeague: false,
+    canEditMatches: false,
+    canComment: false,
+  });
+
+  canEdit = computed(
+    () => !this.isReadOnly() && (this.authService.isAdmin() || this.permissions().canEditMatches),
+  );
+  canComment = computed(
+    () => !this.isReadOnly() && (this.authService.isAdmin() || this.permissions().canComment),
+  );
+  modalCommentText = signal('');
 
   // --- WŁAŚCIWOŚCI I SYGNAŁY ---
   private liveSubscription?: Subscription;
@@ -453,14 +465,17 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   loadInitialData() {
-    this.adminService.getPlayers().subscribe((p) => this.allPlayers.set(p));
     this.adminService.getTeams().subscribe((t) => this.allTeams.set(t));
   }
 
   loadSeasonData(id: string) {
+    this.seasonService.getPermissions(id).subscribe((p) => this.permissions.set(p));
     this.seasonService.getSeasonById(id).subscribe((s) => {
       this.season.set(s);
       this.initFilterToggle(s.status);
+      if (s.leagueId) {
+        this.adminService.getPlayers(s.leagueId).subscribe((p) => this.allPlayers.set(p));
+      }
     });
     this.matchService.getMatchesBySeason(id).subscribe((m) => {
       const sorted = m.sort(
@@ -822,6 +837,24 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   removeComment(idx: number) {
     this.newMatch.comments.splice(idx, 1);
+  }
+
+  submitModalComment() {
+    const match = this.viewingMatch();
+    const text = this.modalCommentText().trim();
+    if (!match?.id || !text) return;
+
+    this.matchService.addComment(match.id, text).subscribe({
+      next: (updated) => {
+        const comments = updated.comments || [...(match.comments || []), text];
+        this.viewingMatch.set({ ...match, comments });
+        this.matches.update((list) =>
+          list.map((m) => (m.id === match.id ? { ...m, comments } : m)),
+        );
+        this.modalCommentText.set('');
+      },
+      error: (err) => alert(err?.error?.message || 'Nie udało się dodać komentarza.'),
+    });
   }
 
   // --- SUGESTIE MECZÓW ---

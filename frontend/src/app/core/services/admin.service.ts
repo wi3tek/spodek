@@ -2,7 +2,6 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Player } from '../models/player.model';
-import { Team } from '../models/team.model';
 import { Observable, tap } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
@@ -11,28 +10,33 @@ export class AdminService {
   private playersUrl = `${environment.apiUrl}/players`;
   private teamsUrl = `${environment.apiUrl}/teams`;
 
-  players = signal<any[]>([]);
+  players = signal<Player[]>([]);
   teams = signal<any[]>([]);
 
   // --- GRACZE ---
-  loadPlayers() {
-    this.http.get<any[]>(this.playersUrl).subscribe((data) => {
+  loadPlayers(leagueId?: string) {
+    this.getPlayers(leagueId).subscribe((data) => {
       this.players.set(data);
     });
   }
 
-  addPlayer(player: Player): Observable<any> {
-    return this.http.post(this.playersUrl, player).pipe(tap(() => this.loadPlayers()));
-  }
-
-  updatePlayer(player: any): Observable<any> {
+  addPlayer(player: Player): Observable<Player> {
     return this.http
-      .put(`${this.playersUrl}/${player.id}`, player)
-      .pipe(tap(() => this.loadPlayers()));
+      .post<Player>(this.playersUrl, player)
+      .pipe(tap(() => this.loadPlayers(player.leagueId ?? undefined)));
   }
 
-  getPlayers(): Observable<any[]> {
-    return this.http.get<any[]>(this.playersUrl);
+  updatePlayer(player: Player): Observable<Player> {
+    return this.http
+      .put<Player>(`${this.playersUrl}/${player.id}`, player)
+      .pipe(tap(() => this.loadPlayers(player.leagueId ?? undefined)));
+  }
+
+  getPlayers(leagueId?: string): Observable<Player[]> {
+    const url = leagueId
+      ? `${this.playersUrl}?leagueId=${encodeURIComponent(leagueId)}`
+      : this.playersUrl;
+    return this.http.get<Player[]>(url);
   }
 
   deletePlayer(id: string): Observable<void> {

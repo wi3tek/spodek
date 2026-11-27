@@ -19,6 +19,12 @@
           <button class="btn-nav" routerLink="/dashboard" routerLinkActive="active">
             📊 <span class="nav-text">Centrum ligowe</span>
           </button>
+          <button class="btn-nav" routerLink="/messages" routerLinkActive="active">
+            📩 <span class="nav-text">Wiadomości</span>
+          </button>
+          <button class="btn-nav" routerLink="/guide" routerLinkActive="active">
+            📖 <span class="nav-text">Instrukcja</span>
+          </button>
           @if (authService.isAdmin()) {
             <button class="btn-nav" routerLink="/admin" routerLinkActive="active">
               ⚙️ <span class="nav-text">Ustawienia</span>
@@ -68,6 +74,8 @@
   <div class="drawer-content">
     @if (!isReadOnly()) {
       <button class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 Centrum ligowe</button>
+      <button class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 Wiadomości</button>
+      <button class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 Instrukcja</button>
       @if (authService.isAdmin()) {
         <button class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ Ustawienia</button>
       }

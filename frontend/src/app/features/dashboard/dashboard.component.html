@@ -4,37 +4,99 @@
     <section class="card leagues-panel">
       <h2>Twoje Ligi</h2>
 
+      @if (!authService.isPlayer()) {
+        <div class="pending-banner">
+          ⏳ Twoje konto ma status <strong>USER</strong> i czeka na spięcie profilu przez Admina. W międzyczasie możesz przeglądać i obserwować ligi publiczne, albo napisać w zakładce <a routerLink="/messages">Wiadomości</a>.
+        </div>
+      }
+
       <div class="league-list">
-        @for (liga of leagues(); track liga.id) {
+        @for (liga of myLeagues(); track liga.id) {
           <div class="league-item">
             <div class="league-info">
               <strong>{{ liga.name }}</strong>
+              <div class="league-meta">
+                <span class="role-tag">
+                  {{ liga.owner ? '👑 Właściciel' : liga.editor ? '✏️ Edytor' : '⚽ Gracz' }}
+                </span>
+                <span class="vis-tag">
+                  {{ liga.visibility === 'PUBLIC' ? '🌍 Publiczna' : '🔒 Prywatna' }}
+                </span>
+              </div>
             </div>
 
             <div class="league-actions">
               <span class="status" [class.active]="liga.status === 'ACTIVE'">
                 {{ liga.status === 'ACTIVE' ? 'Aktywna' : 'Zakończona' }}
               </span>
+              @if (liga.canManage) {
+                <button
+                  class="btn-mini"
+                  (click)="toggleVisibility(liga)"
+                  [title]="liga.visibility === 'PUBLIC' ? 'Zmień na prywatną' : 'Upublicznij'"
+                >
+                  {{ liga.visibility === 'PUBLIC' ? '🔒' : '🌍' }}
+                </button>
+                <button
+                  class="btn-mini danger"
+                  (click)="deleteLeague(liga)"
+                  title="Usuń ligę (tylko bez aktywnych sezonów i bez meczów)"
+                >
+                  🗑️
+                </button>
+              }
               <button class="btn-primary btn-sm" [routerLink]="['/league', liga.id]">Otwórz</button>
             </div>
           </div>
         } @empty {
           <div class="empty-state">
-            Nie masz jeszcze żadnych lig. Czas rozpocząć zabawę!
+            Nie należysz jeszcze do żadnej ligi.
           </div>
         }
       </div>
 
-      @if (authService.isAdmin()) {
+      @if (authService.isPlayer()) {
         <button class="btn-add" (click)="addNewLeague()">+ Dodaj nową ligę</button>
       }
     </section>
 
     <section class="card recent-panel">
-      <h2>Ostatnia Aktywność</h2>
-      <ul class="recent-list">
-        <li>
-      </ul>
+      <h2>⭐ Obserwowane Ligi</h2>
+      <div class="league-list" style="margin-bottom: 24px;">
+        @for (liga of watchedLeagues(); track liga.id) {
+          <div class="league-item">
+            <div class="league-info">
+              <strong>{{ liga.name }}</strong>
+              <div class="league-meta">
+                <span class="vis-tag">🌍 Publiczna</span>
+              </div>
+            </div>
+            <div class="league-actions">
+              <button class="btn-mini" (click)="unwatch(liga)" title="Przestań obserwować">✕</button>
+              <button class="btn-primary btn-sm" [routerLink]="['/league', liga.id]">Otwórz</button>
+            </div>
+          </div>
+        } @empty {
+          <div class="empty-state">Nie obserwujesz jeszcze żadnej publicznej ligi.</div>
+        }
+      </div>
+
+      <h2>🌍 Publiczne Ligi do odkrycia</h2>
+      <div class="league-list">
+        @for (liga of publicLeagues(); track liga.id) {
+          <div class="league-item">
+            <div class="league-info">
+              <strong>{{ liga.name }}</strong>
+            </div>
+            <div class="league-actions">
+              <button class="btn-mini" (click)="watch(liga)">⭐ Obserwuj</button>
+              <button class="btn-primary btn-sm" [routerLink]="['/league', liga.id]">Podgląd</button>
+            </div>
+          </div>
+        } @empty {
+          <div class="empty-state">Brak innych lig publicznych.</div>
+        }
+      </div>
     </section>
   </div>
 

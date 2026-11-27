@@ -50,14 +50,9 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/live/**", "/api/public/health").permitAll()
                         .requestMatchers("/api/migration/**", "/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
-                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**", "/api/matchmaking/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
-                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
-                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
-                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/teams/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/teams/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/teams/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex

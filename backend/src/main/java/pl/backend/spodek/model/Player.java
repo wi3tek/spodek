@@ -14,8 +14,12 @@ public class Player extends BaseDocument {
     @Id
     private String id;
     private String name;
-    @Indexed(unique = true)
     private String alias;
     private String imageUrl;
 
+    @Indexed
+    private String leagueId; // null dla historycznych graczy globalnych
+
+    @Indexed(sparse = true)
+    private String userId;   // null dla gościa kanapowego
 }

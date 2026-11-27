@@ -10,6 +10,7 @@ export interface Season {
   endDate: string;
   leagueSeasonCount: number;
   liveCode?: string | null;
+  editorUserIds?: string[];
   createdAt?: string;
   createdBy?: string;
   updatedAt?: string;

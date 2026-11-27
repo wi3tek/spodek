@@ -1,8 +1,10 @@
-import { Component, OnInit, inject, input, output, HostListener } from '@angular/core';
+import { Component, OnInit, inject, input, output, HostListener, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
+import { LeagueService } from '../../../core/services/league.service';
 import { Player } from '../../../core/models/player.model';
+import { League } from '../../../core/models/league.model';
 
 @Component({
   selector: 'app-player-modal',
@@ -12,15 +14,17 @@ import { Player } from '../../../core/models/player.model';
 })
 export class PlayerModalComponent implements OnInit {
   private readonly adminService = inject(AdminService);
+  private readonly leagueService = inject(LeagueService);
 
   player = input<Player | null>(null);
+  defaultLeagueId = input<string | null>(null);
 
-  // Angular 19 Output syntax
   closeOut = output<void>();
   savedOut = output<void>();
 
   isEditMode = false;
-  formData: Player = { id: '', name: '', alias: '', imageUrl: '' };
+  leagues = signal<League[]>([]);
+  formData: Player = { id: '', name: '', alias: '', imageUrl: '', leagueId: null };
 
   @HostListener('document:keydown.escape')
   handleEscape() {
@@ -28,10 +32,16 @@ export class PlayerModalComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.leagueService.getLeagues().subscribe((list) => {
+      this.leagues.set(list.filter((l) => l.canManage));
+    });
+
     const p = this.player();
     if (p) {
       this.isEditMode = true;
       this.formData = { ...p };
+    } else {
+      this.formData.leagueId = this.defaultLeagueId() ?? null;
     }
   }
 
@@ -39,10 +49,16 @@ export class PlayerModalComponent implements OnInit {
     this.closeOut.emit();
   }
 
-  isAliasUnique(alias: string, excludeId?: string): boolean {
+  isAliasUnique(alias: string, leagueId?: string | null, excludeId?: string): boolean {
+    const normalizedLeague = leagueId || null;
     return !this.adminService
       .players()
-      .some((p) => p.alias.toLowerCase() === alias.toLowerCase() && p.id !== excludeId);
+      .some(
+        (p) =>
+          p.alias.toLowerCase() === alias.toLowerCase() &&
+          (p.leagueId || null) === normalizedLeague &&
+          p.id !== excludeId,
+      );
   }
 
   save() {
@@ -51,16 +67,22 @@ export class PlayerModalComponent implements OnInit {
       return;
     }
 
-    if (!this.isAliasUnique(this.formData.alias, this.formData.id)) {
-      alert('BŁĄD: Nazwa gracza (ksywka) jest już zajęta!');
+    if (!this.isAliasUnique(this.formData.alias, this.formData.leagueId, this.formData.id)) {
+      alert('BŁĄD: Gracz o tej ksywce już istnieje w tej lidze!');
       return;
     }
 
     if (this.isEditMode) {
-      this.adminService.updatePlayer(this.formData).subscribe(() => this.savedOut.emit());
+      this.adminService.updatePlayer(this.formData).subscribe({
+        next: () => this.savedOut.emit(),
+        error: (err) => alert(err?.error?.message || 'Błąd zapisu gracza'),
+      });
     } else {
       const { id, ...newPlayer } = this.formData;
-      this.adminService.addPlayer(newPlayer).subscribe(() => this.savedOut.emit());
+      this.adminService.addPlayer(newPlayer).subscribe({
+        next: () => this.savedOut.emit(),
+        error: (err) => alert(err?.error?.message || 'Błąd dodawania gracza'),
+      });
     }
   }
 }

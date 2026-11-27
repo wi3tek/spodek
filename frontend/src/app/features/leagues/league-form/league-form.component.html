@@ -18,6 +18,18 @@
         }
       </div>
 
+      <div class="form-group">
+        <label for="visibility">Widoczność Ligi</label>
+        <select id="visibility" formControlName="visibility">
+          <option value="PRIVATE">🔒 Prywatna (tylko Ty, edytorzy i przypięci gracze)</option>
+          <option value="PUBLIC">🌍 Publiczna (widoczna dla zalogowanych, można obserwować)</option>
+        </select>
+      </div>
+
+      @if (errorMsg()) {
+        <div class="error-text" style="margin-bottom: 12px; font-weight: 700;">{{ errorMsg() }}</div>
+      }
+
       <div class="form-actions">
         <button type="button" class="btn-cancel" (click)="cancel()">Anuluj</button>
         <button type="submit" class="btn-primary" [disabled]="leagueForm.invalid">Zapisz Ligę</button>

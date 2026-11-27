@@ -3,21 +3,31 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
 import { Season } from '../models/season.model';
-import {SeasonTableEntry} from '../models/season-table-entry-model';
+import { SeasonTableEntry } from '../models/season-table-entry-model';
+
+export interface SeasonPermissions {
+  canManageLeague: boolean;
+  canEditMatches: boolean;
+  canComment: boolean;
+}
+
+export interface EditorCandidate {
+  id: string;
+  name: string;
+  email: string;
+}
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class SeasonService {
   private http = inject(HttpClient);
-  private apiUrl = `${environment.apiUrl}/seasons`; // Zwróć uwagę na ścieżkę /api/seasons
+  private apiUrl = `${environment.apiUrl}/seasons`;
 
-  // Pobierz wszystkie sezony przypisane do konkretnej ligi
   getSeasonsByLeague(leagueId: string): Observable<Season[]> {
     return this.http.get<Season[]>(`${this.apiUrl}/league/${leagueId}`);
   }
 
-  // Pobierz szczegóły konkretnego sezonu (potrzebne do Dashboardu Sezonu)
   getSeasonById(id: string): Observable<Season> {
     return this.http.get<Season>(`${this.apiUrl}/${id}`);
   }
@@ -26,13 +36,23 @@ export class SeasonService {
     return this.http.post<Season>(this.apiUrl, season);
   }
 
-  // Zamknij sezon lub zmień nazwę
   updateSeason(id: string, season: Partial<Season>): Observable<Season> {
     return this.http.put<Season>(`${this.apiUrl}/${id}`, season);
   }
 
-  // Pamiętaj o imporcie HttpClient i Observable
+  deleteSeason(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
+
   getSeasonTable(seasonId: string): Observable<SeasonTableEntry[]> {
     return this.http.get<SeasonTableEntry[]>(`${this.apiUrl}/${seasonId}/table`);
+  }
+
+  getPermissions(seasonId: string): Observable<SeasonPermissions> {
+    return this.http.get<SeasonPermissions>(`${this.apiUrl}/${seasonId}/permissions`);
+  }
+
+  getEditorCandidates(leagueId: string): Observable<EditorCandidate[]> {
+    return this.http.get<EditorCandidate[]>(`${this.apiUrl}/league/${leagueId}/editor-candidates`);
   }
 }

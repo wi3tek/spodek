@@ -9,7 +9,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Document(collection = "users")
 @Data
@@ -17,6 +19,13 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 public class AppUser implements UserDetails {
+
+    public static final String ROLE_USER = "ROLE_USER";
+    public static final String ROLE_PLAYER = "ROLE_PLAYER";
+    public static final String ROLE_ADMIN = "ROLE_ADMIN";
+
+    public static final String PLAN_FREE = "FREE";
+    public static final String PLAN_PRO = "PRO";
 
     @Id
     private String id;
@@ -26,7 +35,13 @@ public class AppUser implements UserDetails {
     private String password;
     @Indexed(unique = true)
     private String name;
-    private String role; // np. "ROLE_ADMIN", "ROLE_USER"
+    private String role; // "ROLE_USER" | "ROLE_PLAYER" | "ROLE_ADMIN"
+    private String plan; // "FREE" | "PRO" (null traktowane jako "FREE")
+
+    private Boolean onboardingCompleted;
+
+    @Builder.Default
+    private Set<String> watchedLeagueIds = new HashSet<>();
 
     private String authProvider; // "LOCAL" | "GOOGLE" (null traktowane jako "LOCAL")
 
@@ -35,10 +50,28 @@ public class AppUser implements UserDetails {
 
     private String avatarUrl;
 
+    public String getEffectiveRole() {
+        return (role != null && !role.isBlank()) ? role : ROLE_USER;
+    }
+
+    public String getEffectivePlan() {
+        return PLAN_PRO.equalsIgnoreCase(plan) ? PLAN_PRO : PLAN_FREE;
+    }
+
+    public boolean isOnboardingDone() {
+        return Boolean.TRUE.equals(onboardingCompleted);
+    }
+
+    public Set<String> getWatchedLeagueIdsSafe() {
+        if (watchedLeagueIds == null) {
+            watchedLeagueIds = new HashSet<>();
+        }
+        return watchedLeagueIds;
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        String effectiveRole = (role != null && !role.isBlank()) ? role : "ROLE_USER";
-        return List.of(new SimpleGrantedAuthority(effectiveRole));
+        return List.of(new SimpleGrantedAuthority(getEffectiveRole()));
     }
 
     @Override

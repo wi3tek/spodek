@@ -7,14 +7,19 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
+import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.LeagueIdProjection;
+import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
 import pl.backend.spodek.repository.SeasonRepository;
+import pl.backend.spodek.security.LeagueAccessService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -28,15 +33,32 @@ import java.util.stream.Collectors;
 @Slf4j
 public class SeasonService {
 
+    private static final int FREE_MAX_SEASONS_TOTAL = 3;
+
     private final MatchRepository matchRepository;
+    private final MatchweekRepository matchweekRepository;
     private final AdminService adminService;
     private final SeasonRepository seasonRepository;
+    private final LeagueRepository leagueRepository;
     private final PlayerRatingHistoryRepository ratingHistoryRepository;
+    private final LeagueAccessService accessService;
 
     private static final String ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private final SecureRandom secureRandom = new SecureRandom();
 
     public Season createSeason(Season season) {
+        accessService.assertCanManageLeague(season.getLeagueId());
+        AppUser user = accessService.getCurrentUser();
+
+        if (!accessService.isProOrAdmin(user)) {
+            List<String> ownedLeagueIds = leagueRepository.findByOwnerId(user.getId()).stream()
+                    .map(League::getId)
+                    .toList();
+            if (!ownedLeagueIds.isEmpty() && seasonRepository.countByLeagueIdIn(ownedLeagueIds) >= FREE_MAX_SEASONS_TOTAL) {
+                throw new IllegalStateException("Plan FREE pozwala utworzyć maksymalnie 3 sezony łącznie. Poproś administratora o plan PRO.");
+            }
+        }
+
         if (season.getStatus() == null) {
             season.setStatus("ACTIVE");
         }
@@ -54,6 +76,7 @@ public class SeasonService {
     public Season updateSeason(String id, Season season) {
         return seasonRepository.findById(id)
                 .map(existing -> {
+                    accessService.assertCanManageLeague(existing.getLeagueId());
                     boolean transitioningToFinished = !"FINISHED".equalsIgnoreCase(existing.getStatus())
                             && "FINISHED".equalsIgnoreCase(season.getStatus());
 
@@ -63,6 +86,9 @@ public class SeasonService {
                     existing.setImage(season.getImage());
                     existing.setStatus(season.getStatus());
                     existing.setLogoUrl(season.getLogoUrl());
+                    if (season.getEditorUserIds() != null) {
+                        existing.setEditorUserIds(new HashSet<>(season.getEditorUserIds()));
+                    }
 
                     if ("FINISHED".equalsIgnoreCase(season.getStatus())
                             && (transitioningToFinished || season.getEndDate() == null)) {
@@ -74,6 +100,24 @@ public class SeasonService {
                     return seasonRepository.save(existing);
                 })
                 .orElseThrow(() -> new NoSuchElementException("Nie ma takiego sezonu"));
+    }
+
+    @Caching(evict = {
+            @CacheEvict(value = "seasonById", key = "#seasonId"),
+            @CacheEvict(value = "leagueIdBySeason", key = "#seasonId"),
+            @CacheEvict(value = { "seasonByCode", "liveResponse", "stats", "teamStats" }, allEntries = true)
+    })
+    public void deleteSeason(String seasonId) {
+        Season existing = accessService.getSeasonOrThrow(seasonId);
+        accessService.assertCanManageLeague(existing.getLeagueId());
+
+        if (matchRepository.existsBySeasonId(seasonId)) {
+            throw new IllegalStateException("Nie można usunąć sezonu, ponieważ zawiera rozegrane mecze.");
+        }
+
+        matchweekRepository.deleteBySeasonId(seasonId);
+        seasonRepository.delete(existing);
+        log.info("🗑️ Usunięto pusty sezon {} z ligi {}", seasonId, existing.getLeagueId());
     }
 
     private LocalDateTime resolveSeasonEndDate(String seasonId) {

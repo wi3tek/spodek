@@ -842,14 +842,35 @@
           </div>
         </div>
 
-        @if (viewingMatch().comments && viewingMatch().comments.length > 0) {
+        @if ((viewingMatch().comments && viewingMatch().comments.length > 0) || canComment()) {
           <div class="match-comments-display">
             <h4>🎙️ Komentarz meczowy</h4>
-            <ul>
-              @for (c of viewingMatch().comments; track $index) {
-                <li>{{ c }}</li>
-              }
-            </ul>
+            @if (viewingMatch().comments && viewingMatch().comments.length > 0) {
+              <ul>
+                @for (c of viewingMatch().comments; track $index) {
+                  <li>{{ c }}</li>
+                }
+              </ul>
+            }
+            @if (canComment()) {
+              <div style="display: flex; gap: 8px; margin-top: 10px;">
+                <input
+                  type="text"
+                  [ngModel]="modalCommentText()"
+                  (ngModelChange)="modalCommentText.set($event)"
+                  (keyup.enter)="submitModalComment()"
+                  placeholder="Dodaj komentarz do meczu..."
+                  style="flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #cbd5e1;"
+                />
+                <button
+                  class="btn-primary btn-sm"
+                  [disabled]="!modalCommentText().trim()"
+                  (click)="submitModalComment()"
+                >
+                  Wyślij
+                </button>
+              </div>
+            }
           </div>
         }
       </div>

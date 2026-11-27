@@ -3,22 +3,26 @@ package pl.backend.spodek.config;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.IndexInfo;
+import org.springframework.data.mongodb.core.index.PartialIndexFilter;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Component;
 import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.RefreshToken;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.model.SupportThread;
 
 import java.time.Duration;
 import java.util.List;
 
 @Slf4j
 @Component
-@Profile("prod")
+@Order(1)
 @RequiredArgsConstructor
 public class MongoIndexInitializer implements CommandLineRunner {
 
@@ -31,6 +35,46 @@ public class MongoIndexInitializer implements CommandLineRunner {
         ensureIndex(RefreshToken.class, "tokenHash", new Index().on("tokenHash", Sort.Direction.ASC).unique());
         ensureIndex(RefreshToken.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(RefreshToken.class, "expiresAt", new Index().on("expiresAt", Sort.Direction.ASC).expire(Duration.ZERO));
+
+        migratePlayerIndexes();
+
+        ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
+        ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
+    }
+
+    private void migratePlayerIndexes() {
+        try {
+            List<IndexInfo> existingIndexes = mongoTemplate.indexOps(Player.class).getIndexInfo();
+            for (IndexInfo idx : existingIndexes) {
+                if ("alias_1".equals(idx.getName()) || (idx.isUnique() && idx.isIndexForFields(List.of("alias")) && idx.getIndexFields().size() == 1)) {
+                    mongoTemplate.indexOps(Player.class).dropIndex(idx.getName());
+                    log.info(">>> Dropped legacy global Player index: {}", idx.getName());
+                }
+            }
+        } catch (Exception ex) {
+            log.warn(">>> Pominięto czyszczenie starego indeksu Player.alias: {}", ex.getMessage());
+        }
+
+        ensureCompoundIndex(
+                Player.class,
+                "player_league_alias_idx",
+                new Index()
+                        .named("player_league_alias_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("alias", Sort.Direction.ASC)
+                        .unique()
+        );
+
+        ensureCompoundIndex(
+                Player.class,
+                "player_league_user_idx",
+                new Index()
+                        .named("player_league_user_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("userId", Sort.Direction.ASC)
+                        .unique()
+                        .partial(PartialIndexFilter.of(Criteria.where("userId").type(2)))
+        );
     }
 
     private void ensureIndex(Class<?> entityClass, String fieldName, Index index) {
@@ -44,6 +88,20 @@ public class MongoIndexInitializer implements CommandLineRunner {
             }
         } catch (Exception ex) {
             log.warn(">>> Pominięto tworzenie indeksu {}.{}: {}", entityClass.getSimpleName(), fieldName, ex.getMessage());
+        }
+    }
+
+    private void ensureCompoundIndex(Class<?> entityClass, String indexName, Index index) {
+        try {
+            List<IndexInfo> existingIndexes = mongoTemplate.indexOps(entityClass).getIndexInfo();
+            boolean exists = existingIndexes.stream()
+                    .anyMatch(idx -> indexName.equals(idx.getName()));
+            if (!exists) {
+                mongoTemplate.indexOps(entityClass).createIndex(index);
+                log.info(">>> Created compound index {} on {}", indexName, entityClass.getSimpleName());
+            }
+        } catch (Exception ex) {
+            log.warn(">>> Pominięto tworzenie indeksu złożonego {} na {}: {}", indexName, entityClass.getSimpleName(), ex.getMessage());
         }
     }
 }

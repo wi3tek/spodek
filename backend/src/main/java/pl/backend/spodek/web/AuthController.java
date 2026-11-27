@@ -9,6 +9,7 @@ import pl.backend.spodek.dto.AuthConfigResponse;
 import pl.backend.spodek.dto.GoogleLoginRequest;
 import pl.backend.spodek.dto.LoginRequest;
 import pl.backend.spodek.dto.LoginResponse;
+import pl.backend.spodek.dto.OnboardingRequest;
 import pl.backend.spodek.service.AuthService;
 
 @RestController
@@ -45,6 +46,14 @@ public class AuthController {
             HttpServletResponse response
     ) {
         return authService.refreshSession(refreshToken, response);
+    }
+
+    @PostMapping("/onboarding")
+    public LoginResponse completeOnboarding(
+            @RequestBody OnboardingRequest request,
+            HttpServletResponse response
+    ) {
+        return authService.completeOnboarding(request, response);
     }
 
     @PostMapping("/logout")

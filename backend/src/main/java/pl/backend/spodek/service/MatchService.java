@@ -192,4 +192,16 @@ public class MatchService {
 
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
     }
+
+    public Match addComment(String matchId, String commentText) {
+        Match existingMatch = matchRepository.findById(matchId)
+                .orElseThrow(() -> new NoSuchElementException("Mecz nie istnieje: " + matchId));
+        if (existingMatch.getComments() == null) {
+            existingMatch.setComments(new ArrayList<>());
+        }
+        existingMatch.getComments().add(commentText.trim());
+        Match saved = matchRepository.save(existingMatch);
+        liveEventPublisher.publishEvent(saved.getSeasonId(), saved.getLeagueId());
+        return saved;
+    }
 }

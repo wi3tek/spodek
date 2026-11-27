@@ -45,7 +45,7 @@ public class ApplicationConfig {
                     user.getEmail(),
                     user.getName(),
                     user.getPassword() != null ? user.getPassword() : "",
-                    List.of(new SimpleGrantedAuthority(user.getRole() != null ? user.getRole() : "ROLE_USER"))
+                    user.getAuthorities()
             );
 
             if (cache != null) {

@@ -26,6 +26,12 @@
         <input [(ngModel)]="formData.name" class="modal-input" placeholder="Imię (np. Jan Kowalski)">
         <input [(ngModel)]="formData.alias" class="modal-input" placeholder="Ksywka na boisku">
         <input [(ngModel)]="formData.imageUrl" class="modal-input" placeholder="URL Avatara (opcjonalnie)">
+        <select [(ngModel)]="formData.leagueId" class="modal-input">
+          <option [ngValue]="null">Globalny / Historyczny</option>
+          @for (l of leagues(); track l.id) {
+            <option [ngValue]="l.id">{{ l.name }}</option>
+          }
+        </select>
       </div>
 
     </div>

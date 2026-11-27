@@ -5,7 +5,7 @@
     <section class="card seasons-panel">
       <div class="panel-header">
         <h2>Sezony</h2>
-        @if (authService.isAdmin()) {
+        @if (canManageLeague()) {
           <button class="btn-primary btn-sm" (click)="showAddForm.set(!showAddForm())">
             {{ showAddForm() ? 'Anuluj' : '+ Nowy Sezon' }}
           </button>
@@ -13,7 +13,7 @@
       </div>
       <br>
 
-      @if (authService.isAdmin() && showAddForm()) {
+      @if (canManageLeague() && showAddForm()) {
         <div class="add-season-card animate-in">
           <div class="input-row">
             <input type="text" class="full-input"
@@ -103,6 +103,24 @@
                     <span class="label-text">Unikalne drużyny</span>
                   </label>
 
+                  @if (editorCandidates().length > 0) {
+                    <div style="margin-top: 8px; padding: 8px; border: 1px dashed #cbd5e1; border-radius: 8px;">
+                      <strong style="font-size: 0.8rem; display: block; margin-bottom: 6px;">✏️ Edytorzy sezonu (mogą dodawać/edytować mecze):</strong>
+                      <div style="display: flex; flex-wrap: wrap; gap: 8px; max-height: 110px; overflow-y: auto;">
+                        @for (u of editorCandidates(); track u.id) {
+                          <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; cursor: pointer;">
+                            <input
+                              type="checkbox"
+                              [ngModel]="isEditorSelected(season, u.id)"
+                              (ngModelChange)="toggleEditor(season, u.id, $event)"
+                            />
+                            <span>{{ u.name }}</span>
+                          </label>
+                        }
+                      </div>
+                    </div>
+                  }
+
                 </div>
                 @if (season.logoUrl) {
                   <div class="logo-preview-side">
@@ -154,8 +172,13 @@
                           (click)="$event.stopPropagation(); saveEdit(season)">
                     💾 Zapisz
                   </button>
+                  <button class="btn-action danger"
+                          (click)="$event.stopPropagation(); deleteSeason(season)"
+                          title="Usuń pusty sezon (bez meczów)">
+                    🗑️ Usuń
+                  </button>
                 </div>
-              } @else if (authService.isAdmin()) {
+              } @else if (canManageLeague()) {
                 <button class="btn-icon" (click)="$event.stopPropagation(); startEditing(season)" title="Edytuj">✏️</button>
               }
             </div>
@@ -167,7 +190,43 @@
     </section>
 
     <section class="card stats-panel">
+      <div class="panel-header">
+        <h2>👥 Gracze w tej lidze ({{ leaguePlayers().length }})</h2>
+        @if (canManageLeague()) {
+          <button class="btn-primary btn-sm" (click)="openPlayerModal(null)">+ Dodaj gracza</button>
+        }
+      </div>
+      <div class="league-list" style="margin-top: 12px;">
+        @for (p of leaguePlayers(); track p.id) {
+          <div class="league-item" style="padding: 10px 12px;">
+            <div class="league-info">
+              <strong>{{ p.alias }}</strong>
+              <small style="margin-left: 8px; color: #64748b;">{{ p.name }}</small>
+              @if (p.userId) {
+                <span style="margin-left: 8px; font-size: 0.75rem; background: #dcfce7; color: #166534; padding: 2px 6px; border-radius: 999px;">🔗 Połączony</span>
+              }
+            </div>
+            @if (canManageLeague() && p.leagueId === leagueId()) {
+              <div style="display: flex; gap: 6px;">
+                <button class="btn-icon" (click)="openPlayerModal(p)" title="Edytuj">✏️</button>
+                <button class="btn-icon" (click)="deleteLeaguePlayer(p)" title="Usuń">🗑️</button>
+              </div>
+            }
+          </div>
+        } @empty {
+          <div class="empty-state">Brak przypisanych graczy w tej lidze.</div>
+        }
+      </div>
     </section>
 
   </div>
 </div>
+
+@if (showPlayerModal()) {
+  <app-player-modal
+    [player]="editingLeaguePlayer()"
+    [defaultLeagueId]="leagueId()"
+    (closeOut)="closePlayerModal()"
+    (savedOut)="onPlayerSaved()"
+  ></app-player-modal>
+}

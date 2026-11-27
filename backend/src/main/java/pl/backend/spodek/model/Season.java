@@ -7,6 +7,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 // pl.backend.spodek.model.Season
 @Document(collection = "seasons")
@@ -33,4 +35,13 @@ public class Season extends BaseDocument {
     private Integer minPlayerMatchAmount; // NOWE: Minimalna liczba meczów
     private Integer leagueSeasonCount;
     private String logoUrl;
+
+    private Set<String> editorUserIds = new HashSet<>();
+
+    public Set<String> getEditorUserIdsSafe() {
+        if (editorUserIds == null) {
+            editorUserIds = new HashSet<>();
+        }
+        return editorUserIds;
+    }
 }

@@ -1,45 +1,55 @@
 package pl.backend.spodek.web;
 
-
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pl.backend.spodek.dto.LeagueViewResponse;
 import pl.backend.spodek.model.League;
-import pl.backend.spodek.repository.LeagueRepository;
+import pl.backend.spodek.service.LeagueService;
 
-import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/leagues")
 @RequiredArgsConstructor
 public class LeagueController {
 
-    private final LeagueRepository leagueRepository;
+    private final LeagueService leagueService;
 
     @GetMapping
-    public List<League> getAllLeagues() {
-        return leagueRepository.findAll().stream()
-                .sorted( Comparator.comparing( League::getCreatedAt ).reversed() )
-                .toList();
+    public List<LeagueViewResponse> getAllLeagues() {
+        return leagueService.getVisibleLeagues();
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public League createLeague(@RequestBody League league) {
-        // Domyślny status, jeśli ktoś go nie prześle
-        if (league.getStatus() == null) {
-            league.setStatus( "ACTIVE" );
-        }
-        // Save automatycznie uzupełni createdAt, updatedAt, createdBy itp.
-        return leagueRepository.save( league );
+    public LeagueViewResponse createLeague(@RequestBody League league) {
+        return leagueService.createLeague(league);
+    }
+
+    @PutMapping("/{leagueId}")
+    public LeagueViewResponse updateLeague(@PathVariable String leagueId, @RequestBody League league) {
+        return leagueService.updateLeague(leagueId, league);
+    }
+
+    @DeleteMapping("/{leagueId}")
+    public ResponseEntity<Void> deleteLeague(@PathVariable String leagueId) {
+        leagueService.deleteLeague(leagueId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{leagueId}")
-    public League getLeagueById(
-            @PathVariable String leagueId
-    ) {
-        return leagueRepository.findById( leagueId ).orElseThrow( () -> new IllegalArgumentException( "League with id " +
-                "%s not found".formatted( leagueId ) ) );
+    public LeagueViewResponse getLeagueById(@PathVariable String leagueId) {
+        return leagueService.getLeagueById(leagueId);
+    }
+
+    @PostMapping("/{leagueId}/watch")
+    public Set<String> watchLeague(@PathVariable String leagueId) {
+        return leagueService.watchLeague(leagueId);
+    }
+
+    @DeleteMapping("/{leagueId}/watch")
+    public Set<String> unwatchLeague(@PathVariable String leagueId) {
+        return leagueService.unwatchLeague(leagueId);
     }
 }

@@ -1,0 +1,21 @@
+package pl.backend.spodek.dto;
+
+import java.time.LocalDateTime;
+
+public record LeagueViewResponse(
+        String id,
+        String name,
+        String status,
+        String description,
+        String type,
+        String logoUrl,
+        String ownerId,
+        String visibility,
+        boolean watched,
+        boolean owner,
+        boolean member,
+        boolean editor,
+        boolean canManage,
+        boolean canDelete,
+        LocalDateTime createdAt
+) {}

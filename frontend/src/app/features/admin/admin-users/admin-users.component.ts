@@ -1,0 +1,462 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule, DatePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AdminUserSummary, SupportService, SupportThread } from '../../../core/services/support.service';
+import { AdminService } from '../../../core/services/admin.service';
+import { LeagueService } from '../../../core/services/league.service';
+import { League } from '../../../core/models/league.model';
+
+@Component({
+  selector: 'app-admin-users',
+  standalone: true,
+  imports: [CommonModule, FormsModule, DatePipe],
+  template: `
+    <div class="admin-users-wrap">
+      <section class="panel-block">
+        <div class="block-header">
+          <h3>📩 Zgłoszenia i prośby o spięcie konta ({{ openThreadsCount() }} otwarte)</h3>
+        </div>
+
+        @for (t of threads(); track t.id) {
+          <div class="thread-card" [class.open]="t.status === 'OPEN'">
+            <div class="thread-head">
+              <div>
+                <strong>{{ t.userName }}</strong> ({{ t.userEmail }})
+                <span class="badge">{{ t.type === 'LINK_PLAYER' ? '🔗 Spięcie gracza' : '💬 Wsparcie' }}</span>
+                @if (t.requestedPlayerAlias) {
+                  <span class="alias-hint">Ksywka: <strong>{{ t.requestedPlayerAlias }}</strong></span>
+                }
+              </div>
+              <span class="status-pill" [class.open]="t.status === 'OPEN'">{{ t.status }}</span>
+            </div>
+
+            <div class="thread-messages">
+              @for (m of t.messages; track $index) {
+                <div class="msg-line" [class.admin]="m.senderRole === 'ADMIN'">
+                  <span class="sender">{{ m.senderName }} ({{ m.createdAt | date:'dd.MM HH:mm' }}):</span>
+                  <span>{{ m.text }}</span>
+                </div>
+              }
+            </div>
+
+            @if (t.type === 'LINK_PLAYER' && t.status === 'OPEN') {
+              <div class="link-action-row">
+                <select
+                  [ngModel]="selectedPlayerForThread()[t.id] || ''"
+                  (ngModelChange)="setSelectedPlayerForThread(t.id, $event)"
+                >
+                  <option value="">-- Wybierz wolnego gracza do spięcia --</option>
+                  @for (p of availableUnlinkedPlayers(); track p.id) {
+                    <option [value]="p.id">{{ p.alias }} ({{ p.name }}) — {{ leagueName(p.leagueId) }}</option>
+                  }
+                </select>
+                <button
+                  class="btn-primary btn-sm"
+                  [disabled]="!selectedPlayerForThread()[t.id]"
+                  (click)="linkAndResolve(t)"
+                >
+                  🔗 Podepnij i zamknij
+                </button>
+              </div>
+            }
+
+            <div class="reply-bar">
+              <input
+                type="text"
+                [ngModel]="replyMap()[t.id] || ''"
+                (ngModelChange)="setReply(t.id, $event)"
+                placeholder="Odpowiedz użytkownikowi..."
+              />
+              <button class="btn-secondary btn-sm" (click)="replyThread(t.id)">Odpisz</button>
+              @if (t.status === 'OPEN') {
+                <button class="btn-secondary btn-sm" (click)="closeThread(t.id)">Zamknij</button>
+              }
+            </div>
+          </div>
+        } @empty {
+          <p class="empty-msg">Brak zgłoszeń.</p>
+        }
+      </section>
+
+      <section class="panel-block">
+        <div class="block-header">
+          <h3>👥 Użytkownicy ({{ users().length }})</h3>
+          <input
+            type="text"
+            class="search-input"
+            [ngModel]="searchUser()"
+            (ngModelChange)="searchUser.set($event)"
+            placeholder="Szukaj po nazwie lub mailu..."
+          />
+        </div>
+
+        <div class="table-scroll">
+          <table class="users-table">
+            <thead>
+              <tr>
+                <th>Użytkownik</th>
+                <th>Rola</th>
+                <th>Plan</th>
+                <th>Własne ligi</th>
+                <th>Powiązani gracze</th>
+                <th>Akcje</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (u of filteredUsers(); track u.id) {
+                <tr>
+                  <td>
+                    <div class="user-cell">
+                      <strong>{{ u.name }}</strong>
+                      <small>{{ u.email }}</small>
+                    </div>
+                  </td>
+                  <td>
+                    @if (u.role === 'ROLE_ADMIN') {
+                      <span class="admin-badge">ROLE_ADMIN</span>
+                    } @else {
+                      <select
+                        [ngModel]="u.role"
+                        (ngModelChange)="changeAccess(u, $event, u.plan)"
+                      >
+                        <option value="ROLE_USER">ROLE_USER</option>
+                        <option value="ROLE_PLAYER">ROLE_PLAYER</option>
+                      </select>
+                    }
+                  </td>
+                  <td>
+                    <select
+                      [ngModel]="u.plan"
+                      (ngModelChange)="changeAccess(u, u.role, $event)"
+                    >
+                      <option value="FREE">FREE</option>
+                      <option value="PRO">PRO</option>
+                    </select>
+                  </td>
+                  <td>{{ u.ownedLeaguesCount }}</td>
+                  <td>
+                    <div class="linked-list">
+                      @for (lp of u.linkedPlayers; track lp.playerId) {
+                        <span class="linked-chip">
+                          {{ lp.alias }} ({{ lp.leagueName }})
+                          <button type="button" class="chip-x" (click)="unlinkPlayer(lp.playerId)" title="Odepnij">✕</button>
+                        </span>
+                      }
+                    </div>
+                    <div class="quick-link-row">
+                      <select
+                        [ngModel]="selectedPlayerForUser()[u.id] || ''"
+                        (ngModelChange)="setSelectedPlayerForUser(u.id, $event)"
+                      >
+                        <option value="">+ Podepnij gracza...</option>
+                        @for (p of availableUnlinkedPlayers(); track p.id) {
+                          <option [value]="p.id">{{ p.alias }} — {{ leagueName(p.leagueId) }}</option>
+                        }
+                      </select>
+                      @if (selectedPlayerForUser()[u.id]) {
+                        <button class="btn-primary btn-xs" (click)="linkToUser(u.id)">Podepnij</button>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    <small>{{ u.onboardingCompleted ? '✅ Aktywne' : '⏳ Onboarding' }}</small>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  `,
+  styles: [
+    `
+      .admin-users-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      .panel-block {
+        background: var(--card-bg, #ffffff);
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .block-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+      }
+      .block-header h3 {
+        margin: 0;
+        color: var(--primary-brown, #4a3427);
+      }
+      .search-input {
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        min-width: 240px;
+      }
+      .thread-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 14px;
+        margin-bottom: 12px;
+        background: var(--surface-bg, #f8fafc);
+      }
+      .thread-card.open {
+        border-color: var(--beer-gold, #f59e0b);
+      }
+      .thread-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .badge,
+      .alias-hint {
+        margin-left: 8px;
+        font-size: 0.82rem;
+        color: #475569;
+      }
+      .status-pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        background: #dcfce7;
+        color: #166534;
+      }
+      .status-pill.open {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .thread-messages {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .msg-line {
+        background: #fff;
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-size: 0.86rem;
+        border: 1px solid #e2e8f0;
+      }
+      .msg-line.admin {
+        background: rgba(245, 158, 11, 0.1);
+      }
+      .msg-line .sender {
+        font-weight: 700;
+        margin-right: 6px;
+        color: #475569;
+      }
+      .link-action-row,
+      .reply-bar {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+        flex-wrap: wrap;
+      }
+      .link-action-row select,
+      .reply-bar input {
+        flex: 1;
+        min-width: 200px;
+        padding: 7px 10px;
+        border-radius: 6px;
+        border: 1px solid #cbd5e1;
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+      .users-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+      }
+      .users-table th,
+      .users-table td {
+        padding: 10px 8px;
+        border-bottom: 1px solid #e2e8f0;
+        text-align: left;
+        vertical-align: top;
+      }
+      .user-cell {
+        display: flex;
+        flex-direction: column;
+      }
+      .user-cell small {
+        color: #64748b;
+      }
+      .admin-badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: #fef3c7;
+        color: #92400e;
+        font-weight: 800;
+        font-size: 0.78rem;
+      }
+      .linked-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .linked-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #e2e8f0;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+      .chip-x {
+        border: none;
+        background: none;
+        cursor: pointer;
+        font-weight: 800;
+        color: #991b1b;
+        padding: 0;
+      }
+      .quick-link-row {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .quick-link-row select {
+        max-width: 220px;
+        padding: 4px 6px;
+        border-radius: 6px;
+        border: 1px solid #cbd5e1;
+        font-size: 0.8rem;
+      }
+      .btn-xs {
+        padding: 4px 8px;
+        font-size: 0.78rem;
+        border-radius: 6px;
+      }
+      .empty-msg {
+        color: #94a3b8;
+        font-style: italic;
+      }
+    `,
+  ],
+})
+export class AdminUsersComponent implements OnInit {
+  private supportService = inject(SupportService);
+  private adminService = inject(AdminService);
+  private leagueService = inject(LeagueService);
+
+  users = signal<AdminUserSummary[]>([]);
+  threads = signal<SupportThread[]>([]);
+  leagues = signal<League[]>([]);
+  searchUser = signal('');
+
+  replyMap = signal<Record<string, string>>({});
+  selectedPlayerForThread = signal<Record<string, string>>({});
+  selectedPlayerForUser = signal<Record<string, string>>({});
+
+  openThreadsCount = computed(() => this.threads().filter((t) => t.status === 'OPEN').length);
+
+  filteredUsers = computed(() => {
+    const q = this.searchUser().trim().toLowerCase();
+    if (!q) return this.users();
+    return this.users().filter(
+      (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q),
+    );
+  });
+
+  availableUnlinkedPlayers = computed(() =>
+    this.adminService.players().filter((p) => !p.userId),
+  );
+
+  ngOnInit() {
+    this.loadAll();
+  }
+
+  loadAll() {
+    this.supportService.getAllUsers().subscribe((list) => this.users.set(list));
+    this.supportService.getAllSupportThreads().subscribe((list) => this.threads.set(list));
+    this.leagueService.getLeagues().subscribe((list) => this.leagues.set(list));
+    this.adminService.loadPlayers();
+  }
+
+  leagueName(leagueId?: string | null): string {
+    if (!leagueId) return 'Globalna';
+    return this.leagues().find((l) => l.id === leagueId)?.name || 'Liga';
+  }
+
+  changeAccess(user: AdminUserSummary, nextRole: string, nextPlan: string) {
+    this.supportService.updateUserAccess(user.id, nextRole, nextPlan).subscribe({
+      next: () => this.loadAll(),
+      error: (err) => alert(err?.error?.message || 'Błąd zmiany uprawnień'),
+    });
+  }
+
+  setSelectedPlayerForThread(threadId: string, playerId: string) {
+    this.selectedPlayerForThread.update((m) => ({ ...m, [threadId]: playerId }));
+  }
+
+  setSelectedPlayerForUser(userId: string, playerId: string) {
+    this.selectedPlayerForUser.update((m) => ({ ...m, [userId]: playerId }));
+  }
+
+  setReply(threadId: string, text: string) {
+    this.replyMap.update((m) => ({ ...m, [threadId]: text }));
+  }
+
+  linkAndResolve(thread: SupportThread) {
+    const playerId = this.selectedPlayerForThread()[thread.id];
+    if (!playerId) return;
+    const reply = (this.replyMap()[thread.id] || '').trim();
+    this.supportService.linkPlayerAndResolve(thread.id, playerId, reply || undefined).subscribe({
+      next: () => {
+        this.setReply(thread.id, '');
+        this.loadAll();
+      },
+      error: (err) => alert(err?.error?.message || 'Nie udało się spiąć konta'),
+    });
+  }
+
+  linkToUser(userId: string) {
+    const playerId = this.selectedPlayerForUser()[userId];
+    if (!playerId) return;
+    this.supportService.linkUserToPlayer(userId, playerId).subscribe({
+      next: () => {
+        this.setSelectedPlayerForUser(userId, '');
+        this.loadAll();
+      },
+      error: (err) => alert(err?.error?.message || 'Nie udało się podpiąć gracza'),
+    });
+  }
+
+  unlinkPlayer(playerId: string) {
+    if (!confirm('Odpiąć tego gracza od konta użytkownika?')) return;
+    this.supportService.unlinkPlayer(playerId).subscribe({
+      next: () => this.loadAll(),
+      error: (err) => alert(err?.error?.message || 'Błąd odpinania gracza'),
+    });
+  }
+
+  replyThread(threadId: string) {
+    const msg = (this.replyMap()[threadId] || '').trim();
+    if (!msg) return;
+    this.supportService.replyAsAdmin(threadId, msg).subscribe(() => {
+      this.setReply(threadId, '');
+      this.loadAll();
+    });
+  }
+
+  closeThread(threadId: string) {
+    this.supportService.closeThreadAsAdmin(threadId).subscribe(() => this.loadAll());
+  }
+}

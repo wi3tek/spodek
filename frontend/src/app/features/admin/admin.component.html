@@ -3,12 +3,15 @@
     <div class="tabs">
       <button class="tab-btn" [class.active]="activeTab() === 'players'" (click)="activeTab.set('players')">🐻 Gracze</button>
       <button class="tab-btn" [class.active]="activeTab() === 'teams'" (click)="activeTab.set('teams')">⚽ Drużyny</button>
+      <button class="tab-btn" [class.active]="activeTab() === 'users'" (click)="activeTab.set('users')">👥 Użytkownicy & Zgłoszenia</button>
     </div>
   </div>
 
   @if (activeTab() === 'players') {
     <app-admin-players></app-admin-players>
-  } @else {
+  } @else if (activeTab() === 'teams') {
     <app-admin-teams></app-admin-teams>
+  } @else {
+    <app-admin-users></app-admin-users>
   }
 </div>
