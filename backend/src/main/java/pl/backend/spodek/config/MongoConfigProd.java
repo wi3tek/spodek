@@ -36,6 +36,6 @@ public class MongoConfigProd extends AbstractMongoClientConfiguration {
 
     @Override
     protected boolean autoIndexCreation() {
-        return true;
+        return false;
     }
 }
