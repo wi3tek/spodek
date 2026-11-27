@@ -154,6 +154,22 @@ public class LeagueAccessService {
         throw new AccessDeniedException("Brak uprawnień do edycji meczów w tym sezonie");
     }
 
+    public String resolveDisplayAlias(String leagueId, AppUser user) {
+        if (user == null) {
+            return "Gość";
+        }
+        if (leagueId != null && !leagueId.isBlank()) {
+            String alias = playerRepository.findByLeagueIdAndUserId(leagueId, user.getId())
+                    .map(Player::getAlias)
+                    .filter(a -> a != null && !a.isBlank())
+                    .orElse(null);
+            if (alias != null) {
+                return alias;
+            }
+        }
+        return user.getName();
+    }
+
     public void assertCanCommentInSeason(String seasonId) {
         AppUser user = getCurrentUser();
         Season season = getSeasonOrThrow(seasonId);

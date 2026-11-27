@@ -2,7 +2,42 @@
 
   <div class="grid-layout">
     <section class="card leagues-panel">
-      <h2>Twoje Ligi</h2>
+      <div class="panel-header">
+        <h2>Twoje Ligi</h2>
+        @if (authService.isPlayer()) {
+          <button class="btn btn--primary btn--sm" (click)="toggleAddForm()">
+            {{ showAddForm() ? 'Anuluj' : '+ Nowa liga' }}
+          </button>
+        }
+      </div>
+
+      @if (authService.isPlayer() && showAddForm()) {
+        <div class="inline-create-card animate-in">
+          <div class="input-row">
+            <input
+              type="text"
+              class="full-input"
+              [ngModel]="newLeagueName()"
+              (ngModelChange)="newLeagueName.set($event)"
+              placeholder="Nazwa nowej ligi (min. 3 znaki)..."
+            >
+            <select
+              class="full-input"
+              [ngModel]="newLeagueVisibility()"
+              (ngModelChange)="newLeagueVisibility.set($event)"
+            >
+              <option value="PRIVATE">🔒 Prywatna (tylko Ty, edytorzy i przypięci gracze)</option>
+              <option value="PUBLIC">🌍 Publiczna (widoczna dla zalogowanych, można obserwować)</option>
+            </select>
+          </div>
+          @if (leagueError()) {
+            <div class="inline-error">{{ leagueError() }}</div>
+          }
+          <div class="inline-create-actions">
+            <button class="btn btn--primary btn--sm" (click)="saveLeague()">Stwórz</button>
+          </div>
+        </div>
+      }
 
       @if (!authService.isPlayer()) {
         <div class="pending-banner">
@@ -18,22 +53,24 @@
             tabindex="0"
           >
             <div class="league-info">
-              <strong>{{ liga.name }}</strong>
+              <strong class="league-name">{{ liga.name }}</strong>
               <div class="league-meta">
-                <span class="spoda-badge">
-                  {{ liga.owner ? '👑 Właściciel' : liga.editor ? '✏️ Edytor' : '⚽ Gracz' }}
+                <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
+                  {{ liga.status === 'ACTIVE' ? 'Aktywna' : 'Zakończona' }}
                 </span>
                 <span class="spoda-badge">
                   {{ liga.visibility === 'PUBLIC' ? '🌍 Publiczna' : '🔒 Prywatna' }}
                 </span>
+                @if (!liga.owner) {
+                  <span class="spoda-badge">
+                    {{ liga.editor ? '✏️ Edytor' : '⚽ Uczestnik' }}
+                  </span>
+                }
               </div>
             </div>
 
-            <div class="league-actions" (click)="$event.stopPropagation()">
-              <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
-                {{ liga.status === 'ACTIVE' ? 'Aktywna' : 'Zakończona' }}
-              </span>
-              @if (liga.canManage) {
+            @if (liga.canManage) {
+              <div class="league-actions" (click)="$event.stopPropagation()">
                 <button
                   class="btn btn--icon"
                   (click)="toggleVisibility(liga)"
@@ -48,8 +85,8 @@
                 >
                   🗑️
                 </button>
-              }
-            </div>
+              </div>
+            }
           </div>
         } @empty {
           <div class="empty-state">
@@ -57,14 +94,12 @@
           </div>
         }
       </div>
-
-      @if (authService.isPlayer()) {
-        <button class="btn-add" (click)="addNewLeague()">+ Dodaj nową ligę</button>
-      }
     </section>
 
     <section class="card recent-panel">
-      <h2>⭐ Obserwowane Ligi</h2>
+      <div class="panel-header">
+        <h2>⭐ Obserwowane Ligi</h2>
+      </div>
       <div class="league-list" style="margin-bottom: 24px;">
         @for (liga of watchedLeagues(); track liga.id) {
           <div
@@ -73,7 +108,7 @@
             tabindex="0"
           >
             <div class="league-info">
-              <strong>{{ liga.name }}</strong>
+              <strong class="league-name">{{ liga.name }}</strong>
               <div class="league-meta">
                 <span class="spoda-badge">🌍 Publiczna</span>
               </div>
@@ -87,7 +122,9 @@
         }
       </div>
 
-      <h2>🌍 Publiczne Ligi do odkrycia</h2>
+      <div class="panel-header">
+        <h2>🌍 Publiczne Ligi do odkrycia</h2>
+      </div>
       <div class="league-list">
         @for (liga of publicLeagues(); track liga.id) {
           <div
@@ -96,7 +133,7 @@
             tabindex="0"
           >
             <div class="league-info">
-              <strong>{{ liga.name }}</strong>
+              <strong class="league-name">{{ liga.name }}</strong>
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
               <button class="btn btn--secondary btn--sm" (click)="watch(liga)">⭐ Obserwuj</button>

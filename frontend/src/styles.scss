@@ -194,12 +194,121 @@ table td,
   }
 
   &--icon {
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-    padding: 6px 10px;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0;
+    line-height: 1;
+    font-size: 1rem;
+    flex-shrink: 0;
     background: var(--surface-bg);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
+
+    &:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+  }
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+  border-bottom: 2px solid var(--border-color);
+  flex-wrap: wrap;
+
+  h2 {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+  }
+}
+
+.inline-create-card {
+  background: var(--surface-bg);
+  border: 1px dashed #cbd5e1;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  margin-bottom: 20px;
+
+  .input-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .full-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    background-color: var(--card-bg);
+    color: var(--text-dark);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    font-size: 0.95rem;
+
+    &:focus {
+      outline: none;
+      border-color: var(--beer-gold);
+    }
+  }
+
+  .inline-create-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+}
+
+.league-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.league-item {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fafafa;
+  border-radius: var(--radius-md);
+  border-left: 4px solid var(--beer-gold);
+  transition: background 0.2s;
+
+  &:hover {
+    background: #f1f5f9;
+  }
+
+  .league-info {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .league-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+
+  .league-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 }
 
@@ -244,7 +353,10 @@ table td,
 }
 
 @media (max-width: 768px) {
+  .btn--icon,
   .btn-icon {
+    width: 40px !important;
+    height: 40px !important;
     min-width: 40px !important;
     min-height: 40px !important;
     font-size: 1.05rem !important;

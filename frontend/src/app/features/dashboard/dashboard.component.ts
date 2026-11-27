@@ -1,24 +1,37 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, HostListener, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
 import { League } from '../../core/models/league.model';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, FormsModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent implements OnInit {
-  private router = inject(Router);
   private leagueService = inject(LeagueService);
   private headerService = inject(HeaderService);
+  private toast = inject(ToastService);
   public authService = inject(AuthService);
 
   leagues = signal<League[]>([]);
+  showAddForm = signal(false);
+  newLeagueName = signal('');
+  newLeagueVisibility = signal<'PRIVATE' | 'PUBLIC'>('PRIVATE');
+  leagueError = signal<string | null>(null);
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.showAddForm()) {
+      this.showAddForm.set(false);
+    }
+  }
 
   myLeagues = computed(() =>
     this.leagues().filter((l) => l.owner || l.member || l.editor),
@@ -52,8 +65,14 @@ export class DashboardComponent implements OnInit {
     if (!league.id || !league.canManage) return;
     const next = league.visibility === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC';
     this.leagueService.updateLeague(league.id, { visibility: next }).subscribe({
-      next: () => this.loadLeagues(),
-      error: (err) => alert(err?.error?.message || 'Nie udało się zmienić widoczności ligi.'),
+      next: () => {
+        this.loadLeagues();
+        this.toast.show(
+          next === 'PUBLIC' ? 'Liga ustawiona jako publiczna' : 'Liga ustawiona jako prywatna',
+        );
+      },
+      error: (err) =>
+        this.toast.show(err?.error?.message || 'Nie udało się zmienić widoczności ligi.', 'error'),
     });
   }
 
@@ -64,7 +83,7 @@ export class DashboardComponent implements OnInit {
         this.authService.setWatchedLeagueIds(ids);
         this.loadLeagues();
       },
-      error: (err) => alert(err?.error?.message || 'Nie udało się zaobserwować ligi.'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zaobserwować ligi.', 'error'),
     });
   }
 
@@ -75,7 +94,8 @@ export class DashboardComponent implements OnInit {
         this.authService.setWatchedLeagueIds(ids);
         this.loadLeagues();
       },
-      error: (err) => alert(err?.error?.message || 'Nie udało się przestać obserwować ligi.'),
+      error: (err) =>
+        this.toast.show(err?.error?.message || 'Nie udało się przestać obserwować ligi.', 'error'),
     });
   }
 
@@ -83,12 +103,42 @@ export class DashboardComponent implements OnInit {
     if (!league.id) return;
     if (!confirm(`Czy na pewno chcesz usunąć ligę "${league.name}"?`)) return;
     this.leagueService.deleteLeague(league.id).subscribe({
-      next: () => this.loadLeagues(),
-      error: (err) => alert(err?.error?.message || 'Nie można usunąć tej ligi.'),
+      next: () => {
+        this.loadLeagues();
+        this.toast.show('Usunięto ligę');
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Nie można usunąć tej ligi.', 'error'),
     });
   }
 
-  addNewLeague() {
-    this.router.navigate(['/dashboard/league/new']);
+  toggleAddForm() {
+    this.leagueError.set(null);
+    this.showAddForm.update((open) => !open);
+  }
+
+  saveLeague() {
+    const name = this.newLeagueName().trim();
+    if (name.length < 3) {
+      this.leagueError.set('Nazwa ligi musi mieć co najmniej 3 znaki.');
+      return;
+    }
+
+    this.leagueError.set(null);
+    this.leagueService
+      .createLeague({
+        name,
+        visibility: this.newLeagueVisibility(),
+      })
+      .subscribe({
+        next: () => {
+          this.newLeagueName.set('');
+          this.newLeagueVisibility.set('PRIVATE');
+          this.showAddForm.set(false);
+          this.loadLeagues();
+          this.toast.show('Utworzono nową ligę');
+        },
+        error: (err) =>
+          this.leagueError.set(err?.error?.message || 'Nie udało się utworzyć ligi.'),
+      });
   }
 }

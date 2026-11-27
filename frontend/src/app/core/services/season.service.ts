@@ -9,6 +9,7 @@ export interface SeasonPermissions {
   canManageLeague: boolean;
   canEditMatches: boolean;
   canComment: boolean;
+  commentAuthorAlias?: string;
 }
 
 export interface EditorCandidate {

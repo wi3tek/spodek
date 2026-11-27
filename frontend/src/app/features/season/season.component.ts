@@ -920,7 +920,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const text = this.newCommentText().trim();
     if (text) {
       if (!this.newMatch.comments) this.newMatch.comments = [];
-      this.newMatch.comments.push(text);
+      const author =
+        this.permissions().commentAuthorAlias?.trim() || this.authService.userName()?.trim() || '';
+      const formatted = author && !text.startsWith(`${author}: `) ? `${author}: ${text}` : text;
+      this.newMatch.comments.push(formatted);
       this.newCommentText.set('');
     }
   }

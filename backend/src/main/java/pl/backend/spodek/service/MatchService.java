@@ -6,12 +6,14 @@ import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.MatchDTO;
 import pl.backend.spodek.event.LiveEventPublisher;
 import pl.backend.spodek.mapper.MatchMapper;
+import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRepository;
+import pl.backend.spodek.security.LeagueAccessService;
 
 import java.util.*;
 
@@ -27,11 +29,14 @@ public class MatchService {
     private final SeasonService seasonService;
     private final LiveEventPublisher liveEventPublisher;
     private final MatchMapper matchMapper;
+    private final LeagueAccessService accessService;
 
     public Match createMatch(Match match) {
         // currentMatchId to null, bo mecz jeszcze nie istnieje
         validatePlayersAvailability( match, null );
-        match.setLeagueId( seasonService.getLeagueIdBySeason( match.getSeasonId() ) );
+        String leagueId = seasonService.getLeagueIdBySeason( match.getSeasonId() );
+        match.setLeagueId( leagueId );
+        match.setComments( formatCommentsWithAuthor( match.getComments(), null, leagueId ) );
         Match savedMatch = matchRepository.save( match );
 
         // Jeśli mecz jest od razu zapisywany jako zakończony, aplikujemy rating
@@ -59,7 +64,9 @@ public class MatchService {
         existingMatch.setMatchweek( matchDetails.getMatchweek() );
         existingMatch.setHomeSide( matchDetails.getHomeSide() );
         existingMatch.setAwaySide( matchDetails.getAwaySide() );
-        existingMatch.setComments( matchDetails.getComments() );
+        existingMatch.setComments(
+                formatCommentsWithAuthor( matchDetails.getComments(), existingMatch.getComments(), existingMatch.getLeagueId() )
+        );
 
         // --- NOWA LOGIKA: ELO NA ŻYWO ---
         if (!matchDetails.isFinished()) {
@@ -203,5 +210,22 @@ public class MatchService {
         Match saved = matchRepository.save(existingMatch);
         liveEventPublisher.publishEvent(saved.getSeasonId(), saved.getLeagueId());
         return saved;
+    }
+
+    private List<String> formatCommentsWithAuthor(List<String> incoming, List<String> existing, String leagueId) {
+        if (incoming == null || incoming.isEmpty()) {
+            return incoming;
+        }
+        Set<String> existingSet = existing != null ? new HashSet<>(existing) : Set.of();
+        AppUser user = accessService.getCurrentUser();
+        String authorAlias = accessService.resolveDisplayAlias(leagueId, user);
+        String prefix = authorAlias + ": ";
+
+        return incoming.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(c -> !c.isEmpty())
+                .map(c -> (existingSet.contains(c) || c.startsWith(prefix)) ? c : prefix + c)
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 }

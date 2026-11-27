@@ -57,7 +57,8 @@ public class MatchController {
                 .orElseThrow(() -> new NoSuchElementException("Mecz nie istnieje: " + id));
         accessService.assertCanCommentInSeason(existing.getSeasonId());
         AppUser user = accessService.getCurrentUser();
-        String formatted = user.getName() + ": " + request.comment().trim();
+        String authorAlias = accessService.resolveDisplayAlias(existing.getLeagueId(), user);
+        String formatted = authorAlias + ": " + request.comment().trim();
         return ResponseEntity.ok(matchService.addComment(id, formatted));
     }
 

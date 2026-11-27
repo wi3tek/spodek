@@ -15,7 +15,6 @@ import pl.backend.spodek.service.SeasonService;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 
 @RequestMapping("/api/seasons")
 @RestController
@@ -63,8 +62,15 @@ public class SeasonController {
         return ResponseEntity.ok(seasonService.getSeasonTable(seasonId));
     }
 
+    public record SeasonPermissionsResponse(
+            boolean canManageLeague,
+            boolean canEditMatches,
+            boolean canComment,
+            String commentAuthorAlias
+    ) {}
+
     @GetMapping("/{seasonId}/permissions")
-    public Map<String, Boolean> getPermissions(@PathVariable String seasonId) {
+    public SeasonPermissionsResponse getPermissions(@PathVariable String seasonId) {
         AppUser user = accessService.getCurrentUser();
         Season season = accessService.assertCanViewSeason(seasonId);
         League league = accessService.getLeagueOrThrow(season.getLeagueId());
@@ -72,12 +78,9 @@ public class SeasonController {
         boolean canManageLeague = accessService.canManageLeague(user, league);
         boolean canEditMatches = canManageLeague || season.getEditorUserIdsSafe().contains(user.getId());
         boolean canComment = canEditMatches || accessService.isPlayerOrAdmin(user);
+        String commentAuthorAlias = accessService.resolveDisplayAlias(season.getLeagueId(), user);
 
-        return Map.of(
-                "canManageLeague", canManageLeague,
-                "canEditMatches", canEditMatches,
-                "canComment", canComment
-        );
+        return new SeasonPermissionsResponse(canManageLeague, canEditMatches, canComment, commentAuthorAlias);
     }
 
     @GetMapping("/league/{leagueId}/editor-candidates")
