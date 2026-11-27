@@ -6,12 +6,15 @@ import pl.backend.spodek.model.Match;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface MatchRepository extends MongoRepository<Match, String> {
 
     List<Match> findBySeasonId(String seasonId);
 
     List<Match> findBySeasonIdOrderByCreatedAtDesc(String seasonId);
+
+    Optional<Match> findFirstBySeasonIdOrderByCreatedAtDesc(String seasonId);
 
     List<Match> findBySeasonIdAndFinished(String seasonId, boolean finished);
 

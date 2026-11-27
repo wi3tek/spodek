@@ -49,6 +49,10 @@ public class TeamController {
                     existing.setQuinaryColor(team.getQuinaryColor());
                     existing.setShapeType(team.getShapeType());
                     existing.setPatternType(team.getPatternType());
+                    existing.setTopElement(team.getTopElement());
+                    existing.setCenterElement(team.getCenterElement());
+                    existing.setTopElementColor(team.getTopElementColor());
+                    existing.setCenterElementColor(team.getCenterElementColor());
                     return adminService.saveTeam(existing);
                 })
                 .orElseThrow(() -> new NoSuchElementException("Drużyna nie istnieje"));

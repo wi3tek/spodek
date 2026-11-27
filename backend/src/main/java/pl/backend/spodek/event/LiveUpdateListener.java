@@ -35,12 +35,7 @@ public class LiveUpdateListener {
 
         Cache statsCache = cacheManager.getCache("stats");
         if (statsCache != null) {
-            if (seasonId != null) {
-                statsCache.evict(leagueId + "-" + seasonId + "-SEASON");
-                statsCache.evict(leagueId + "-" + seasonId + "-ALL_TIME");
-            } else {
-                statsCache.clear();
-            }
+            statsCache.clear();
         }
 
         Cache teamStatsCache = cacheManager.getCache("teamStats");

@@ -28,7 +28,7 @@
       }
       <div class="divider"></div>
 
-      @if (!isStandalone() && (installPrompt || isIOS())) {
+      @if (!isStandalone() && (installPrompt() || isIOS())) {
         <div style="position: relative;">
           <button class="btn-install-pwa" (click)="installPWA()">
             <span class="install-icon">📱</span>
@@ -74,7 +74,7 @@
     }
     <div class="drawer-divider"></div>
 
-    @if (!isStandalone() && (installPrompt || isIOS())) {
+    @if (!isStandalone() && (installPrompt() || isIOS())) {
       <div style="position: relative;">
         <button class="btn-install-pwa" (click)="installPWA()">
           <span class="install-icon">📱</span>

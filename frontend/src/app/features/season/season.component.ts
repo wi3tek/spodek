@@ -1057,6 +1057,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        layout: { padding: { top: 8, bottom: 8, right: 8 } },
         interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { position: 'top', labels: { font: { weight: 'bold' } } },
@@ -1081,8 +1082,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
         scales: {
           y: {
             reverse: true,
-            min: 1,
-            max: statesAtStep[0].length,
+            min: 0.6,
+            max: statesAtStep[0].length + 0.4,
+            afterBuildTicks: (axis) => {
+              axis.ticks = Array.from({ length: statesAtStep[0].length }, (_, i) => ({
+                value: i + 1,
+              }));
+            },
             ticks: { stepSize: 1, font: { weight: 'bold' } },
             title: { display: true, text: 'Pozycja', font: { weight: 'bold' } },
           },

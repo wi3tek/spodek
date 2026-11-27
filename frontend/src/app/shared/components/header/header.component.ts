@@ -35,7 +35,7 @@ export class HeaderComponent implements OnInit {
   isScrolled = signal(false);
 
   // --- STAN PWA ---
-  installPrompt: any = null;
+  installPrompt = signal<any>(null);
   isStandalone = signal(false);
   isIOS = signal(false);
   showIosInstruction = signal(false);
@@ -79,7 +79,7 @@ export class HeaderComponent implements OnInit {
   @HostListener('window:beforeinstallprompt', ['$event'])
   onBeforeInstallPrompt(event: Event) {
     event.preventDefault();
-    this.installPrompt = event;
+    this.installPrompt.set(event);
   }
 
   installPWA() {
@@ -89,13 +89,14 @@ export class HeaderComponent implements OnInit {
       return;
     }
 
-    if (this.installPrompt) {
-      this.installPrompt.prompt();
-      this.installPrompt.userChoice.then((choiceResult: any) => {
+    const promptEvent = this.installPrompt();
+    if (promptEvent) {
+      promptEvent.prompt();
+      promptEvent.userChoice.then((choiceResult: any) => {
         if (choiceResult.outcome === 'accepted') {
           this.isStandalone.set(true);
         }
-        this.installPrompt = null;
+        this.installPrompt.set(null);
       });
     }
   }

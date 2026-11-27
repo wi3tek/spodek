@@ -13,18 +13,66 @@ export class LiveService {
 
   streamLiveResults(seasonCode: string): Observable<any> {
     return new Observable((observer) => {
-      const eventSource = new EventSource(`${environment.apiUrl}/public/live/stream/${seasonCode}`);
+      let eventSource: EventSource | null = null;
+      let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+      let reconnectDelayMs = 2000;
+      let closedBySubscriber = false;
 
-      eventSource.addEventListener('UPDATE', (event: MessageEvent) => {
-        observer.next(JSON.parse(event.data));
-      });
-
-      eventSource.onerror = (error) => {
-        console.warn('Utracono połączenie SSE, przeglądarka ponawia próbę w tle...', error);
+      const clearReconnectTimer = () => {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
       };
 
+      const connect = () => {
+        if (closedBySubscriber) return;
+        clearReconnectTimer();
+        eventSource?.close();
+
+        const es = new EventSource(`${environment.apiUrl}/public/live/stream/${seasonCode}`);
+        eventSource = es;
+
+        es.addEventListener('INIT', () => {
+          reconnectDelayMs = 2000;
+        });
+
+        es.addEventListener('UPDATE', (event: MessageEvent) => {
+          reconnectDelayMs = 2000;
+          observer.next(JSON.parse(event.data));
+        });
+
+        es.onerror = () => {
+          if (closedBySubscriber) return;
+          if (es.readyState === EventSource.CLOSED) {
+            clearReconnectTimer();
+            const delay = reconnectDelayMs;
+            reconnectDelayMs = Math.min(reconnectDelayMs * 2, 15000);
+            reconnectTimer = setTimeout(connect, delay);
+          }
+        };
+      };
+
+      const handleVisibilityChange = () => {
+        if (document.visibilityState !== 'visible' || closedBySubscriber) return;
+        if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+          reconnectDelayMs = 2000;
+          connect();
+        }
+      };
+
+      connect();
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+      }
+
       return () => {
-        eventSource.close();
+        closedBySubscriber = true;
+        clearReconnectTimer();
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+        }
+        eventSource?.close();
       };
     });
   }

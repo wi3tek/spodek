@@ -152,11 +152,6 @@ export class LeagueSeasonsComponent implements OnInit {
   saveEdit(season: Season) {
     if (!season.id) return;
 
-    // JEŚLI SEZON JEST ZAKOŃCZONY, A DATA JEST PUSTA -> DOMYŚLNIE AKTUALNA DATA
-    if (season.status === 'FINISHED' && !season.endDate) {
-      season.endDate = new Date().toISOString();
-    }
-
     const payload: Season = {
       ...season,
       uniqueTeams: season.uniqueTeams,
@@ -173,12 +168,15 @@ export class LeagueSeasonsComponent implements OnInit {
   toggleStatus(season: Season) {
     if (!this.authService.isAdmin()) return;
     season.status = season.status === 'ACTIVE' ? 'FINISHED' : 'ACTIVE';
+    if (season.status === 'ACTIVE') {
+      season.endDate = null as any;
+    }
     this.saveEdit(season);
   }
 
   finishSeason(season: any) {
     season.status = 'FINISHED';
-    season.endDate = new Date().toISOString();
+    season.endDate = null;
   }
 
   restoreSeason(season: any) {

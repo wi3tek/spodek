@@ -54,16 +54,33 @@ public class SeasonService {
     public Season updateSeason(String id, Season season) {
         return seasonRepository.findById(id)
                 .map(existing -> {
+                    boolean transitioningToFinished = !"FINISHED".equalsIgnoreCase(existing.getStatus())
+                            && "FINISHED".equalsIgnoreCase(season.getStatus());
+
                     existing.setName(season.getName());
                     existing.setUniqueTeams(season.isUniqueTeams());
-                    existing.setEndDate(season.getEndDate());
                     existing.setMinPlayerMatchAmount(season.getMinPlayerMatchAmount());
                     existing.setImage(season.getImage());
                     existing.setStatus(season.getStatus());
                     existing.setLogoUrl(season.getLogoUrl());
+
+                    if ("FINISHED".equalsIgnoreCase(season.getStatus())
+                            && (transitioningToFinished || season.getEndDate() == null)) {
+                        existing.setEndDate(resolveSeasonEndDate(id));
+                    } else {
+                        existing.setEndDate(season.getEndDate());
+                    }
+
                     return seasonRepository.save(existing);
                 })
                 .orElseThrow(() -> new NoSuchElementException("Nie ma takiego sezonu"));
+    }
+
+    private LocalDateTime resolveSeasonEndDate(String seasonId) {
+        return matchRepository.findFirstBySeasonIdOrderByCreatedAtDesc(seasonId)
+                .map(Match::getCreatedAt)
+                .map(lastMatchTime -> lastMatchTime.plusMinutes(10))
+                .orElseGet(LocalDateTime::now);
     }
 
     public List<SeasonTableEntryDTO> getSeasonTable(String seasonId) {

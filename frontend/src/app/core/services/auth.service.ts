@@ -43,7 +43,28 @@ export class AuthService {
 
   constructor() {
     localStorage.removeItem('access_token');
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
   }
+
+  private handleVisibilityChange = () => {
+    if (document.visibilityState !== 'visible') return;
+    const token = this.accessToken();
+    if (!token) return;
+
+    const remaining = this.calculateRemainingSecondsFromToken(token);
+    if (remaining <= 0) {
+      this.clearTimer();
+      this.trySilentRefresh().subscribe((res) => {
+        if (!res) {
+          this.logout('Sesja wygasła. Zaloguj się ponownie.');
+        }
+      });
+    } else {
+      this.startSessionTimer(remaining);
+    }
+  };
 
   public getAuthConfig(): Observable<AuthConfig> {
     if (!this.authConfig$) {
@@ -166,6 +187,7 @@ export class AuthService {
     this.showSessionWarning.set(left > 0 && left <= this.timeleft);
 
     if (left === 0) {
+      this.clearTimer();
       this.trySilentRefresh().subscribe((res) => {
         if (!res) {
           this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
@@ -198,10 +220,10 @@ export class AuthService {
       .pipe(catchError(() => of(void 0)))
       .subscribe();
 
+    this.router.navigateByUrl('/login', { replaceUrl: true });
     if (message) {
-      alert(message);
+      setTimeout(() => alert(message), 0);
     }
-    this.router.navigate(['/login']);
   }
 
   private clearLocalSession() {

@@ -34,4 +34,8 @@ public class Team extends BaseDocument {
     private String quinaryColor;
     private String shapeType;
     private String patternType;
+    private String topElement;
+    private String centerElement;
+    private String topElementColor;
+    private String centerElementColor;
 }
