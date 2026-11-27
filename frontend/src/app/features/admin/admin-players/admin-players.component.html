@@ -14,14 +14,13 @@
 
   <div class="list-container">
     @for (player of paginatedPlayers(); track player.id) {
-      <div class="team-row">
+      <div class="team-row card-clickable" (click)="openModal(player)">
         <div class="team-left-group">
           @if (player.imageUrl) {
             <img [src]="player.imageUrl" class="player-avatar-img" alt="Avatar" />
           } @else {
             <span class="player-avatar">👤</span>
           }
-          <!-- ZMIANA: Usunięto <br />, użyto flex-direction: column i text-truncate -->
           <div class="team-names" style="min-width: 0; flex: 1;">
             <div class="info" style="display: flex; flex-direction: column; overflow: hidden;">
               <strong class="text-truncate" style="font-size: 14px; color: var(--text-dark);">{{ player.alias }}</strong>
@@ -29,7 +28,7 @@
             </div>
           </div>
         </div>
-        <div class="team-right-group">
+        <div class="team-right-group" (click)="$event.stopPropagation()">
           <button class="btn-icon" (click)="openModal(player)" title="Edytuj">✏️</button>
           <button class="btn-icon delete-btn" (click)="deletePlayer(player.id!)" title="Usuń gracza">🗑️</button>
         </div>

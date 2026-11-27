@@ -177,7 +177,7 @@ public class AuthService {
         return issueSession(saved, response);
     }
 
-    private LoginResponse issueSession(AppUser user, HttpServletResponse response) {
+    public LoginResponse issueSession(AppUser user, HttpServletResponse response) {
         String accessToken = jwtService.generateToken(user);
         String rawRefresh = createAndSaveRefreshToken(user.getId());
         setRefreshCookie(response, rawRefresh, Duration.ofMillis(refreshExpirationMs));
@@ -306,8 +306,12 @@ public class AuthService {
         response.addHeader(HttpHeaders.SET_COOKIE, builder.build().toString());
     }
 
-    private void clearRefreshCookie(HttpServletResponse response) {
+    public void clearRefreshCookie(HttpServletResponse response) {
         setRefreshCookie(response, "", Duration.ZERO);
+    }
+
+    public void evictUserCache(AppUser user) {
+        evictUserDetailsCache(user);
     }
 
     private String hashToken(String rawToken) {

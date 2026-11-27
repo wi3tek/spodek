@@ -10,7 +10,7 @@
 
   <div class="list-container">
     @for (team of paginatedTeams(); track team.id) {
-      <div class="team-row">
+      <div class="team-row card-clickable" (click)="openModal(team)">
         <div class="team-left-group" style="align-items: center;">
 
           <!-- LOGIKA WYŚWIETLANIA HERBU -->
@@ -46,7 +46,7 @@
           </div>
         </div>
 
-        <div class="team-right-group">
+        <div class="team-right-group" (click)="$event.stopPropagation()">
           <div class="ratings" title="Ocena ogólna (ATK - OBR)">
             {{team.overallRating}} ({{team.attackRating}} - {{team.defenseRating}})
           </div>

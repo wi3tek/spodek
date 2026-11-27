@@ -19,7 +19,10 @@
     <section class="card share-panel animate-in compact-share">
       <div class="share-info">
         <h3>📡 Śledzenie na żywo</h3>
-        <p>Zeskanuj QR lub kliknij aby skopiować link do przeglądarki:</p>
+        <p>Zeskanuj QR, skopiuj link lub podaj kod na ekranie logowania:</p>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="copyLiveCode()" style="margin-top: 6px;">
+          Kod: <strong>{{ season()?.liveCode }}</strong> 📋
+        </button>
       </div>
       <div class="qr-container" (click)="copyLiveLink()" title="Kliknij, aby skopiować URL">
         <qrcode
@@ -221,9 +224,9 @@
                     <div class="stat-stepper">
                       <label>⚽</label>
                       <div class="stepper-controls">
-                        <button type="button" (click)="p.goals = Math.max(0, (p.goals || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.goals" min="0" max="99" (focus)="selectContent($event)" (blur)="p.goals = Math.min(99, Math.max(0, p.goals || 0))">
-                        <button type="button" (click)="p.goals = Math.min(99, (p.goals || 0) + 1)">+</button>
+                        <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
                       </div>
                     </div>
 
@@ -276,6 +279,11 @@
                     </div>
                   }
                 </div>
+                @if (permissions().canManageLeague || authService.isAdmin()) {
+                  <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 6px;" (click)="showQuickPlayerModal.set(true)">
+                    + Nowy gracz w lidze
+                  </button>
+                }
               }
             </div>
           </div>
@@ -342,9 +350,9 @@
                     <div class="stat-stepper">
                       <label>⚽</label>
                       <div class="stepper-controls">
-                        <button type="button" (click)="p.goals = Math.max(0, (p.goals || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.goals" min="0" max="99" (focus)="selectContent($event)" (blur)="p.goals = Math.min(99, Math.max(0, p.goals || 0))">
-                        <button type="button" (click)="p.goals = Math.min(99, (p.goals || 0) + 1)">+</button>
+                        <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
                       </div>
                     </div>
 
@@ -453,9 +461,17 @@
   }
 
   <div [class.content-blurred]="showMatchForm()">
+    <div class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu">
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">🎯 Przegląd</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">⚽ Mecze</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">📊 Tabela & Wyścig</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">📈 Statystyki</button>
+    </div>
+
     <div class="grid-layout">
 
-      <section class="card matches-panel">
+      @if (activeTab() === 'all' || activeTab() === 'matches') {
+      <section class="card matches-panel" [style.grid-column]="activeTab() === 'matches' ? '1 / -1' : null">
         <div class="panel-header matches-header">
           <h2>
             ⚽ Mecze
@@ -612,8 +628,10 @@
           </div>
         }
       </section>
+      }
 
-      <section class="card stats-panel">
+      @if (activeTab() === 'all' || activeTab() === 'table') {
+      <section class="card stats-panel" [style.grid-column]="activeTab() === 'table' ? '1 / -1' : null">
         <div class="panel-header">
           <h2>📊 Tabela</h2>
           @if (season()?.minPlayerMatchAmount) {
@@ -732,9 +750,10 @@
           </div>
         </section>
       }
+      }
     </div>
 
-    @if (season()?.leagueId) {
+    @if (season()?.leagueId && (activeTab() === 'all' || activeTab() === 'stats')) {
       @defer (on viewport) {
         <app-stats
           [leagueId]="season()?.leagueId"
@@ -934,4 +953,12 @@
       </div>
     </div>
   </div>
+}
+
+@if (showQuickPlayerModal()) {
+  <app-player-modal
+    [defaultLeagueId]="season()?.leagueId"
+    (closeOut)="showQuickPlayerModal.set(false)"
+    (savedOut)="onQuickPlayerSaved()">
+  </app-player-modal>
 }

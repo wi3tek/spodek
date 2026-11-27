@@ -10,6 +10,8 @@ import pl.backend.spodek.dto.GoogleLoginRequest;
 import pl.backend.spodek.dto.LoginRequest;
 import pl.backend.spodek.dto.LoginResponse;
 import pl.backend.spodek.dto.OnboardingRequest;
+import pl.backend.spodek.dto.UserProfileDtos;
+import pl.backend.spodek.service.AccountService;
 import pl.backend.spodek.service.AuthService;
 
 @RestController
@@ -18,6 +20,7 @@ import pl.backend.spodek.service.AuthService;
 public class AuthController {
 
     private final AuthService authService;
+    private final AccountService accountService;
 
     @GetMapping("/config")
     public AuthConfigResponse getAuthConfig() {
@@ -54,6 +57,28 @@ public class AuthController {
             HttpServletResponse response
     ) {
         return authService.completeOnboarding(request, response);
+    }
+
+    @PutMapping("/me")
+    public LoginResponse updateMyProfile(
+            @Valid @RequestBody UserProfileDtos.UpdateProfileRequest request,
+            HttpServletResponse response
+    ) {
+        return accountService.updateMyProfile(request, response);
+    }
+
+    @GetMapping("/me/delete-preview")
+    public UserProfileDtos.DeleteAccountPreviewResponse getDeletePreview() {
+        return accountService.getDeletePreview();
+    }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteMyAccount(
+            @RequestBody(required = false) UserProfileDtos.DeleteAccountRequest request,
+            HttpServletResponse response
+    ) {
+        accountService.deleteMyAccount(request, response);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/logout")

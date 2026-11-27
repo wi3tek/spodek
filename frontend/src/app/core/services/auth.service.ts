@@ -24,6 +24,30 @@ export interface OnboardingPayload {
   description?: string;
 }
 
+export interface TransferCandidate {
+  userId: string;
+  userName: string;
+  alias: string;
+}
+
+export interface LeagueDeleteItem {
+  leagueId: string;
+  leagueName: string;
+  seasonsCount: number;
+  transferCandidates: TransferCandidate[];
+}
+
+export interface DeleteAccountPreview {
+  emptyOwnedLeaguesCount: number;
+  leaguesWithMatches: LeagueDeleteItem[];
+  linkedPlayersCount: number;
+}
+
+export interface DeleteAccountPayload {
+  leagueAction: 'TRANSFER_OWNER' | 'ARCHIVE_PUBLIC' | 'DELETE_ALL';
+  transferTargets?: Record<string, string>;
+}
+
 export interface AuthConfig {
   googleClientId: string;
   localLoginEnabled: boolean;
@@ -164,6 +188,35 @@ export class AuthService {
         tap((response) => {
           this.handleAuthentication(response);
           this.router.navigate(['/dashboard']);
+        }),
+      );
+  }
+
+  public updateMyProfile(payload: {
+    name: string;
+    avatarUrl?: string | null;
+  }): Observable<AuthResponse> {
+    return this.http
+      .put<AuthResponse>(`${this.apiUrl}/auth/me`, payload, { withCredentials: true })
+      .pipe(tap((response) => this.handleAuthentication(response)));
+  }
+
+  public getDeletePreview(): Observable<DeleteAccountPreview> {
+    return this.http.get<DeleteAccountPreview>(`${this.apiUrl}/auth/me/delete-preview`, {
+      withCredentials: true,
+    });
+  }
+
+  public deleteMyAccount(payload: DeleteAccountPayload): Observable<void> {
+    return this.http
+      .delete<void>(`${this.apiUrl}/auth/me`, {
+        body: payload,
+        withCredentials: true,
+      })
+      .pipe(
+        tap(() => {
+          this.clearLocalSession();
+          this.router.navigateByUrl('/login', { replaceUrl: true });
         }),
       );
   }

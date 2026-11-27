@@ -80,6 +80,12 @@ export const routes: Routes = [
     canActivate: [onboardingGuard],
   },
   {
+    path: 'profile',
+    loadComponent: () =>
+      import('./features/auth/profile/profile.component').then((m) => m.ProfileComponent),
+    canActivate: [onboardingGuard],
+  },
+  {
     path: 'dashboard',
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),

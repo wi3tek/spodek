@@ -32,6 +32,8 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import { CommonService } from '../../core/services/common.service';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
+import { PlayerModalComponent } from '../admin/player-modal/player-modal.component';
 import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
 
 ensureLineChartRegistered();
@@ -47,6 +49,7 @@ ensureLineChartRegistered();
     TeamStatsComponent,
     PlayerAvatarComponent,
     QRCodeComponent,
+    PlayerModalComponent,
   ],
   templateUrl: './season.component.html',
   styleUrls: ['./season.component.scss'],
@@ -64,6 +67,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
   public commonService = inject(CommonService);
   private headerService = inject(HeaderService);
   public authService = inject(AuthService);
+  private toast = inject(ToastService);
+
+  activeTab = signal<'all' | 'matches' | 'table' | 'stats'>('all');
+  showQuickPlayerModal = signal(false);
 
   permissions = signal<SeasonPermissions>({
     canManageLeague: false,
@@ -495,10 +502,37 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   // --- AKCJE UI I UDOSTĘPNIANIE ---
+  setActiveTab(tab: 'all' | 'matches' | 'table' | 'stats') {
+    this.activeTab.set(tab);
+    if (tab === 'all' || tab === 'table') {
+      setTimeout(() => this.updateBumpChart(), 0);
+    }
+  }
+
+  onQuickPlayerSaved() {
+    this.showQuickPlayerModal.set(false);
+    const leagueId = this.season()?.leagueId;
+    if (leagueId) {
+      this.adminService.getPlayers(leagueId).subscribe((p) => {
+        this.allPlayers.set(p);
+        this.toast.show('✅ Dodano gracza do ligi');
+      });
+    }
+  }
+
   copyLiveLink() {
     navigator.clipboard.writeText(this.liveUrl()).then(() => {
       this.linkCopied.set(true);
+      this.toast.show('📋 Skopiowano link do śledzenia na żywo');
       setTimeout(() => this.linkCopied.set(false), 2000);
+    });
+  }
+
+  copyLiveCode() {
+    const code = this.season()?.liveCode;
+    if (!code) return;
+    navigator.clipboard.writeText(code).then(() => {
+      this.toast.show(`📋 Skopiowano kod: ${code}`);
     });
   }
 
@@ -666,12 +700,67 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   addNewMatch() {
+    const week = this.activeMatchweek();
+    const matchesInWeek = this.matches().filter((m) => m.matchweek === week);
+    if (matchesInWeek.length > 0 && week < this.maxAllowedMatchweek()) {
+      const lastDate = new Date(matchesInWeek[0].createdAt).toDateString();
+      const todayDate = new Date().toDateString();
+      if (lastDate !== todayDate) {
+        if (
+          confirm(
+            `Poprzedni mecz w kolejce ${week} odbył się innego dnia. Czy przejść do kolejki ${week + 1}?`,
+          )
+        ) {
+          this.activeMatchweek.set(week + 1);
+        }
+      }
+    }
+
     this.resetForm();
     this.showMatchForm.set(true);
     this.allSuggestedMatches.set([]);
     this.currentSuggestionPage.set(0);
     this.loadAttendanceForWeek(this.activeMatchweek());
     setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
+  }
+
+  changePlayerGoals(player: any, delta: number | null, directValue?: number) {
+    const raw = delta !== null ? (player.goals || 0) + delta : Number(directValue ?? 0);
+    player.goals = Math.min(99, Math.max(0, Number.isNaN(raw) ? 0 : raw));
+    this.autoSaveGoalIfEditing();
+  }
+
+  private autoSaveGoalIfEditing() {
+    const editing = this.editingMatch();
+    if (!editing?.id || this.newMatch.finished || !this.isFormValid()) return;
+    if (this.homeAssists > this.homeGoals || this.awayAssists > this.awayGoals) return;
+
+    this.newMatch.homeSide.goals = this.homeGoals;
+    this.newMatch.awaySide.goals = this.awayGoals;
+    this.newMatch.matchweek = this.activeMatchweek();
+
+    const payload = {
+      ...this.newMatch,
+      seasonId: this.seasonId(),
+      comments: this.newMatch.comments || [],
+    };
+
+    this.matchService.updateMatch(editing.id, payload).subscribe({
+      next: (updated) => {
+        this.matches.update((list) =>
+          list.map((m) =>
+            m.id === editing.id
+              ? {
+                  ...m,
+                  homeSide: { ...m.homeSide, goals: updated.homeSide?.goals ?? this.homeGoals },
+                  awaySide: { ...m.awaySide, goals: updated.awaySide?.goals ?? this.awayGoals },
+                }
+              : m,
+          ),
+        );
+        this.toast.show(`⚽ Zapisano wynik (${this.homeGoals}:${this.awayGoals})`);
+      },
+    });
   }
 
   editMatch(match: any) {
@@ -730,6 +819,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
         this.loadSeasonData(this.seasonId()!);
         this.closeForm();
         this.statsRefreshTrigger.update((v) => v + 1);
+        this.toast.show('✅ Zapisano mecz');
       },
       error: (err) => alert('Błąd zapisu: ' + (err.error?.message || 'Nieznany błąd serwera')),
     });

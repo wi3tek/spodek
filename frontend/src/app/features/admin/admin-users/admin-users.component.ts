@@ -105,13 +105,13 @@ import { League } from '../../../core/models/league.model';
             <tbody>
               @for (u of filteredUsers(); track u.id) {
                 <tr>
-                  <td>
+                  <td data-label="Użytkownik">
                     <div class="user-cell">
                       <strong>{{ u.name }}</strong>
                       <small>{{ u.email }}</small>
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Rola">
                     @if (u.role === 'ROLE_ADMIN') {
                       <span class="admin-badge">ROLE_ADMIN</span>
                     } @else {
@@ -124,7 +124,7 @@ import { League } from '../../../core/models/league.model';
                       </select>
                     }
                   </td>
-                  <td>
+                  <td data-label="Plan">
                     <select
                       [ngModel]="u.plan"
                       (ngModelChange)="changeAccess(u, u.role, $event)"
@@ -133,8 +133,8 @@ import { League } from '../../../core/models/league.model';
                       <option value="PRO">PRO</option>
                     </select>
                   </td>
-                  <td>{{ u.ownedLeaguesCount }}</td>
-                  <td>
+                  <td data-label="Własne ligi">{{ u.ownedLeaguesCount }}</td>
+                  <td data-label="Powiązani gracze">
                     <div class="linked-list">
                       @for (lp of u.linkedPlayers; track lp.playerId) {
                         <span class="linked-chip">
@@ -154,11 +154,11 @@ import { League } from '../../../core/models/league.model';
                         }
                       </select>
                       @if (selectedPlayerForUser()[u.id]) {
-                        <button class="btn-primary btn-xs" (click)="linkToUser(u.id)">Podepnij</button>
+                        <button class="btn btn--primary btn--sm" (click)="linkToUser(u.id)">Podepnij</button>
                       }
                     </div>
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <small>{{ u.onboardingCompleted ? '✅ Aktywne' : '⏳ Onboarding' }}</small>
                   </td>
                 </tr>
@@ -331,18 +331,57 @@ import { League } from '../../../core/models/league.model';
         display: flex;
         gap: 6px;
         align-items: center;
+        flex-wrap: wrap;
       }
       .quick-link-row select {
-        max-width: 220px;
-        padding: 4px 6px;
+        max-width: 100%;
+        padding: 6px 8px;
         border-radius: 6px;
         border: 1px solid #cbd5e1;
-        font-size: 0.8rem;
+        font-size: 0.85rem;
       }
-      .btn-xs {
-        padding: 4px 8px;
-        font-size: 0.78rem;
-        border-radius: 6px;
+      @media (max-width: 768px) {
+        .table-scroll {
+          overflow-x: visible;
+        }
+        .users-table thead {
+          display: none;
+        }
+        .users-table,
+        .users-table tbody,
+        .users-table tr,
+        .users-table td {
+          display: block;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .users-table tr {
+          border: 1px solid var(--border-color, #cbd5e1);
+          border-radius: 12px;
+          padding: 12px;
+          margin-bottom: 12px;
+          background: var(--surface-bg, #f8fafc);
+        }
+        .users-table td {
+          border: none;
+          padding: 6px 0;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .users-table td::before {
+          content: attr(data-label);
+          font-size: 0.72rem;
+          font-weight: 800;
+          text-transform: uppercase;
+          color: var(--text-muted, #64748b);
+        }
+        .users-table select {
+          width: 100%;
+          min-height: 40px;
+          padding: 8px 10px;
+          border-radius: 8px;
+        }
       }
       .empty-msg {
         color: #94a3b8;

@@ -65,6 +65,7 @@
           <div class="league-item season-item"
                [class.editing]="editingSeasonId() === season.id"
                [class.clickable]="editingSeasonId() !== season.id"
+               [class.card-clickable]="editingSeasonId() !== season.id"
                [style.background-image]="season.image && editingSeasonId() !== season.id ? 'linear-gradient(rgba(250, 250, 250, 0.92), rgba(250, 250, 250, 0.92)), url(' + season.image + ')' : 'none'"
                [routerLink]="editingSeasonId() !== season.id ? ['/season', season.id] : null">
 

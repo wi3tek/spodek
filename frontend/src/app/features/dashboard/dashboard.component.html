@@ -12,40 +12,43 @@
 
       <div class="league-list">
         @for (liga of myLeagues(); track liga.id) {
-          <div class="league-item">
+          <div
+            class="league-item card-clickable"
+            [routerLink]="['/league', liga.id]"
+            tabindex="0"
+          >
             <div class="league-info">
               <strong>{{ liga.name }}</strong>
               <div class="league-meta">
-                <span class="role-tag">
+                <span class="spoda-badge">
                   {{ liga.owner ? '👑 Właściciel' : liga.editor ? '✏️ Edytor' : '⚽ Gracz' }}
                 </span>
-                <span class="vis-tag">
+                <span class="spoda-badge">
                   {{ liga.visibility === 'PUBLIC' ? '🌍 Publiczna' : '🔒 Prywatna' }}
                 </span>
               </div>
             </div>
 
-            <div class="league-actions">
-              <span class="status" [class.active]="liga.status === 'ACTIVE'">
+            <div class="league-actions" (click)="$event.stopPropagation()">
+              <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
                 {{ liga.status === 'ACTIVE' ? 'Aktywna' : 'Zakończona' }}
               </span>
               @if (liga.canManage) {
                 <button
-                  class="btn-mini"
+                  class="btn btn--icon"
                   (click)="toggleVisibility(liga)"
                   [title]="liga.visibility === 'PUBLIC' ? 'Zmień na prywatną' : 'Upublicznij'"
                 >
                   {{ liga.visibility === 'PUBLIC' ? '🔒' : '🌍' }}
                 </button>
                 <button
-                  class="btn-mini danger"
+                  class="btn btn--icon btn--danger"
                   (click)="deleteLeague(liga)"
                   title="Usuń ligę (tylko bez aktywnych sezonów i bez meczów)"
                 >
                   🗑️
                 </button>
               }
-              <button class="btn-primary btn-sm" [routerLink]="['/league', liga.id]">Otwórz</button>
             </div>
           </div>
         } @empty {
@@ -64,16 +67,19 @@
       <h2>⭐ Obserwowane Ligi</h2>
       <div class="league-list" style="margin-bottom: 24px;">
         @for (liga of watchedLeagues(); track liga.id) {
-          <div class="league-item">
+          <div
+            class="league-item card-clickable"
+            [routerLink]="['/league', liga.id]"
+            tabindex="0"
+          >
             <div class="league-info">
               <strong>{{ liga.name }}</strong>
               <div class="league-meta">
-                <span class="vis-tag">🌍 Publiczna</span>
+                <span class="spoda-badge">🌍 Publiczna</span>
               </div>
             </div>
-            <div class="league-actions">
-              <button class="btn-mini" (click)="unwatch(liga)" title="Przestań obserwować">✕</button>
-              <button class="btn-primary btn-sm" [routerLink]="['/league', liga.id]">Otwórz</button>
+            <div class="league-actions" (click)="$event.stopPropagation()">
+              <button class="btn btn--icon" (click)="unwatch(liga)" title="Przestań obserwować">✕</button>
             </div>
           </div>
         } @empty {
@@ -84,13 +90,16 @@
       <h2>🌍 Publiczne Ligi do odkrycia</h2>
       <div class="league-list">
         @for (liga of publicLeagues(); track liga.id) {
-          <div class="league-item">
+          <div
+            class="league-item card-clickable"
+            [routerLink]="['/league', liga.id]"
+            tabindex="0"
+          >
             <div class="league-info">
               <strong>{{ liga.name }}</strong>
             </div>
-            <div class="league-actions">
-              <button class="btn-mini" (click)="watch(liga)">⭐ Obserwuj</button>
-              <button class="btn-primary btn-sm" [routerLink]="['/league', liga.id]">Podgląd</button>
+            <div class="league-actions" (click)="$event.stopPropagation()">
+              <button class="btn btn--secondary btn--sm" (click)="watch(liga)">⭐ Obserwuj</button>
             </div>
           </div>
         } @empty {

@@ -2813,3 +2813,30 @@
     min-width: 600px; /* Zapewnia brak spłaszczania na smartfonach */
   }
 }
+
+.season-tabs-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  padding: 4px 2px;
+  -webkit-overflow-scrolling: touch;
+
+  .season-tab-btn {
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
+    color: var(--text-dark, #334155);
+    font-weight: 700;
+    font-size: 0.85rem;
+
+    &.active {
+      background: var(--primary-brown, #4a3427);
+      color: #ffffff;
+      border-color: var(--primary-brown, #4a3427);
+    }
+  }
+}

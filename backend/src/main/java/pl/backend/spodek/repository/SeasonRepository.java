@@ -20,4 +20,6 @@ public interface SeasonRepository extends MongoRepository<Season, String> {
     LeagueIdProjection findLeagueIdById(String seasonId);
 
     Optional<Season> findByLiveCode(String liveCode);
+
+    void deleteByLeagueId(String leagueId);
 }

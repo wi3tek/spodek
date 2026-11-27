@@ -25,9 +25,12 @@
           <button class="btn-nav" routerLink="/guide" routerLinkActive="active">
             📖 <span class="nav-text">Instrukcja</span>
           </button>
+          <button class="btn-nav" routerLink="/profile" routerLinkActive="active">
+            👤 <span class="nav-text">Profil</span>
+          </button>
           @if (authService.isAdmin()) {
             <button class="btn-nav" routerLink="/admin" routerLinkActive="active">
-              ⚙️ <span class="nav-text">Ustawienia</span>
+              ⚙️ <span class="nav-text">Admin</span>
             </button>
           }
         </nav>
@@ -76,8 +79,9 @@
       <button class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 Centrum ligowe</button>
       <button class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 Wiadomości</button>
       <button class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 Instrukcja</button>
+      <button class="drawer-link" routerLink="/profile" routerLinkActive="active" (click)="closeMobileMenu()">👤 Mój profil</button>
       @if (authService.isAdmin()) {
-        <button class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ Ustawienia</button>
+        <button class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ Panel Admina</button>
       }
     }
     <div class="drawer-divider"></div>
@@ -103,6 +107,33 @@
     <button class="drawer-link logout-link" (click)="logout()">🚪 {{ isReadOnly() ? 'Wyjdź' : 'Wyloguj' }}</button>
   </div>
 </div>
+
+@if (!isReadOnly()) {
+  <nav class="mobile-bottom-nav" aria-label="Nawigacja mobilna">
+    <a class="bottom-nav-item" routerLink="/dashboard" routerLinkActive="active">
+      <span class="bnav-icon">📊</span>
+      <span class="bnav-label">Ligi</span>
+    </a>
+    <a class="bottom-nav-item" routerLink="/messages" routerLinkActive="active">
+      <span class="bnav-icon">📩</span>
+      <span class="bnav-label">Wiadomości</span>
+    </a>
+    <a class="bottom-nav-item" routerLink="/guide" routerLinkActive="active">
+      <span class="bnav-icon">📖</span>
+      <span class="bnav-label">Instrukcja</span>
+    </a>
+    <a class="bottom-nav-item" routerLink="/profile" routerLinkActive="active">
+      <span class="bnav-icon">👤</span>
+      <span class="bnav-label">Profil</span>
+    </a>
+    @if (authService.isAdmin()) {
+      <a class="bottom-nav-item" routerLink="/admin" routerLinkActive="active">
+        <span class="bnav-icon">⚙️</span>
+        <span class="bnav-label">Admin</span>
+      </a>
+    }
+  </nav>
+}
 
 <!-- NOWA TABLICA SĘDZIOWSKA LED (Poprawiona) -->
 @if (authService.showSessionWarning()) {

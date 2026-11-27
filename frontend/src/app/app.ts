@@ -6,6 +6,7 @@ import {SwUpdate, VersionReadyEvent} from '@angular/service-worker';
 import {filter} from 'rxjs';
 import { HeaderComponent } from './shared/components/header/header.component';
 import { HeaderService } from './core/services/header.service';
+import { ToastContainerComponent } from './shared/components/toast-container/toast-container.component';
 
 interface AppUpdateData {
   version?: string;
@@ -15,7 +16,7 @@ interface AppUpdateData {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, LoadingSpinnerComponent, CommonModule, HeaderComponent],
+  imports: [RouterOutlet, LoadingSpinnerComponent, CommonModule, HeaderComponent, ToastContainerComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

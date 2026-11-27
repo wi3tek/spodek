@@ -30,4 +30,6 @@ public interface MatchRepository extends MongoRepository<Match, String> {
     long countBySeasonId(String seasonId);
 
     boolean existsBySeasonId(String seasonId);
+
+    void deleteByLeagueId(String leagueId);
 }

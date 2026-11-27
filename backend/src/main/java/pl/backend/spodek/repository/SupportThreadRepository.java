@@ -10,4 +10,6 @@ public interface SupportThreadRepository extends MongoRepository<SupportThread, 
     List<SupportThread> findByUserIdOrderByUpdatedAtDesc(String userId);
 
     List<SupportThread> findAllByOrderByUpdatedAtDesc();
+
+    void deleteByUserId(String userId);
 }
