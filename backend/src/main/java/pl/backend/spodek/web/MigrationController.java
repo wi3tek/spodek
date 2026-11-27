@@ -3,6 +3,7 @@ package pl.backend.spodek.web;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import pl.backend.spodek.migration.MigrationService;
@@ -15,17 +16,23 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.InetAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.regex.Pattern;
 
 @Slf4j
 @RestController
 @RequestMapping("/api/migration")
+@PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class MigrationController {
+
+    private static final Pattern SAFE_ASSET_ID = Pattern.compile("^[a-zA-Z0-9_-]{1,64}$");
 
     private final MigrationService migrationService;
     private final ObjectMapper objectMapper;
@@ -36,89 +43,105 @@ public class MigrationController {
             @RequestParam("teams") MultipartFile teamsFile,
             @RequestParam("league") String leagueJson) {
         try {
-            // Mapujemy String JSON na DTO
             LeagueMigrationDto leagueDto = objectMapper.readValue(leagueJson, LeagueMigrationDto.class);
-
             migrationService.runMigration(matchesFile, teamsFile, leagueDto);
-
             return ResponseEntity.ok("Migracja została zakończona sukcesem!");
         } catch (Exception e) {
-            return ResponseEntity.status(500).body("Błąd podczas migracji: " + e.getMessage());
+            log.error("Błąd podczas migracji", e);
+            return ResponseEntity.status(500).body("Błąd podczas migracji");
         }
     }
-    // NOWA METODA DO AKTUALIZACJI FLAG
+
     @PostMapping(value = "/update-flags", consumes = "multipart/form-data")
     public ResponseEntity<String> updateTeamFlags(@RequestParam("file") MultipartFile file) {
         String targetDirStr = "D:\\Projekty\\2026\\spodek\\frontend\\public\\logos\\light";
-        Path targetDir = Paths.get(targetDirStr);
+        Path targetDir = Paths.get(targetDirStr).toAbsolutePath().normalize();
 
         try {
-            // Sprawdzenie czy folder docelowy istnieje
-            if (!Files.exists(targetDir)) {
+            if (!Files.exists(targetDir) || !Files.isDirectory(targetDir)) {
                 return ResponseEntity.badRequest().body("Ścieżka docelowa nie istnieje: " + targetDirStr);
             }
 
-            BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream()));
-            String line;
-            boolean isFirstLine = true;
-            int successCount = 0;
-            int errorCount = 0;
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                boolean isFirstLine = true;
+                int successCount = 0;
+                int errorCount = 0;
 
-            while ((line = reader.readLine()) != null) {
-                // Pomijamy nagłówek CSV
-                if (isFirstLine) {
-                    isFirstLine = false;
-                    continue;
-                }
-
-                // Parsujemy CSV (separator to średnik)
-                String[] columns = line.split(";");
-                if (columns.length < 3) continue;
-
-                String country = columns[0].trim();
-                String flagUrl = columns[1].trim();
-                String assetId = columns[2].trim();
-
-                try {
-                    Path currentImgPath = targetDir.resolve(assetId + ".png");
-                    Path backupImgPath = targetDir.resolve(assetId + "_notFlag.png");
-
-                    // 1. Zmiana nazwy obecnego pliku, jeśli istnieje
-                    if (Files.exists(currentImgPath)) {
-                        Files.move(currentImgPath, backupImgPath, StandardCopyOption.REPLACE_EXISTING);
-                        log.info("Zmieniono nazwę: {} -> {}", currentImgPath.getFileName(), backupImgPath.getFileName());
+                while ((line = reader.readLine()) != null) {
+                    if (isFirstLine) {
+                        isFirstLine = false;
+                        continue;
                     }
 
-                    // 2. Pobieranie pliku z URL z obejściem blokad (User-Agent)
-                    HttpURLConnection connection = (HttpURLConnection) new URL(flagUrl).openConnection();
-                    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                    String[] columns = line.split(";");
+                    if (columns.length < 3) continue;
 
-                    try (InputStream in = connection.getInputStream()) {
-                        BufferedImage image = ImageIO.read(in);
+                    String country = columns[0].trim();
+                    String flagUrl = columns[1].trim();
+                    String assetId = columns[2].trim();
 
-                        if (image != null) {
-                            // 3. Zapis jako PNG
-                            ImageIO.write(image, "png", currentImgPath.toFile());
-                            log.info("Zapisano nową flagę dla: {} (Asset: {})", country, assetId);
-                            successCount++;
-                        } else {
-                            log.warn("Nie udało się zdekodować obrazka dla: {}", flagUrl);
+                    if (!SAFE_ASSET_ID.matcher(assetId).matches()) {
+                        log.warn("Pominięto nieprawidłowy assetId: {}", assetId);
+                        errorCount++;
+                        continue;
+                    }
+
+                    try {
+                        URI uri = URI.create(flagUrl);
+                        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+                            log.warn("Pominięto niedozwolony URL (wymagany https): {}", flagUrl);
                             errorCount++;
+                            continue;
                         }
+
+                        InetAddress address = InetAddress.getByName(uri.getHost());
+                        if (address.isAnyLocalAddress() || address.isLoopbackAddress()
+                                || address.isSiteLocalAddress() || address.isLinkLocalAddress()
+                                || address.isMulticastAddress()) {
+                            log.warn("Zablokowano próbę dostępu do adresu wewnętrznego: {}", uri.getHost());
+                            errorCount++;
+                            continue;
+                        }
+
+                        Path currentImgPath = targetDir.resolve(assetId + ".png").normalize();
+                        Path backupImgPath = targetDir.resolve(assetId + "_notFlag.png").normalize();
+                        if (!currentImgPath.startsWith(targetDir) || !backupImgPath.startsWith(targetDir)) {
+                            errorCount++;
+                            continue;
+                        }
+
+                        if (Files.exists(currentImgPath)) {
+                            Files.move(currentImgPath, backupImgPath, StandardCopyOption.REPLACE_EXISTING);
+                        }
+
+                        HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
+                        connection.setInstanceFollowRedirects(false);
+                        connection.setConnectTimeout(5000);
+                        connection.setReadTimeout(5000);
+                        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+
+                        try (InputStream in = connection.getInputStream()) {
+                            BufferedImage image = ImageIO.read(in);
+                            if (image != null) {
+                                ImageIO.write(image, "png", currentImgPath.toFile());
+                                log.info("Zapisano nową flagę dla: {} (Asset: {})", country, assetId);
+                                successCount++;
+                            } else {
+                                errorCount++;
+                            }
+                        }
+                    } catch (Exception e) {
+                        log.error("Błąd przetwarzania flagi dla kraju: {} (Asset: {}) - {}", country, assetId, e.getMessage());
+                        errorCount++;
                     }
-
-                } catch (Exception e) {
-                    log.error("Błąd przetwarzania flagi dla kraju: {} (Asset: {}) - {}", country, assetId, e.getMessage());
-                    errorCount++;
                 }
+
+                return ResponseEntity.ok(String.format("Proces zakończony! Zaktualizowano pomyślnie: %d. Błędy: %d.", successCount, errorCount));
             }
-
-            String summary = String.format("Proces zakończony! Zaktualizowano pomyślnie: %d. Błędy: %d.", successCount, errorCount);
-            return ResponseEntity.ok(summary);
-
         } catch (Exception e) {
             log.error("Błąd krytyczny skryptu aktualizacji flag", e);
-            return ResponseEntity.status(500).body("Wystąpił błąd: " + e.getMessage());
+            return ResponseEntity.status(500).body("Wystąpił błąd podczas aktualizacji flag");
         }
     }
 }

@@ -21,6 +21,7 @@ public class Season extends BaseDocument {
     private String leagueId; // Klucz do ligi
     private String status;   // ACTIVE, FINISHED
 
+    @Indexed(unique = true, sparse = true)
     private String liveCode;
 
     private LocalDateTime startDate;

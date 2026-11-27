@@ -43,11 +43,19 @@ export interface TeamStatsResponse {
 export class TeamStatsService {
   private http = inject(HttpClient);
 
-  // Zmienione parametry - komponent poda nam, czy jest na widoku live
-  getStats(leagueId: string, seasonId: string, isReadOnly: boolean): Observable<TeamStatsResponse> {
-    const endpoint = isReadOnly ? 'public/live/team-stats' : 'team-stats';
+  getStats(
+    leagueId: string,
+    seasonId: string,
+    isReadOnly: boolean,
+    seasonCode?: string | null,
+  ): Observable<TeamStatsResponse> {
+    if (isReadOnly && seasonCode) {
+      return this.http.get<TeamStatsResponse>(
+        `${environment.apiUrl}/public/live/team-stats/code/${encodeURIComponent(seasonCode)}`,
+      );
+    }
     return this.http.get<TeamStatsResponse>(
-      `${environment.apiUrl}/${endpoint}/${leagueId}?seasonId=${seasonId}`,
+      `${environment.apiUrl}/team-stats/${leagueId}?seasonId=${seasonId}`,
     );
   }
 }

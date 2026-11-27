@@ -99,17 +99,20 @@ export interface StatsResponse {
 export class StatsService {
   private http = inject(HttpClient);
 
-  // Zmienione parametry - komponent poda nam, czy jest na widoku live
   getStats(
     leagueId: string,
     seasonId: string,
     isReadOnly: boolean,
     scope: string,
+    seasonCode?: string | null,
   ): Observable<StatsResponse> {
-    const endpoint = isReadOnly ? 'public/live/stats' : 'stats';
-    // POPRAWKA BŁĘDU: Zastąpiono drugie '?' znakiem '&' w query params
+    if (isReadOnly && seasonCode) {
+      return this.http.get<StatsResponse>(
+        `${environment.apiUrl}/public/live/stats/code/${encodeURIComponent(seasonCode)}?scope=${encodeURIComponent(scope)}`,
+      );
+    }
     return this.http.get<StatsResponse>(
-      `${environment.apiUrl}/${endpoint}/${leagueId}?seasonId=${seasonId}&scope=${scope}`,
+      `${environment.apiUrl}/stats/${leagueId}?seasonId=${seasonId}&scope=${scope}`,
     );
   }
 }

@@ -1,7 +1,7 @@
 package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j; // Biblioteka do logów
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -11,6 +11,7 @@ import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.TeamRepository;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -23,38 +24,50 @@ public class AdminService {
     private final TeamRepository teamRepository;
     private final MatchRepository matchRepository;
 
-    // Cacheable: Jeśli dane są w cache, metoda w ogóle się nie wykona (brak logu MISS)
-   // @Cacheable(value = "playersCache")
+    @Cacheable(value = "playersCache")
     public Map<String, Player> getPlayersMap() {
-        log.info("⚠️ [CACHE MISS] Pobieram wszystkich GRACZY z MongoDB...");
+        log.debug("⚠️ [CACHE MISS] Pobieram wszystkich GRACZY z MongoDB...");
         return playerRepository.findAll().stream()
                 .collect(Collectors.toMap(Player::getId, p -> p));
     }
 
-   // @Cacheable(value = "teamsCache")
+    @Cacheable(value = "teamsCache")
     public Map<String, Team> getTeamsMap() {
-        log.info("⚠️ [CACHE MISS] Pobieram wszystkie DRUŻYNY z MongoDB...");
+        log.debug("⚠️ [CACHE MISS] Pobieram wszystkie DRUŻYNY z MongoDB...");
         return teamRepository.findAll().stream()
                 .collect(Collectors.toMap(Team::getId, t -> t));
     }
 
-    // CacheEvict: Każda zmiana "zabija" stary cache
-   // @CacheEvict(value = "playersCache", allEntries = true)
+    @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats" }, allEntries = true)
     public Player savePlayer(Player player) {
-        log.warn("🧹 [CACHE EVICT] Zmiana w graczach - czyszczę cache.");
+        log.info("🧹 [CACHE EVICT] Zmiana w graczach - czyszczę cache.");
         return playerRepository.save(player);
     }
 
-  //  @CacheEvict(value = "teamsCache", allEntries = true)
+    @CacheEvict(value = { "teamsCache", "liveResponse", "stats", "teamStats" }, allEntries = true)
     public Team saveTeam(Team team) {
-        log.warn("🧹 [CACHE EVICT] Zmiana w drużynach - czyszczę cache.");
+        log.info("🧹 [CACHE EVICT] Zmiana w drużynach - czyszczę cache.");
         return teamRepository.save(team);
     }
 
-  //  @CacheEvict(value = "playersCache", allEntries = true)
+    @CacheEvict(value = { "teamsCache", "liveResponse", "stats", "teamStats" }, allEntries = true)
+    public void importTeams(List<Team> teams) {
+        log.info("🧹 [CACHE EVICT] Import drużyn - czyszczę cache.");
+        teams.forEach(t -> teamRepository.findByAssetId(t.getAssetId()).ifPresentOrElse(
+                existing -> {
+                    existing.setName(t.getName());
+                    existing.setAttackRating(t.getAttackRating());
+                    existing.setMidfieldRating(t.getMidfieldRating());
+                    existing.setDefenseRating(t.getDefenseRating());
+                    existing.setOverallRating(t.getOverallRating());
+                    teamRepository.save(existing);
+                },
+                () -> teamRepository.save(t)
+        ));
+    }
+
+    @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats" }, allEntries = true)
     public void deletePlayer(String id) {
-        // Sprawdzamy czy gracz istnieje w jakimkolwiek meczu
-        // Zakładam istnienie metody w MatchRepository
         long playerMatches = matchRepository.countByPlayerInvolvement(id);
 
         if (playerMatches > 0) {

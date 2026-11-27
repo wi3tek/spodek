@@ -1,6 +1,7 @@
 package pl.backend.spodek.service;
 
-import lombok.RequiredArgsConstructor;
+import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -11,26 +12,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
+@Slf4j
 @Service
-@RequiredArgsConstructor
 public class LiveStreamService {
 
-    // Mapa przechowująca emitery (połączenia) dla każdego kodu sezonu z osobna
+    private static final int MAX_EMITTERS_PER_SEASON = 1000;
+
     private final Map<String, List<SseEmitter>> emittersMap = new ConcurrentHashMap<>();
+    private final ExecutorService broadcastExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @PreDestroy
+    void shutdown() {
+        broadcastExecutor.shutdown();
+    }
 
     public SseEmitter subscribe(String seasonCode) {
-        SseEmitter emitter = new SseEmitter(0L); // 0L oznacza brak timeoutu po stronie serwera
+        List<SseEmitter> seasonEmitters = emittersMap.computeIfAbsent(seasonCode, k -> new CopyOnWriteArrayList<>());
+        if (seasonEmitters.size() >= MAX_EMITTERS_PER_SEASON) {
+            throw new IllegalStateException("Osiągnięto limit aktywnych widzów na żywo dla tego sezonu.");
+        }
 
-        emittersMap.computeIfAbsent(seasonCode, k -> new CopyOnWriteArrayList<>()).add(emitter);
+        SseEmitter emitter = new SseEmitter(0L);
+        seasonEmitters.add(emitter);
 
-        // Usuwanie martwych połączeń z listy
         emitter.onCompletion(() -> removeEmitter(seasonCode, emitter));
         emitter.onTimeout(() -> removeEmitter(seasonCode, emitter));
         emitter.onError(e -> removeEmitter(seasonCode, emitter));
 
         try {
-            // Wysłanie sygnału powitalnego natychmiast po połączeniu
             emitter.send(SseEmitter.event().name("INIT").data("Connected to Kanapa Live!"));
         } catch (IOException e) {
             removeEmitter(seasonCode, emitter);
@@ -42,35 +54,37 @@ public class LiveStreamService {
         List<SseEmitter> list = emittersMap.get(seasonCode);
         if (list != null) {
             list.remove(emitter);
+            if (list.isEmpty()) {
+                emittersMap.remove(seasonCode, list);
+            }
         }
     }
 
-    // Wypycha nowy model LiveResponse do wszystkich kibiców oglądających dany sezon
     public void broadcastUpdate(String seasonCode, LiveResponse liveResponse) {
         List<SseEmitter> emitters = emittersMap.get(seasonCode);
-        if (emitters != null) {
-            emitters.forEach(emitter -> {
-                try {
-                    // JSON leci do frontendu z typem zdarzenia "UPDATE"
-                    emitter.send(SseEmitter.event().name("UPDATE").data(liveResponse));
-                } catch (IOException e) {
-                    removeEmitter(seasonCode, emitter);
-                }
-            });
+        if (emitters == null || emitters.isEmpty()) {
+            return;
+        }
+
+        for (SseEmitter emitter : emitters) {
+            broadcastExecutor.execute(() -> sendEvent(seasonCode, emitter, "UPDATE", liveResponse));
         }
     }
 
-    // Utrzymywanie połączenia z Railway (Wysyłane co 15 sekund)
     @Scheduled(fixedRate = 15000)
     public void sendHeartbeat() {
         emittersMap.forEach((seasonCode, emitters) -> {
-            emitters.forEach(emitter -> {
-                try {
-                    emitter.send(SseEmitter.event().name("PING").data("keep-alive"));
-                } catch (IOException e) {
-                    removeEmitter(seasonCode, emitter);
-                }
-            });
+            for (SseEmitter emitter : emitters) {
+                broadcastExecutor.execute(() -> sendEvent(seasonCode, emitter, "PING", "keep-alive"));
+            }
         });
+    }
+
+    private void sendEvent(String seasonCode, SseEmitter emitter, String eventName, Object payload) {
+        try {
+            emitter.send(SseEmitter.event().name(eventName).data(payload));
+        } catch (IOException | IllegalStateException e) {
+            removeEmitter(seasonCode, emitter);
+        }
     }
 }

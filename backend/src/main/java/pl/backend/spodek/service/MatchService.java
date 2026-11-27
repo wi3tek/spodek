@@ -114,26 +114,32 @@ public class MatchService {
 
     private MatchDTO.SideDTO mapSide(Match.MatchSide side, Map<String, Team> teamMap, Map<String, Player> playerMap) {
         MatchDTO.SideDTO sideDto = new MatchDTO.SideDTO();
-        Team team = teamMap.get( side.getTeamId() );
+        if (side == null) {
+            sideDto.setPlayers(List.of());
+            return sideDto;
+        }
 
-        sideDto.setTeamName( team != null ? (team.getAlias() != null ? team.getAlias() : team.getName()) : "Unknown" );
-        sideDto.setAssetId( team != null ? team.getAssetId().toString() : null );
-        sideDto.setTeamId( team != null ? team.getId().toString() : null );
-        sideDto.setGoals( side.getGoals() );
-        sideDto.setPlayers( side.getPlayers().stream().map( p -> {
+        Team team = side.getTeamId() != null ? teamMap.get(side.getTeamId()) : null;
+
+        sideDto.setTeamName(team != null ? (team.getAlias() != null ? team.getAlias() : team.getName()) : "Unknown");
+        sideDto.setAssetId(team != null && team.getAssetId() != null ? team.getAssetId().toString() : null);
+        sideDto.setTeamId(team != null ? team.getId() : side.getTeamId());
+        sideDto.setGoals(side.getGoals());
+        List<Match.PlayerStats> rawPlayers = side.getPlayers() != null ? side.getPlayers() : List.of();
+        sideDto.setPlayers(rawPlayers.stream().map(p -> {
             MatchDTO.PlayerInfoDTO pDto = new MatchDTO.PlayerInfoDTO();
-            Player player = playerMap.get( p.getPlayerId() );
-            pDto.setPlayerId( player.getId() );
-            pDto.setAlias( player != null ? player.getAlias() : "Anonim" );
-            pDto.setGoals( p.getGoals() );       // MAPOWANIE BRAMEK
-            pDto.setAssists( p.getAssists() );   // MAPOWANIE ASYST
-            pDto.setYellowCards( p.getYellowCards() );
-            pDto.setRedCards( p.getRedCards() );
+            Player player = p.getPlayerId() != null ? playerMap.get(p.getPlayerId()) : null;
+            pDto.setPlayerId(player != null ? player.getId() : p.getPlayerId());
+            pDto.setAlias(player != null ? player.getAlias() : "Anonim");
+            pDto.setGoals(p.getGoals());
+            pDto.setAssists(p.getAssists());
+            pDto.setYellowCards(p.getYellowCards());
+            pDto.setRedCards(p.getRedCards());
 
             pDto.setLiveRating(p.getLiveRating());
             pDto.setLiveRatingDifference(p.getLiveRatingDifference());
             return pDto;
-        } ).toList() );
+        }).toList());
 
         return sideDto;
     }

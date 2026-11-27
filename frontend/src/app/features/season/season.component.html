@@ -738,11 +738,13 @@
       <app-stats
         [leagueId]="season()?.leagueId"
         [seasonId]="seasonId()"
+        [seasonCode]="season()?.liveCode"
         [refreshTrigger]="statsRefreshTrigger()">
       </app-stats>
       <app-team-stats
         [leagueId]="season()?.leagueId"
         [seasonId]="seasonId()"
+        [seasonCode]="season()?.liveCode"
         [refreshTrigger]="statsRefreshTrigger()">
       </app-team-stats>
     }

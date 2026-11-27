@@ -9,8 +9,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import pl.backend.spodek.dto.LiveResponse;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.dto.TeamStatsDto;
+import pl.backend.spodek.model.Season;
 import pl.backend.spodek.service.LiveService;
 import pl.backend.spodek.service.LiveStreamService;
+import pl.backend.spodek.service.SeasonService;
 import pl.backend.spodek.service.TeamStatsService;
 import pl.backend.spodek.service.stats.StatsService;
 
@@ -20,43 +22,39 @@ import pl.backend.spodek.service.stats.StatsService;
 public class LiveController {
 
     private final LiveService liveService;
-    private final LiveStreamService liveStreamService; // Dodajemy nowy serwis
+    private final LiveStreamService liveStreamService;
+    private final SeasonService seasonService;
     private final TeamStatsService teamStatsService;
     private final StatsService statsService;
 
-    // NOWY ENDPOINT STRUMIENIOWY DLA FRONTENDU
     @GetMapping(value = "/stream/{seasonCode}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamLiveResults(@PathVariable String seasonCode) {
+        // Weryfikujemy istnienie sezonu o podanym kodzie przed otwarciem strumienia
+        seasonService.getBySeasonCode(seasonCode);
         return liveStreamService.subscribe(seasonCode);
     }
 
-    // Ten endpoint zostawiamy na wszelki wypadek / awaryjne zapytania
     @GetMapping("/{seasonCode}")
     public ResponseEntity<LiveResponse> getSeasonsByLeague(@PathVariable String seasonCode) {
-        LiveResponse response;
         try {
-            response = liveService.getLiveResults( seasonCode );
-        } catch(Exception e) {
-            return ResponseEntity.status( HttpStatus.FORBIDDEN ).body( null );
+            return ResponseEntity.ok(liveService.getLiveResults(seasonCode));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
         }
-
-        return ResponseEntity.ok( response );
     }
 
-    @GetMapping("/team-stats/{leagueId}")
-    public ResponseEntity<TeamStatsDto.Response> getTeamStats(
-            @PathVariable String leagueId,
-            @RequestParam String seasonId
-    ) {
-        return ResponseEntity.ok(teamStatsService.generateTeamStats(leagueId, seasonId));
+    @GetMapping("/team-stats/code/{seasonCode}")
+    public ResponseEntity<TeamStatsDto.Response> getTeamStatsByCode(@PathVariable String seasonCode) {
+        Season season = seasonService.getBySeasonCode(seasonCode);
+        return ResponseEntity.ok(teamStatsService.generateTeamStats(season.getLeagueId(), season.getId()));
     }
 
-    @GetMapping("/stats/{leagueId}")
-    public ResponseEntity<StatsDto.Response> getStats(
-            @PathVariable String leagueId,
-            @RequestParam String seasonId,
+    @GetMapping("/stats/code/{seasonCode}")
+    public ResponseEntity<StatsDto.Response> getStatsByCode(
+            @PathVariable String seasonCode,
             @RequestParam(defaultValue = "SEASON") String scope
     ) {
-        return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId,scope));
+        Season season = seasonService.getBySeasonCode(seasonCode);
+        return ResponseEntity.ok(statsService.generateFullStats(season.getLeagueId(), season.getId(), scope));
     }
 }

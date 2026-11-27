@@ -1,0 +1,8 @@
+{
+  "name": "spoda-fc",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": "./dist/fifowa-spoda-ui/browser",
+    "not_found_handling": "single-page-application"
+  }
+}

@@ -7,10 +7,8 @@ import pl.backend.spodek.dto.TeamStatsDto;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.repository.MatchRepository;
-import pl.backend.spodek.repository.TeamRepository;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -18,13 +16,12 @@ public class TeamStatsService {
 
     public static final int LIMIT = 1000;
     private final MatchRepository matchRepository;
-    private final TeamRepository teamRepository;
+    private final AdminService adminService;
     private static final int MIN_MATCHES = 5; // Minimalna liczba spotkań
 
-   // @Cacheable(value = "teamStats", key = "#leagueId.concat('-').concat(#seasonId)")
+    @Cacheable(value = "teamStats", key = "#leagueId")
     public TeamStatsDto.Response generateTeamStats(String leagueId, String seasonId) {
-        Map<String, Team> teamsMap = teamRepository.findAll().stream()
-                .collect(Collectors.toMap(Team::getId, t -> t));
+        Map<String, Team> teamsMap = adminService.getTeamsMap();
 
         // Mecze z całej ligi - to jedyne czego teraz potrzebujemy
         List<Match> leagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);

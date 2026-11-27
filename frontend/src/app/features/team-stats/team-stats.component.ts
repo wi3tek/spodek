@@ -27,12 +27,13 @@ import { Router } from '@angular/router';
 export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() leagueId?: string | null;
   @Input() seasonId?: string | null;
+  @Input() seasonCode?: string | null;
   @Input() refreshTrigger: number = 0;
 
   @ViewChild('mapContainer', { static: false }) mapContainer!: ElementRef;
 
   private teamStatsService = inject(TeamStatsService);
-  private router = inject(Router); // NOWE
+  private router = inject(Router);
 
   get isReadOnlyMode(): boolean {
     return this.router.url.includes('/live/');
@@ -41,10 +42,35 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
   statsData = signal<TeamStatsResponse | null>(null);
 
   private map: L.Map | null = null;
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingVisibilityRefresh = false;
+  private readonly visibilityHandler = () => {
+    if (document.visibilityState === 'visible' && this.pendingVisibilityRefresh) {
+      this.pendingVisibilityRefresh = false;
+      this.loadStats();
+    }
+  };
+
+  constructor() {
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['leagueId'] || changes['seasonId'] || changes['refreshTrigger']) {
+    const contextChanged = Boolean(changes['leagueId'] || changes['seasonId'] || changes['seasonCode']);
+    if (contextChanged) {
       this.loadStats();
+      return;
+    }
+
+    if (changes['refreshTrigger'] && !changes['refreshTrigger'].firstChange) {
+      if (this.isReadOnlyMode && document.visibilityState === 'hidden') {
+        this.pendingVisibilityRefresh = true;
+        return;
+      }
+
+      if (this.refreshTimer) clearTimeout(this.refreshTimer);
+      const jitterMs = this.isReadOnlyMode ? Math.floor(Math.random() * 2500) : 0;
+      this.refreshTimer = setTimeout(() => this.loadStats(), jitterMs);
     }
   }
 
@@ -53,6 +79,8 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
     if (this.map) {
       this.map.remove();
     }
@@ -60,24 +88,33 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   loadStats() {
     if (!this.leagueId) return;
+    if (this.isReadOnlyMode && !this.seasonCode) return;
     this.isLoading.set(true);
 
     this.teamStatsService
-      .getStats(this.leagueId, this.seasonId || '', this.isReadOnlyMode)
+      .getStats(this.leagueId, this.seasonId || '', this.isReadOnlyMode, this.seasonCode)
       .subscribe({
         next: (data) => {
           this.statsData.set(data);
           this.isLoading.set(false);
-          // POPRAWKA: Usunięto argument, metoda wywoła się bez błędów TS2554
           setTimeout(() => this.initMap(), 150);
         },
         error: () => this.isLoading.set(false),
       });
   }
 
-  // Funkcja generująca url do logo dokładnie tak, jak to robiłeś
   getTeamCrest(assetId: number): string {
-    return `/logos/light/${assetId || 'default'}.png`;
+    const safeAsset = /^\d+$/.test(String(assetId ?? '')) ? String(assetId) : 'default';
+    return `/logos/light/${safeAsset}.png`;
+  }
+
+  private escapeHtml(value: unknown): string {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   private initMap(): void {
@@ -102,8 +139,6 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
     if (stats?.mapPoints && stats.leaderboards) {
       const markers: L.Marker[] = [];
 
-      // NAPRAWA DANYCH: Łączymy wszystkie tabele z backendu w jedną dużą listę,
-      // żeby zminimalizować szansę, że przegapimy statystyki jakiegoś klubu!
       const allAvailableStats = [
         ...stats.leaderboards.mostPlayed,
         ...stats.leaderboards.highestWinRatio,
@@ -120,13 +155,9 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
           const lng = typeof point.lng === 'string' ? parseFloat(point.lng) : point.lng;
 
           if (!isNaN(lat) && !isNaN(lng)) {
-            // Szukamy statystyk w naszej połączonej, potężnej liście
             const teamStats = allAvailableStats.find((t) => t.teamId === point.teamId);
-
-            // Pobieramy wartości
             const matches = teamStats ? teamStats.matches : 0;
 
-            // Matematyka dla Ratio (żeby uniknąć dzielenia przez zero, sprawdzamy czy matches > 0)
             const wRatio =
               teamStats && matches > 0 ? Math.round((teamStats.wins / matches) * 100) : 0;
             const dRatio =
@@ -137,7 +168,9 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
             const scored = teamStats ? teamStats.avgScored.toFixed(1) : '0.0';
             const conceded = teamStats ? teamStats.avgConceded.toFixed(1) : '0.0';
 
-            // NOWY STYL HERBU: Szare tło, 30x30px obrazek, brak ramek
+            const safeAlias = this.escapeHtml(point.alias);
+            const safeCrestUrl = this.escapeHtml(this.getTeamCrest(point.assetId));
+
             const customIcon = L.divIcon({
               className: 'custom-leaflet-marker',
               html: `
@@ -151,8 +184,8 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
                   align-items: center;
                   box-shadow: 0 2px 6px rgba(0,0,0,0.15);
                 ">
-                  <img src="${this.getTeamCrest(point.assetId)}"
-                       style="width: 30px; height: 30px; object-fit: contain;"
+                  <img src="${safeCrestUrl}"
+                       style="width: 30px; height: 30px; object-fit: contain;">
                 </div>
               `,
               iconSize: [38, 38],
@@ -160,12 +193,11 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
               popupAnchor: [0, -19],
             });
 
-            // NOWY DYMEK: Zawiera Ratio, wygrywa czytelność!
             const marker = L.marker([lat, lng], { icon: customIcon }).bindTooltip(
               `
                 <div style="text-align: center; min-width: 150px;">
                   <div style="font-weight: 800; font-size: 1rem; color: var(--primary-brown, #2A398D); border-bottom: 1px dashed #cbd5e1; padding-bottom: 6px; margin-bottom: 6px;">
-                    ${point.alias}
+                    ${safeAlias}
                   </div>
                   <div style="font-size: 0.85rem; color: var(--text-dark, #0f172a); line-height: 1.6; text-align: left;">
                     Mecze: <b style="float: right;">${matches}</b><br>

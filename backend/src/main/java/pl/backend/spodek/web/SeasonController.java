@@ -33,19 +33,7 @@ public class SeasonController {
 
     @PutMapping("/{id}")
     public Season updateSeason(@PathVariable String id, @RequestBody Season season) {
-        return seasonRepository.findById( id )
-                .map( existing -> {
-                    existing.setName( season.getName() );
-                    existing.setUniqueTeams( season.isUniqueTeams() );
-                    existing.setEndDate( season.getEndDate() );
-                    existing.setMinPlayerMatchAmount( season.getMinPlayerMatchAmount() );
-                    existing.setImage( season.getImage() );
-                    existing.setStatus( season.getStatus() );
-                    existing.setLogoUrl( season.getLogoUrl() );
-                    existing.setLogoUrl( season.getLogoUrl() );
-                    return seasonRepository.save( existing );
-                } )
-                .orElseThrow( () -> new RuntimeException( "Nie ma takiego sezonu" ) );
+        return seasonService.updateSeason(id, season);
     }
 
     @GetMapping("/{seasonId}")

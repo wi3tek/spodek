@@ -11,8 +11,7 @@ import pl.backend.spodek.model.PlayerRatingHistory;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
-import pl.backend.spodek.repository.PlayerRepository;
-import pl.backend.spodek.repository.TeamRepository;
+import pl.backend.spodek.service.AdminService;
 import pl.backend.spodek.service.stats.model.MatchTracker;
 
 import java.math.BigDecimal;
@@ -25,17 +24,14 @@ import java.util.stream.Stream;
 public class StatsService {
 
     private final MatchRepository matchRepository;
-    private final PlayerRepository playerRepository;
+    private final AdminService adminService;
     private final PlayerRatingHistoryRepository ratingHistoryRepository;
-    private final TeamRepository teamRepository;
     private final FunFactFactory funFactFactory;
 
-   // @Cacheable(value = "stats", key = "#leagueId.concat('-').concat(#seasonId).concat('-').concat(#scope)")
+    @Cacheable(value = "stats", key = "#leagueId.concat('-').concat(#seasonId).concat('-').concat(#scope)")
     public StatsDto.Response generateFullStats(String leagueId, String seasonId, String scope) {
-        Map<String, Player> playersMap = playerRepository.findAll().stream()
-                .collect(Collectors.toMap(Player::getId, p -> p));
-        Map<String, Team> teamsMap = teamRepository.findAll().stream()
-                .collect(Collectors.toMap(Team::getId, t -> t));
+        Map<String, Player> playersMap = adminService.getPlayersMap();
+        Map<String, Team> teamsMap = adminService.getTeamsMap();
 
         List<Match> leagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
         List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId);

@@ -19,7 +19,7 @@ export class AuthService {
   public showSessionWarning = signal<boolean>(false);
   private timerRef: any;
 
-  timeleft = 60 * 5 *15;
+  timeleft = 300;
 
   constructor() {
     this.checkSessionOnStart();
@@ -51,8 +51,11 @@ export class AuthService {
 
   private calculateRemainingSecondsFromToken(token: string): number {
     try {
-      const payload = token.split('.')[1];
-      const decoded = JSON.parse(atob(payload));
+      const payloadPart = token.split('.')[1];
+      if (!payloadPart) return 0;
+      const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+      const decoded = JSON.parse(atob(padded));
       const expirationDateSeconds = decoded.exp;
       const currentSeconds = Math.floor(Date.now() / 1000);
       return expirationDateSeconds - currentSeconds;

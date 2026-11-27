@@ -1,0 +1,82 @@
+package pl.backend.spodek.config;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import jakarta.annotation.Nonnull;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@Component
+public class RateLimitFilter extends OncePerRequestFilter {
+
+    private final Cache<String, AtomicInteger> loginCounters = Caffeine.newBuilder()
+            .expireAfterWrite(1, TimeUnit.MINUTES)
+            .maximumSize(10_000)
+            .build();
+
+    private final Cache<String, AtomicInteger> publicCounters = Caffeine.newBuilder()
+            .expireAfterWrite(1, TimeUnit.MINUTES)
+            .maximumSize(20_000)
+            .build();
+
+    @Override
+    protected void doFilterInternal(
+            @Nonnull HttpServletRequest request,
+            @Nonnull HttpServletResponse response,
+            @Nonnull FilterChain filterChain
+    ) throws ServletException, IOException {
+        String path = request.getRequestURI();
+        String clientIp = extractClientIp(request);
+
+        if ("/api/auth/login".equals(path) && isRateLimited(loginCounters, clientIp, 15)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if (path.startsWith("/api/public/live/stream/") && isRateLimited(publicCounters, "sse:" + clientIp, 20)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if (path.startsWith("/api/public/live/") && isRateLimited(publicCounters, "pub:" + clientIp, 120)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        filterChain.doFilter(request, response);
+    }
+
+    private boolean isRateLimited(Cache<String, AtomicInteger> cache, String key, int maxPerMinute) {
+        AtomicInteger count = cache.get(key, k -> new AtomicInteger(0));
+        return count != null && count.incrementAndGet() > maxPerMinute;
+    }
+
+    private void writeTooManyRequests(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"message\":\"Zbyt wiele żądań. Spróbuj ponownie za chwilę.\"}");
+    }
+
+    public static String extractClientIp(HttpServletRequest request) {
+        String cfIp = request.getHeader("CF-Connecting-IP");
+        if (cfIp != null && !cfIp.isBlank()) {
+            return cfIp.trim();
+        }
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+}

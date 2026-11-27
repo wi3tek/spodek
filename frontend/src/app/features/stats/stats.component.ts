@@ -2,6 +2,7 @@ import {
   Component,
   Input,
   OnChanges,
+  OnDestroy,
   SimpleChanges,
   inject,
   signal,
@@ -41,10 +42,30 @@ type TeamSortKey = 'matches' | 'winRatio' | 'avgScored' | 'avgConceded';
   templateUrl: './stats.component.html',
   styleUrls: ['./stats.component.scss'],
 })
-export class StatsComponent implements OnChanges {
+export class StatsComponent implements OnChanges, OnDestroy {
   @Input() leagueId?: string | null;
   @Input() seasonId?: string | null;
+  @Input() seasonCode?: string | null;
   @Input() refreshTrigger: number = 0;
+
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingVisibilityRefresh = false;
+  private readonly visibilityHandler = () => {
+    if (document.visibilityState === 'visible' && this.pendingVisibilityRefresh) {
+      this.pendingVisibilityRefresh = false;
+      this.loadStats();
+    }
+  };
+
+  constructor() {
+    document.addEventListener('visibilitychange', this.visibilityHandler);
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    document.removeEventListener('visibilitychange', this.visibilityHandler);
+    if (this.chart) this.chart.destroy();
+  }
 
   private _eloChartCanvas!: ElementRef<HTMLCanvasElement>;
 
@@ -113,17 +134,31 @@ export class StatsComponent implements OnChanges {
   });
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['leagueId'] || changes['seasonId'] || changes['refreshTrigger']) {
+    const contextChanged = Boolean(changes['leagueId'] || changes['seasonId'] || changes['seasonCode']);
+    if (contextChanged) {
       this.loadStats();
+      return;
+    }
+
+    if (changes['refreshTrigger'] && !changes['refreshTrigger'].firstChange) {
+      if (this.isReadOnlyMode && document.visibilityState === 'hidden') {
+        this.pendingVisibilityRefresh = true;
+        return;
+      }
+
+      if (this.refreshTimer) clearTimeout(this.refreshTimer);
+      const jitterMs = this.isReadOnlyMode ? Math.floor(Math.random() * 2500) : 0;
+      this.refreshTimer = setTimeout(() => this.loadStats(), jitterMs);
     }
   }
 
   loadStats() {
     if (!this.leagueId || !this.seasonId) return;
+    if (this.isReadOnlyMode && !this.seasonCode) return;
     this.isLoading.set(true);
 
     this.statsService
-      .getStats(this.leagueId, this.seasonId, this.isReadOnlyMode, this.scope())
+      .getStats(this.leagueId, this.seasonId, this.isReadOnlyMode, this.scope(), this.seasonCode)
       .subscribe({
         next: (data) => {
           this.statsData.set(data);

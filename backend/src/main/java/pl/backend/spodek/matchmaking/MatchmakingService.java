@@ -1,6 +1,5 @@
 package pl.backend.spodek.matchmaking;
 
-import com.google.common.collect.Sets;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,13 +54,17 @@ public class MatchmakingService {
         String leagueId = matchesToday.isEmpty() ? null : matchesToday.getFirst().getLeagueId();
 
         Map<String, PlayerContext> contextMap = buildPlayerContexts(presentIds, matchesToday, leagueId);
-        Set<Set<String>> foursomes = Sets.combinations(new HashSet<>(presentIds), 4);
+        List<String> distinctIds = presentIds.stream().distinct().limit(24).toList();
+        if (presentIds.size() > 24) {
+            log.warn("Ograniczono pulę graczy do 24 w celu uniknięcia nadmiernej złożoności kombinatorycznej.");
+        }
+        List<List<String>> foursomes = generateCombinations(distinctIds, 4);
         List<EvaluatedMatch> allPossibilities = new ArrayList<>();
 
-        for (Set<String> foursome : foursomes) {
-            List<String> f = new ArrayList<>(foursome);
+        for (List<String> f : foursomes) {
+            Set<String> foursomeSet = Set.copyOf(f);
             String p1 = f.get(0), p2 = f.get(1), p3 = f.get(2), p4 = f.get(3);
-            List<String> benchIds = presentIds.stream().filter(id -> !foursome.contains(id)).toList();
+            List<String> benchIds = distinctIds.stream().filter(id -> !foursomeSet.contains(id)).toList();
 
             allPossibilities.add(evaluateMatch(p1, p2, p3, p4, benchIds, contextMap));
             allPossibilities.add(evaluateMatch(p1, p3, p2, p4, benchIds, contextMap));
@@ -160,6 +163,24 @@ public class MatchmakingService {
     private Set<String> extractIds(Match.MatchSide side) {
         if (side == null || side.getPlayers() == null) return Collections.emptySet();
         return side.getPlayers().stream().map(Match.PlayerStats::getPlayerId).collect(Collectors.toSet());
+    }
+
+    private List<List<String>> generateCombinations(List<String> items, int k) {
+        List<List<String>> result = new ArrayList<>();
+        combineRecursive(items, k, 0, new ArrayList<>(k), result);
+        return result;
+    }
+
+    private void combineRecursive(List<String> items, int k, int start, List<String> current, List<List<String>> result) {
+        if (current.size() == k) {
+            result.add(new ArrayList<>(current));
+            return;
+        }
+        for (int i = start; i <= items.size() - (k - current.size()); i++) {
+            current.add(items.get(i));
+            combineRecursive(items, k, i + 1, current, result);
+            current.remove(current.size() - 1);
+        }
     }
 
     @Data
