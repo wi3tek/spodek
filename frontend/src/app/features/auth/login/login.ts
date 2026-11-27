@@ -1,4 +1,4 @@
-import { Component, ElementRef, NgZone, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -61,7 +61,6 @@ export class LoginComponent implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
   private headerService = inject(HeaderService);
-  private zone = inject(NgZone);
 
   ngOnInit() {
     localStorage.removeItem('access_token');
@@ -97,16 +96,14 @@ export class LoginComponent implements OnInit {
         client_id: clientId,
         callback: (response) => {
           if (!response?.credential) return;
-          this.zone.run(() => {
-            this.authError.set(null);
-            this.isSigningIn.set(true);
-            this.authService.loginWithGoogle(response.credential!).subscribe({
-              next: () => this.isSigningIn.set(false),
-              error: (err) => {
-                this.isSigningIn.set(false);
-                this.authError.set(err?.error?.message || 'Logowanie przez Google nie powiodło się.');
-              },
-            });
+          this.authError.set(null);
+          this.isSigningIn.set(true);
+          this.authService.loginWithGoogle(response.credential).subscribe({
+            next: () => this.isSigningIn.set(false),
+            error: (err) => {
+              this.isSigningIn.set(false);
+              this.authError.set(err?.error?.message || 'Logowanie przez Google nie powiodło się.');
+            },
           });
         },
       });

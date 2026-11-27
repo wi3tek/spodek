@@ -22,11 +22,7 @@ public class LiveService {
         List<MatchDTO> matchesBySeason = matchService.getMatchesBySeason( season.getId() );
         List<SeasonTableEntryDTO> seasonTable = seasonService.getSeasonTable( season.getId() );
 
-        return LiveResponse.builder()
-                .season(season)
-                .matches(matchesBySeason)
-                .table(seasonTable)
-                .build();
+        return new LiveResponse(season, matchesBySeason, seasonTable);
     }
 
     // Metoda do wyrzucania starych danych po golu!

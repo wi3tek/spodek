@@ -28,11 +28,13 @@ import { StatsComponent } from '../stats/stats.component';
 import { TeamStatsComponent } from '../team-stats/team-stats.component';
 import { HeaderComponent } from '../../shared/components/header/header.component';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
-import { Chart, ChartConfiguration, registerables } from 'chart.js';
+import { Chart, ChartConfiguration } from 'chart.js';
 import { CommonService } from '../../core/services/common.service';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
-Chart.register(...registerables);
+import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
+
+ensureLineChartRegistered();
 
 @Component({
   selector: 'app-season',
@@ -406,7 +408,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   // --- NASŁUCHIWANIE I TOOLTIPY ---
-  @HostListener('document:click', ['$event'])
+  @HostListener('document:click')
   onDocumentClick() {
     this.activeTooltip.set(null);
   }
@@ -458,8 +460,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   loadSeasonData(id: string) {
     this.seasonService.getSeasonById(id).subscribe((s) => {
       this.season.set(s);
-      console.log('HALO' + this.season);
-      this.initFilterToggle(s.status); // <--- DODANO
+      this.initFilterToggle(s.status);
     });
     this.matchService.getMatchesBySeason(id).subscribe((m) => {
       const sorted = m.sort(

@@ -82,10 +82,10 @@ public class AuthService {
         }
 
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getLogin(), request.getPassword())
+                new UsernamePasswordAuthenticationToken(request.login(), request.password())
         );
 
-        AppUser user = userRepository.findByEmailOrName(request.getLogin(), request.getLogin())
+        AppUser user = userRepository.findByEmailOrName(request.login(), request.login())
                 .orElseThrow(() -> new BadCredentialsException("Nieprawidłowe dane logowania"));
 
         return issueSession(user, response);

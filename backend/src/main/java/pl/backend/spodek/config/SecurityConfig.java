@@ -49,7 +49,7 @@ public class SecurityConfig {
                                 "/api/auth/config"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/live/**", "/api/public/health").permitAll()
-                        .requestMatchers("/api/migration/**").hasRole("ADMIN")
+                        .requestMatchers("/api/migration/**", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
                                 "/api/matchweeks/**", "/api/players/**", "/api/teams/**", "/api/matchmaking/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",

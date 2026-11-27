@@ -25,7 +25,6 @@ export class LeagueFormComponent {
     if (this.leagueForm.valid) {
       this.leagueService.createLeague(this.leagueForm.getRawValue()).subscribe({
         next: () => {
-          console.log('Liga zapisana!');
           this.router.navigate(['/dashboard']);
         },
         error: (err) => console.error('Błąd zapisu', err)

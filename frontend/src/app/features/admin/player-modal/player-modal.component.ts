@@ -22,7 +22,7 @@ export class PlayerModalComponent implements OnInit {
   isEditMode = false;
   formData: Player = { id: '', name: '', alias: '', imageUrl: '' };
 
-  @HostListener('document:keydown.escape', ['$event'])
+  @HostListener('document:keydown.escape')
   handleEscape() {
     this.close();
   }

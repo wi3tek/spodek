@@ -20,10 +20,11 @@ import {
   FavoriteTeam,
 } from '../../core/services/stats.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
-import { Chart, ChartConfiguration, registerables } from 'chart.js';
+import { Chart, ChartConfiguration } from 'chart.js';
 import { Router } from '@angular/router';
+import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
 
-Chart.register(...registerables);
+ensureLineChartRegistered();
 
 // Typy kluczy do sortowania dla czytelności kodu
 type PartnerSortKey =

@@ -43,8 +43,8 @@ export class LeagueSeasonsComponent implements OnInit {
   newSeasonLogoUrl = signal<string>('');
 
   // --- NASŁUCHIWANIE NA KLAWISZ ESCAPE ---
-  @HostListener('document:keydown.escape', ['$event'])
-  onKeydownHandler(event: KeyboardEvent) {
+  @HostListener('document:keydown.escape')
+  onKeydownHandler() {
     // Zamyka tryb edycji sezonu
     if (this.editingSeasonId()) {
       this.cancelEdit();

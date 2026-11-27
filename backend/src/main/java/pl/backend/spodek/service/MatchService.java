@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.MatchDTO;
 import pl.backend.spodek.event.LiveEventPublisher;
-import pl.backend.spodek.event.LiveMatchUpdatedEvent;
+import pl.backend.spodek.mapper.MatchMapper;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Team;
@@ -26,6 +26,7 @@ public class MatchService {
     private final RatingHistoryService ratingHistoryService; // Serwis ratingowy
     private final SeasonService seasonService;
     private final LiveEventPublisher liveEventPublisher;
+    private final MatchMapper matchMapper;
 
     public Match createMatch(Match match) {
         // currentMatchId to null, bo mecz jeszcze nie istnieje
@@ -87,61 +88,15 @@ public class MatchService {
     }
 
     public List<MatchDTO> getMatchesBySeason(String seasonId) {
-        List<Match> matches = matchRepository.findBySeasonIdOrderByCreatedAtDesc( seasonId );
+        List<Match> matches = matchRepository.findBySeasonIdOrderByCreatedAtDesc(seasonId);
 
         // Pobieramy keszowane mapy
         Map<String, Team> teamMap = adminService.getTeamsMap();
         Map<String, Player> playerMap = adminService.getPlayersMap();
 
-        return matches.stream().map( m -> mapToDTO( m, teamMap, playerMap ) ).toList();
-    }
-
-    private MatchDTO mapToDTO(Match m, Map<String, Team> teamMap, Map<String, Player> playerMap) {
-        MatchDTO dto = new MatchDTO();
-        dto.setId( m.getId() );
-        dto.setSeasonId( m.getSeasonId() );
-        dto.setMatchweek( m.getMatchweek() );
-        dto.setCreatedAt( m.getCreatedAt() );
-        dto.setUpdatedAt( m.getUpdatedAt() ); // Mapowanie nowego pola
-        dto.setFinished( m.isFinished() );
-        dto.setComments( m.getComments() );
-
-        dto.setHomeSide( mapSide( m.getHomeSide(), teamMap, playerMap ) );
-        dto.setAwaySide( mapSide( m.getAwaySide(), teamMap, playerMap ) );
-
-        return dto;
-    }
-
-    private MatchDTO.SideDTO mapSide(Match.MatchSide side, Map<String, Team> teamMap, Map<String, Player> playerMap) {
-        MatchDTO.SideDTO sideDto = new MatchDTO.SideDTO();
-        if (side == null) {
-            sideDto.setPlayers(List.of());
-            return sideDto;
-        }
-
-        Team team = side.getTeamId() != null ? teamMap.get(side.getTeamId()) : null;
-
-        sideDto.setTeamName(team != null ? (team.getAlias() != null ? team.getAlias() : team.getName()) : "Unknown");
-        sideDto.setAssetId(team != null && team.getAssetId() != null ? team.getAssetId().toString() : null);
-        sideDto.setTeamId(team != null ? team.getId() : side.getTeamId());
-        sideDto.setGoals(side.getGoals());
-        List<Match.PlayerStats> rawPlayers = side.getPlayers() != null ? side.getPlayers() : List.of();
-        sideDto.setPlayers(rawPlayers.stream().map(p -> {
-            MatchDTO.PlayerInfoDTO pDto = new MatchDTO.PlayerInfoDTO();
-            Player player = p.getPlayerId() != null ? playerMap.get(p.getPlayerId()) : null;
-            pDto.setPlayerId(player != null ? player.getId() : p.getPlayerId());
-            pDto.setAlias(player != null ? player.getAlias() : "Anonim");
-            pDto.setGoals(p.getGoals());
-            pDto.setAssists(p.getAssists());
-            pDto.setYellowCards(p.getYellowCards());
-            pDto.setRedCards(p.getRedCards());
-
-            pDto.setLiveRating(p.getLiveRating());
-            pDto.setLiveRatingDifference(p.getLiveRatingDifference());
-            return pDto;
-        }).toList());
-
-        return sideDto;
+        return matches.stream()
+                .map(m -> matchMapper.toDto(m, teamMap, playerMap))
+                .toList();
     }
 
     private void validatePlayersAvailability(Match newMatch, String currentMatchId) {

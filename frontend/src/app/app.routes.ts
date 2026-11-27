@@ -1,13 +1,6 @@
 import { Router, Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { AuthService } from './core/services/auth.service';
-import { LoginComponent } from './features/auth/login/login';
-import { DashboardComponent } from './features/dashboard/dashboard.component';
-import { LeagueFormComponent } from './features/leagues/league-form/league-form.component';
-import { AdminComponent } from './features/admin/admin.component';
-import { LeagueSeasonsComponent } from './features/league-seasons/league-seasons.component';
-import { SeasonComponent } from './features/season/season.component';
-import { NotFoundComponent } from './shared/not-found/not-found.component';
 
 const authGuard = () => {
   const router = inject(Router);
@@ -46,23 +39,73 @@ const guestGuard = () => {
 };
 
 export const routes: Routes = [
-  { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
+  {
+    path: 'login',
+    loadComponent: () => import('./features/auth/login/login').then((m) => m.LoginComponent),
+    canActivate: [guestGuard],
+  },
   {
     path: 'privacy',
     loadComponent: () =>
       import('./features/privacy/privacy.component').then((m) => m.PrivacyComponent),
   },
-  { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
+  {
+    path: 'dashboard',
+    loadComponent: () =>
+      import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+    canActivate: [authGuard],
+  },
 
   { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
 
-  { path: 'dashboard/league/new', component: LeagueFormComponent, canActivate: [adminGuard] },
-  { path: 'admin', component: AdminComponent, canActivate: [adminGuard] },
-  { path: 'league', component: AdminComponent, canActivate: [adminGuard] },
-  { path: 'league/:id', component: LeagueSeasonsComponent, canActivate: [authGuard] },
-  { path: 'season/:id', component: SeasonComponent, canActivate: [authGuard] },
-  { path: 'live/:code', component: SeasonComponent },
+  {
+    path: 'dashboard/league/new',
+    loadComponent: () =>
+      import('./features/leagues/league-form/league-form.component').then(
+        (m) => m.LeagueFormComponent,
+      ),
+    canActivate: [adminGuard],
+  },
+  {
+    path: 'admin',
+    loadComponent: () =>
+      import('./features/admin/admin.component').then((m) => m.AdminComponent),
+    canActivate: [adminGuard],
+  },
+  {
+    path: 'league',
+    loadComponent: () =>
+      import('./features/admin/admin.component').then((m) => m.AdminComponent),
+    canActivate: [adminGuard],
+  },
+  {
+    path: 'league/:id',
+    loadComponent: () =>
+      import('./features/league-seasons/league-seasons.component').then(
+        (m) => m.LeagueSeasonsComponent,
+      ),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'season/:id',
+    loadComponent: () =>
+      import('./features/season/season.component').then((m) => m.SeasonComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'live/:code',
+    loadComponent: () =>
+      import('./features/season/season.component').then((m) => m.SeasonComponent),
+  },
 
-  { path: '404', component: NotFoundComponent },
-  { path: '**', component: NotFoundComponent },
+  {
+    path: '404',
+    loadComponent: () =>
+      import('./shared/not-found/not-found.component').then((m) => m.NotFoundComponent),
+  },
+  {
+    path: '**',
+    loadComponent: () =>
+      import('./shared/not-found/not-found.component').then((m) => m.NotFoundComponent),
+  },
 ];

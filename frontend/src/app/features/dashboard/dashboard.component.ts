@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
 import { League } from '../../core/models/league.model';
@@ -18,7 +18,7 @@ export class DashboardComponent implements OnInit {
   private headerService = inject(HeaderService);
   public authService = inject(AuthService);
 
-  leagues: League[] = [];
+  leagues = signal<League[]>([]);
 
   ngOnInit() {
     this.headerService.setState({
@@ -30,15 +30,9 @@ export class DashboardComponent implements OnInit {
 
   loadLeagues() {
     this.leagueService.getLeagues().subscribe({
-      next: (data) => (this.leagues = data),
+      next: (data) => this.leagues.set(data),
       error: (err) => console.error('Błąd pobierania lig:', err),
     });
-  }
-
-  openLeague(id: string | undefined) {
-    if (!id) return;
-    console.log('Kliknięto ligę o ID:', id);
-    alert('Docelowo przeniosę Cię do widoku ligi o ID: ' + id);
   }
 
   addNewLeague() {

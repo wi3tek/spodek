@@ -1,4 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 
 export type BadgeShape =
   | 'SHIELD'
@@ -35,22 +38,37 @@ interface Bounds {
 
 @Injectable({ providedIn: 'root' })
 export class LogoScannerService {
+  private readonly http = inject(HttpClient);
+
   public scanImage(url: string): Promise<ScannedLogo> {
     return this.loadImage(url)
-      .catch(() => {
-        console.warn('Wykryto blokadę CORS. Automatyczne przekierowanie przez zastępcze proxy...');
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-        return this.loadImage(proxyUrl);
-      })
+      .catch(() => this.loadViaBackendProxy(url))
       .then((img) => this.extractShapeAndColors(img));
+  }
+
+  private async loadViaBackendProxy(url: string): Promise<HTMLImageElement> {
+    const blob = await firstValueFrom(
+      this.http.get(`${environment.apiUrl}/admin/logo-proxy`, {
+        params: { url },
+        responseType: 'blob',
+      }),
+    );
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      return await this.loadImage(objectUrl);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
   }
 
   private loadImage(url: string): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.crossOrigin = 'Anonymous';
+      if (!url.startsWith('blob:')) {
+        img.crossOrigin = 'Anonymous';
+      }
       img.onload = () => resolve(img);
-      img.onerror = () => reject('Błąd wczytywania obrazka. Link uszkodzony lub podwójna blokada.');
+      img.onerror = () => reject('Błąd wczytywania obrazka. Link uszkodzony lub zablokowany.');
       img.src = url;
     });
   }

@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
@@ -28,7 +28,6 @@ export class SeasonService {
 
   // Zamknij sezon lub zmień nazwę
   updateSeason(id: string, season: Partial<Season>): Observable<Season> {
-    console.log("CHECK SEASON: " ,season);
     return this.http.put<Season>(`${this.apiUrl}/${id}`, season);
   }
 

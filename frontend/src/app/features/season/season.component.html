@@ -735,18 +735,24 @@
     </div>
 
     @if (season()?.leagueId) {
-      <app-stats
-        [leagueId]="season()?.leagueId"
-        [seasonId]="seasonId()"
-        [seasonCode]="season()?.liveCode"
-        [refreshTrigger]="statsRefreshTrigger()">
-      </app-stats>
-      <app-team-stats
-        [leagueId]="season()?.leagueId"
-        [seasonId]="seasonId()"
-        [seasonCode]="season()?.liveCode"
-        [refreshTrigger]="statsRefreshTrigger()">
-      </app-team-stats>
+      @defer (on viewport) {
+        <app-stats
+          [leagueId]="season()?.leagueId"
+          [seasonId]="seasonId()"
+          [seasonCode]="season()?.liveCode"
+          [refreshTrigger]="statsRefreshTrigger()">
+        </app-stats>
+        <app-team-stats
+          [leagueId]="season()?.leagueId"
+          [seasonId]="seasonId()"
+          [seasonCode]="season()?.liveCode"
+          [refreshTrigger]="statsRefreshTrigger()">
+        </app-team-stats>
+      } @placeholder {
+        <div class="card" style="padding: 1.5rem; text-align: center; opacity: 0.75;">
+          Ładowanie zaawansowanych statystyk...
+        </div>
+      }
     }
 
   </div>

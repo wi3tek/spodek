@@ -39,12 +39,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Java 21 dla Backend
+      - name: Setup Java 25 dla Backend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'backend' }}
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '25'
 
       - name: Kompilacja Backend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'backend' }}

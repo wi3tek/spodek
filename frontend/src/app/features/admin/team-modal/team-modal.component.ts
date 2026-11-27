@@ -69,7 +69,7 @@ export class TeamModalComponent implements OnInit {
     { value: 'CHECKER', label: 'Szachownica' },
   ];
 
-  @HostListener('document:keydown.escape', ['$event'])
+  @HostListener('document:keydown.escape')
   handleEscape() {
     this.close();
   }

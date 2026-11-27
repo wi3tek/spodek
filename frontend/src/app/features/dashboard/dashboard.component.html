@@ -5,7 +5,7 @@
       <h2>Twoje Ligi</h2>
 
       <div class="league-list">
-        @for (liga of leagues; track liga.id) {
+        @for (liga of leagues(); track liga.id) {
           <div class="league-item">
             <div class="league-info">
               <strong>{{ liga.name }}</strong>
