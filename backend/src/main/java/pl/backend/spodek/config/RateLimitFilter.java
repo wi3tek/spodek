@@ -38,7 +38,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String clientIp = extractClientIp(request);
 
-        if ("/api/auth/login".equals(path) && isRateLimited(loginCounters, clientIp, 15)) {
+        if (("/api/auth/login".equals(path) || "/api/auth/google".equals(path))
+                && isRateLimited(loginCounters, clientIp, 15)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("/api/auth/refresh".equals(path) && isRateLimited(loginCounters, "ref:" + clientIp, 30)) {
             writeTooManyRequests(response);
             return;
         }

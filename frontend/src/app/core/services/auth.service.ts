@@ -1,12 +1,22 @@
-import { Injectable, signal, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { tap } from 'rxjs';
+import { Observable, catchError, firstValueFrom, map, of, shareReplay, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
 export interface AuthResponse {
   token: string;
+  email: string;
   name: string;
+  role: string;
+  avatarUrl?: string | null;
+  expiresIn: number;
+}
+
+export interface AuthConfig {
+  googleClientId: string;
+  localLoginEnabled: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -15,37 +25,110 @@ export class AuthService {
   private router = inject(Router);
   private apiUrl = environment.apiUrl;
 
+  private accessToken = signal<string | null>(null);
+  public userEmail = signal<string | null>(null);
+  public userName = signal<string | null>(null);
+  public userRole = signal<string | null>(null);
+  public userAvatarUrl = signal<string | null>(null);
+  public isAdmin = computed(() => this.userRole() === 'ROLE_ADMIN');
+
   public sessionTimeLeft = signal<number | null>(null);
   public showSessionWarning = signal<boolean>(false);
-  private timerRef: any;
+
+  private timerRef: ReturnType<typeof setInterval> | null = null;
+  private authConfig$?: Observable<AuthConfig>;
+  private refreshInFlight$?: Observable<AuthResponse | null>;
 
   timeleft = 300;
 
   constructor() {
-    this.checkSessionOnStart();
+    localStorage.removeItem('access_token');
   }
 
-  // Weryfikacja przy starcie aplikacji (każdego komponentu wstrzykującego ten serwis)
-  private checkSessionOnStart() {
-    const token = this.getToken();
-    if (token) {
-      const expiresInSeconds = this.calculateRemainingSecondsFromToken(token);
-      if (expiresInSeconds > 0) {
-        this.startSessionTimer(expiresInSeconds);
-      } else {
-        this.logout('Sesja wygasła pod Twoją nieobecność. Zaloguj się ponownie.');
-      }
+  public getAuthConfig(): Observable<AuthConfig> {
+    if (!this.authConfig$) {
+      this.authConfig$ = this.http
+        .get<AuthConfig>(`${this.apiUrl}/auth/config`, {
+          context: new HttpContext().set(SKIP_LOADING, true),
+        })
+        .pipe(shareReplay(1));
     }
+    return this.authConfig$;
   }
 
-  public handleAuthentication(token: string) {
-    localStorage.setItem('access_token', token);
-    const expiresInSeconds = this.calculateRemainingSecondsFromToken(token);
+  public async restoreSessionOnStartup(): Promise<void> {
+    const path = window.location.pathname || '';
+    if (path.startsWith('/live/') || path.startsWith('/privacy')) {
+      return;
+    }
 
+    await firstValueFrom(this.trySilentRefresh());
+  }
+
+  public trySilentRefresh(): Observable<AuthResponse | null> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
+    this.refreshInFlight$ = this.http
+      .post<AuthResponse>(
+        `${this.apiUrl}/auth/refresh`,
+        {},
+        {
+          withCredentials: true,
+          context: new HttpContext().set(SKIP_LOADING, true),
+        },
+      )
+      .pipe(
+        tap((res) => this.handleAuthentication(res)),
+        catchError(() => {
+          this.clearLocalSession();
+          return of(null);
+        }),
+        tap({
+          complete: () => (this.refreshInFlight$ = undefined),
+          error: () => (this.refreshInFlight$ = undefined),
+        }),
+        shareReplay(1),
+      );
+
+    return this.refreshInFlight$;
+  }
+
+  public loginWithGoogle(idToken: string): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${this.apiUrl}/auth/google`, { idToken }, { withCredentials: true })
+      .pipe(
+        tap((response) => {
+          this.handleAuthentication(response);
+          this.router.navigate(['/dashboard']);
+        }),
+      );
+  }
+
+  public login(credentials: { login: string; password: string }): Observable<AuthResponse> {
+    return this.http
+      .post<AuthResponse>(`${this.apiUrl}/auth/login`, credentials, { withCredentials: true })
+      .pipe(
+        tap((response) => {
+          this.handleAuthentication(response);
+          this.router.navigate(['/dashboard']);
+        }),
+      );
+  }
+
+  public handleAuthentication(res: AuthResponse) {
+    this.accessToken.set(res.token);
+    this.userEmail.set(res.email);
+    this.userName.set(res.name);
+    this.userRole.set(res.role || 'ROLE_USER');
+    this.userAvatarUrl.set(res.avatarUrl ?? null);
+
+    const expiresInSeconds = this.calculateRemainingSecondsFromToken(res.token);
     if (expiresInSeconds > 0) {
       this.startSessionTimer(expiresInSeconds);
     } else {
-      this.logout('Otrzymany token stracił ważność. Zaloguj się ponownie.');
+      this.clearLocalSession();
     }
   }
 
@@ -67,7 +150,7 @@ export class AuthService {
 
   public startSessionTimer(expiresInSeconds: number) {
     this.clearTimer();
-    this.showSessionWarning.set(false); // Resetujemy flagę doliczonego czasu
+    this.showSessionWarning.set(false);
     const expiresAtMs = Date.now() + expiresInSeconds * 1000;
     this.updateTimeLeft(expiresAtMs);
 
@@ -80,31 +163,40 @@ export class AuthService {
     const now = Date.now();
     const left = Math.max(0, Math.floor((expiresAtMs - now) / 1000));
     this.sessionTimeLeft.set(left);
-
-    // Flaga doliczonego czasu, gdy zostaje <= 5 minut (300 sekund)
     this.showSessionWarning.set(left > 0 && left <= this.timeleft);
 
     if (left === 0) {
-      this.logout('Czas sesji dobiegł końca. Wylogowano ze względów bezpieczeństwa.');
+      this.trySilentRefresh().subscribe((res) => {
+        if (!res) {
+          this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
+        }
+      });
     }
   }
 
   public refreshToken() {
-    this.http.post<AuthResponse>(`${this.apiUrl}/auth/refresh`, {}).subscribe({
-      next: (res) => {
-        this.handleAuthentication(res.token);
-      },
-      error: () => {
-        this.logout('Nie udało się odświeżyć sesji. Zaloguj się ponownie.');
-      },
-    });
+    this.http
+      .post<AuthResponse>(`${this.apiUrl}/auth/refresh`, {}, { withCredentials: true })
+      .subscribe({
+        next: (res) => this.handleAuthentication(res),
+        error: () => this.logout('Nie udało się odświeżyć sesji. Zaloguj się ponownie.'),
+      });
   }
 
   public logout(message?: string) {
-    this.clearTimer();
-    this.sessionTimeLeft.set(null);
-    this.showSessionWarning.set(false);
-    localStorage.removeItem('access_token');
+    this.clearLocalSession();
+
+    this.http
+      .post<void>(
+        `${this.apiUrl}/auth/logout`,
+        {},
+        {
+          withCredentials: true,
+          context: new HttpContext().set(SKIP_LOADING, true),
+        },
+      )
+      .pipe(catchError(() => of(void 0)))
+      .subscribe();
 
     if (message) {
       alert(message);
@@ -112,34 +204,36 @@ export class AuthService {
     this.router.navigate(['/login']);
   }
 
-  private clearTimer() {
-    if (this.timerRef) clearInterval(this.timerRef);
+  private clearLocalSession() {
+    this.clearTimer();
+    this.accessToken.set(null);
+    this.userEmail.set(null);
+    this.userName.set(null);
+    this.userRole.set(null);
+    this.userAvatarUrl.set(null);
+    this.sessionTimeLeft.set(null);
+    this.showSessionWarning.set(false);
+    localStorage.removeItem('access_token');
   }
 
-  // Uproszczony formater - odliczamy maksymalnie od 05:00
+  private clearTimer() {
+    if (this.timerRef) {
+      clearInterval(this.timerRef);
+      this.timerRef = null;
+    }
+  }
+
   public formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
     return `${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
   }
 
-  login(credentials: any) {
-    return this.http.post<any>(`${this.apiUrl}/auth/login`, credentials).pipe(
-      tap((response) => {
-        if (response.token) {
-          this.handleAuthentication(response.token);
-          this.router.navigate(['/dashboard']);
-        }
-      }),
-    );
+  public getToken(): string | null {
+    return this.accessToken();
   }
 
-  getToken() {
-    return localStorage.getItem('access_token');
-  }
-
-  // Wygodna metoda na potrzeby Guardów
-  isTokenValid(): boolean {
+  public isTokenValid(): boolean {
     const token = this.getToken();
     return token ? this.calculateRemainingSecondsFromToken(token) > 0 : false;
   }

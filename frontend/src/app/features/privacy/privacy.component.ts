@@ -1,0 +1,123 @@
+import { Component, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { HeaderService } from '../../core/services/header.service';
+
+@Component({
+  selector: 'app-privacy',
+  standalone: true,
+  imports: [RouterLink],
+  template: `
+    <div class="privacy-page">
+      <div class="privacy-card">
+        <img src="/logo.png" alt="ŚPODA•FC" class="logo" />
+        <h1>Polityka prywatności — ŚPODA•FC</h1>
+        <p class="updated">Ostatnia aktualizacja: listopad 2026</p>
+
+        <section>
+          <h2>1. Jakie dane przetwarzamy</h2>
+          <p>
+            Podczas logowania za pomocą konta Google pobieramy wyłącznie podstawowe dane identyfikacyjne:
+            adres e-mail, imię/nazwę wyświetlaną oraz adres zdjęcia profilowego (awatar).
+          </p>
+        </section>
+
+        <section>
+          <h2>2. Cel wykorzystania danych</h2>
+          <p>
+            Dane są wykorzystywane wyłącznie do uwierzytelnienia użytkownika, przypisania roli w aplikacji
+            oraz prowadzenia rozgrywek i statystyk ligowych w serwisie ŚPODA•FC. Nie sprzedajemy danych
+            i nie udostępniamy ich podmiotom reklamowym.
+          </p>
+        </section>
+
+        <section>
+          <h2>3. Pliki cookie i sesja</h2>
+          <p>
+            Aplikacja korzysta wyłącznie z technicznego, bezpiecznego pliku cookie <code>HttpOnly</code>
+            służącego do utrzymania sesji zalogowanego użytkownika między odświeżeniami strony.
+          </p>
+        </section>
+
+        <section>
+          <h2>4. Kontakt i usunięcie danych</h2>
+          <p>
+            W sprawach dotyczących danych lub ich usunięcia skontaktuj się z administratorem pod adresem:
+            <strong>pwietdev&#64;gmail.com</strong>.
+          </p>
+        </section>
+
+        <div class="actions">
+          <a routerLink="/login" class="btn-back">← Powrót do logowania</a>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: [
+    `
+      .privacy-page {
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 24px;
+        background: radial-gradient(circle at top right, #fdfcfb 0%, #e2d1c3 100%);
+        box-sizing: border-box;
+      }
+      .privacy-card {
+        max-width: 680px;
+        width: 100%;
+        background: #fff;
+        border-radius: 20px;
+        padding: 32px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.06);
+        color: #1e293b;
+        line-height: 1.6;
+      }
+      .logo {
+        height: 64px;
+        object-fit: contain;
+        display: block;
+        margin-bottom: 12px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 1.5rem;
+        color: #4a3427;
+      }
+      .updated {
+        margin: 0 0 24px;
+        font-size: 0.85rem;
+        color: #64748b;
+      }
+      h2 {
+        margin: 18px 0 6px;
+        font-size: 1.05rem;
+        color: #4a3427;
+      }
+      p {
+        margin: 0;
+        font-size: 0.95rem;
+      }
+      .actions {
+        margin-top: 28px;
+      }
+      .btn-back {
+        display: inline-block;
+        padding: 10px 18px;
+        border-radius: 10px;
+        background: #4a3427;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+    `,
+  ],
+})
+export class PrivacyComponent implements OnInit {
+  private headerService = inject(HeaderService);
+
+  ngOnInit() {
+    this.headerService.setState({ isVisible: false });
+  }
+}

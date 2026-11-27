@@ -25,7 +25,9 @@
         }
       </div>
 
-      <button class="btn-add" (click)="addNewLeague()">+ Dodaj nową ligę</button>
+      @if (authService.isAdmin()) {
+        <button class="btn-add" (click)="addNewLeague()">+ Dodaj nową ligę</button>
+      }
     </section>
 
     <section class="card recent-panel">

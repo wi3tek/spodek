@@ -417,7 +417,7 @@
             (keydown.enter)="addComment($event)"
             placeholder="Coś tam sobie skomentuj. Nic się nie dzieje, na na na na....">
         </textarea>
-          @if (!isReadOnly()) {
+          @if (canEdit()) {
             <button class="btn-comment-submit" (click)="addComment()">Dodaj</button>
           }
         </div>
@@ -462,7 +462,7 @@
             <span class="active-week-badge" title="Zmienisz ją w formularzu dodawania meczu">Kolejka: {{ activeMatchweek() }}</span>
           </h2>
 
-          @if (!isReadOnly() && !showMatchForm() && season()?.status !== 'FINISHED') {
+          @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED') {
             <div class="header-actions">
               <button class="btn-primary btn-sm" (click)="addNewMatch()">+ Dodaj Mecz</button>
             </div>
@@ -489,12 +489,12 @@
                 <div class="header-right-actions">
                   @if (m.finished) {
                     <button class="btn-icon view" (click)="viewMatchDetails(m)" title="Szczegóły meczu">👁️</button>
-                    @if (!isReadOnly() && season()?.status !== 'FINISHED') {
+                    @if (canEdit() && season()?.status !== 'FINISHED') {
                       <button class="btn-icon delete" (click)="deleteMatch(m.id)" title="Usuń ten mecz">🗑️</button>
                     }
                   } @else {
                     <button class="btn-icon view" (click)="viewMatchDetails(m)" title="Szczegóły meczu">👁️</button>
-                    @if (!isReadOnly() && season()?.status !== 'FINISHED') {
+                    @if (canEdit() && season()?.status !== 'FINISHED') {
                       <button class="btn-icon edit" (click)="editMatch(m)" title="Edytuj mecz">✏️</button>
                     }}
                 </div>

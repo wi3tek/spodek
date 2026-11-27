@@ -1,16 +1,19 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
-  const isPublicRequest = req.url.includes('/api/public/') || req.url.includes('/auth/login');
+  const isPublicRequest = req.url.includes('/api/public/');
+  const isAuthRequest = req.url.includes('/api/auth/');
   const token = authService.getToken();
 
   let clonedReq = req;
 
-  if (token && !isPublicRequest && authService.isTokenValid()) {
+  if (isAuthRequest) {
+    clonedReq = req.clone({ withCredentials: true });
+  } else if (token && !isPublicRequest && authService.isTokenValid()) {
     clonedReq = req.clone({
       setHeaders: { Authorization: `Bearer ${token}` },
     });
@@ -18,9 +21,21 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(clonedReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (!isPublicRequest && (error.status === 401 || error.status === 403)) {
-        authService.logout('Brak uprawnień lub sesja wygasła. Zaloguj się ponownie.');
+      if (error.status === 401 && !isPublicRequest && !isAuthRequest) {
+        return authService.trySilentRefresh().pipe(
+          switchMap((res) => {
+            if (res?.token) {
+              const retried = req.clone({
+                setHeaders: { Authorization: `Bearer ${res.token}` },
+              });
+              return next(retried);
+            }
+            authService.logout('Sesja wygasła. Zaloguj się ponownie.');
+            return throwError(() => error);
+          }),
+        );
       }
+
       return throwError(() => error);
     }),
   );

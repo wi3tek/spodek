@@ -41,9 +41,23 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login").permitAll()
+                        .requestMatchers(
+                                "/api/auth/google",
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout",
+                                "/api/auth/config"
+                        ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/live/**", "/api/public/health").permitAll()
                         .requestMatchers("/api/migration/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
+                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**", "/api/matchmaking/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
+                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
+                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/leagues/**", "/api/seasons/**", "/api/matches/**",
+                                "/api/matchweeks/**", "/api/players/**", "/api/teams/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex

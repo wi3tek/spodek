@@ -31,6 +31,7 @@ import { PlayerAvatarComponent } from '../../shared/components/player-avatar/pla
 import { Chart, ChartConfiguration, registerables } from 'chart.js';
 import { CommonService } from '../../core/services/common.service';
 import { HeaderService } from '../../core/services/header.service';
+import { AuthService } from '../../core/services/auth.service';
 Chart.register(...registerables);
 
 @Component({
@@ -60,6 +61,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private liveService = inject(LiveService);
   public commonService = inject(CommonService);
   private headerService = inject(HeaderService);
+  public authService = inject(AuthService);
+
+  canEdit = computed(() => !this.isReadOnly() && this.authService.isAdmin());
 
   // --- WŁAŚCIWOŚCI I SYGNAŁY ---
   private liveSubscription?: Subscription;

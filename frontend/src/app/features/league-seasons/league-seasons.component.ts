@@ -7,6 +7,7 @@ import { SeasonService } from '../../core/services/season.service';
 import { Season } from '../../core/models/season.model';
 import { HeaderComponent } from '../../shared/components/header/header.component';
 import { HeaderService } from '../../core/services/header.service';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-league-seasons',
@@ -21,6 +22,7 @@ export class LeagueSeasonsComponent implements OnInit {
   private seasonService = inject(SeasonService);
   private leagueService = inject(LeagueService);
   private headerService = inject(HeaderService);
+  public authService = inject(AuthService);
 
   leagueId = signal<string | null>(null);
   league = signal<any>(null);
@@ -169,6 +171,7 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   toggleStatus(season: Season) {
+    if (!this.authService.isAdmin()) return;
     season.status = season.status === 'ACTIVE' ? 'FINISHED' : 'ACTIVE';
     this.saveEdit(season);
   }

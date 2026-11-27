@@ -25,12 +25,20 @@ public class AppUser implements UserDetails {
     private String email;
     private String password;
     @Indexed(unique = true)
-    private String name;     // NOWE POLE (może służyć jako login)
-    private String role; // np. "ROLE_ADMIN"
+    private String name;
+    private String role; // np. "ROLE_ADMIN", "ROLE_USER"
+
+    private String authProvider; // "LOCAL" | "GOOGLE" (null traktowane jako "LOCAL")
+
+    @Indexed(unique = true, sparse = true)
+    private String googleSub;
+
+    private String avatarUrl;
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority(role));
+        String effectiveRole = (role != null && !role.isBlank()) ? role : "ROLE_USER";
+        return List.of(new SimpleGrantedAuthority(effectiveRole));
     }
 
     @Override
@@ -38,7 +46,6 @@ public class AppUser implements UserDetails {
         return email;
     }
 
-    // Standardowe metody UserDetails - ustawiamy na true
     @Override public boolean isAccountNonExpired() { return true; }
     @Override public boolean isAccountNonLocked() { return true; }
     @Override public boolean isCredentialsNonExpired() { return true; }

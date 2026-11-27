@@ -2,6 +2,7 @@ package pl.backend.spodek.web;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
 import pl.backend.spodek.model.Season;
@@ -27,11 +28,13 @@ public class SeasonController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public Season createSeason(@RequestBody Season season) {
         return seasonService.createSeason( season );
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Season updateSeason(@PathVariable String id, @RequestBody Season season) {
         return seasonService.updateSeason(id, season);
     }

@@ -2,7 +2,6 @@
   <div class="login-card animate-in">
 
     <div class="login-header">
-      <!-- Wysokość kontrolowana z poziomu SCSS, by nie psuć mobilek -->
       <img src="/logo.png" alt="Logo" class="login-logo">
       <p>Witamy oficjalnie!</p>
     </div>
@@ -22,66 +21,91 @@
       </button>
     </div>
 
-    <!-- NOWE: Kontener trzymający stałą wysokość dla obu zakładek -->
     <div class="tab-content">
-      <form *ngIf="activeTab === 'login'" (ngSubmit)="onSubmit()" #loginForm="ngForm">
-        <div class="input-group">
-          <label for="email">E-mail / Login</label>
-          <div class="input-wrapper">
-            <span class="icon">👤</span>
-            <input
-              type="email"
-              id="email"
-              name="email"
-              [(ngModel)]="credentials.login"
-              placeholder="Twój adres e-mail"
-              required>
-          </div>
+      @if (activeTab === 'login') {
+        <div class="google-auth-section">
+          @if (googleClientId()) {
+            <p class="auth-hint">Zaloguj się bezpiecznie jednym kliknięciem kontem Google:</p>
+            <div class="google-btn-wrapper" #googleBtnContainer></div>
+          } @else if (!localLoginEnabled()) {
+            <p class="auth-hint">Logowanie Google jest chwilowo niedostępne.</p>
+          }
+
+          @if (isSigningIn()) {
+            <p class="auth-status">Logowanie w toku...</p>
+          }
+
+          @if (authError()) {
+            <div class="auth-error">{{ authError() }}</div>
+          }
+
+          @if (localLoginEnabled()) {
+            @if (googleClientId()) {
+              <div class="dev-divider"><span>lub logowanie lokalne (DEV)</span></div>
+            }
+            <form (ngSubmit)="onSubmit()" #loginForm="ngForm">
+              <div class="input-group">
+                <label for="email">E-mail / Login</label>
+                <div class="input-wrapper">
+                  <span class="icon">👤</span>
+                  <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    [(ngModel)]="credentials.login"
+                    placeholder="Twój adres e-mail"
+                    required>
+                </div>
+              </div>
+
+              <div class="input-group">
+                <label for="password">Hasło</label>
+                <div class="input-wrapper">
+                  <span class="icon">🔒</span>
+                  <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    [(ngModel)]="credentials.password"
+                    placeholder="••••••••"
+                    required>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-primary" [disabled]="!loginForm.valid">
+                Zaloguj się
+              </button>
+            </form>
+          }
         </div>
+      }
 
-        <div class="input-group">
-          <label for="password">Hasło</label>
-          <div class="input-wrapper">
-            <span class="icon">🔒</span>
-            <input
-              type="password"
-              id="password"
-              name="password"
-              [(ngModel)]="credentials.password"
-              placeholder="••••••••"
-              required>
+      @if (activeTab === 'guest') {
+        <div class="guest-section">
+          <div class="input-group">
+            <label for="leagueCode">Kod ligi</label>
+            <div class="input-wrapper">
+              <span class="icon">🏆</span>
+              <input
+                type="text"
+                id="leagueCode"
+                maxlength="8"
+                placeholder="Podaj 8-znakowy kod ligi"
+                [(ngModel)]="publicLeagueCode"
+                (keyup.enter)="enterAsGuest()"
+                autofocus>
+            </div>
           </div>
+
+          <button class="btn-primary" (click)="enterAsGuest()" [disabled]="!publicLeagueCode.trim()">
+            Śledź wyniki na żywo
+          </button>
         </div>
-
-        <button type="submit" class="btn-primary" [disabled]="!loginForm.valid">
-          Zaloguj się
-        </button>
-      </form>
-
-      <div class="guest-section" *ngIf="activeTab === 'guest'">
-        <div class="input-group">
-          <label for="leagueCode">Kod ligi</label>
-          <div class="input-wrapper">
-            <span class="icon">🏆</span>
-            <input
-              type="text"
-              id="leagueCode"
-              maxlength="7"
-              placeholder="Podaj 7-znakowy kod ligi"
-              [(ngModel)]="publicLeagueCode"
-              (keyup.enter)="enterAsGuest()"
-              autofocus>
-          </div>
-        </div>
-
-        <button class="btn-primary" (click)="enterAsGuest()" [disabled]="!publicLeagueCode.trim()">
-          Śledź wyniki na żywo
-        </button>
-      </div>
+      }
     </div>
 
     <div class="login-footer">
-      <p>&copy; 2026 ŚPODA•FC</p>
+      <p>&copy; 2026 ŚPODA•FC · <a routerLink="/privacy" class="privacy-link">Polityka prywatności</a></p>
     </div>
 
   </div>

@@ -99,12 +99,74 @@
   }
 }
 
-/* === STAŁA WYSOKOŚĆ ZAKŁADEK === */
 .tab-content {
-  height: 260px; /* Idealnie sztywny rozmiar pokrywający cały największy formularz */
+  min-height: 220px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start; /* Zatrzymuje zawartość na górze, więc krótki formularz wygląda dobrze */
+  justify-content: flex-start;
+}
+
+.google-auth-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+
+  form {
+    width: 100%;
+  }
+}
+
+.auth-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #64748b;
+}
+
+.google-btn-wrapper {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.auth-status {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #4a3427;
+  font-weight: 600;
+}
+
+.auth-error {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.85rem;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.dev-divider {
+  width: 100%;
+  text-align: center;
+  border-bottom: 1px dashed #cbd5e1;
+  line-height: 0.1em;
+  margin: 12px 0;
+
+  span {
+    background: #fff;
+    padding: 0 10px;
+    font-size: 0.75rem;
+    color: #94a3b8;
+  }
+}
+
+.privacy-link {
+  color: #64748b;
+  text-decoration: underline;
 }
 
 .input-group {

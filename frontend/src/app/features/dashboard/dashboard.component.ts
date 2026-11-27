@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
 import { League } from '../../core/models/league.model';
 import { HeaderService } from '../../core/services/header.service';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -15,6 +16,7 @@ export class DashboardComponent implements OnInit {
   private router = inject(Router);
   private leagueService = inject(LeagueService);
   private headerService = inject(HeaderService);
+  public authService = inject(AuthService);
 
   leagues: League[] = [];
 

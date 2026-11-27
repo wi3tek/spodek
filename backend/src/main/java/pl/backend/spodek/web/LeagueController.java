@@ -2,6 +2,7 @@ package pl.backend.spodek.web;
 
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.repository.LeagueRepository;
@@ -24,6 +25,7 @@ public class LeagueController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public League createLeague(@RequestBody League league) {
         // Domyślny status, jeśli ktoś go nie prześle
         if (league.getStatus() == null) {

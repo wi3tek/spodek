@@ -15,7 +15,8 @@ server:
     mime-types: application/json,application/xml,text/html,text/xml,text/plain,text/css,application/javascript,text/event-stream
 
 jwt:
-  expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  expiration-ms: ${JWT_EXPIRATION_MS:900000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
 
 rating:
   default-start-rating: 1000
@@ -77,6 +78,11 @@ server:
 jwt:
   secret: ${JWT_SECRET:dev-only-local-secret-key-minimum-32-chars-spodek-2026}
 app:
+  auth:
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    local-login-enabled: true
+    cookie-secure: false
+    cookie-domain: ""
   admin:
     email: ${ADMIN_EMAIL:dev@spodek.local}
     emails: ${ADMIN_EMAILS:dev@spodek.local}
@@ -98,6 +104,11 @@ server:
 jwt:
   secret: ${JWT_SECRET}
 app:
+  auth:
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+    local-login-enabled: false
+    cookie-secure: true
+    cookie-domain: ${AUTH_COOKIE_DOMAIN:.spoda.top}
   admin:
     email: ${ADMIN_EMAIL:patrykwieteskapw@gmail.com}
     emails: ${ADMIN_EMAILS:patrykwieteskapw@gmail.com,pwietdev@gmail.com}

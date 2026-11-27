@@ -2,6 +2,7 @@ package pl.backend.spodek.web;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.repository.TeamRepository;
@@ -23,6 +24,7 @@ public class TeamController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public Team createTeam(@RequestBody Team team) {
         if (team.getAssetId() == null) team.setAssetId(0);
         if (team.getOverallRating() == null) team.setOverallRating(75);
@@ -34,6 +36,7 @@ public class TeamController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Team updateTeam(@PathVariable String id, @RequestBody Team team) {
         return teamRepository.findById(id)
                 .map(existing -> {
@@ -52,6 +55,7 @@ public class TeamController {
     }
 
     @PostMapping("/import")
+    @PreAuthorize("hasRole('ADMIN')")
     public void importTeams(@RequestBody List<Team> teams) {
         adminService.importTeams(teams);
     }

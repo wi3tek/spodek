@@ -3,6 +3,7 @@ package pl.backend.spodek.web;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.MatchDTO;
 import pl.backend.spodek.model.Match;
@@ -30,6 +31,7 @@ public class MatchController {
 
     // DODAWANIE NOWEGO MECZU
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Match> createMatch(@RequestBody Match match) {
         log.info("⚽ Zapisuję nowy mecz w kolejce: {}", match.getMatchweek());
         // Zapisujemy surowy dokument do bazy
@@ -39,6 +41,7 @@ public class MatchController {
 
     // AKTUALIZACJA MECZU (Np. zmiana wyniku lub statystyk graczy)
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Match> updateMatch(@PathVariable String id, @RequestBody Match matchDetails) {
         log.info("✏️ Próba aktualizacji meczu o ID: {}", id);
 
@@ -47,6 +50,7 @@ public class MatchController {
 
     // USUWANIE MECZU
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteMatch(@PathVariable String id) {
         log.warn("🗑️ Żądanie usunięcia meczu o ID: {}", id);
         try {

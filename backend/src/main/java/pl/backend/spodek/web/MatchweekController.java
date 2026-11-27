@@ -2,6 +2,7 @@ package pl.backend.spodek.web;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.service.MatchweekService;
@@ -21,6 +22,7 @@ public class MatchweekController {
     }
 
     @PutMapping("/{seasonId}/{matchweek}/attendance")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Matchweek> updateAttendance(
             @PathVariable String seasonId,
             @PathVariable int matchweek,

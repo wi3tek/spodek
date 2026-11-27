@@ -5,13 +5,15 @@
     <section class="card seasons-panel">
       <div class="panel-header">
         <h2>Sezony</h2>
-        <button class="btn-primary btn-sm" (click)="showAddForm.set(!showAddForm())">
-          {{ showAddForm() ? 'Anuluj' : '+ Nowy Sezon' }}
-        </button>
+        @if (authService.isAdmin()) {
+          <button class="btn-primary btn-sm" (click)="showAddForm.set(!showAddForm())">
+            {{ showAddForm() ? 'Anuluj' : '+ Nowy Sezon' }}
+          </button>
+        }
       </div>
       <br>
 
-      @if (showAddForm()) {
+      @if (authService.isAdmin() && showAddForm()) {
         <div class="add-season-card animate-in">
           <div class="input-row">
             <input type="text" class="full-input"
@@ -153,7 +155,7 @@
                     💾 Zapisz
                   </button>
                 </div>
-              } @else {
+              } @else if (authService.isAdmin()) {
                 <button class="btn-icon" (click)="$event.stopPropagation(); startEditing(season)" title="Edytuj">✏️</button>
               }
             </div>

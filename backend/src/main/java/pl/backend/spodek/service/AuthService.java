@@ -1,0 +1,300 @@
+package pl.backend.spodek.service;
+
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.stereotype.Service;
+import pl.backend.spodek.config.JwtService;
+import pl.backend.spodek.dto.AuthConfigResponse;
+import pl.backend.spodek.dto.LoginRequest;
+import pl.backend.spodek.dto.LoginResponse;
+import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.RefreshToken;
+import pl.backend.spodek.repository.RefreshTokenRepository;
+import pl.backend.spodek.repository.UserRepository;
+import pl.backend.spodek.security.GoogleTokenVerifierService;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    public static final String REFRESH_COOKIE_NAME = "spoda_refresh";
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final GoogleTokenVerifierService googleTokenVerifierService;
+    private final CacheManager cacheManager;
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    @Value("${app.auth.google-client-id:}")
+    private String googleClientId;
+
+    @Value("${app.auth.local-login-enabled:false}")
+    private boolean localLoginEnabled;
+
+    @Value("${app.auth.cookie-secure:true}")
+    private boolean cookieSecure;
+
+    @Value("${app.auth.cookie-domain:}")
+    private String cookieDomain;
+
+    @Value("${jwt.refresh-expiration-ms:604800000}")
+    private long refreshExpirationMs;
+
+    @Value("${app.admin.emails:}")
+    private String adminEmails;
+
+    @Value("${app.admin.email:}")
+    private String adminEmail;
+
+    public AuthConfigResponse getAuthConfig() {
+        return new AuthConfigResponse(googleClientId, localLoginEnabled);
+    }
+
+    public LoginResponse authenticateLocal(LoginRequest request, HttpServletResponse response) {
+        if (!localLoginEnabled) {
+            throw new AccessDeniedException("Logowanie hasłem jest wyłączone. Użyj logowania przez Google.");
+        }
+
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.getLogin(), request.getPassword())
+        );
+
+        AppUser user = userRepository.findByEmailOrName(request.getLogin(), request.getLogin())
+                .orElseThrow(() -> new BadCredentialsException("Nieprawidłowe dane logowania"));
+
+        return issueSession(user, response);
+    }
+
+    public LoginResponse authenticateWithGoogle(String idToken, HttpServletResponse response) {
+        GoogleTokenVerifierService.GoogleUserInfo googleUser = googleTokenVerifierService.verify(idToken);
+        boolean shouldBeAdmin = isPredefinedAdmin(googleUser.email());
+
+        AppUser user = userRepository.findByGoogleSub(googleUser.sub())
+                .or(() -> userRepository.findByEmailIgnoreCase(googleUser.email()))
+                .map(existing -> linkAndSyncExistingUser(existing, googleUser, shouldBeAdmin))
+                .orElseGet(() -> createGoogleUser(googleUser, shouldBeAdmin));
+
+        evictUserDetailsCache(user);
+        return issueSession(user, response);
+    }
+
+    public LoginResponse refreshSession(String rawRefreshToken, HttpServletResponse response) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new BadCredentialsException("Brak tokena odświeżającego");
+        }
+
+        String tokenHash = hashToken(rawRefreshToken);
+        RefreshToken existing = refreshTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(() -> {
+                    clearRefreshCookie(response);
+                    return new BadCredentialsException("Nieprawidłowa sesja");
+                });
+
+        if (existing.isRevoked()) {
+            // Wykrycie ponownego użycia unieważnionego tokena - unieważniamy wszystkie sesje użytkownika
+            refreshTokenRepository.deleteByUserId(existing.getUserId());
+            clearRefreshCookie(response);
+            throw new BadCredentialsException("Sesja została unieważniona");
+        }
+
+        if (existing.getExpiresAt().isBefore(Instant.now())) {
+            refreshTokenRepository.delete(existing);
+            clearRefreshCookie(response);
+            throw new BadCredentialsException("Sesja wygasła");
+        }
+
+        existing.setRevoked(true);
+        refreshTokenRepository.save(existing);
+
+        AppUser user = userRepository.findById(existing.getUserId())
+                .orElseThrow(() -> {
+                    clearRefreshCookie(response);
+                    return new BadCredentialsException("Użytkownik nie istnieje");
+                });
+
+        return issueSession(user, response);
+    }
+
+    public void logout(String rawRefreshToken, HttpServletResponse response) {
+        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
+            refreshTokenRepository.findByTokenHash(hashToken(rawRefreshToken))
+                    .ifPresent(token -> {
+                        token.setRevoked(true);
+                        refreshTokenRepository.save(token);
+                    });
+        }
+        clearRefreshCookie(response);
+    }
+
+    private LoginResponse issueSession(AppUser user, HttpServletResponse response) {
+        String accessToken = jwtService.generateToken(user);
+        String rawRefresh = createAndSaveRefreshToken(user.getId());
+        setRefreshCookie(response, rawRefresh, Duration.ofMillis(refreshExpirationMs));
+
+        String effectiveRole = (user.getRole() != null && !user.getRole().isBlank()) ? user.getRole() : "ROLE_USER";
+        return new LoginResponse(
+                accessToken,
+                user.getEmail(),
+                user.getName(),
+                effectiveRole,
+                user.getAvatarUrl(),
+                jwtService.getExpirationSeconds()
+        );
+    }
+
+    private AppUser linkAndSyncExistingUser(
+            AppUser existing,
+            GoogleTokenVerifierService.GoogleUserInfo googleUser,
+            boolean shouldBeAdmin
+    ) {
+        boolean changed = false;
+
+        if (existing.getGoogleSub() == null || existing.getGoogleSub().isBlank()) {
+            existing.setGoogleSub(googleUser.sub());
+            changed = true;
+        }
+        if (existing.getAuthProvider() == null || existing.getAuthProvider().isBlank()) {
+            existing.setAuthProvider("GOOGLE");
+            changed = true;
+        }
+        if (googleUser.pictureUrl() != null && !googleUser.pictureUrl().equals(existing.getAvatarUrl())) {
+            existing.setAvatarUrl(googleUser.pictureUrl());
+            changed = true;
+        }
+        if (shouldBeAdmin && !"ROLE_ADMIN".equals(existing.getRole())) {
+            existing.setRole("ROLE_ADMIN");
+            changed = true;
+        }
+        if (existing.getRole() == null || existing.getRole().isBlank()) {
+            existing.setRole(shouldBeAdmin ? "ROLE_ADMIN" : "ROLE_USER");
+            changed = true;
+        }
+
+        if (changed) {
+            return userRepository.save(existing);
+        }
+        return existing;
+    }
+
+    private AppUser createGoogleUser(GoogleTokenVerifierService.GoogleUserInfo googleUser, boolean shouldBeAdmin) {
+        String uniqueName = resolveUniqueName(googleUser.name(), googleUser.email());
+        AppUser user = AppUser.builder()
+                .email(googleUser.email())
+                .name(uniqueName)
+                .role(shouldBeAdmin ? "ROLE_ADMIN" : "ROLE_USER")
+                .authProvider("GOOGLE")
+                .googleSub(googleUser.sub())
+                .avatarUrl(googleUser.pictureUrl())
+                .build();
+
+        log.info(">>> Registered new Google user: {} ({})", user.getEmail(), user.getRole());
+        return userRepository.save(user);
+    }
+
+    private String resolveUniqueName(String googleName, String email) {
+        String base = (googleName != null && !googleName.isBlank())
+                ? googleName.trim()
+                : email.substring(0, email.indexOf('@') > 0 ? email.indexOf('@') : email.length());
+
+        if (userRepository.findByEmailOrName(base, base).isEmpty()) {
+            return base;
+        }
+
+        for (int i = 1; i <= 20; i++) {
+            String candidate = base + " #" + i;
+            if (userRepository.findByEmailOrName(candidate, candidate).isEmpty()) {
+                return candidate;
+            }
+        }
+        return email;
+    }
+
+    private boolean isPredefinedAdmin(String email) {
+        Set<String> admins = Arrays.stream((adminEmails + "," + adminEmail).split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+        return admins.contains(email.trim().toLowerCase());
+    }
+
+    private String createAndSaveRefreshToken(String userId) {
+        byte[] bytes = new byte[48];
+        secureRandom.nextBytes(bytes);
+        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+
+        Instant now = Instant.now();
+        RefreshToken entity = RefreshToken.builder()
+                .tokenHash(hashToken(rawToken))
+                .userId(userId)
+                .createdAt(now)
+                .expiresAt(now.plusMillis(refreshExpirationMs))
+                .revoked(false)
+                .build();
+        refreshTokenRepository.save(entity);
+        return rawToken;
+    }
+
+    private void setRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(REFRESH_COOKIE_NAME, value)
+                .httpOnly(true)
+                .secure(cookieSecure)
+                .sameSite("Lax")
+                .path("/api/auth")
+                .maxAge(maxAge);
+
+        if (cookieDomain != null && !cookieDomain.isBlank()) {
+            builder.domain(cookieDomain.trim());
+        }
+
+        response.addHeader(HttpHeaders.SET_COOKIE, builder.build().toString());
+    }
+
+    private void clearRefreshCookie(HttpServletResponse response) {
+        setRefreshCookie(response, "", Duration.ZERO);
+    }
+
+    private String hashToken(String rawToken) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hashed = digest.digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hashed);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
+
+    private void evictUserDetailsCache(AppUser user) {
+        Cache cache = cacheManager.getCache("userDetailsCache");
+        if (cache != null) {
+            if (user.getEmail() != null) cache.evict(user.getEmail());
+            if (user.getName() != null) cache.evict(user.getName());
+        }
+    }
+}
