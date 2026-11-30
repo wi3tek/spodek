@@ -33,7 +33,7 @@ import pl.backend.spodek.security.LeagueAccessService;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -48,6 +48,10 @@ public class LeagueService {
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Pattern SHARE_CODE_PATTERN = Pattern.compile("^[A-Z0-9]{6,12}$");
     private static final SecureRandom RANDOM = new SecureRandom();
+
+    private static final String FIELD_LEAGUE_ID = "leagueId";
+    private static final String FIELD_SEASON_ID = "seasonId";
+    private static final String FIELD_LAST_MATCH_AT = "lastMatchAt";
 
     private final LeagueRepository leagueRepository;
     private final SeasonRepository seasonRepository;
@@ -88,8 +92,8 @@ public class LeagueService {
             }
             List<String> allSeasonIds = seasons.stream().map(Season::getId).toList();
             if (!allSeasonIds.isEmpty()) {
-                Query q = new Query(Criteria.where("seasonId").in(allSeasonIds));
-                seasonIdsWithMatches.addAll(mongoTemplate.findDistinct(q, "seasonId", Match.class, String.class));
+                Query q = new Query(Criteria.where(FIELD_SEASON_ID).in(allSeasonIds));
+                seasonIdsWithMatches.addAll(mongoTemplate.findDistinct(q, FIELD_SEASON_ID, Match.class, String.class));
             }
         }
 
@@ -108,9 +112,10 @@ public class LeagueService {
 
     public LeagueViewResponse getLeagueById(String leagueId) {
         AppUser user = accessService.getCurrentUser();
-        League league = accessService.assertCanViewLeague(leagueId);
-        Set<String> memberLeagueIds = accessService.getMemberLeagueIds(user.getId());
-        Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
+        League league = accessService.assertCanViewLeague(user, leagueId);
+        boolean canManage = accessService.canManageLeague(user, league);
+        Set<String> memberLeagueIds = canManage ? Set.of() : accessService.getMemberLeagueIds(user.getId());
+        Set<String> editorLeagueIds = canManage ? Set.of() : accessService.getEditorLeagueIds(user.getId());
         List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
         Set<String> seasonIdsWithMatches = getSeasonIdsWithMatches(seasons);
         LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
@@ -159,8 +164,8 @@ public class LeagueService {
         return toViewResponse(
                 saved,
                 user,
-                accessService.getMemberLeagueIds(user.getId()),
-                accessService.getEditorLeagueIds(user.getId()),
+                Set.of(),
+                Set.of(),
                 seasons,
                 getSeasonIdsWithMatches(seasons),
                 effectiveLastMatchAt
@@ -169,7 +174,7 @@ public class LeagueService {
 
     public PagedResponse<LeaguePlayerEntry> getLeaguePlayers(String leagueId, int page, int size) {
         AppUser user = accessService.getCurrentUser();
-        League league = accessService.assertCanViewLeague(leagueId);
+        League league = accessService.assertCanViewLeague(user, leagueId);
         boolean canManage = accessService.canManageLeague(user, league);
 
         int safePage = Math.max(page, 0);
@@ -241,13 +246,13 @@ public class LeagueService {
 
         if (!missingIds.isEmpty()) {
             Aggregation agg = Aggregation.newAggregation(
-                    Aggregation.match(Criteria.where("leagueId").in(missingIds)),
-                    Aggregation.group("leagueId").max("createdAt").as("lastMatchAt")
+                    Aggregation.match(Criteria.where(FIELD_LEAGUE_ID).in(missingIds)),
+                    Aggregation.group(FIELD_LEAGUE_ID).max("createdAt").as(FIELD_LAST_MATCH_AT)
             );
             AggregationResults<Document> aggResults = mongoTemplate.aggregate(agg, Match.class, Document.class);
             for (Document doc : aggResults.getMappedResults()) {
                 String lId = doc.getString("_id");
-                LocalDateTime lastMatchAt = extractLocalDateTime(doc.get("lastMatchAt"));
+                LocalDateTime lastMatchAt = extractLocalDateTime(doc.get(FIELD_LAST_MATCH_AT));
                 if (lId != null && lastMatchAt != null) {
                     result.put(lId, lastMatchAt);
                 }
@@ -259,7 +264,7 @@ public class LeagueService {
 
     private Map<String, PlayerMatchSummary> aggregatePlayerStatsInLeague(String leagueId) {
         Aggregation aggregation = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("leagueId").is(leagueId)),
+                Aggregation.match(Criteria.where(FIELD_LEAGUE_ID).is(leagueId)),
                 Aggregation.project("createdAt")
                         .and(ArrayOperators.ConcatArrays.arrayOf(
                                 ConditionalOperators.ifNull("homeSide.players").then(Collections.emptyList())
@@ -269,7 +274,7 @@ public class LeagueService {
                 Aggregation.unwind("allPlayers"),
                 Aggregation.group("allPlayers.playerId")
                         .count().as("matchesCount")
-                        .max("createdAt").as("lastMatchAt")
+                        .max("createdAt").as(FIELD_LAST_MATCH_AT)
         );
 
         AggregationResults<Document> results = mongoTemplate.aggregate(aggregation, Match.class, Document.class);
@@ -280,7 +285,7 @@ public class LeagueService {
             if (rawId == null) continue;
             String playerId = rawId.toString();
             long count = doc.get("matchesCount") instanceof Number n ? n.longValue() : 0L;
-            LocalDateTime lastMatchAt = extractLocalDateTime(doc.get("lastMatchAt"));
+            LocalDateTime lastMatchAt = extractLocalDateTime(doc.get(FIELD_LAST_MATCH_AT));
             map.put(playerId, new PlayerMatchSummary(count, lastMatchAt));
         }
 
@@ -289,10 +294,10 @@ public class LeagueService {
 
     private LocalDateTime extractLocalDateTime(Object rawDate) {
         if (rawDate instanceof Date d) {
-            return LocalDateTime.ofInstant(d.toInstant(), ZoneId.systemDefault());
+            return LocalDateTime.ofInstant(d.toInstant(), ZoneOffset.UTC);
         }
         if (rawDate instanceof Instant inst) {
-            return LocalDateTime.ofInstant(inst, ZoneId.systemDefault());
+            return LocalDateTime.ofInstant(inst, ZoneOffset.UTC);
         }
         if (rawDate instanceof LocalDateTime ldt) {
             return ldt;
@@ -356,8 +361,8 @@ public class LeagueService {
         return toViewResponse(
                 saved,
                 user,
-                accessService.getMemberLeagueIds(user.getId()),
-                accessService.getEditorLeagueIds(user.getId()),
+                Set.of(),
+                Set.of(),
                 seasons,
                 getSeasonIdsWithMatches(seasons),
                 effectiveLastMatchAt
@@ -443,8 +448,8 @@ public class LeagueService {
     private Set<String> getSeasonIdsWithMatches(List<Season> seasons) {
         if (seasons.isEmpty()) return Set.of();
         List<String> seasonIds = seasons.stream().map(Season::getId).toList();
-        Query q = new Query(Criteria.where("seasonId").in(seasonIds));
-        return new HashSet<>(mongoTemplate.findDistinct(q, "seasonId", Match.class, String.class));
+        Query q = new Query(Criteria.where(FIELD_SEASON_ID).in(seasonIds));
+        return new HashSet<>(mongoTemplate.findDistinct(q, FIELD_SEASON_ID, Match.class, String.class));
     }
 
     private LeagueViewResponse toViewResponse(

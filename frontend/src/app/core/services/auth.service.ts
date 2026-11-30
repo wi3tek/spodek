@@ -73,6 +73,7 @@ export class AuthService implements OnDestroy {
   private apiUrl = environment.apiUrl;
 
   private readonly tokenExpiryBufferMs = 10_000;
+  private readonly sessionHintKey = 'spoda_session_hint';
 
   private accessToken = signal<string | null>(null);
   public userId = signal<string | null>(null);
@@ -132,7 +133,7 @@ export class AuthService implements OnDestroy {
           }
         },
         error: () => {
-          // Błąd sieciowy podczas wybudzania karty (np. status 0) — nie wylogowujemy pochopnie
+          // Błąd sieciowy podczas wybudzania karty (np. status 0)
         },
       });
     } else {
@@ -159,11 +160,14 @@ export class AuthService implements OnDestroy {
     if (path.startsWith('/live/') || path.startsWith('/privacy')) {
       return;
     }
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(this.sessionHintKey) !== '1') {
+      return;
+    }
 
     try {
       await firstValueFrom(this.trySilentRefresh());
     } catch {
-      // Brak połączenia z siecią przy starcie nie blokuje uruchomienia aplikacji
+      // Brak połączenia z siecią przy starcie
     }
   }
 
@@ -293,6 +297,10 @@ export class AuthService implements OnDestroy {
     this.watchedLeagueIds.set(res.watchedLeagueIds || []);
     this.userAvatarUrl.set(res.avatarUrl ?? null);
 
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(this.sessionHintKey, '1');
+    }
+
     const expiresInSeconds = this.resolveExpiresInSeconds(res);
     if (expiresInSeconds > 0) {
       this.tokenExpiresAtMs = Date.now() + expiresInSeconds * 1000;
@@ -359,7 +367,7 @@ export class AuthService implements OnDestroy {
           }
         },
         error: () => {
-          // Błąd sieciowy przy automatycznym odświeżaniu — obsłuży go kolejny żądany zasób
+          // Błąd sieciowy przy automatycznym odświeżaniu
         },
       });
     }
@@ -423,6 +431,7 @@ export class AuthService implements OnDestroy {
     this.showSessionWarning.set(false);
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem('access_token');
+      localStorage.removeItem(this.sessionHintKey);
     }
   }
 

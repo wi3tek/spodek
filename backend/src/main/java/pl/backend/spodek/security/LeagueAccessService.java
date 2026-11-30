@@ -121,8 +121,16 @@ public class LeagueAccessService {
     }
 
     public League assertCanViewLeague(String leagueId) {
-        AppUser user = getCurrentUser();
+        return assertCanViewLeague(getCurrentUser(), leagueId);
+    }
+
+    public League assertCanViewLeague(AppUser user, String leagueId) {
         League league = getLeagueOrThrow(leagueId);
+        if (canManageLeague(user, league)
+                || League.VISIBILITY_PUBLIC.equals(league.getEffectiveVisibility())
+                || user.getWatchedLeagueIdsSafe().contains(league.getId())) {
+            return league;
+        }
         if (!canViewLeague(user, league, getMemberLeagueIds(user.getId()), getEditorLeagueIds(user.getId()))) {
             throw new AccessDeniedException("Brak dostępu do tej ligi");
         }
