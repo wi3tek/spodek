@@ -46,6 +46,7 @@ import java.util.stream.Collectors;
 public class AuthService {
 
     public static final String REFRESH_COOKIE_NAME = "spoda_refresh";
+    public static final String CSRF_HEADER_NAME = "X-Requested-With";
     private static final long REFRESH_REUSE_GRACE_SECONDS = 5L;
 
     private final AuthenticationManager authenticationManager;
@@ -88,20 +89,38 @@ public class AuthService {
     }
 
     public void validateCsrfRequest(HttpServletRequest request) {
-        String requestedWith = request.getHeader("X-Requested-With");
+        String requestedWith = request.getHeader(CSRF_HEADER_NAME);
         if (requestedWith == null || requestedWith.isBlank()) {
             throw new AccessDeniedException("Brak wymaganego nagłówka bezpieczeństwa");
         }
 
         String origin = request.getHeader(HttpHeaders.ORIGIN);
         if (origin != null && !origin.isBlank()) {
-            boolean allowed = allowedOrigins.stream()
-                    .map(String::trim)
-                    .anyMatch(o -> o.equalsIgnoreCase(origin.trim()));
-            if (!allowed) {
+            if (!isAllowedOrigin(origin)) {
                 throw new AccessDeniedException("Niedozwolone źródło żądania");
             }
+            return;
         }
+
+        String referer = request.getHeader(HttpHeaders.REFERER);
+        if (referer != null && !referer.isBlank() && !isAllowedReferer(referer)) {
+            throw new AccessDeniedException("Niedozwolony adres odsyłający żądania");
+        }
+    }
+
+    private boolean isAllowedOrigin(String origin) {
+        String normalizedOrigin = origin.trim();
+        return allowedOrigins != null && allowedOrigins.stream()
+                .map(String::trim)
+                .anyMatch(o -> o.equalsIgnoreCase(normalizedOrigin));
+    }
+
+    private boolean isAllowedReferer(String referer) {
+        String normalizedReferer = referer.trim().toLowerCase();
+        return allowedOrigins != null && allowedOrigins.stream()
+                .map(o -> o.trim().toLowerCase())
+                .filter(o -> !o.isBlank())
+                .anyMatch(o -> normalizedReferer.equals(o) || normalizedReferer.startsWith(o + "/"));
     }
 
     public LoginResponse authenticateLocal(LoginRequest request, HttpServletResponse response) {
@@ -151,7 +170,7 @@ public class AuthService {
                     && existing.getRevokedAt().isAfter(now.minusSeconds(REFRESH_REUSE_GRACE_SECONDS));
             if (withinGraceWindow) {
                 log.debug("Concurrent refresh attempt within grace window for user {}", existing.getUserId());
-                throw new BadCredentialsException("Odświeżanie sesji w toku");
+                throw new IllegalStateException("Odświeżanie sesji w toku");
             }
 
             // Wykrycie ponownego użycia unieważnionego tokena - unieważniamy wszystkie sesje użytkownika

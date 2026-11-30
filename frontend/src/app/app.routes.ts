@@ -1,42 +1,46 @@
-import { Router, Routes } from '@angular/router';
+import { Router, Routes, UrlTree } from '@angular/router';
 import { inject } from '@angular/core';
+import { Observable, catchError, map, of } from 'rxjs';
 import { AuthService } from './core/services/auth.service';
+
+const ensureAuthenticated = (
+  authService: AuthService,
+  router: Router,
+  onAuthenticated: () => boolean | UrlTree,
+): boolean | UrlTree | Observable<boolean | UrlTree> => {
+  if (authService.isTokenValid()) {
+    return onAuthenticated();
+  }
+
+  return authService.trySilentRefresh().pipe(
+    map((res) => (res?.token ? onAuthenticated() : router.parseUrl('/login'))),
+    catchError(() => of(router.parseUrl('/login'))),
+  );
+};
 
 const authGuard = () => {
   const router = inject(Router);
   const authService = inject(AuthService);
 
-  if (authService.isTokenValid()) {
-    return true;
-  }
-
-  return router.parseUrl('/login');
+  return ensureAuthenticated(authService, router, () => true);
 };
 
 const onboardingGuard = () => {
   const router = inject(Router);
   const authService = inject(AuthService);
 
-  if (!authService.isTokenValid()) {
-    return router.parseUrl('/login');
-  }
-  if (!authService.onboardingCompleted()) {
-    return router.parseUrl('/welcome');
-  }
-  return true;
+  return ensureAuthenticated(authService, router, () =>
+    authService.onboardingCompleted() ? true : router.parseUrl('/welcome'),
+  );
 };
 
 const adminGuard = () => {
   const router = inject(Router);
   const authService = inject(AuthService);
 
-  if (!authService.isTokenValid()) {
-    return router.parseUrl('/login');
-  }
-  if (!authService.isAdmin()) {
-    return router.parseUrl('/dashboard');
-  }
-  return true;
+  return ensureAuthenticated(authService, router, () =>
+    authService.isAdmin() ? true : router.parseUrl('/dashboard'),
+  );
 };
 
 const guestGuard = () => {
@@ -47,7 +51,9 @@ const guestGuard = () => {
     return router.parseUrl(authService.onboardingCompleted() ? '/dashboard' : '/welcome');
   }
 
-  localStorage.removeItem('access_token');
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('access_token');
+  }
   return true;
 };
 
@@ -114,9 +120,7 @@ export const routes: Routes = [
   {
     path: 'league/share/:code',
     loadComponent: () =>
-      import('./features/league-share/league-share.component').then(
-        (m) => m.LeagueShareComponent,
-      ),
+      import('./features/league-share/league-share.component').then((m) => m.LeagueShareComponent),
   },
   {
     path: 'league/:id',

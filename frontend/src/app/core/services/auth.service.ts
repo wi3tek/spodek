@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import {
@@ -15,6 +15,7 @@ import {
 } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SKIP_LOADING } from '../interceptors/loading.interceptor';
+import { ToastService } from './toast.service';
 
 export interface AuthResponse {
   token: string;
@@ -65,9 +66,10 @@ export interface AuthConfig {
 }
 
 @Injectable({ providedIn: 'root' })
-export class AuthService {
+export class AuthService implements OnDestroy {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private toast = inject(ToastService);
   private apiUrl = environment.apiUrl;
 
   private readonly tokenExpiryBufferMs = 10_000;
@@ -100,9 +102,18 @@ export class AuthService {
   timeleft = 300;
 
   constructor() {
-    localStorage.removeItem('access_token');
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('access_token');
+    }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.clearTimer();
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     }
   }
 
@@ -141,6 +152,9 @@ export class AuthService {
   }
 
   public async restoreSessionOnStartup(): Promise<void> {
+    if (typeof window === 'undefined') {
+      return;
+    }
     const path = window.location.pathname || '';
     if (path.startsWith('/live/') || path.startsWith('/privacy')) {
       return;
@@ -174,6 +188,7 @@ export class AuthService {
           delay: (error: HttpErrorResponse) => {
             if (
               error.status === 0 ||
+              error.status === 409 ||
               error.status === 502 ||
               error.status === 503 ||
               error.status === 504
@@ -388,7 +403,7 @@ export class AuthService {
 
     this.router.navigateByUrl('/login', { replaceUrl: true });
     if (message) {
-      setTimeout(() => alert(message), 0);
+      this.toast.show(message, 'error');
     }
   }
 
@@ -406,7 +421,9 @@ export class AuthService {
     this.userAvatarUrl.set(null);
     this.sessionTimeLeft.set(null);
     this.showSessionWarning.set(false);
-    localStorage.removeItem('access_token');
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('access_token');
+    }
   }
 
   private clearTimer() {

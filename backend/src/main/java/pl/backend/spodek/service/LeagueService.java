@@ -8,6 +8,8 @@ import org.springframework.cache.CacheManager;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
+import org.springframework.data.mongodb.core.aggregation.ArrayOperators;
+import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,6 +31,7 @@ import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
@@ -244,9 +247,9 @@ public class LeagueService {
             AggregationResults<Document> aggResults = mongoTemplate.aggregate(agg, Match.class, Document.class);
             for (Document doc : aggResults.getMappedResults()) {
                 String lId = doc.getString("_id");
-                Date rawDate = doc.getDate("lastMatchAt");
-                if (lId != null && rawDate != null) {
-                    result.put(lId, LocalDateTime.ofInstant(rawDate.toInstant(), ZoneId.systemDefault()));
+                LocalDateTime lastMatchAt = extractLocalDateTime(doc.get("lastMatchAt"));
+                if (lId != null && lastMatchAt != null) {
+                    result.put(lId, lastMatchAt);
                 }
             }
         }
@@ -258,7 +261,11 @@ public class LeagueService {
         Aggregation aggregation = Aggregation.newAggregation(
                 Aggregation.match(Criteria.where("leagueId").is(leagueId)),
                 Aggregation.project("createdAt")
-                        .andExpression("concatArrays(ifNull(homeSide.players, []), ifNull(awaySide.players, []))").as("allPlayers"),
+                        .and(ArrayOperators.ConcatArrays.arrayOf(
+                                ConditionalOperators.ifNull("homeSide.players").then(Collections.emptyList())
+                        ).concat(
+                                ConditionalOperators.ifNull("awaySide.players").then(Collections.emptyList())
+                        )).as("allPlayers"),
                 Aggregation.unwind("allPlayers"),
                 Aggregation.group("allPlayers.playerId")
                         .count().as("matchesCount")
@@ -269,17 +276,28 @@ public class LeagueService {
         Map<String, PlayerMatchSummary> map = new HashMap<>();
 
         for (Document doc : results.getMappedResults()) {
-            String playerId = doc.getString("_id");
-            if (playerId == null) continue;
+            Object rawId = doc.get("_id");
+            if (rawId == null) continue;
+            String playerId = rawId.toString();
             long count = doc.get("matchesCount") instanceof Number n ? n.longValue() : 0L;
-            Date rawDate = doc.getDate("lastMatchAt");
-            LocalDateTime lastMatchAt = rawDate != null
-                    ? LocalDateTime.ofInstant(rawDate.toInstant(), ZoneId.systemDefault())
-                    : null;
+            LocalDateTime lastMatchAt = extractLocalDateTime(doc.get("lastMatchAt"));
             map.put(playerId, new PlayerMatchSummary(count, lastMatchAt));
         }
 
         return map;
+    }
+
+    private LocalDateTime extractLocalDateTime(Object rawDate) {
+        if (rawDate instanceof Date d) {
+            return LocalDateTime.ofInstant(d.toInstant(), ZoneId.systemDefault());
+        }
+        if (rawDate instanceof Instant inst) {
+            return LocalDateTime.ofInstant(inst, ZoneId.systemDefault());
+        }
+        if (rawDate instanceof LocalDateTime ldt) {
+            return ldt;
+        }
+        return null;
     }
 
     private record PlayerMatchSummary(long matchesCount, LocalDateTime lastMatchAt) {}

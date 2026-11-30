@@ -1,13 +1,10 @@
 import { Component, inject, signal, computed, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ThemeService } from '../../../core/services/theme.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
-import { filter } from 'rxjs';
 import { CommonService } from '../../../core/services/common.service';
 import { HeaderService } from '../../../core/services/header.service';
-
 
 @Component({
   selector: 'app-header',
@@ -18,13 +15,10 @@ import { HeaderService } from '../../../core/services/header.service';
 })
 export class HeaderComponent implements OnInit {
   public themeService = inject(ThemeService);
-  private readonly router = inject(Router);
-  private readonly swUpdate = inject(SwUpdate);
   public authService = inject(AuthService);
   public commonService = inject(CommonService);
   private readonly headerService = inject(HeaderService);
 
-  // Zastępujemy @Input sygnałami computed
   title = computed(() => this.headerService.state().title);
   backLink = computed(() => this.headerService.state().backLink);
   backText = computed(() => this.headerService.state().backText);
@@ -48,14 +42,6 @@ export class HeaderComponent implements OnInit {
 
     const userAgent = window.navigator.userAgent.toLowerCase();
     this.isIOS.set(/iphone|ipad|ipod/.test(userAgent));
-
-    if (this.swUpdate.isEnabled) {
-      this.swUpdate.versionUpdates
-        .pipe(filter((evt): evt is VersionReadyEvent => evt.type === 'VERSION_READY'))
-        .subscribe(() => {
-          document.location.reload();
-        });
-    }
   }
 
   @HostListener('window:scroll', [])
