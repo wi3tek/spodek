@@ -11,46 +11,77 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const isAuthRequest = req.url.includes('/api/auth/');
   const token = authService.getToken();
 
-  let clonedReq = req;
-
   if (isAuthRequest) {
-    clonedReq = req.clone({ withCredentials: true });
-  } else if (token && !isPublicRequest && authService.isTokenValid()) {
-    clonedReq = req.clone({
-      setHeaders: { Authorization: `Bearer ${token}` },
+    const authReq = req.clone({
+      withCredentials: true,
+      setHeaders: {
+        'X-Requested-With': 'XMLHttpRequest',
+      },
     });
+    return next(authReq);
   }
 
-  return next(clonedReq).pipe(
-    catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !isPublicRequest && !isAuthRequest) {
-        return authService.trySilentRefresh().pipe(
-          switchMap((res) => {
-            if (res?.token) {
-              const retried = req.clone({
-                setHeaders: { Authorization: `Bearer ${res.token}` },
-              });
-              return next(retried);
-            }
-            authService.logout('Sesja wygasła. Zaloguj się ponownie.');
-            return throwError(() => error);
-          }),
-          catchError((refreshErr) => {
-            authService.logout('Sesja wygasła. Zaloguj się ponownie.');
-            return throwError(() => refreshErr);
-          }),
-        );
-      }
+  const executeWithToken = (activeToken: string | null) => {
+    const clonedReq =
+      activeToken && !isPublicRequest
+        ? req.clone({
+            setHeaders: { Authorization: `Bearer ${activeToken}` },
+          })
+        : req;
 
-      if (error.status === 403 && !isPublicRequest && !isAuthRequest) {
-        if (!authService.isTokenValid()) {
-          authService.logout('Sesja wygasła. Zaloguj się ponownie.');
-        } else {
-          router.navigate(['/dashboard']);
+    return next(clonedReq).pipe(
+      catchError((error: HttpErrorResponse) => {
+        if (error.status === 401 && !isPublicRequest) {
+          return authService.trySilentRefresh().pipe(
+            switchMap((res) => {
+              if (res?.token) {
+                const retried = req.clone({
+                  setHeaders: { Authorization: `Bearer ${res.token}` },
+                });
+                return next(retried);
+              }
+              authService.logout('Sesja wygasła. Zaloguj się ponownie.');
+              return throwError(() => error);
+            }),
+            catchError((refreshErr: HttpErrorResponse) => {
+              if (refreshErr.status === 401 || refreshErr.status === 403) {
+                authService.logout('Sesja wygasła. Zaloguj się ponownie.');
+              }
+              return throwError(() => refreshErr);
+            }),
+          );
         }
-      }
 
-      return throwError(() => error);
-    }),
-  );
+        if (error.status === 403 && !isPublicRequest) {
+          if (!authService.isTokenValid()) {
+            authService.logout('Sesja wygasła. Zaloguj się ponownie.');
+          } else {
+            router.navigate(['/dashboard']);
+          }
+        }
+
+        return throwError(() => error);
+      }),
+    );
+  };
+
+  if (token && !isPublicRequest && !authService.isTokenValid()) {
+    return authService.trySilentRefresh().pipe(
+      switchMap((res) => {
+        if (res?.token) {
+          return executeWithToken(res.token);
+        }
+        authService.logout('Sesja wygasła. Zaloguj się ponownie.');
+        return throwError(() => new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' }));
+      }),
+      catchError((refreshErr: HttpErrorResponse) => {
+        if (refreshErr.status === 401 || refreshErr.status === 403) {
+          authService.logout('Sesja wygasła. Zaloguj się ponownie.');
+        }
+        return throwError(() => refreshErr);
+      }),
+    );
+  }
+
+  return executeWithToken(token);
 };

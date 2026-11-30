@@ -1,5 +1,6 @@
 package pl.backend.spodek.service;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -44,6 +46,7 @@ import java.util.stream.Collectors;
 public class AuthService {
 
     public static final String REFRESH_COOKIE_NAME = "spoda_refresh";
+    private static final long REFRESH_REUSE_GRACE_SECONDS = 5L;
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
@@ -77,8 +80,28 @@ public class AuthService {
     @Value("${app.admin.email:}")
     private String adminEmail;
 
+    @Value("${app.cors.allowed-origins}")
+    private List<String> allowedOrigins;
+
     public AuthConfigResponse getAuthConfig() {
         return new AuthConfigResponse(googleClientId, localLoginEnabled);
+    }
+
+    public void validateCsrfRequest(HttpServletRequest request) {
+        String requestedWith = request.getHeader("X-Requested-With");
+        if (requestedWith == null || requestedWith.isBlank()) {
+            throw new AccessDeniedException("Brak wymaganego nagłówka bezpieczeństwa");
+        }
+
+        String origin = request.getHeader(HttpHeaders.ORIGIN);
+        if (origin != null && !origin.isBlank()) {
+            boolean allowed = allowedOrigins.stream()
+                    .map(String::trim)
+                    .anyMatch(o -> o.equalsIgnoreCase(origin.trim()));
+            if (!allowed) {
+                throw new AccessDeniedException("Niedozwolone źródło żądania");
+            }
+        }
     }
 
     public LoginResponse authenticateLocal(LoginRequest request, HttpServletResponse response) {
@@ -121,20 +144,31 @@ public class AuthService {
                     return new BadCredentialsException("Nieprawidłowa sesja");
                 });
 
+        Instant now = Instant.now();
+
         if (existing.isRevoked()) {
+            boolean withinGraceWindow = existing.getRevokedAt() != null
+                    && existing.getRevokedAt().isAfter(now.minusSeconds(REFRESH_REUSE_GRACE_SECONDS));
+            if (withinGraceWindow) {
+                log.debug("Concurrent refresh attempt within grace window for user {}", existing.getUserId());
+                throw new BadCredentialsException("Odświeżanie sesji w toku");
+            }
+
             // Wykrycie ponownego użycia unieważnionego tokena - unieważniamy wszystkie sesje użytkownika
+            log.warn("Refresh token reuse detected for user {} - revoking all sessions", existing.getUserId());
             refreshTokenRepository.deleteByUserId(existing.getUserId());
             clearRefreshCookie(response);
             throw new BadCredentialsException("Sesja została unieważniona");
         }
 
-        if (existing.getExpiresAt().isBefore(Instant.now())) {
+        if (existing.getExpiresAt().isBefore(now)) {
             refreshTokenRepository.delete(existing);
             clearRefreshCookie(response);
             throw new BadCredentialsException("Sesja wygasła");
         }
 
         existing.setRevoked(true);
+        existing.setRevokedAt(now);
         refreshTokenRepository.save(existing);
 
         AppUser user = userRepository.findById(existing.getUserId())
@@ -151,6 +185,7 @@ public class AuthService {
             refreshTokenRepository.findByTokenHash(hashToken(rawRefreshToken))
                     .ifPresent(token -> {
                         token.setRevoked(true);
+                        token.setRevokedAt(null);
                         refreshTokenRepository.save(token);
                     });
         }
@@ -292,10 +327,11 @@ public class AuthService {
     }
 
     private void setRefreshCookie(HttpServletResponse response, String value, Duration maxAge) {
+        String sameSitePolicy = cookieSecure ? "None" : "Lax";
         ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(REFRESH_COOKIE_NAME, value)
                 .httpOnly(true)
                 .secure(cookieSecure)
-                .sameSite("Lax")
+                .sameSite(sameSitePolicy)
                 .path("/api/auth")
                 .maxAge(maxAge);
 

@@ -31,4 +31,5 @@ public class RefreshToken {
 
     private Instant createdAt;
     private boolean revoked;
+    private Instant revokedAt;
 }

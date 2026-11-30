@@ -1,7 +1,18 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, catchError, firstValueFrom, map, of, shareReplay, tap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  finalize,
+  firstValueFrom,
+  of,
+  retry,
+  shareReplay,
+  tap,
+  throwError,
+  timer,
+} from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
@@ -59,6 +70,8 @@ export class AuthService {
   private router = inject(Router);
   private apiUrl = environment.apiUrl;
 
+  private readonly tokenExpiryBufferMs = 10_000;
+
   private accessToken = signal<string | null>(null);
   public userId = signal<string | null>(null);
   public userEmail = signal<string | null>(null);
@@ -81,6 +94,8 @@ export class AuthService {
   private timerRef: ReturnType<typeof setInterval> | null = null;
   private authConfig$?: Observable<AuthConfig>;
   private refreshInFlight$?: Observable<AuthResponse | null>;
+  private tokenExpiresAtMs: number | null = null;
+  private isLoggingOut = false;
 
   timeleft = 300;
 
@@ -96,13 +111,18 @@ export class AuthService {
     const token = this.accessToken();
     if (!token) return;
 
-    const remaining = this.calculateRemainingSecondsFromToken(token);
-    if (remaining <= 0) {
+    const remaining = this.getRemainingSeconds();
+    if (remaining <= 10) {
       this.clearTimer();
-      this.trySilentRefresh().subscribe((res) => {
-        if (!res) {
-          this.logout('Sesja wygasła. Zaloguj się ponownie.');
-        }
+      this.trySilentRefresh().subscribe({
+        next: (res) => {
+          if (!res) {
+            this.logout('Sesja wygasła. Zaloguj się ponownie.');
+          }
+        },
+        error: () => {
+          // Błąd sieciowy podczas wybudzania karty (np. status 0) — nie wylogowujemy pochopnie
+        },
       });
     } else {
       this.startSessionTimer(remaining);
@@ -126,7 +146,11 @@ export class AuthService {
       return;
     }
 
-    await firstValueFrom(this.trySilentRefresh());
+    try {
+      await firstValueFrom(this.trySilentRefresh());
+    } catch {
+      // Brak połączenia z siecią przy starcie nie blokuje uruchomienia aplikacji
+    }
   }
 
   public trySilentRefresh(): Observable<AuthResponse | null> {
@@ -140,20 +164,37 @@ export class AuthService {
         {},
         {
           withCredentials: true,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
           context: new HttpContext().set(SKIP_LOADING, true),
         },
       )
       .pipe(
-        tap((res) => this.handleAuthentication(res)),
-        catchError(() => {
-          this.clearLocalSession();
-          return of(null);
+        retry({
+          count: 1,
+          delay: (error: HttpErrorResponse) => {
+            if (
+              error.status === 0 ||
+              error.status === 502 ||
+              error.status === 503 ||
+              error.status === 504
+            ) {
+              return timer(400);
+            }
+            return throwError(() => error);
+          },
         }),
-        tap({
-          complete: () => (this.refreshInFlight$ = undefined),
-          error: () => (this.refreshInFlight$ = undefined),
+        tap((res) => this.handleAuthentication(res)),
+        catchError((err: HttpErrorResponse) => {
+          if (err.status === 401 || err.status === 403) {
+            this.clearLocalSession();
+            return of(null);
+          }
+          return throwError(() => err);
         }),
         shareReplay(1),
+        finalize(() => {
+          this.refreshInFlight$ = undefined;
+        }),
       );
 
     return this.refreshInFlight$;
@@ -226,6 +267,7 @@ export class AuthService {
   }
 
   public handleAuthentication(res: AuthResponse) {
+    this.isLoggingOut = false;
     this.accessToken.set(res.token);
     this.userId.set(res.userId ?? null);
     this.userEmail.set(res.email);
@@ -236,12 +278,28 @@ export class AuthService {
     this.watchedLeagueIds.set(res.watchedLeagueIds || []);
     this.userAvatarUrl.set(res.avatarUrl ?? null);
 
-    const expiresInSeconds = this.calculateRemainingSecondsFromToken(res.token);
+    const expiresInSeconds = this.resolveExpiresInSeconds(res);
     if (expiresInSeconds > 0) {
+      this.tokenExpiresAtMs = Date.now() + expiresInSeconds * 1000;
       this.startSessionTimer(expiresInSeconds);
     } else {
       this.clearLocalSession();
     }
+  }
+
+  private resolveExpiresInSeconds(res: AuthResponse): number {
+    if (typeof res.expiresIn === 'number' && Number.isFinite(res.expiresIn) && res.expiresIn > 0) {
+      return Math.floor(res.expiresIn);
+    }
+    return this.calculateRemainingSecondsFromToken(res.token);
+  }
+
+  private getRemainingSeconds(): number {
+    if (this.tokenExpiresAtMs !== null) {
+      return Math.max(0, Math.floor((this.tokenExpiresAtMs - Date.now()) / 1000));
+    }
+    const token = this.accessToken();
+    return token ? this.calculateRemainingSecondsFromToken(token) : 0;
   }
 
   private calculateRemainingSecondsFromToken(token: string): number {
@@ -263,7 +321,7 @@ export class AuthService {
   public startSessionTimer(expiresInSeconds: number) {
     this.clearTimer();
     this.showSessionWarning.set(false);
-    const expiresAtMs = Date.now() + expiresInSeconds * 1000;
+    const expiresAtMs = this.tokenExpiresAtMs ?? Date.now() + expiresInSeconds * 1000;
     this.updateTimeLeft(expiresAtMs);
 
     this.timerRef = setInterval(() => {
@@ -279,24 +337,35 @@ export class AuthService {
 
     if (left === 0) {
       this.clearTimer();
-      this.trySilentRefresh().subscribe((res) => {
-        if (!res) {
-          this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
-        }
+      this.trySilentRefresh().subscribe({
+        next: (res) => {
+          if (!res) {
+            this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
+          }
+        },
+        error: () => {
+          // Błąd sieciowy przy automatycznym odświeżaniu — obsłuży go kolejny żądany zasób
+        },
       });
     }
   }
 
   public refreshToken() {
-    this.http
-      .post<AuthResponse>(`${this.apiUrl}/auth/refresh`, {}, { withCredentials: true })
-      .subscribe({
-        next: (res) => this.handleAuthentication(res),
-        error: () => this.logout('Nie udało się odświeżyć sesji. Zaloguj się ponownie.'),
-      });
+    this.trySilentRefresh().subscribe({
+      next: (res) => {
+        if (!res) {
+          this.logout('Nie udało się odświeżyć sesji. Zaloguj się ponownie.');
+        }
+      },
+      error: () => this.logout('Nie udało się odświeżyć sesji. Zaloguj się ponownie.'),
+    });
   }
 
   public logout(message?: string) {
+    if (this.isLoggingOut) {
+      return;
+    }
+    this.isLoggingOut = true;
     this.clearLocalSession();
 
     this.http
@@ -305,10 +374,16 @@ export class AuthService {
         {},
         {
           withCredentials: true,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
           context: new HttpContext().set(SKIP_LOADING, true),
         },
       )
-      .pipe(catchError(() => of(void 0)))
+      .pipe(
+        catchError(() => of(void 0)),
+        finalize(() => {
+          this.isLoggingOut = false;
+        }),
+      )
       .subscribe();
 
     this.router.navigateByUrl('/login', { replaceUrl: true });
@@ -319,6 +394,7 @@ export class AuthService {
 
   private clearLocalSession() {
     this.clearTimer();
+    this.tokenExpiresAtMs = null;
     this.accessToken.set(null);
     this.userId.set(null);
     this.userEmail.set(null);
@@ -352,6 +428,10 @@ export class AuthService {
 
   public isTokenValid(): boolean {
     const token = this.getToken();
-    return token ? this.calculateRemainingSecondsFromToken(token) > 0 : false;
+    if (!token) return false;
+    if (this.tokenExpiresAtMs !== null) {
+      return this.tokenExpiresAtMs - Date.now() > this.tokenExpiryBufferMs;
+    }
+    return this.calculateRemainingSecondsFromToken(token) > 10;
   }
 }

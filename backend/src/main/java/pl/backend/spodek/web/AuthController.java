@@ -1,5 +1,6 @@
 package pl.backend.spodek.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -46,8 +47,10 @@ public class AuthController {
     @PostMapping("/refresh")
     public LoginResponse refreshToken(
             @CookieValue(name = AuthService.REFRESH_COOKIE_NAME, required = false) String refreshToken,
+            HttpServletRequest request,
             HttpServletResponse response
     ) {
+        authService.validateCsrfRequest(request);
         return authService.refreshSession(refreshToken, response);
     }
 
@@ -84,8 +87,10 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
             @CookieValue(name = AuthService.REFRESH_COOKIE_NAME, required = false) String refreshToken,
+            HttpServletRequest request,
             HttpServletResponse response
     ) {
+        authService.validateCsrfRequest(request);
         authService.logout(refreshToken, response);
         return ResponseEntity.noContent().build();
     }
