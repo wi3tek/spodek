@@ -18,6 +18,28 @@
   overflow-wrap: anywhere;
 }
 
+.code-badge {
+  cursor: pointer;
+  border: 1px dashed var(--border-color);
+  font-family: monospace;
+  font-weight: 700;
+
+  &:hover {
+    border-color: var(--primary-brown);
+  }
+}
+
+.join-by-code-box {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+
+  .full-input {
+    text-transform: uppercase;
+    font-family: monospace;
+  }
+}
+
 .inline-error {
   margin-top: 8px;
   color: #b91c1c;

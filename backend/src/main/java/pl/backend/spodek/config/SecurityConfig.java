@@ -48,7 +48,7 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/config"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/public/live/**", "/api/public/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/live/**", "/api/public/health", "/api/public/leagues/share/**").permitAll()
                         .requestMatchers("/api/migration/**", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/teams/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/teams/**").hasRole("ADMIN")

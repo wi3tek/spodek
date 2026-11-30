@@ -1,6 +1,11 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { League } from '../models/league.model';
+import {
+  League,
+  LeaguePlayerEntry,
+  PagedResponse,
+  SharedLeaguePreview,
+} from '../models/league.model';
 import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
 
@@ -8,6 +13,7 @@ import { Observable } from 'rxjs';
 export class LeagueService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/leagues`;
+  private publicApiUrl = `${environment.apiUrl}/public/leagues`;
 
   getLeagues(): Observable<League[]> {
     return this.http.get<League[]>(this.apiUrl);
@@ -27,6 +33,30 @@ export class LeagueService {
 
   getLeagueById(leagueId: string): Observable<League> {
     return this.http.get<League>(`${this.apiUrl}/${leagueId}`);
+  }
+
+  getLeaguePlayers(
+    leagueId: string,
+    page = 0,
+    size = 10,
+  ): Observable<PagedResponse<LeaguePlayerEntry>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedResponse<LeaguePlayerEntry>>(`${this.apiUrl}/${leagueId}/players`, {
+      params,
+    });
+  }
+
+  getSharedLeaguePreview(shareCode: string): Observable<SharedLeaguePreview> {
+    return this.http.get<SharedLeaguePreview>(
+      `${this.publicApiUrl}/share/${encodeURIComponent(shareCode)}`,
+    );
+  }
+
+  followLeagueByCode(shareCode: string): Observable<League> {
+    return this.http.post<League>(
+      `${this.apiUrl}/share/${encodeURIComponent(shareCode)}/watch`,
+      {},
+    );
   }
 
   watchLeague(leagueId: string): Observable<string[]> {

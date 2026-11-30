@@ -16,6 +16,8 @@ public interface MatchRepository extends MongoRepository<Match, String> {
 
     Optional<Match> findFirstBySeasonIdOrderByCreatedAtDesc(String seasonId);
 
+    Optional<Match> findFirstByLeagueIdOrderByCreatedAtDesc(String leagueId);
+
     List<Match> findBySeasonIdAndFinished(String seasonId, boolean finished);
 
     @Query(value = "{ '$or': [ { 'homeSide.players.playerId': ?0 }, { 'awaySide.players.playerId': ?0 } ] }", count = true)

@@ -66,11 +66,35 @@
                     {{ liga.editor ? '✏️ Edytor' : '⚽ Uczestnik' }}
                   </span>
                 }
+                @if (liga.shareCode) {
+                  <button
+                    type="button"
+                    class="spoda-badge code-badge"
+                    (click)="$event.stopPropagation(); copyShareCode(liga)"
+                    title="Kliknij, aby skopiować kod ligi"
+                  >
+                    🔑 {{ liga.shareCode }}
+                  </button>
+                }
+                @if (liga.lastMatchAt) {
+                  <span class="spoda-badge">
+                    🕒 Ostatni mecz: {{ liga.lastMatchAt | date:'dd.MM.yyyy' }}
+                  </span>
+                }
               </div>
             </div>
 
-            @if (liga.canManage) {
-              <div class="league-actions" (click)="$event.stopPropagation()">
+            <div class="league-actions" (click)="$event.stopPropagation()">
+              @if (liga.shareCode) {
+                <button
+                  class="btn btn--secondary btn--sm"
+                  (click)="shareLeague(liga)"
+                  title="Udostępnij link do ligi"
+                >
+                  🔗 Udostępnij
+                </button>
+              }
+              @if (liga.canManage) {
                 <button
                   class="btn btn--icon"
                   (click)="toggleVisibility(liga)"
@@ -85,8 +109,8 @@
                 >
                   🗑️
                 </button>
-              </div>
-            }
+              }
+            </div>
           </div>
         } @empty {
           <div class="empty-state">
@@ -100,6 +124,26 @@
       <div class="panel-header">
         <h2>⭐ Obserwowane Ligi</h2>
       </div>
+
+      <div class="join-by-code-box">
+        <input
+          type="text"
+          class="full-input"
+          maxlength="12"
+          [ngModel]="joinShareCode()"
+          (ngModelChange)="joinShareCode.set($event)"
+          (keyup.enter)="followByCode()"
+          placeholder="Wpisz kod ligi do śledzenia..."
+        >
+        <button
+          class="btn btn--primary btn--sm"
+          [disabled]="joiningByCode() || !joinShareCode().trim()"
+          (click)="followByCode()"
+        >
+          {{ joiningByCode() ? '...' : '+ Śledź' }}
+        </button>
+      </div>
+
       <div class="league-list" style="margin-bottom: 24px;">
         @for (liga of watchedLeagues(); track liga.id) {
           <div
@@ -110,15 +154,25 @@
             <div class="league-info">
               <strong class="league-name">{{ liga.name }}</strong>
               <div class="league-meta">
-                <span class="spoda-badge">🌍 Publiczna</span>
+                <span class="spoda-badge">
+                  {{ liga.visibility === 'PUBLIC' ? '🌍 Publiczna' : '🔒 Udostępniona' }}
+                </span>
+                @if (liga.lastMatchAt) {
+                  <span class="spoda-badge">
+                    🕒 {{ liga.lastMatchAt | date:'dd.MM.yyyy' }}
+                  </span>
+                }
               </div>
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
+              @if (liga.shareCode) {
+                <button class="btn btn--icon" (click)="shareLeague(liga)" title="Udostępnij">🔗</button>
+              }
               <button class="btn btn--icon" (click)="unwatch(liga)" title="Przestań obserwować">✕</button>
             </div>
           </div>
         } @empty {
-          <div class="empty-state">Nie obserwujesz jeszcze żadnej publicznej ligi.</div>
+          <div class="empty-state">Nie obserwujesz jeszcze żadnej ligi.</div>
         }
       </div>
 
@@ -134,6 +188,11 @@
           >
             <div class="league-info">
               <strong class="league-name">{{ liga.name }}</strong>
+              @if (liga.lastMatchAt) {
+                <div class="league-meta">
+                  <span class="spoda-badge">🕒 Ostatni mecz: {{ liga.lastMatchAt | date:'dd.MM.yyyy' }}</span>
+                </div>
+              }
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
               <button class="btn btn--secondary btn--sm" (click)="watch(liga)">⭐ Obserwuj</button>

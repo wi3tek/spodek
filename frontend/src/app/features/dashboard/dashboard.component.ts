@@ -1,4 +1,5 @@
 import { Component, HostListener, computed, inject, OnInit, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
@@ -6,11 +7,12 @@ import { League } from '../../core/models/league.model';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { PENDING_LEAGUE_SHARE_KEY } from '../league-share/league-share.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -26,6 +28,9 @@ export class DashboardComponent implements OnInit {
   newLeagueVisibility = signal<'PRIVATE' | 'PUBLIC'>('PRIVATE');
   leagueError = signal<string | null>(null);
 
+  joinShareCode = signal('');
+  joiningByCode = signal(false);
+
   @HostListener('document:keydown.escape')
   onEscape() {
     if (this.showAddForm()) {
@@ -33,9 +38,7 @@ export class DashboardComponent implements OnInit {
     }
   }
 
-  myLeagues = computed(() =>
-    this.leagues().filter((l) => l.owner || l.member || l.editor),
-  );
+  myLeagues = computed(() => this.leagues().filter((l) => l.owner || l.member || l.editor));
 
   watchedLeagues = computed(() =>
     this.leagues().filter((l) => l.watched && !l.owner && !l.member && !l.editor),
@@ -51,6 +54,20 @@ export class DashboardComponent implements OnInit {
     this.headerService.setState({
       title: 'Centrum ligowe',
     });
+
+    const pendingCode = localStorage.getItem(PENDING_LEAGUE_SHARE_KEY);
+    if (pendingCode) {
+      localStorage.removeItem(PENDING_LEAGUE_SHARE_KEY);
+      this.leagueService.followLeagueByCode(pendingCode).subscribe({
+        next: (league) => {
+          this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
+          this.loadLeagues();
+        },
+        error: () => this.loadLeagues(),
+      });
+      return;
+    }
+
     this.loadLeagues();
   }
 
@@ -59,6 +76,62 @@ export class DashboardComponent implements OnInit {
       next: (data) => this.leagues.set(data),
       error: (err) => console.error('Błąd pobierania lig:', err),
     });
+  }
+
+  followByCode() {
+    const code = this.joinShareCode().trim().toUpperCase();
+    if (!code) return;
+
+    this.joiningByCode.set(true);
+    this.leagueService.followLeagueByCode(code).subscribe({
+      next: (league) => {
+        this.joiningByCode.set(false);
+        this.joinShareCode.set('');
+        this.loadLeagues();
+        this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
+      },
+      error: (err) => {
+        this.joiningByCode.set(false);
+        this.toast.show(err?.error?.message || 'Nie znaleziono ligi o podanym kodzie.', 'error');
+      },
+    });
+  }
+
+  copyShareCode(league: League) {
+    if (!league.shareCode) return;
+    this.copyTextSafely(league.shareCode, `Skopiowano kod ligi: ${league.shareCode}`);
+  }
+
+  async shareLeague(league: League) {
+    if (!league.shareCode) return;
+    const shareUrl = `${window.location.origin}/league/share/${league.shareCode}`;
+    const shareText = `Śledź ligę "${league.name}" w Spoda (kod: ${league.shareCode})`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: league.name,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // Użytkownik anulował systemowe okno udostępniania lub brak wsparcia
+      }
+    }
+
+    this.copyTextSafely(shareUrl, 'Skopiowano link do udostępnienia ligi');
+  }
+
+  private copyTextSafely(text: string, successMessage: string) {
+    if (!navigator.clipboard) {
+      this.toast.show('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'error');
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => this.toast.show(successMessage),
+      () => this.toast.show('Nie udało się skopiować do schowka.', 'error'),
+    );
   }
 
   toggleVisibility(league: League) {
@@ -83,7 +156,8 @@ export class DashboardComponent implements OnInit {
         this.authService.setWatchedLeagueIds(ids);
         this.loadLeagues();
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zaobserwować ligi.', 'error'),
+      error: (err) =>
+        this.toast.show(err?.error?.message || 'Nie udało się zaobserwować ligi.', 'error'),
     });
   }
 
@@ -137,8 +211,7 @@ export class DashboardComponent implements OnInit {
           this.loadLeagues();
           this.toast.show('Utworzono nową ligę');
         },
-        error: (err) =>
-          this.leagueError.set(err?.error?.message || 'Nie udało się utworzyć ligi.'),
+        error: (err) => this.leagueError.set(err?.error?.message || 'Nie udało się utworzyć ligi.'),
       });
   }
 }

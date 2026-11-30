@@ -2,17 +2,24 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.bson.Document;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
+import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
+import pl.backend.spodek.dto.LeaguePlayerDtos.SharedLeaguePreview;
 import pl.backend.spodek.dto.LeagueViewResponse;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
+import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
@@ -21,12 +28,11 @@ import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.*;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -34,6 +40,11 @@ import java.util.Set;
 public class LeagueService {
 
     private static final int FREE_MAX_OWNED_LEAGUES = 1;
+    private static final int MAX_PLAYERS_PAGE_SIZE = 10;
+    private static final int SHARE_CODE_LENGTH = 8;
+    private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final Pattern SHARE_CODE_PATTERN = Pattern.compile("^[A-Z0-9]{6,12}$");
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final LeagueRepository leagueRepository;
     private final SeasonRepository seasonRepository;
@@ -49,9 +60,18 @@ public class LeagueService {
         Set<String> memberLeagueIds = accessService.getMemberLeagueIds(user.getId());
         Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
 
-        List<League> visible = leagueRepository.findAll().stream()
+        List<League> visibleRaw = leagueRepository.findAll().stream()
                 .filter(league -> accessService.canViewLeague(user, league, memberLeagueIds, editorLeagueIds))
-                .sorted(Comparator.comparing(League::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+
+        Map<String, LocalDateTime> effectiveLastMatchMap = resolveEffectiveLastMatchMap(visibleRaw);
+
+        Comparator<League> byLastMatchThenCreated = Comparator
+                .comparing((League l) -> effectiveLastMatchMap.get(l.getId()), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(League::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()));
+
+        List<League> visible = visibleRaw.stream()
+                .sorted(byLastMatchThenCreated)
                 .toList();
 
         List<String> visibleIds = visible.stream().map(League::getId).toList();
@@ -61,7 +81,7 @@ public class LeagueService {
         if (!visibleIds.isEmpty()) {
             List<Season> seasons = seasonRepository.findByLeagueIdIn(visibleIds);
             for (Season s : seasons) {
-                seasonsByLeague.computeIfAbsent(s.getLeagueId(), ignored -> new java.util.ArrayList<>()).add(s);
+                seasonsByLeague.computeIfAbsent(s.getLeagueId(), ignored -> new ArrayList<>()).add(s);
             }
             List<String> allSeasonIds = seasons.stream().map(Season::getId).toList();
             if (!allSeasonIds.isEmpty()) {
@@ -77,7 +97,8 @@ public class LeagueService {
                         memberLeagueIds,
                         editorLeagueIds,
                         seasonsByLeague.getOrDefault(league.getId(), List.of()),
-                        seasonIdsWithMatches
+                        seasonIdsWithMatches,
+                        effectiveLastMatchMap.get(league.getId())
                 ))
                 .toList();
     }
@@ -89,8 +110,179 @@ public class LeagueService {
         Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
         List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
         Set<String> seasonIdsWithMatches = getSeasonIdsWithMatches(seasons);
-        return toViewResponse(league, user, memberLeagueIds, editorLeagueIds, seasons, seasonIdsWithMatches);
+        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
+        return toViewResponse(league, user, memberLeagueIds, editorLeagueIds, seasons, seasonIdsWithMatches, effectiveLastMatchAt);
     }
+
+    public SharedLeaguePreview getSharedLeaguePreview(String shareCode) {
+        String normalized = normalizeShareCode(shareCode);
+        League league = leagueRepository.findByShareCodeIgnoreCase(normalized)
+                .orElseThrow(() -> new NoSuchElementException("Nie znaleziono ligi o kodzie: " + normalized));
+
+        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
+        return new SharedLeaguePreview(
+                league.getId(),
+                league.getName(),
+                league.getDescription(),
+                league.getLogoUrl(),
+                league.getEffectiveVisibility(),
+                league.getShareCode(),
+                effectiveLastMatchAt
+        );
+    }
+
+    public LeagueViewResponse followLeagueByShareCode(String shareCode) {
+        AppUser user = accessService.getCurrentUser();
+        String normalized = normalizeShareCode(shareCode);
+        League league = leagueRepository.findByShareCodeIgnoreCase(normalized)
+                .orElseThrow(() -> new NoSuchElementException("Nie znaleziono ligi o kodzie: " + normalized));
+
+        if (!user.getId().equals(league.getOwnerId())) {
+            user.getWatchedLeagueIdsSafe().add(league.getId());
+            userRepository.save(user);
+        }
+
+        return getLeagueById(league.getId());
+    }
+
+    public LeagueViewResponse regenerateShareCode(String leagueId) {
+        AppUser user = accessService.getCurrentUser();
+        League league = accessService.assertCanManageLeague(leagueId);
+        league.setShareCode(generateUniqueShareCode());
+        League saved = leagueRepository.save(league);
+
+        List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
+        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(saved)).get(saved.getId());
+        return toViewResponse(
+                saved,
+                user,
+                accessService.getMemberLeagueIds(user.getId()),
+                accessService.getEditorLeagueIds(user.getId()),
+                seasons,
+                getSeasonIdsWithMatches(seasons),
+                effectiveLastMatchAt
+        );
+    }
+
+    public PagedResponse<LeaguePlayerEntry> getLeaguePlayers(String leagueId, int page, int size) {
+        AppUser user = accessService.getCurrentUser();
+        League league = accessService.assertCanViewLeague(leagueId);
+        boolean canManage = accessService.canManageLeague(user, league);
+
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PLAYERS_PAGE_SIZE);
+
+        Map<String, PlayerMatchSummary> statsByPlayer = aggregatePlayerStatsInLeague(leagueId);
+
+        List<Player> leaguePlayers = playerRepository.findByLeagueId(leagueId);
+        List<Player> globalPlayers = playerRepository.findByLeagueIdIsNull();
+
+        Map<String, Player> candidates = new LinkedHashMap<>();
+        for (Player p : leaguePlayers) {
+            candidates.put(p.getId(), p);
+        }
+        for (Player p : globalPlayers) {
+            if (statsByPlayer.containsKey(p.getId())) {
+                candidates.putIfAbsent(p.getId(), p);
+            }
+        }
+
+        List<LeaguePlayerEntry> allEntries = candidates.values().stream()
+                .map(p -> {
+                    PlayerMatchSummary summary = statsByPlayer.get(p.getId());
+                    long matchesCount = summary != null ? summary.matchesCount() : 0L;
+                    LocalDateTime lastMatchAt = summary != null ? summary.lastMatchAt() : null;
+                    boolean isGlobal = p.getLeagueId() == null || p.getLeagueId().isBlank();
+                    return new LeaguePlayerEntry(
+                            p.getId(),
+                            canManage ? p.getName() : null,
+                            p.getAlias(),
+                            p.getImageUrl(),
+                            p.getLeagueId(),
+                            canManage ? p.getUserId() : null,
+                            isGlobal,
+                            matchesCount,
+                            lastMatchAt
+                    );
+                })
+                .sorted(Comparator
+                        .comparing(LeaguePlayerEntry::lastMatchAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(e -> e.alias() != null ? e.alias().toLowerCase() : ""))
+                .toList();
+
+        long totalElements = allEntries.size();
+        int totalPages = (int) Math.ceil((double) totalElements / safeSize);
+        int fromIndex = Math.min(safePage * safeSize, allEntries.size());
+        int toIndex = Math.min(fromIndex + safeSize, allEntries.size());
+
+        return new PagedResponse<>(
+                allEntries.subList(fromIndex, toIndex),
+                safePage,
+                safeSize,
+                totalElements,
+                totalPages
+        );
+    }
+
+    private Map<String, LocalDateTime> resolveEffectiveLastMatchMap(List<League> leagues) {
+        Map<String, LocalDateTime> result = new HashMap<>();
+        List<String> missingIds = new ArrayList<>();
+
+        for (League league : leagues) {
+            if (league.getLastMatchAt() != null) {
+                result.put(league.getId(), league.getLastMatchAt());
+            } else {
+                missingIds.add(league.getId());
+            }
+        }
+
+        if (!missingIds.isEmpty()) {
+            Aggregation agg = Aggregation.newAggregation(
+                    Aggregation.match(Criteria.where("leagueId").in(missingIds)),
+                    Aggregation.group("leagueId").max("createdAt").as("lastMatchAt")
+            );
+            AggregationResults<Document> aggResults = mongoTemplate.aggregate(agg, Match.class, Document.class);
+            for (Document doc : aggResults.getMappedResults()) {
+                String lId = doc.getString("_id");
+                Date rawDate = doc.getDate("lastMatchAt");
+                if (lId != null && rawDate != null) {
+                    result.put(lId, LocalDateTime.ofInstant(rawDate.toInstant(), ZoneId.systemDefault()));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private Map<String, PlayerMatchSummary> aggregatePlayerStatsInLeague(String leagueId) {
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("leagueId").is(leagueId)),
+                Aggregation.project("createdAt")
+                        .andExpression("concatArrays(ifNull(homeSide.players, []), ifNull(awaySide.players, []))").as("allPlayers"),
+                Aggregation.unwind("allPlayers"),
+                Aggregation.group("allPlayers.playerId")
+                        .count().as("matchesCount")
+                        .max("createdAt").as("lastMatchAt")
+        );
+
+        AggregationResults<Document> results = mongoTemplate.aggregate(aggregation, Match.class, Document.class);
+        Map<String, PlayerMatchSummary> map = new HashMap<>();
+
+        for (Document doc : results.getMappedResults()) {
+            String playerId = doc.getString("_id");
+            if (playerId == null) continue;
+            long count = doc.get("matchesCount") instanceof Number n ? n.longValue() : 0L;
+            Date rawDate = doc.getDate("lastMatchAt");
+            LocalDateTime lastMatchAt = rawDate != null
+                    ? LocalDateTime.ofInstant(rawDate.toInstant(), ZoneId.systemDefault())
+                    : null;
+            map.put(playerId, new PlayerMatchSummary(count, lastMatchAt));
+        }
+
+        return map;
+    }
+
+    private record PlayerMatchSummary(long matchesCount, LocalDateTime lastMatchAt) {}
 
     public LeagueViewResponse createLeague(League league) {
         AppUser user = accessService.getCurrentUser();
@@ -109,9 +301,10 @@ public class LeagueService {
         league.setVisibility(League.VISIBILITY_PUBLIC.equalsIgnoreCase(league.getVisibility())
                 ? League.VISIBILITY_PUBLIC
                 : League.VISIBILITY_PRIVATE);
+        league.setShareCode(generateUniqueShareCode());
 
         League saved = leagueRepository.save(league);
-        return toViewResponse(saved, user, Set.of(), Set.of(), List.of(), Set.of());
+        return toViewResponse(saved, user, Set.of(), Set.of(), List.of(), Set.of(), saved.getLastMatchAt());
     }
 
     public LeagueViewResponse updateLeague(String leagueId, League update) {
@@ -135,16 +328,21 @@ public class LeagueService {
         if (update.getLogoUrl() != null) {
             existing.setLogoUrl(update.getLogoUrl());
         }
+        if (existing.getShareCode() == null || existing.getShareCode().isBlank()) {
+            existing.setShareCode(generateUniqueShareCode());
+        }
 
         League saved = leagueRepository.save(existing);
         List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
+        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(saved)).get(saved.getId());
         return toViewResponse(
                 saved,
                 user,
                 accessService.getMemberLeagueIds(user.getId()),
                 accessService.getEditorLeagueIds(user.getId()),
                 seasons,
-                getSeasonIdsWithMatches(seasons)
+                getSeasonIdsWithMatches(seasons),
+                effectiveLastMatchAt
         );
     }
 
@@ -187,7 +385,7 @@ public class LeagueService {
         League league = accessService.getLeagueOrThrow(leagueId);
         if (!League.VISIBILITY_PUBLIC.equals(league.getEffectiveVisibility())
                 && !accessService.canManageLeague(user, league)) {
-            throw new AccessDeniedException("Możesz obserwować wyłącznie ligi publiczne");
+            throw new AccessDeniedException("Możesz obserwować wyłącznie ligi publiczne lub dołączyć przez kod udostępniania");
         }
         user.getWatchedLeagueIdsSafe().add(leagueId);
         userRepository.save(user);
@@ -199,6 +397,29 @@ public class LeagueService {
         user.getWatchedLeagueIdsSafe().remove(leagueId);
         userRepository.save(user);
         return user.getWatchedLeagueIdsSafe();
+    }
+
+    private String normalizeShareCode(String shareCode) {
+        if (shareCode == null || shareCode.isBlank()) {
+            throw new IllegalArgumentException("Kod ligi nie może być pusty");
+        }
+        String normalized = shareCode.trim().toUpperCase(Locale.ROOT);
+        if (!SHARE_CODE_PATTERN.matcher(normalized).matches()) {
+            throw new IllegalArgumentException("Nieprawidłowy format kodu ligi");
+        }
+        return normalized;
+    }
+
+    private String generateUniqueShareCode() {
+        String code;
+        do {
+            StringBuilder sb = new StringBuilder(SHARE_CODE_LENGTH);
+            for (int i = 0; i < SHARE_CODE_LENGTH; i++) {
+                sb.append(CODE_CHARS.charAt(RANDOM.nextInt(CODE_CHARS.length())));
+            }
+            code = sb.toString();
+        } while (leagueRepository.existsByShareCodeIgnoreCase(code));
+        return code;
     }
 
     private Set<String> getSeasonIdsWithMatches(List<Season> seasons) {
@@ -214,7 +435,8 @@ public class LeagueService {
             Set<String> memberLeagueIds,
             Set<String> editorLeagueIds,
             List<Season> seasons,
-            Set<String> seasonIdsWithMatches
+            Set<String> seasonIdsWithMatches,
+            LocalDateTime effectiveLastMatchAt
     ) {
         boolean isOwner = user.getId().equals(league.getOwnerId());
         boolean canManage = accessService.canManageLeague(user, league);
@@ -223,6 +445,10 @@ public class LeagueService {
         boolean isWatched = user.getWatchedLeagueIdsSafe().contains(league.getId());
         boolean canDelete = canManage
                 && seasons.stream().allMatch(s -> "FINISHED".equalsIgnoreCase(s.getStatus()) && !seasonIdsWithMatches.contains(s.getId()));
+
+        String exposedShareCode = (League.VISIBILITY_PUBLIC.equals(league.getEffectiveVisibility()) || canManage)
+                ? league.getShareCode()
+                : null;
 
         return new LeagueViewResponse(
                 league.getId(),
@@ -233,13 +459,15 @@ public class LeagueService {
                 league.getLogoUrl(),
                 league.getOwnerId(),
                 league.getEffectiveVisibility(),
+                exposedShareCode,
                 isWatched,
                 isOwner,
                 isMember,
                 isEditor,
                 canManage,
                 canDelete,
-                league.getCreatedAt()
+                league.getCreatedAt(),
+                effectiveLastMatchAt
         );
     }
 

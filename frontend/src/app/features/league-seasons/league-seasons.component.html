@@ -1,5 +1,30 @@
 <div class="dashboard-container">
 
+  @if (league(); as currentLeague) {
+    <div class="card league-share-bar">
+      <div class="share-bar-info">
+        <span class="spoda-badge">
+          {{ currentLeague.visibility === 'PUBLIC' ? '🌍 Liga publiczna' : '🔒 Liga prywatna' }}
+        </span>
+        @if (currentLeague.shareCode) {
+          <button
+            type="button"
+            class="spoda-badge code-badge"
+            (click)="copyShareCode()"
+            title="Kliknij, aby skopiować kod ligi"
+          >
+            🔑 Kod ligi: <strong>{{ currentLeague.shareCode }}</strong> 📋
+          </button>
+        }
+      </div>
+      @if (currentLeague.shareCode) {
+        <button type="button" class="btn btn--secondary btn--sm" (click)="shareLeague()">
+          🔗 Udostępnij
+        </button>
+      }
+    </div>
+  }
+
   <div class="grid-layout">
 
     <section class="card seasons-panel">
@@ -25,13 +50,12 @@
                    (ngModelChange)="newSeasonImage.set($event)"
                    placeholder="Adres URL tła sezonu (image)...">
 
-            <!-- NOWE POLE LOGO -->
             <input type="text" class="full-input"
                    [ngModel]="newSeasonLogoUrl()"
                    (ngModelChange)="newSeasonLogoUrl.set($event)"
                    placeholder="Adres URL loga sezonu...">
             <small style="color: #94a3b8; font-size: 0.75rem; margin-top: -8px; margin-bottom: 8px; display: block;">
-              * Zalecane logo w proporcjach kwadratu (1:1). Inne proporcje mogą wyświetlać się niepoprawnie.
+              Zalecane logo w proporcjach kwadratu (1:1). Inne proporcje mogą wyświetlać się niepoprawnie.
             </small>
 
             <input type="number" class="full-input"
@@ -75,7 +99,6 @@
 
                 <button class="btn-close-edit" (click)="$event.stopPropagation(); cancelEdit()" title="Anuluj edycję">✕</button>
 
-                <!-- USUNIĘTO: [class.is-finished] -> by można było klikać! -->
                 <div class="input-row" (click)="$event.stopPropagation()">
 
                   <div class="readonly-dates">
@@ -85,7 +108,6 @@
                     }
                   </div>
 
-                  <!-- PROSTE POLE DATY: Pojawia się tylko po kliknięciu "Zakończ" -->
                   @if (season.status === 'FINISHED') {
                     <input type="date"
                            class="sm-input"
@@ -154,9 +176,6 @@
                     <span class="detail-item">🎯 Min. meczów: {{ season.minPlayerMatchAmount || 0 }}</span>
 
                   </div>
-
-
-
                 </div>
               }
             </div>
@@ -193,20 +212,35 @@
 
     <section class="card stats-panel">
       <div class="panel-header">
-        <h2>👥 Gracze w tej lidze ({{ leaguePlayers().length }})</h2>
+        <h2>👥 Gracze w tej lidze ({{ playersTotalElements() }})</h2>
         @if (canManageLeague()) {
           <button class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">+ Dodaj gracza</button>
         }
       </div>
       <div class="league-list">
         @for (p of leaguePlayers(); track p.id) {
-          <div class="league-item" style="padding: 10px 12px;">
+          <div class="league-item player-row" style="padding: 10px 12px;">
             <div class="league-info">
-              <strong>{{ p.alias }}</strong>
-              <small style="margin-left: 8px; color: #64748b;">{{ p.name }}</small>
-              @if (p.userId) {
-                <span class="spoda-badge spoda-badge--active" style="margin-left: 8px;">🔗 Połączony</span>
-              }
+              <div class="player-row-top">
+                <strong>{{ p.alias }}</strong>
+                @if (p.name && p.name !== p.alias) {
+                  <small class="player-real-name">{{ p.name }}</small>
+                }
+                @if (p.userId) {
+                  <span class="spoda-badge spoda-badge--active">🔗 Połączony</span>
+                }
+                @if (p.global) {
+                  <span class="spoda-badge">🌐 Globalny</span>
+                }
+              </div>
+              <div class="player-row-stats">
+                <span class="detail-item">
+                  ⚽ {{ p.matchesCount }} {{ formatMatchesLabel(p.matchesCount) }}
+                </span>
+                <span class="detail-item">
+                  🕒 {{ p.lastMatchAt ? ('Ostatni: ' + (p.lastMatchAt | date:'dd.MM.yyyy')) : 'Brak meczów' }}
+                </span>
+              </div>
             </div>
             @if (canManageLeague() && p.leagueId === leagueId()) {
               <div class="league-actions">
@@ -216,9 +250,33 @@
             }
           </div>
         } @empty {
-          <div class="empty-state">Brak przypisanych graczy w tej lidze.</div>
+          <div class="empty-state">Brak graczy w tej lidze.</div>
         }
       </div>
+
+      @if (playersTotalPages() > 1) {
+        <div class="pagination-bar">
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="playersPage() === 0"
+            (click)="goToPlayersPage(playersPage() - 1)"
+          >
+            ← Poprzednia
+          </button>
+          <span class="pagination-info">
+            Strona {{ playersPage() + 1 }} z {{ playersTotalPages() }}
+          </span>
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="playersPage() + 1 >= playersTotalPages()"
+            (click)="goToPlayersPage(playersPage() + 1)"
+          >
+            Następna →
+          </button>
+        </div>
+      }
     </section>
 
   </div>

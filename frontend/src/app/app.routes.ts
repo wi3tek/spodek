@@ -70,8 +70,7 @@ export const routes: Routes = [
   },
   {
     path: 'guide',
-    loadComponent: () =>
-      import('./features/guide/guide.component').then((m) => m.GuideComponent),
+    loadComponent: () => import('./features/guide/guide.component').then((m) => m.GuideComponent),
   },
   {
     path: 'messages',
@@ -104,15 +103,20 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
-    loadComponent: () =>
-      import('./features/admin/admin.component').then((m) => m.AdminComponent),
+    loadComponent: () => import('./features/admin/admin.component').then((m) => m.AdminComponent),
     canActivate: [adminGuard],
   },
   {
     path: 'league',
-    loadComponent: () =>
-      import('./features/admin/admin.component').then((m) => m.AdminComponent),
+    loadComponent: () => import('./features/admin/admin.component').then((m) => m.AdminComponent),
     canActivate: [adminGuard],
+  },
+  {
+    path: 'league/share/:code',
+    loadComponent: () =>
+      import('./features/league-share/league-share.component').then(
+        (m) => m.LeagueShareComponent,
+      ),
   },
   {
     path: 'league/:id',

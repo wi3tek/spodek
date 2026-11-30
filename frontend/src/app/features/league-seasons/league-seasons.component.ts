@@ -1,16 +1,17 @@
 import { Component, OnInit, computed, inject, signal, HostListener } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EditorCandidate, SeasonService } from '../../core/services/season.service';
 import { Season } from '../../core/models/season.model';
-import { League } from '../../core/models/league.model';
+import { League, LeaguePlayerEntry } from '../../core/models/league.model';
 import { Player } from '../../core/models/player.model';
 import { AdminService } from '../../core/services/admin.service';
 import { PlayerModalComponent } from '../admin/player-modal/player-modal.component';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ToastService } from '../../core/services/toast.service';
 
 @Component({
   selector: 'app-league-seasons',
@@ -21,17 +22,23 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class LeagueSeasonsComponent implements OnInit {
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
   private seasonService = inject(SeasonService);
   private leagueService = inject(LeagueService);
   private adminService = inject(AdminService);
   private headerService = inject(HeaderService);
+  private toast = inject(ToastService);
   public authService = inject(AuthService);
+
+  readonly playersPageSize = 10;
 
   leagueId = signal<string | null>(null);
   league = signal<League | null>(null);
   seasons = signal<Season[]>([]);
-  leaguePlayers = signal<Player[]>([]);
+  leaguePlayers = signal<LeaguePlayerEntry[]>([]);
+  playersPage = signal<number>(0);
+  playersTotalElements = signal<number>(0);
+  playersTotalPages = signal<number>(0);
+
   editorCandidates = signal<EditorCandidate[]>([]);
   canManageLeague = computed(() => Boolean(this.league()?.canManage));
 
@@ -52,14 +59,11 @@ export class LeagueSeasonsComponent implements OnInit {
   originalSeason = signal<Season | null>(null);
   newSeasonLogoUrl = signal<string>('');
 
-  // --- NASŁUCHIWANIE NA KLAWISZ ESCAPE ---
   @HostListener('document:keydown.escape')
   onKeydownHandler() {
-    // Zamyka tryb edycji sezonu
     if (this.editingSeasonId()) {
       this.cancelEdit();
     }
-    // Zamyka opcjonalnie też formularz dodawania nowego sezonu
     if (this.showAddForm()) {
       this.showAddForm.set(false);
     }
@@ -80,11 +84,13 @@ export class LeagueSeasonsComponent implements OnInit {
         title: l.name,
       });
       if (l.canManage) {
-        this.seasonService.getEditorCandidates(id).subscribe((list) => this.editorCandidates.set(list));
+        this.seasonService
+          .getEditorCandidates(id)
+          .subscribe((list) => this.editorCandidates.set(list));
       }
     });
 
-    this.adminService.getPlayers(id).subscribe((p) => this.leaguePlayers.set(p));
+    this.loadLeaguePlayers(id, this.playersPage());
 
     this.seasonService.getSeasonsByLeague(id).subscribe((s) => {
       const sortedSeasons = s.sort((a, b) => {
@@ -92,6 +98,70 @@ export class LeagueSeasonsComponent implements OnInit {
       });
       this.seasons.set(sortedSeasons);
     });
+  }
+
+  loadLeaguePlayers(id: string, page: number) {
+    this.leagueService.getLeaguePlayers(id, page, this.playersPageSize).subscribe((res) => {
+      this.leaguePlayers.set(res.content);
+      this.playersPage.set(res.page);
+      this.playersTotalElements.set(res.totalElements);
+      this.playersTotalPages.set(res.totalPages);
+    });
+  }
+
+  goToPlayersPage(page: number) {
+    const id = this.leagueId();
+    if (!id || page < 0 || page >= this.playersTotalPages()) return;
+    this.loadLeaguePlayers(id, page);
+  }
+
+  formatMatchesLabel(count: number): string {
+    if (count === 1) return 'mecz';
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return 'mecze';
+    }
+    return 'meczów';
+  }
+
+  copyShareCode() {
+    const code = this.league()?.shareCode;
+    if (!code) return;
+    this.copyTextSafely(code, `Skopiowano kod ligi: ${code}`);
+  }
+
+  async shareLeague() {
+    const current = this.league();
+    if (!current?.shareCode) return;
+    const shareUrl = `${window.location.origin}/league/share/${current.shareCode}`;
+    const shareText = `Śledź ligę "${current.name}" w Spoda (kod: ${current.shareCode})`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: current.name,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // Anulowano lub brak wsparcia Web Share API
+      }
+    }
+
+    this.copyTextSafely(shareUrl, 'Skopiowano link do udostępnienia ligi');
+  }
+
+  private copyTextSafely(text: string, successMessage: string) {
+    if (!navigator.clipboard) {
+      this.toast.show('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'error');
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => this.toast.show(successMessage),
+      () => this.toast.show('Nie udało się skopiować do schowka.', 'error'),
+    );
   }
 
   saveSeason() {
@@ -134,11 +204,9 @@ export class LeagueSeasonsComponent implements OnInit {
     }
   }
 
-  // --- NOWE: ANULOWANIE EDYCJI (Z COFNIĘCIEM ZMIAN) ---
   cancelEdit() {
     if (this.editingSeasonId() && this.originalSeason()) {
       const original = this.originalSeason()!;
-      // Przywraca oryginalne wartości do sezonu na liście (cofa zmiany z ngModel)
       this.seasons.update((currentSeasons) =>
         currentSeasons.map((s) => (s.id === original.id ? { ...original } : s)),
       );
@@ -190,7 +258,9 @@ export class LeagueSeasonsComponent implements OnInit {
 
   deleteSeason(season: Season) {
     if (!season.id) return;
-    if (!confirm(`Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez meczów)`)) {
+    if (
+      !confirm(`Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez meczów)`)
+    ) {
       return;
     }
     this.seasonService.deleteSeason(season.id).subscribe({
@@ -203,8 +273,19 @@ export class LeagueSeasonsComponent implements OnInit {
     });
   }
 
-  openPlayerModal(player: Player | null) {
-    this.editingLeaguePlayer.set(player);
+  openPlayerModal(entry: LeaguePlayerEntry | null) {
+    if (!entry) {
+      this.editingLeaguePlayer.set(null);
+    } else {
+      this.editingLeaguePlayer.set({
+        id: entry.id,
+        name: entry.name,
+        alias: entry.alias,
+        imageUrl: entry.imageUrl,
+        leagueId: entry.leagueId ?? undefined,
+        userId: entry.userId ?? undefined,
+      });
+    }
     this.showPlayerModal.set(true);
   }
 
@@ -216,16 +297,16 @@ export class LeagueSeasonsComponent implements OnInit {
   onPlayerSaved() {
     this.closePlayerModal();
     if (this.leagueId()) {
-      this.adminService.getPlayers(this.leagueId()!).subscribe((p) => this.leaguePlayers.set(p));
+      this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
     }
   }
 
-  deleteLeaguePlayer(player: Player) {
+  deleteLeaguePlayer(player: LeaguePlayerEntry) {
     if (!player.id || !confirm(`Usunąć gracza ${player.alias}?`)) return;
     this.adminService.deletePlayer(player.id).subscribe({
       next: () => {
         if (this.leagueId()) {
-          this.adminService.getPlayers(this.leagueId()!).subscribe((p) => this.leaguePlayers.set(p));
+          this.loadLeaguePlayers(this.leagueId()!, 0);
         }
       },
       error: (err) => alert(err?.error?.message || 'Nie można usunąć gracza.'),

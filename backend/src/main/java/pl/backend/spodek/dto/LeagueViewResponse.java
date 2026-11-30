@@ -11,11 +11,13 @@ public record LeagueViewResponse(
         String logoUrl,
         String ownerId,
         String visibility,
+        String shareCode,
         boolean watched,
         boolean owner,
         boolean member,
         boolean editor,
         boolean canManage,
         boolean canDelete,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        LocalDateTime lastMatchAt
 ) {}

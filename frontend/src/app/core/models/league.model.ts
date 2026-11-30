@@ -7,6 +7,7 @@ export interface League {
   logoUrl?: string;
   ownerId?: string;
   visibility?: 'PUBLIC' | 'PRIVATE';
+  shareCode?: string;
   watched?: boolean;
   owner?: boolean;
   member?: boolean;
@@ -14,4 +15,35 @@ export interface League {
   canManage?: boolean;
   canDelete?: boolean;
   createdAt?: string;
+  lastMatchAt?: string;
+}
+
+export interface LeaguePlayerEntry {
+  id: string;
+  name: string;
+  alias: string;
+  imageUrl?: string;
+  leagueId?: string | null;
+  userId?: string | null;
+  global: boolean;
+  matchesCount: number;
+  lastMatchAt?: string | null;
+}
+
+export interface PagedResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface SharedLeaguePreview {
+  id: string;
+  name: string;
+  description?: string;
+  logoUrl?: string;
+  visibility: 'PUBLIC' | 'PRIVATE';
+  shareCode: string;
+  lastMatchAt?: string | null;
 }

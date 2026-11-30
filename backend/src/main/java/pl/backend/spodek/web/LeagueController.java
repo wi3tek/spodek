@@ -3,6 +3,8 @@ package pl.backend.spodek.web;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
+import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
 import pl.backend.spodek.dto.LeagueViewResponse;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.service.LeagueService;
@@ -41,6 +43,25 @@ public class LeagueController {
     @GetMapping("/{leagueId}")
     public LeagueViewResponse getLeagueById(@PathVariable String leagueId) {
         return leagueService.getLeagueById(leagueId);
+    }
+
+    @GetMapping("/{leagueId}/players")
+    public PagedResponse<LeaguePlayerEntry> getLeaguePlayers(
+            @PathVariable String leagueId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return leagueService.getLeaguePlayers(leagueId, page, size);
+    }
+
+    @PostMapping("/share/{shareCode}/watch")
+    public LeagueViewResponse followLeagueByCode(@PathVariable String shareCode) {
+        return leagueService.followLeagueByShareCode(shareCode);
+    }
+
+    @PostMapping("/{leagueId}/share-code/regenerate")
+    public LeagueViewResponse regenerateShareCode(@PathVariable String leagueId) {
+        return leagueService.regenerateShareCode(leagueId);
     }
 
     @PostMapping("/{leagueId}/watch")

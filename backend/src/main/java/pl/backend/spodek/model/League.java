@@ -9,6 +9,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.time.LocalDateTime;
+
 @Document(collection = "leagues")
 @Data
 @Builder
@@ -31,6 +33,11 @@ public class League extends BaseDocument {
     @Indexed
     private String ownerId;
     private String visibility; // "PUBLIC" | "PRIVATE"
+
+    @Indexed(unique = true, sparse = true)
+    private String shareCode;
+
+    private LocalDateTime lastMatchAt;
 
     public String getEffectiveVisibility() {
         return VISIBILITY_PUBLIC.equalsIgnoreCase(visibility) ? VISIBILITY_PUBLIC : VISIBILITY_PRIVATE;
