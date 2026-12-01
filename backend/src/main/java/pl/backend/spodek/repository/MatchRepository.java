@@ -29,8 +29,6 @@ public interface MatchRepository extends MongoRepository<Match, String> {
 
     List<Match> findByLeagueIdAndFinished(String leagueId, boolean finished);
 
-    long countBySeasonId(String seasonId);
-
     boolean existsBySeasonId(String seasonId);
 
     void deleteByLeagueId(String leagueId);

@@ -31,12 +31,4 @@ export class HeaderService {
       logoUrl: newState.logoUrl || this.defaultState.logoUrl,
     });
   }
-
-  patchState(partial: Partial<HeaderState>) {
-    this.state.update((current) => ({
-      ...current,
-      ...partial,
-      logoUrl: partial.logoUrl || current.logoUrl || this.defaultState.logoUrl,
-    }));
-  }
 }

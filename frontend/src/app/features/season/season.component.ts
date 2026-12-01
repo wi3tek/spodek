@@ -457,22 +457,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.loadSeasonData(id);
       this.loadInitialData();
     }
-    // /**
-    //  *   <app-header
-    //  *     [title]="
-    //  *     [backLink]="isReadOnly() ? null : ['/league', season()?.leagueId]"
-    //  *     [isReadOnly]="isReadOnly()"
-    //  *     [logoUrl]="season()?.logoUrl">
-    //  *   </app-header>
-    //  */
-    //
-    // this.headerService.setState({
-    //   title: this.season().name,
-    //   backText: this.isReadOnly() ? undefined : '← Powrót do ligi',
-    //   backLink: this.isReadOnly() ? null : ['/league', this.season().leagueId],
-    //   isReadOnly: this.isReadOnly(),
-    //   logoUrl: this.season().logoUrl,
-    // });
   }
 
   ngOnDestroy() {
