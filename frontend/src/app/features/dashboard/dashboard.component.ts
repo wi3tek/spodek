@@ -7,6 +7,7 @@ import { League } from '../../core/models/league.model';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { PENDING_LEAGUE_SHARE_KEY } from '../league-share/league-share.component';
 
 @Component({
@@ -20,9 +21,11 @@ export class DashboardComponent implements OnInit {
   private leagueService = inject(LeagueService);
   private headerService = inject(HeaderService);
   private toast = inject(ToastService);
+  private confirmDialog = inject(ConfirmDialogService);
   public authService = inject(AuthService);
 
   leagues = signal<League[]>([]);
+  isLoading = signal(true);
   showAddForm = signal(false);
   newLeagueName = signal('');
   newLeagueVisibility = signal<'PRIVATE' | 'PUBLIC'>('PRIVATE');
@@ -30,6 +33,23 @@ export class DashboardComponent implements OnInit {
 
   joinShareCode = signal('');
   joiningByCode = signal(false);
+
+  firstName = computed(() => {
+    const full = (this.authService.userName() || '').trim();
+    return full ? full.split(/\s+/)[0] : 'Graczu';
+  });
+
+  todayLabel = computed(() => {
+    try {
+      return new Intl.DateTimeFormat('pl-PL', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      }).format(new Date());
+    } catch {
+      return '';
+    }
+  });
 
   @HostListener('document:keydown.escape')
   onEscape() {
@@ -55,9 +75,12 @@ export class DashboardComponent implements OnInit {
       title: 'Centrum ligowe',
     });
 
-    const pendingCode = localStorage.getItem(PENDING_LEAGUE_SHARE_KEY);
+    const pendingCode =
+      typeof localStorage !== 'undefined' ? localStorage.getItem(PENDING_LEAGUE_SHARE_KEY) : null;
     if (pendingCode) {
-      localStorage.removeItem(PENDING_LEAGUE_SHARE_KEY);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(PENDING_LEAGUE_SHARE_KEY);
+      }
       this.leagueService.followLeagueByCode(pendingCode).subscribe({
         next: (league) => {
           this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
@@ -72,9 +95,16 @@ export class DashboardComponent implements OnInit {
   }
 
   loadLeagues() {
+    this.isLoading.set(true);
     this.leagueService.getLeagues().subscribe({
-      next: (data) => this.leagues.set(data),
-      error: (err) => console.error('Błąd pobierania lig:', err),
+      next: (data) => {
+        this.leagues.set(data);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.isLoading.set(false);
+        this.toast.show('Nie udało się pobrać listy lig.', 'error');
+      },
     });
   }
 
@@ -173,9 +203,15 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  deleteLeague(league: League) {
+  async deleteLeague(league: League) {
     if (!league.id) return;
-    if (!confirm(`Czy na pewno chcesz usunąć ligę "${league.name}"?`)) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Usuwanie ligi',
+      message: `Czy na pewno chcesz usunąć ligę "${league.name}"? Operacja możliwa tylko bez aktywnych sezonów i meczów.`,
+      confirmText: 'Usuń ligę',
+      variant: 'danger',
+    });
+    if (!ok) return;
     this.leagueService.deleteLeague(league.id).subscribe({
       next: () => {
         this.loadLeagues();

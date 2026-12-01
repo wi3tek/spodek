@@ -42,5 +42,10 @@ public class LiveUpdateListener {
         if (teamStatsCache != null) {
             teamStatsCache.evict(leagueId);
         }
+
+        Cache playerProfileCache = cacheManager.getCache("playerProfileStats");
+        if (playerProfileCache != null) {
+            playerProfileCache.clear();
+        }
     }
 }

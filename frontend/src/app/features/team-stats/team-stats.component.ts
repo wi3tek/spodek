@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { TeamStatsResponse, TeamStatsService } from '../../core/services/team-stats.service';
+import { CommonService } from '../../core/services/common.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
 import * as L from 'leaflet';
 import { Router } from '@angular/router';
@@ -34,6 +35,7 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   private teamStatsService = inject(TeamStatsService);
   private router = inject(Router);
+  public commonService = inject(CommonService);
 
   get isReadOnlyMode(): boolean {
     return this.router.url.includes('/live/');
@@ -103,9 +105,8 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
       });
   }
 
-  getTeamCrest(assetId: number): string {
-    const safeAsset = /^\d+$/.test(String(assetId ?? '')) ? String(assetId) : 'default';
-    return `/logos/light/${safeAsset}.png`;
+  getTeamCrest(assetId: number, logoUrl?: string | null): string {
+    return this.commonService.getTeamCrestUrl(assetId, logoUrl);
   }
 
   private escapeHtml(value: unknown): string {
@@ -169,7 +170,7 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
             const conceded = teamStats ? teamStats.avgConceded.toFixed(1) : '0.0';
 
             const safeAlias = this.escapeHtml(point.alias);
-            const safeCrestUrl = this.escapeHtml(this.getTeamCrest(point.assetId));
+            const safeCrestUrl = this.escapeHtml(this.getTeamCrest(point.assetId, point.logoUrl));
 
             const customIcon = L.divIcon({
               className: 'custom-leaflet-marker',

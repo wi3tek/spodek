@@ -44,7 +44,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
+        if ("/api/auth/onboarding".equals(path)
+                && isRateLimited(loginCounters, "onb:" + clientIp, 10)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
         if ("/api/auth/refresh".equals(path) && isRateLimited(loginCounters, "ref:" + clientIp, 30)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if (path.startsWith("/api/public/leagues/share/") && isRateLimited(publicCounters, "share:" + clientIp, 25)) {
             writeTooManyRequests(response);
             return;
         }
@@ -57,6 +68,29 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/public/live/") && isRateLimited(publicCounters, "pub:" + clientIp, 120)) {
             writeTooManyRequests(response);
             return;
+        }
+
+        if (("POST".equalsIgnoreCase(request.getMethod()) && path.startsWith("/api/support/threads"))
+                && isRateLimited(publicCounters, "sup:" + clientIp, 15)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if (("POST".equalsIgnoreCase(request.getMethod()) && path.matches("^/api/matches/[^/]+/comments$"))
+                && isRateLimited(publicCounters, "cmt:" + clientIp, 30)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if (("POST".equalsIgnoreCase(request.getMethod()) && path.matches("^/api/teams/league/[^/]+/quick$"))
+                && isRateLimited(publicCounters, "teamq:" + clientIp, 10)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if (path.startsWith("/api/auth/")) {
+            response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+            response.setHeader("Pragma", "no-cache");
         }
 
         filterChain.doFilter(request, response);
@@ -75,14 +109,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     public static String extractClientIp(HttpServletRequest request) {
+        String remote = request.getRemoteAddr() != null ? request.getRemoteAddr().trim() : "unknown";
         String cfIp = request.getHeader("CF-Connecting-IP");
-        if (cfIp != null && !cfIp.isBlank()) {
-            return cfIp.trim();
+        if (cfIp != null && !cfIp.isBlank() && isPlausibleIpLiteral(cfIp.trim())) {
+            return remote + "|" + cfIp.trim();
         }
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+            String firstHop = forwarded.split(",")[0].trim();
+            if (isPlausibleIpLiteral(firstHop)) {
+                return remote + "|" + firstHop;
+            }
         }
-        return request.getRemoteAddr();
+        return remote;
+    }
+
+    private static boolean isPlausibleIpLiteral(String candidate) {
+        return candidate.length() <= 45 && candidate.matches("^[0-9a-fA-F:.]+$");
     }
 }

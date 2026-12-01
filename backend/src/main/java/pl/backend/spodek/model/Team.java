@@ -16,7 +16,12 @@ public class Team extends BaseDocument {
     @Indexed(unique = true, sparse = true)
     private Integer assetId;
     private String name;
+    private String namePl;
+    private String nameEn;
     private String alias;
+    private Integer type; // 0=CLUB, 1=NATIONAL_TEAM, 2=WOMEN_CLUB, 3=WOMEN_NATIONAL_TEAM
+    private String country; // null dla reprezentacji
+    private String logoUrl; // opcjonalny bezpieczny URL zewnetrznego logo
 
     private Integer attackRating;
     private Integer midfieldRating;
@@ -38,4 +43,8 @@ public class Team extends BaseDocument {
     private String centerElement;
     private String topElementColor;
     private String centerElementColor;
+
+    public TeamType getEffectiveType() {
+        return TeamType.fromCode(type);
+    }
 }

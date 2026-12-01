@@ -7,6 +7,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.MatchCommentRequest;
 import pl.backend.spodek.dto.MatchDTO;
+import pl.backend.spodek.dto.RestDtos.MatchResponse;
+import pl.backend.spodek.dto.RestDtos.MatchUpsertRequest;
+import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.repository.MatchRepository;
@@ -25,6 +28,7 @@ public class MatchController {
     private final MatchService matchService;
     private final MatchRepository matchRepository;
     private final LeagueAccessService accessService;
+    private final RestEntityMapper mapper;
 
     @GetMapping("/season/{seasonId}")
     public ResponseEntity<List<MatchDTO>> getMatchesBySeason(@PathVariable String seasonId) {
@@ -34,22 +38,24 @@ public class MatchController {
     }
 
     @PostMapping
-    public ResponseEntity<Match> createMatch(@RequestBody Match match) {
-        accessService.assertCanEditSeasonMatches(match.getSeasonId());
-        Match savedMatch = matchService.createMatch(match);
-        return ResponseEntity.ok(savedMatch);
+    public ResponseEntity<MatchResponse> createMatch(@Valid @RequestBody MatchUpsertRequest request) {
+        accessService.assertCanEditSeasonMatches(request.seasonId());
+        Match savedMatch = matchService.createMatch(mapper.toMatch(request));
+        return ResponseEntity.ok(mapper.toMatchResponse(savedMatch));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Match> updateMatch(@PathVariable String id, @RequestBody Match matchDetails) {
+    public ResponseEntity<MatchResponse> updateMatch(@PathVariable String id, @Valid @RequestBody MatchUpsertRequest request) {
         Match existing = matchRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Mecz nie istnieje: " + id));
         accessService.assertCanEditSeasonMatches(existing.getSeasonId());
-        return ResponseEntity.ok(matchService.updateMatch(id, matchDetails));
+        Match mapped = mapper.toMatch(request);
+        mapped.setSeasonId(existing.getSeasonId());
+        return ResponseEntity.ok(mapper.toMatchResponse(matchService.updateMatch(id, mapped)));
     }
 
     @PostMapping("/{id}/comments")
-    public ResponseEntity<Match> addComment(
+    public ResponseEntity<MatchResponse> addComment(
             @PathVariable String id,
             @Valid @RequestBody MatchCommentRequest request
     ) {
@@ -59,7 +65,7 @@ public class MatchController {
         AppUser user = accessService.getCurrentUser();
         String authorAlias = accessService.resolveDisplayAlias(existing.getLeagueId(), user);
         String formatted = authorAlias + ": " + request.comment().trim();
-        return ResponseEntity.ok(matchService.addComment(id, formatted));
+        return ResponseEntity.ok(mapper.toMatchResponse(matchService.addComment(id, formatted)));
     }
 
     @DeleteMapping("/{id}")

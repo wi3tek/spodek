@@ -25,6 +25,8 @@ public class CacheConfig {
                 buildCache("liveResponse", 30, TimeUnit.MINUTES, 200),
                 buildCache("stats", 30, TimeUnit.MINUTES, 500),
                 buildCache("teamStats", 30, TimeUnit.MINUTES, 500),
+                buildCache("leagueTeamAliases", 30, TimeUnit.MINUTES, 500),
+                buildCache("playerProfileStats", 30, TimeUnit.MINUTES, 1000),
                 buildCache("userDetailsCache", 2, TimeUnit.MINUTES, 1000)
         ));
         return manager;

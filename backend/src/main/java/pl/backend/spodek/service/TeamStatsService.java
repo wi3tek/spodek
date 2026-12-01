@@ -17,11 +17,13 @@ public class TeamStatsService {
     public static final int LIMIT = 1000;
     private final MatchRepository matchRepository;
     private final AdminService adminService;
+    private final LeagueTeamAliasService leagueTeamAliasService;
     private static final int MIN_MATCHES = 5; // Minimalna liczba spotkań
 
     @Cacheable(value = "teamStats", key = "#leagueId")
     public TeamStatsDto.Response generateTeamStats(String leagueId, String seasonId) {
         Map<String, Team> teamsMap = adminService.getTeamsMap();
+        Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
 
         // Mecze z całej ligi - to jedyne czego teraz potrzebujemy
         List<Match> leagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
@@ -46,7 +48,20 @@ public class TeamStatsService {
                     double wr = tr.matches > 0 ? (double) tr.wins / tr.matches : 0.0;
                     double avgScored = tr.matches > 0 ? (double) tr.goalsFor / tr.matches : 0.0;
                     double avgConceded = tr.matches > 0 ? (double) tr.goalsAgainst / tr.matches : 0.0;
-                    return new TeamStatsDto.TeamStatEntry(t.getId(), t.getAlias() != null ? t.getAlias() : t.getName(), t.getAssetId(), tr.matches, tr.wins, tr.draws, tr.losses, wr, avgScored, avgConceded);
+                    return new TeamStatsDto.TeamStatEntry(
+                            t.getId(),
+                            LeagueTeamAliasService.resolveDisplayName(t, leagueAliases),
+                            t.getAssetId(),
+                            t.getLogoUrl(),
+                            t.getEffectiveType().getCode(),
+                            tr.matches,
+                            tr.wins,
+                            tr.draws,
+                            tr.losses,
+                            wr,
+                            avgScored,
+                            avgConceded
+                    );
                 })
                 .toList();
 
@@ -75,7 +90,14 @@ public class TeamStatsService {
         List<TeamStatsDto.TeamMapPoint> mapPoints = allTeamsStats.stream()
                 .map(stat -> teamsMap.get(stat.teamId()))
                 .filter(t -> t != null && t.getLatitude() != null && t.getLongitude() != null)
-                .map(t -> new TeamStatsDto.TeamMapPoint(t.getId(), t.getAlias() != null ? t.getAlias() : t.getName(), t.getAssetId(), t.getLatitude(), t.getLongitude()))
+                .map(t -> new TeamStatsDto.TeamMapPoint(
+                        t.getId(),
+                        LeagueTeamAliasService.resolveDisplayName(t, leagueAliases),
+                        t.getAssetId(),
+                        t.getLogoUrl(),
+                        t.getLatitude(),
+                        t.getLongitude()
+                ))
                 .toList();
 
         return new TeamStatsDto.Response(leaderboards, mapPoints);

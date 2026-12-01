@@ -65,10 +65,48 @@ export interface Leaderboards {
 export interface FavoriteTeam {
   teamName: string;
   assetId: number;
+  logoUrl?: string | null;
   matches: number;
   wins: number;
   goalsScored: number;
   goalsConceded: number; // NOWE POLE
+}
+
+export interface StreakMetric {
+  current: number;
+  best: number;
+}
+
+export interface PlayerProfileStatsResponse {
+  playerId: string;
+  leagueId: string;
+  alias: string;
+  imageUrl?: string | null;
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals: number;
+  ownGoals: number;
+  assists: number;
+  yellowCards: number;
+  redCards: number;
+  hattricks: number;
+  currentElo: number;
+  lastMatchAt?: string | null;
+  lastWinAt?: string | null;
+  lastDrawAt?: string | null;
+  lastLossAt?: string | null;
+  lastGoalAt?: string | null;
+  lastAssistAt?: string | null;
+  lastHattrickAt?: string | null;
+  winStreak: StreakMetric;
+  unbeatenStreak: StreakMetric;
+  drawStreak: StreakMetric;
+  lossStreak: StreakMetric;
+  cleanSheetStreak: StreakMetric;
+  scoringStreak: StreakMetric;
+  braceStreak: StreakMetric;
 }
 
 export interface PlayerRelations {
@@ -113,6 +151,12 @@ export class StatsService {
     }
     return this.http.get<StatsResponse>(
       `${environment.apiUrl}/stats/${leagueId}?seasonId=${seasonId}&scope=${scope}`,
+    );
+  }
+
+  getPlayerProfileStats(leagueId: string, playerId: string): Observable<PlayerProfileStatsResponse> {
+    return this.http.get<PlayerProfileStatsResponse>(
+      `${environment.apiUrl}/stats/${encodeURIComponent(leagueId)}/players/${encodeURIComponent(playerId)}`,
     );
   }
 }

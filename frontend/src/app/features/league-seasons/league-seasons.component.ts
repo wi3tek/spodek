@@ -12,6 +12,8 @@ import { PlayerModalComponent } from '../admin/player-modal/player-modal.compone
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
+import { CommonService } from '../../core/services/common.service';
 
 @Component({
   selector: 'app-league-seasons',
@@ -27,6 +29,8 @@ export class LeagueSeasonsComponent implements OnInit {
   private adminService = inject(AdminService);
   private headerService = inject(HeaderService);
   private toast = inject(ToastService);
+  private confirmDialog = inject(ConfirmDialogService);
+  public commonService = inject(CommonService);
   public authService = inject(AuthService);
 
   readonly playersPageSize = 10;
@@ -44,6 +48,7 @@ export class LeagueSeasonsComponent implements OnInit {
 
   showPlayerModal = signal(false);
   editingLeaguePlayer = signal<Player | null>(null);
+  showRulesTooltip = signal(false);
 
   showAddForm = signal(false);
 
@@ -52,6 +57,30 @@ export class LeagueSeasonsComponent implements OnInit {
   newSeasonImage = signal<string>('');
   newSeasonMinMatches = signal<number>(10);
   newSeasonUniqueTeams = signal<boolean>(true);
+  newSeasonMatchmakingMode = signal<string>('FAIR_MIX');
+
+  readonly matchmakingModes = [
+    {
+      value: 'FAIR_MIX',
+      label: 'Sprawiedliwe mieszanie (Zalecany)',
+      hint: 'Najpierw równa liczba meczów i nowe pary. Aktualne ligowe ELO (wygaszane po 400 dniach przerwy) + świeża forma lekko pomagają wyrównać składy.',
+    },
+    {
+      value: 'SEASON_RESET',
+      label: 'Nowy start w tym sezonie',
+      hint: 'Każdy gracz startuje w tym sezonie z równą siłą (1000), bez bagażu sprzed lat.',
+    },
+    {
+      value: 'ROTATION_ONLY',
+      label: 'Tylko rotacja (Bez ELO)',
+      hint: 'Ignoruje ranking — liczy się wyłącznie równy czas gry i maksymalne mieszanie ludzi.',
+    },
+    {
+      value: 'BALANCED_ELO',
+      label: 'Równe siły (Priorytet ELO)',
+      hint: 'Mocniej dąży do wyrównanego rankingu obu drużyn w losowaniu.',
+    },
+  ];
 
   editingSeasonId = signal<string | null>(null);
 
@@ -176,6 +205,7 @@ export class LeagueSeasonsComponent implements OnInit {
       logoUrl: this.newSeasonLogoUrl(),
       minPlayerMatchAmount: this.newSeasonMinMatches(),
       uniqueTeams: this.newSeasonUniqueTeams(),
+      matchmakingMode: this.newSeasonMatchmakingMode(),
       status: 'ACTIVE',
     };
 
@@ -185,11 +215,13 @@ export class LeagueSeasonsComponent implements OnInit {
         this.newSeasonImage.set('');
         this.newSeasonMinMatches.set(10);
         this.newSeasonUniqueTeams.set(true);
+        this.newSeasonMatchmakingMode.set('FAIR_MIX');
         this.newSeasonLogoUrl.set('');
         this.showAddForm.set(false);
+        this.toast.show('Utworzono nowy sezon');
         this.loadData(id);
       },
-      error: (err) => alert(err?.error?.message || 'Nie udało się utworzyć sezonu.'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się utworzyć sezonu.', 'error'),
     });
   }
 
@@ -238,6 +270,7 @@ export class LeagueSeasonsComponent implements OnInit {
       season.status !== original.status ||
       season.endDate !== original.endDate ||
       season.logoUrl !== original?.logoUrl ||
+      (season.matchmakingMode || 'FAIR_MIX') !== (original.matchmakingMode || 'FAIR_MIX') ||
       currEditors !== origEditors
     );
   }
@@ -256,20 +289,23 @@ export class LeagueSeasonsComponent implements OnInit {
     season.editorUserIds = Array.from(set);
   }
 
-  deleteSeason(season: Season) {
+  async deleteSeason(season: Season) {
     if (!season.id) return;
-    if (
-      !confirm(`Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez meczów)`)
-    ) {
-      return;
-    }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Usuwanie sezonu',
+      message: `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
+      confirmText: 'Usuń sezon',
+      variant: 'danger',
+    });
+    if (!ok) return;
     this.seasonService.deleteSeason(season.id).subscribe({
       next: () => {
         this.editingSeasonId.set(null);
         this.originalSeason.set(null);
+        this.toast.show('Usunięto sezon');
         if (this.leagueId()) this.loadData(this.leagueId()!);
       },
-      error: (err) => alert(err?.error?.message || 'Nie można usunąć sezonu.'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie można usunąć sezonu.', 'error'),
     });
   }
 
@@ -301,15 +337,23 @@ export class LeagueSeasonsComponent implements OnInit {
     }
   }
 
-  deleteLeaguePlayer(player: LeaguePlayerEntry) {
-    if (!player.id || !confirm(`Usunąć gracza ${player.alias}?`)) return;
+  async deleteLeaguePlayer(player: LeaguePlayerEntry) {
+    if (!player.id) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Usuwanie gracza z ligi',
+      message: `Czy na pewno chcesz usunąć gracza "${player.alias}"?`,
+      confirmText: 'Usuń',
+      variant: 'danger',
+    });
+    if (!ok) return;
     this.adminService.deletePlayer(player.id).subscribe({
       next: () => {
+        this.toast.show(`Usunięto gracza ${player.alias}`);
         if (this.leagueId()) {
           this.loadLeaguePlayers(this.leagueId()!, 0);
         }
       },
-      error: (err) => alert(err?.error?.message || 'Nie można usunąć gracza.'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie można usunąć gracza.', 'error'),
     });
   }
 
@@ -325,10 +369,11 @@ export class LeagueSeasonsComponent implements OnInit {
       next: () => {
         this.editingSeasonId.set(null);
         this.originalSeason.set(null);
+        this.toast.show('Zapisano ustawienia sezonu');
 
         if (this.leagueId()) this.loadData(this.leagueId()!);
       },
-      error: (err) => alert(err?.error?.message || 'Nie udało się zapisać zmian sezonu.'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zapisać zmian sezonu.', 'error'),
     });
   }
 

@@ -35,8 +35,21 @@ public class Season extends BaseDocument {
     private Integer minPlayerMatchAmount; // NOWE: Minimalna liczba meczów
     private Integer leagueSeasonCount;
     private String logoUrl;
+    private String matchmakingMode; // FAIR_MIX (domyślny), SEASON_RESET, ROTATION_ONLY, BALANCED_ELO
+
+    public static final String MATCHMAKING_FAIR_MIX = "FAIR_MIX";
+    public static final String MATCHMAKING_SEASON_RESET = "SEASON_RESET";
+    public static final String MATCHMAKING_ROTATION_ONLY = "ROTATION_ONLY";
+    public static final String MATCHMAKING_BALANCED_ELO = "BALANCED_ELO";
 
     private Set<String> editorUserIds = new HashSet<>();
+
+    public String getEffectiveMatchmakingMode() {
+        if (MATCHMAKING_SEASON_RESET.equalsIgnoreCase(matchmakingMode)) return MATCHMAKING_SEASON_RESET;
+        if (MATCHMAKING_ROTATION_ONLY.equalsIgnoreCase(matchmakingMode)) return MATCHMAKING_ROTATION_ONLY;
+        if (MATCHMAKING_BALANCED_ELO.equalsIgnoreCase(matchmakingMode)) return MATCHMAKING_BALANCED_ELO;
+        return MATCHMAKING_FAIR_MIX;
+    }
 
     public Set<String> getEditorUserIdsSafe() {
         if (editorUserIds == null) {

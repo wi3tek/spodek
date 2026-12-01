@@ -19,6 +19,7 @@ import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
 import pl.backend.spodek.repository.SeasonRepository;
+import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
 
 import java.math.BigDecimal;
@@ -61,6 +62,23 @@ public class SeasonService {
 
         if (season.getStatus() == null) {
             season.setStatus("ACTIVE");
+        } else {
+            season.setStatus("FINISHED".equalsIgnoreCase(season.getStatus()) ? "FINISHED" : "ACTIVE");
+        }
+
+        season.setId(null);
+        season.setName(InputSanitizer.trimBounded(season.getName(), "Nazwa sezonu", 80, true));
+        season.setImage(InputSanitizer.normalizeHttpUrl(season.getImage(), "URL tła sezonu", 1024));
+        season.setLogoUrl(InputSanitizer.normalizeHttpUrl(season.getLogoUrl(), "URL loga sezonu", 1024));
+        season.setMatchmakingMode(normalizeMatchmakingMode(season.getMatchmakingMode()));
+        season.setMinPlayerMatchAmount(season.getMinPlayerMatchAmount() == null ? 0 : Math.clamp(season.getMinPlayerMatchAmount(), 0, 200));
+        if (season.getEditorUserIds() != null) {
+            season.setEditorUserIds(season.getEditorUserIds().stream()
+                    .filter(Objects::nonNull)
+                    .map(String::trim)
+                    .filter(s -> !s.isBlank())
+                    .limit(50)
+                    .collect(Collectors.toSet()));
         }
 
         season.setStartDate(LocalDateTime.now());
@@ -77,17 +95,26 @@ public class SeasonService {
         return seasonRepository.findById(id)
                 .map(existing -> {
                     accessService.assertCanManageLeague(existing.getLeagueId());
+                    String normalizedStatus = "FINISHED".equalsIgnoreCase(season.getStatus()) ? "FINISHED" : "ACTIVE";
                     boolean transitioningToFinished = !"FINISHED".equalsIgnoreCase(existing.getStatus())
-                            && "FINISHED".equalsIgnoreCase(season.getStatus());
+                            && "FINISHED".equalsIgnoreCase(normalizedStatus);
 
-                    existing.setName(season.getName());
+                    existing.setName(InputSanitizer.trimBounded(season.getName(), "Nazwa sezonu", 80, true));
                     existing.setUniqueTeams(season.isUniqueTeams());
-                    existing.setMinPlayerMatchAmount(season.getMinPlayerMatchAmount());
-                    existing.setImage(season.getImage());
-                    existing.setStatus(season.getStatus());
-                    existing.setLogoUrl(season.getLogoUrl());
+                    existing.setMinPlayerMatchAmount(season.getMinPlayerMatchAmount() == null ? 0 : Math.clamp(season.getMinPlayerMatchAmount(), 0, 200));
+                    existing.setImage(InputSanitizer.normalizeHttpUrl(season.getImage(), "URL tła sezonu", 1024));
+                    existing.setStatus(normalizedStatus);
+                    existing.setLogoUrl(InputSanitizer.normalizeHttpUrl(season.getLogoUrl(), "URL loga sezonu", 1024));
+                    if (season.getMatchmakingMode() != null) {
+                        existing.setMatchmakingMode(normalizeMatchmakingMode(season.getMatchmakingMode()));
+                    }
                     if (season.getEditorUserIds() != null) {
-                        existing.setEditorUserIds(new HashSet<>(season.getEditorUserIds()));
+                        existing.setEditorUserIds(season.getEditorUserIds().stream()
+                                .filter(Objects::nonNull)
+                                .map(String::trim)
+                                .filter(s -> !s.isBlank())
+                                .limit(50)
+                                .collect(Collectors.toSet()));
                     }
 
                     if ("FINISHED".equalsIgnoreCase(season.getStatus())
@@ -105,7 +132,7 @@ public class SeasonService {
     @Caching(evict = {
             @CacheEvict(value = "seasonById", key = "#seasonId"),
             @CacheEvict(value = "leagueIdBySeason", key = "#seasonId"),
-            @CacheEvict(value = { "seasonByCode", "liveResponse", "stats", "teamStats" }, allEntries = true)
+            @CacheEvict(value = { "seasonByCode", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
     })
     public void deleteSeason(String seasonId) {
         Season existing = accessService.getSeasonOrThrow(seasonId);
@@ -242,6 +269,7 @@ public class SeasonService {
             s.setYellowCards(s.getYellowCards() + player.getYellowCards());
             s.setRedCards(s.getRedCards() + player.getRedCards());
             s.setAssists(s.getAssists() + player.getAssists());
+            s.setOwnGoals(s.getOwnGoals() + player.getOwnGoals());
 
             if (s.getMatchesPlayed() > 0) {
                 BigDecimal ratio = BigDecimal.valueOf(s.getPoints())
@@ -300,5 +328,18 @@ public class SeasonService {
                 return code;
             }
         }
+    }
+
+    private String normalizeMatchmakingMode(String rawMode) {
+        if (rawMode == null || rawMode.isBlank()) {
+            return Season.MATCHMAKING_FAIR_MIX;
+        }
+        String upper = rawMode.trim().toUpperCase(Locale.ROOT);
+        if (Season.MATCHMAKING_SEASON_RESET.equals(upper)
+                || Season.MATCHMAKING_ROTATION_ONLY.equals(upper)
+                || Season.MATCHMAKING_BALANCED_ELO.equals(upper)) {
+            return upper;
+        }
+        return Season.MATCHMAKING_FAIR_MIX;
     }
 }

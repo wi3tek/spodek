@@ -26,6 +26,7 @@ export class HeaderComponent implements OnInit {
   logoUrl = computed(() => this.headerService.state().logoUrl);
 
   isMobileMenuOpen = signal(false);
+  isUserMenuOpen = signal(false);
   isScrolled = signal(false);
 
   // --- STAN PWA ---
@@ -33,6 +34,11 @@ export class HeaderComponent implements OnInit {
   isStandalone = signal(false);
   isIOS = signal(false);
   showIosInstruction = signal(false);
+
+  userInitial = computed(() => {
+    const n = (this.authService.userName() || 'U').trim();
+    return n.charAt(0).toUpperCase();
+  });
 
   ngOnInit() {
     const isStandAlone =
@@ -49,6 +55,29 @@ export class HeaderComponent implements OnInit {
     this.isScrolled.set(window.scrollY > 20);
   }
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event) {
+    const target = event.target as HTMLElement | null;
+    if (this.isUserMenuOpen() && !target?.closest('.header-user-menu')) {
+      this.isUserMenuOpen.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    this.isMobileMenuOpen.set(false);
+    this.isUserMenuOpen.set(false);
+  }
+
+  toggleUserMenu(event: Event) {
+    event.stopPropagation();
+    this.isUserMenuOpen.update((v) => !v);
+  }
+
+  closeUserMenu() {
+    this.isUserMenuOpen.set(false);
+  }
+
   toggleMobileMenu() {
     this.isMobileMenuOpen.update((v) => !v);
   }
@@ -59,6 +88,7 @@ export class HeaderComponent implements OnInit {
 
   logout() {
     this.closeMobileMenu();
+    this.closeUserMenu();
     this.authService.logout();
   }
 

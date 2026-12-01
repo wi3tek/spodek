@@ -2,6 +2,7 @@ package pl.backend.spodek.web;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -37,6 +38,9 @@ public class MigrationController {
     private final MigrationService migrationService;
     private final ObjectMapper objectMapper;
 
+    @Value("${app.migration.logos-dir:}")
+    private String configuredLogosDir;
+
     @PostMapping(value = "/run", consumes = "multipart/form-data")
     public ResponseEntity<String> runMigration(
             @RequestParam("matches") MultipartFile matchesFile,
@@ -54,12 +58,14 @@ public class MigrationController {
 
     @PostMapping(value = "/update-flags", consumes = "multipart/form-data")
     public ResponseEntity<String> updateTeamFlags(@RequestParam("file") MultipartFile file) {
-        String targetDirStr = "D:\\Projekty\\2026\\spodek\\frontend\\public\\logos\\light";
-        Path targetDir = Paths.get(targetDirStr).toAbsolutePath().normalize();
+        if (configuredLogosDir == null || configuredLogosDir.isBlank()) {
+            return ResponseEntity.badRequest().body("Brak konfiguracji ścieżki app.migration.logos-dir.");
+        }
+        Path targetDir = Paths.get(configuredLogosDir).toAbsolutePath().normalize();
 
         try {
             if (!Files.exists(targetDir) || !Files.isDirectory(targetDir)) {
-                return ResponseEntity.badRequest().body("Ścieżka docelowa nie istnieje: " + targetDirStr);
+                return ResponseEntity.badRequest().body("Ścieżka docelowa nie istnieje.");
             }
 
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {

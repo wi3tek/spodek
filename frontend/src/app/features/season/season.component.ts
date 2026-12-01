@@ -10,7 +10,7 @@ import {
   ViewChild,
   effect,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -26,15 +26,19 @@ import { LiveService } from '../../core/services/live.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
 import { StatsComponent } from '../stats/stats.component';
 import { TeamStatsComponent } from '../team-stats/team-stats.component';
-import { HeaderComponent } from '../../shared/components/header/header.component';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
 import { Chart, ChartConfiguration } from 'chart.js';
 import { CommonService } from '../../core/services/common.service';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { PlayerModalComponent } from '../admin/player-modal/player-modal.component';
+import { PlayerProfileModalComponent } from '../../shared/components/player-profile-modal/player-profile-modal.component';
+import { QuickTeamModalComponent } from '../../shared/components/quick-team-modal/quick-team-modal.component';
+import { LeagueService } from '../../core/services/league.service';
 import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
+import { MatchBannerComponent } from '../../shared/components/match-banner/match-banner.component';
 
 ensureLineChartRegistered();
 
@@ -50,6 +54,9 @@ ensureLineChartRegistered();
     PlayerAvatarComponent,
     QRCodeComponent,
     PlayerModalComponent,
+    PlayerProfileModalComponent,
+    QuickTeamModalComponent,
+    MatchBannerComponent,
   ],
   templateUrl: './season.component.html',
   styleUrls: ['./season.component.scss'],
@@ -60,6 +67,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private matchService = inject(MatchService);
   private seasonService = inject(SeasonService);
+  private leagueService = inject(LeagueService);
   private adminService = inject(AdminService);
   private matchweekService = inject(MatchweekService);
   private matchmakingService = inject(MatchmakingService);
@@ -68,6 +76,20 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private headerService = inject(HeaderService);
   public authService = inject(AuthService);
   private toast = inject(ToastService);
+  private confirmDialog = inject(ConfirmDialogService);
+
+  showQrModal = signal(false);
+  showRulesPopover = signal(false);
+  selectedProfilePlayerId = signal<string | null>(null);
+  leagueTeamAliases = signal<Record<string, string>>({});
+
+  // Filtry kategorii drużyn i szybki modal dodania brakującego klubu / aliasu ligowego
+  teamTypeFilter = signal<'ALL' | 'CLUB' | 'NATIONAL' | 'WOMEN'>('ALL');
+  quickTeamTargetSide = signal<'home' | 'away' | null>(null);
+  quickTeamInitialName = signal<string>('');
+  editingAliasSide = signal<'home' | 'away' | null>(null);
+  editingAliasValue = signal<string>('');
+  matchmakingModeOverride = signal<string | null>(null);
 
   activeTab = signal<'all' | 'matches' | 'table' | 'stats'>('all');
   showQuickPlayerModal = signal(false);
@@ -176,8 +198,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   newMatch: any = {
     matchweek: 1,
-    homeSide: { teamId: '', assetId: '', teamName: '', goals: 0, players: [] },
-    awaySide: { teamId: '', assetId: '', teamName: '', goals: 0, players: [] },
+    homeSide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
+    awaySide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
     finished: false,
     comments: [],
   };
@@ -271,35 +293,61 @@ export class SeasonComponent implements OnInit, OnDestroy {
       .slice(0, 10);
   });
 
+  hasAnyOwnGoal = computed(() =>
+    this.tableData().some((row) => (row.ownGoals || 0) > 0),
+  );
+
   homeTeamSuggestions = computed(() => {
-    const query = this.searchHomeTeam().toLowerCase();
+    const query = this.searchHomeTeam().trim().toLowerCase();
     this.matchStateTrigger();
-    if (query.length < 3) return [];
+    if (query.length < 2) return [];
     const usedInWeek = this.getUsedTeamIdsInMatchweek();
     const awayTeamId = this.newMatch.awaySide.teamId;
-    return this.allTeams().filter(
-      (t) =>
-        t.id !== awayTeamId &&
-        !usedInWeek.includes(t.id) &&
-        ((t.teamName || t.name || '').toLowerCase().includes(query) ||
-          (t.alias || '').toLowerCase().includes(query)),
-    );
+    return this.filterTeamsForPicker(query, awayTeamId, usedInWeek);
   });
 
   awayTeamSuggestions = computed(() => {
-    const query = this.searchAwayTeam().toLowerCase();
+    const query = this.searchAwayTeam().trim().toLowerCase();
     this.matchStateTrigger();
-    if (query.length < 3) return [];
+    if (query.length < 2) return [];
     const usedInWeek = this.getUsedTeamIdsInMatchweek();
     const homeTeamId = this.newMatch.homeSide.teamId;
-    return this.allTeams().filter(
-      (t) =>
-        t.id !== homeTeamId &&
-        !usedInWeek.includes(t.id) &&
-        ((t.teamName || t.name || '').toLowerCase().includes(query) ||
-          (t.alias || '').toLowerCase().includes(query)),
-    );
+    return this.filterTeamsForPicker(query, homeTeamId, usedInWeek);
   });
+
+  private filterTeamsForPicker(query: string, excludedTeamId: string, usedInWeek: string[]) {
+    const filter = this.teamTypeFilter();
+    const aliases = this.leagueTeamAliases();
+    return this.allTeams().filter((t) => {
+      if (t.id === excludedTeamId || usedInWeek.includes(t.id)) return false;
+      const typeCode = t.type ?? 0;
+      if (filter === 'CLUB' && typeCode !== 0) return false;
+      if (filter === 'NATIONAL' && typeCode !== 1) return false;
+      if (filter === 'WOMEN' && typeCode !== 2 && typeCode !== 3) return false;
+
+      const leagueAlias = aliases[t.id] || '';
+      return (
+        leagueAlias.toLowerCase().includes(query) ||
+        (t.teamName || t.name || '').toLowerCase().includes(query) ||
+        (t.namePl || '').toLowerCase().includes(query) ||
+        (t.nameEn || '').toLowerCase().includes(query) ||
+        (t.alias || '').toLowerCase().includes(query) ||
+        (t.country || '').toLowerCase().includes(query)
+      );
+    });
+  }
+
+  getTeamDisplayName(team: any): string {
+    if (!team) return '';
+    return (
+      this.leagueTeamAliases()[team.id] ||
+      team.alias ||
+      team.namePl ||
+      team.teamName ||
+      team.name ||
+      ''
+    );
+  }
 
   minAllowedMatchweek = computed(() => {
     const m = this.matches();
@@ -336,12 +384,24 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
   });
 
-  // GETTERS DLA BRAMEK I ASYST
-  get homeGoals(): number {
+  // GETTERS DLA BRAMEK I ASYST (uwzględniają samobóje przypisane rywalowi)
+  get homeOwnScoredGoals(): number {
     return this.newMatch.homeSide.players.reduce((sum: number, p: any) => sum + (p.goals || 0), 0);
   }
-  get awayGoals(): number {
+  get awayOwnScoredGoals(): number {
     return this.newMatch.awaySide.players.reduce((sum: number, p: any) => sum + (p.goals || 0), 0);
+  }
+  get homeOwnGoalsAgainstSelf(): number {
+    return this.newMatch.homeSide.players.reduce((sum: number, p: any) => sum + (p.ownGoals || 0), 0);
+  }
+  get awayOwnGoalsAgainstSelf(): number {
+    return this.newMatch.awaySide.players.reduce((sum: number, p: any) => sum + (p.ownGoals || 0), 0);
+  }
+  get homeGoals(): number {
+    return this.homeOwnScoredGoals + this.awayOwnGoalsAgainstSelf;
+  }
+  get awayGoals(): number {
+    return this.awayOwnScoredGoals + this.homeOwnGoalsAgainstSelf;
   }
   get homeAssists(): number {
     return this.newMatch.homeSide.players.reduce(
@@ -432,6 +492,27 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.activeTooltip.set(null);
   }
 
+  @HostListener('document:keydown.escape')
+  onEscapeKey() {
+    if (this.selectedProfilePlayerId()) {
+      this.selectedProfilePlayerId.set(null);
+    } else if (this.quickTeamTargetSide()) {
+      this.quickTeamTargetSide.set(null);
+    } else if (this.showRulesPopover()) {
+      this.showRulesPopover.set(false);
+    } else if (this.showQrModal()) {
+      this.showQrModal.set(false);
+    } else if (this.showSeasonDetailsModal()) {
+      this.showSeasonDetailsModal.set(false);
+    } else if (this.viewingMatch()) {
+      this.closeMatchDetails();
+    } else if (this.isChartFullScreen()) {
+      this.toggleFullScreenChart();
+    } else if (this.showMatchForm()) {
+      this.closeForm();
+    }
+  }
+
   toggleTooltip(id: string, side: 'home' | 'away', event: Event) {
     event.stopPropagation();
     const key = `${id}-${side}`;
@@ -441,7 +522,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
   getFullTeamDetails(teamId: string, fallbackName: string) {
     if (!teamId) return { name: fallbackName, alias: null };
     const team = this.allTeams().find((t) => t.id === teamId);
-    return { name: team?.name || fallbackName, alias: team?.alias || null };
+    const leagueAlias = this.leagueTeamAliases()[teamId];
+    return {
+      name: team?.namePl || team?.name || fallbackName,
+      alias: leagueAlias || team?.alias || null,
+    };
   }
 
   // --- ŁADOWANIE DANYCH ---
@@ -482,6 +567,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.initFilterToggle(s.status);
       if (s.leagueId) {
         this.adminService.getPlayers(s.leagueId).subscribe((p) => this.allPlayers.set(p));
+        this.leagueService.getLeagueTeamAliases(s.leagueId).subscribe((map) => {
+          this.leagueTeamAliases.set(map || {});
+        });
       }
     });
     this.matchService.getMatchesBySeason(id).subscribe((m) => {
@@ -542,13 +630,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
     let validWeek = newWeek;
 
     if (newWeek > max) {
-      alert(
-        `Błąd! Nie możesz przeskoczyć do kolejki ${newWeek}. Najpierw rozegraj kolejkę ${max - 1}.`,
+      this.toast.show(
+        `Nie możesz przeskoczyć do kolejki ${newWeek}. Najpierw rozegraj kolejkę ${max - 1}.`,
+        'error',
       );
       validWeek = max;
     } else if (newWeek < min) {
-      alert(
-        `Błąd! Kolejka ${newWeek} jest już zamknięta. Możesz zarządzać obecnością tylko dla bieżącej (${min}) lub nowej (${max}) kolejki.`,
+      this.toast.show(
+        `Kolejka ${newWeek} jest już zamknięta. Zarządzaj obecnością w kolejce ${min} lub ${max}.`,
+        'error',
       );
       validWeek = min;
     } else if (!newWeek) {
@@ -641,6 +731,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
         playerId: player.id,
         alias: player.alias,
         goals: 0,
+        ownGoals: 0,
         assists: 0,
         yellowCards: 0,
         redCards: 0,
@@ -658,10 +749,12 @@ export class SeasonComponent implements OnInit, OnDestroy {
   selectTeam(side: 'home' | 'away', team: any) {
     const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     targetSide.teamId = team.id;
-    targetSide.assetId = team.assetId || 'default';
-    targetSide.teamName = team.alias || team.teamName || team.name;
+    targetSide.assetId = team.assetId ?? 0;
+    targetSide.logoUrl = team.logoUrl || null;
+    targetSide.teamName = this.getTeamDisplayName(team);
 
     side === 'home' ? this.searchHomeTeam.set('') : this.searchAwayTeam.set('');
+    this.editingAliasSide.set(null);
     this.matchStateTrigger.update((v) => v + 1);
   }
 
@@ -669,8 +762,63 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     targetSide.teamId = '';
     targetSide.assetId = '';
+    targetSide.logoUrl = null;
     targetSide.teamName = '';
+    if (this.editingAliasSide() === side) {
+      this.editingAliasSide.set(null);
+    }
     this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  openQuickTeamModal(side: 'home' | 'away') {
+    const rawQuery = side === 'home' ? this.searchHomeTeam() : this.searchAwayTeam();
+    this.quickTeamInitialName.set(rawQuery.trim());
+    this.quickTeamTargetSide.set(side);
+  }
+
+  onQuickTeamCreated(created: any) {
+    const side = this.quickTeamTargetSide();
+    this.quickTeamTargetSide.set(null);
+    this.allTeams.update((list) => [created, ...list]);
+    const leagueId = this.season()?.leagueId;
+    if (leagueId) {
+      this.leagueService.getLeagueTeamAliases(leagueId).subscribe((map) => {
+        this.leagueTeamAliases.set(map || {});
+        if (side) {
+          this.selectTeam(side, created);
+        }
+      });
+    } else if (side) {
+      this.selectTeam(side, created);
+    }
+  }
+
+  startEditLeagueAlias(side: 'home' | 'away') {
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    if (!targetSide?.teamId) return;
+    this.editingAliasSide.set(side);
+    this.editingAliasValue.set(this.leagueTeamAliases()[targetSide.teamId] || '');
+  }
+
+  saveLeagueTeamAlias(side: 'home' | 'away') {
+    const leagueId = this.season()?.leagueId;
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    if (!leagueId || !targetSide?.teamId) return;
+    const cleanAlias = this.editingAliasValue().trim() || null;
+
+    this.leagueService.setLeagueTeamAlias(leagueId, targetSide.teamId, cleanAlias).subscribe({
+      next: (updatedMap) => {
+        this.leagueTeamAliases.set(updatedMap || {});
+        const team = this.allTeams().find((t) => t.id === targetSide.teamId);
+        if (team) {
+          targetSide.teamName = this.getTeamDisplayName(team);
+        }
+        this.editingAliasSide.set(null);
+        this.toast.show(cleanAlias ? `Zapisano alias ligowy: ${cleanAlias}` : 'Przywrócono domyślną nazwę drużyny');
+        this.statsRefreshTrigger.update((v) => v + 1);
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zapisać aliasu.', 'error'),
+    });
   }
 
   getSelectedPlayerIds(): string[] {
@@ -692,25 +840,27 @@ export class SeasonComponent implements OnInit, OnDestroy {
   isFormValid(): boolean {
     const m = this.newMatch;
     return !!(
-      m.homeSide.assetId &&
-      m.awaySide.assetId &&
+      m.homeSide.teamId &&
+      m.awaySide.teamId &&
       m.homeSide.players.length > 0 &&
       m.awaySide.players.length > 0
     );
   }
 
-  addNewMatch() {
+  async addNewMatch() {
     const week = this.activeMatchweek();
     const matchesInWeek = this.matches().filter((m) => m.matchweek === week);
     if (matchesInWeek.length > 0 && week < this.maxAllowedMatchweek()) {
       const lastDate = new Date(matchesInWeek[0].createdAt).toDateString();
       const todayDate = new Date().toDateString();
       if (lastDate !== todayDate) {
-        if (
-          confirm(
-            `Poprzedni mecz w kolejce ${week} odbył się innego dnia. Czy przejść do kolejki ${week + 1}?`,
-          )
-        ) {
+        const moveNext = await this.confirmDialog.confirm({
+          title: 'Nowy dzień rozgrywek',
+          message: `Poprzedni mecz w kolejce ${week} odbył się innego dnia. Czy przejść do kolejki ${week + 1}?`,
+          confirmText: `Przejdź do ${week + 1}. kolejki`,
+          cancelText: `Zostań w ${week}.`,
+        });
+        if (moveNext) {
           this.activeMatchweek.set(week + 1);
         }
       }
@@ -730,10 +880,16 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.autoSaveGoalIfEditing();
   }
 
+  changePlayerOwnGoals(player: any, delta: number | null, directValue?: number) {
+    const raw = delta !== null ? (player.ownGoals || 0) + delta : Number(directValue ?? 0);
+    player.ownGoals = Math.min(20, Math.max(0, Number.isNaN(raw) ? 0 : raw));
+    this.autoSaveGoalIfEditing();
+  }
+
   private autoSaveGoalIfEditing() {
     const editing = this.editingMatch();
     if (!editing?.id || this.newMatch.finished || !this.isFormValid()) return;
-    if (this.homeAssists > this.homeGoals || this.awayAssists > this.awayGoals) return;
+    if (this.homeAssists > this.homeOwnScoredGoals || this.awayAssists > this.awayOwnScoredGoals) return;
 
     this.newMatch.homeSide.goals = this.homeGoals;
     this.newMatch.awaySide.goals = this.awayGoals;
@@ -786,10 +942,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.editingMatch.set(null);
     this.searchHomeTeam.set('');
     this.searchAwayTeam.set('');
+    this.editingAliasSide.set(null);
     this.newMatch = {
       matchweek: this.activeMatchweek(),
-      homeSide: { assetId: '', goals: 0, players: [] },
-      awaySide: { assetId: '', goals: 0, players: [] },
+      homeSide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
+      awaySide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
       finished: false,
       comments: [],
     };
@@ -797,8 +954,14 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   saveFullMatch() {
     if (!this.isFormValid()) return;
-    if (this.homeAssists > this.homeGoals) return alert(`BŁĄD GOSPODARZY: Zbyt dużo asyst!`);
-    if (this.awayAssists > this.awayGoals) return alert(`BŁĄD GOŚCI: Zbyt dużo asyst!`);
+    if (this.homeAssists > this.homeOwnScoredGoals) {
+      this.toast.show('Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'error');
+      return;
+    }
+    if (this.awayAssists > this.awayOwnScoredGoals) {
+      this.toast.show('Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'error');
+      return;
+    }
 
     this.newMatch.homeSide.goals = this.homeGoals;
     this.newMatch.awaySide.goals = this.awayGoals;
@@ -821,19 +984,29 @@ export class SeasonComponent implements OnInit, OnDestroy {
         this.statsRefreshTrigger.update((v) => v + 1);
         this.toast.show('✅ Zapisano mecz');
       },
-      error: (err) => alert('Błąd zapisu: ' + (err.error?.message || 'Nieznany błąd serwera')),
+      error: (err) => this.toast.show('Błąd zapisu: ' + (err.error?.message || 'Nieznany błąd serwera'), 'error'),
     });
   }
 
-  deleteMatch(matchId: string) {
-    if (confirm('Czy na pewno chcesz usunąć ten mecz?')) {
-      this.matchService.deleteMatch(matchId).subscribe(() => {
+  async deleteMatch(matchId: string) {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Usuwanie meczu',
+      message: 'Czy na pewno chcesz usunąć ten mecz? Ranking ELO w lidze zostanie przeliczony automatycznie.',
+      confirmText: 'Usuń mecz',
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    this.matchService.deleteMatch(matchId).subscribe({
+      next: () => {
         this.loadSeasonData(this.seasonId()!);
         this.matchStateTrigger.update((v) => v + 1);
         if (this.editingMatch()?.id === matchId) this.closeForm();
         this.statsRefreshTrigger.update((v) => v + 1);
-      });
-    }
+        this.toast.show('Usunięto mecz');
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się usunąć meczu.', 'error'),
+    });
   }
 
   // --- OBSŁUGA KLAWIATURY DLA DRUŻYN ---
@@ -946,7 +1119,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
         );
         this.modalCommentText.set('');
       },
-      error: (err) => alert(err?.error?.message || 'Nie udało się dodać komentarza.'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się dodać komentarza.', 'error'),
     });
   }
 
@@ -955,7 +1128,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (!this.seasonId()) return;
     this.isSuggesting.set(true);
     this.matchmakingService
-      .suggestMatches({ seasonId: this.seasonId()!, matchweek: this.activeMatchweek() })
+      .suggestMatches({
+        seasonId: this.seasonId()!,
+        matchweek: this.activeMatchweek(),
+        modeOverride: this.matchmakingModeOverride(),
+      })
       .subscribe({
         next: (suggestions) => {
           this.allSuggestedMatches.set(suggestions);
@@ -964,7 +1141,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Błąd pobierania sugestii', err);
-          alert('Nie udało się wygenerować propozycji.');
+          this.toast.show('Nie udało się wygenerować propozycji.', 'error');
           this.isSuggesting.set(false);
         },
       });
@@ -1020,6 +1197,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
   prevPage() {
     if (this.currentPage() > 1) this.currentPage.update((p) => p - 1);
+  }
+
+  openPlayerProfile(playerId: string) {
+    if (this.isReadOnly() || !playerId) return;
+    this.selectedProfilePlayerId.set(playerId);
   }
 
   viewMatchDetails(match: any) {

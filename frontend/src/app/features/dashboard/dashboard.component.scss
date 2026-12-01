@@ -1,13 +1,14 @@
 /* Układ całego dashboardu */
 .grid-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 960px) {
   .grid-layout {
-    grid-template-columns: 1.5fr 1fr;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   }
 }
 

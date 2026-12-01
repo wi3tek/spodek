@@ -1,21 +1,21 @@
 .stats-container {
   padding: 20px;
-  border-radius: 20px;
-  margin-top: 30px;
-  background: white;
+  border-radius: var(--radius-lg);
+  margin-top: 22px;
+  background: var(--card-bg);
 
   .panel-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid #f1f5f9;
-    padding-bottom: 15px;
-    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 14px;
+    margin-bottom: 18px;
 
     h2 {
       margin: 0;
-      color: #1e293b;
-      font-size: 1.4rem;
+      color: var(--heading-color);
+      font-size: 1.25rem;
     }
   }
 }
@@ -148,7 +148,7 @@
 
         .value {
           font-weight: 800;
-          color: #334155;
+          color: var(--text-dark);
 
           &.win-color {
             color: #22c55e;

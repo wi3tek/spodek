@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PlayerModalComponent } from '../player-modal/player-modal.component';
 import { AdminService } from '../../../core/services/admin.service';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { Player } from '../../../core/models/player.model';
 
 @Component({
@@ -14,6 +16,8 @@ import { Player } from '../../../core/models/player.model';
 })
 export class AdminPlayersComponent {
   public adminService = inject(AdminService);
+  private confirmDialog = inject(ConfirmDialogService);
+  private toast = inject(ToastService);
 
   playerSearchTerm = signal('');
   playerCurrentPage = signal(1);
@@ -63,13 +67,22 @@ export class AdminPlayersComponent {
     }
   }
 
-  deletePlayer(id: string) {
-    if (confirm('⚠️ Czy na pewno chcesz usunąć gracza?')) {
-      this.adminService.deletePlayer(id).subscribe({
-        next: () => alert('✅ Gracz został usunięty.'),
-        error: (err) =>
-          alert('🚫 Błąd: ' + (typeof err.error === 'string' ? err.error : 'Błąd usuwania')),
-      });
-    }
+  async deletePlayer(id: string) {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Usuwanie gracza',
+      message: 'Czy na pewno chcesz usunąć tego gracza? (Operacja możliwa tylko bez rozegranych meczów).',
+      confirmText: 'Usuń gracza',
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    this.adminService.deletePlayer(id).subscribe({
+      next: () => this.toast.show('Gracz został usunięty.'),
+      error: (err) =>
+        this.toast.show(
+          err?.error?.message || (typeof err.error === 'string' ? err.error : 'Nie udało się usunąć gracza.'),
+          'error',
+        ),
+    });
   }
 }

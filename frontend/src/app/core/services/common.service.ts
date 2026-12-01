@@ -4,12 +4,52 @@ import { Injectable } from '@angular/core';
   providedIn: 'root',
 })
 export class CommonService {
+  private readonly unsafeUrlChars = /[\s"'()<>\\`]/;
+
+  isSafeImageUrl(url: string | null | undefined): boolean {
+    if (!url) return false;
+    const trimmed = url.trim();
+    if (!trimmed || trimmed.length > 1024 || this.unsafeUrlChars.test(trimmed)) {
+      return false;
+    }
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+      return true;
+    }
+    return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
+  }
+
   getLogoUrl(url: string | null | undefined): string {
     if (!url) return '/logo.png';
-    if (url.startsWith('http') || url.startsWith('data:') || url.startsWith('/')) {
-      return url;
+    const trimmed = url.trim();
+    if (this.isSafeImageUrl(trimmed)) {
+      return trimmed;
     }
-    return '/' + url;
+    if (!trimmed.includes(':') && !trimmed.startsWith('//') && !this.unsafeUrlChars.test(trimmed)) {
+      return '/' + trimmed.replace(/^\/+/, '');
+    }
+    return '/logo.png';
+  }
+
+  getTeamCrestUrl(
+    assetId: string | number | null | undefined,
+    logoUrl?: string | null | undefined,
+  ): string {
+    if (this.isSafeImageUrl(logoUrl)) {
+      return logoUrl!.trim();
+    }
+    const rawAsset = assetId !== null && assetId !== undefined ? String(assetId).trim() : '';
+    if (/^[1-9]\d*$/.test(rawAsset)) {
+      return `/logos/light/${rawAsset}.png`;
+    }
+    return '/logo.png';
+  }
+
+  getSafeCssBackground(url: string | null | undefined): string | null {
+    if (!this.isSafeImageUrl(url)) {
+      return null;
+    }
+    const safeUrl = url!.trim();
+    return `linear-gradient(color-mix(in srgb, var(--surface-bg) 88%, transparent), color-mix(in srgb, var(--surface-bg) 88%, transparent)), url("${safeUrl}")`;
   }
 
   onImageError(event: Event) {

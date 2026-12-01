@@ -152,6 +152,10 @@ export class AuthService implements OnDestroy {
     return this.authConfig$;
   }
 
+  public hasSessionHint(): boolean {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(this.sessionHintKey) === '1';
+  }
+
   public async restoreSessionOnStartup(): Promise<void> {
     if (typeof window === 'undefined') {
       return;
@@ -160,7 +164,7 @@ export class AuthService implements OnDestroy {
     if (path.startsWith('/live/') || path.startsWith('/privacy')) {
       return;
     }
-    if (typeof localStorage !== 'undefined' && localStorage.getItem(this.sessionHintKey) !== '1') {
+    if (!this.hasSessionHint()) {
       return;
     }
 
@@ -188,7 +192,7 @@ export class AuthService implements OnDestroy {
       )
       .pipe(
         retry({
-          count: 1,
+          count: 2,
           delay: (error: HttpErrorResponse) => {
             if (
               error.status === 0 ||
@@ -197,7 +201,7 @@ export class AuthService implements OnDestroy {
               error.status === 503 ||
               error.status === 504
             ) {
-              return timer(400);
+              return timer(350);
             }
             return throwError(() => error);
           },

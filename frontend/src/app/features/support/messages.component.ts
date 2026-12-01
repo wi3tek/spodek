@@ -14,7 +14,8 @@ import { HeaderService } from '../../core/services/header.service';
         <section class="card new-thread-card">
           <h2>✉️ Nowa wiadomość do Admina</h2>
           <p class="hint">
-            Pomyliłeś się na ekranie powitalnym, grałeś już wcześniej albo chcesz zgłosić błąd / prośbę o plan PRO? Napisz tutaj.
+            Pomyliłeś się na ekranie powitalnym, grałeś już wcześniej albo chcesz zgłosić błąd /
+            prośbę o plan PRO? Napisz tutaj.
           </p>
 
           <label>Temat</label>
@@ -41,7 +42,7 @@ import { HeaderService } from '../../core/services/header.service';
             placeholder="Opisz krótko swoją sprawę..."
           ></textarea>
 
-          <button class="btn-primary" [disabled]="!newMessage().trim()" (click)="createThread()">
+          <button class="btn btn--primary" [disabled]="!newMessage().trim()" (click)="createThread()">
             Wyślij zgłoszenie
           </button>
         </section>
@@ -61,15 +62,19 @@ import { HeaderService } from '../../core/services/header.service';
               </div>
 
               @if (t.requestedPlayerAlias) {
-                <div class="alias-note">Szukany gracz: <strong>{{ t.requestedPlayerAlias }}</strong></div>
+                <div class="alias-note">
+                  Szukany gracz: <strong>{{ t.requestedPlayerAlias }}</strong>
+                </div>
               }
 
               <div class="messages-list">
                 @for (m of t.messages; track $index) {
                   <div class="msg-bubble" [class.admin]="m.senderRole === 'ADMIN'">
                     <div class="msg-meta">
-                      <strong>{{ m.senderRole === 'ADMIN' ? '🛡️ Admin (' + m.senderName + ')' : m.senderName }}</strong>
-                      <span>{{ m.createdAt | date:'dd.MM HH:mm' }}</span>
+                      <strong>{{
+                        m.senderRole === 'ADMIN' ? '🛡️ Admin (' + m.senderName + ')' : m.senderName
+                      }}</strong>
+                      <span>{{ m.createdAt | date: 'dd.MM HH:mm' }}</span>
                     </div>
                     <div class="msg-text">{{ m.text }}</div>
                   </div>
@@ -85,7 +90,7 @@ import { HeaderService } from '../../core/services/header.service';
                   placeholder="Napisz odpowiedź..."
                 />
                 <button
-                  class="btn-reply"
+                  class="btn btn--primary btn--sm"
                   [disabled]="!(replyTextMap()[t.id] || '').trim()"
                   (click)="sendReply(t.id)"
                 >
@@ -105,7 +110,7 @@ import { HeaderService } from '../../core/services/header.service';
       .messages-page {
         max-width: 1100px;
         margin: 0 auto;
-        padding: 20px 16px 40px;
+        padding: calc(var(--header-height) + 20px) 16px 90px;
       }
       .messages-grid {
         display: grid;
@@ -127,11 +132,11 @@ import { HeaderService } from '../../core/services/header.service';
       h2 {
         margin: 0 0 12px;
         font-size: 1.15rem;
-        color: var(--primary-brown, #4a3427);
+        color: var(--heading-color);
       }
       .hint {
         font-size: 0.85rem;
-        color: #64748b;
+        color: var(--text-muted);
         margin: 0 0 14px;
       }
       .new-thread-card {
@@ -142,7 +147,7 @@ import { HeaderService } from '../../core/services/header.service';
       label {
         font-size: 0.82rem;
         font-weight: 700;
-        color: #475569;
+        color: var(--text-muted);
       }
       select,
       input,
@@ -151,28 +156,15 @@ import { HeaderService } from '../../core/services/header.service';
         box-sizing: border-box;
         padding: 9px 12px;
         border-radius: 8px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--border-color);
+        background: var(--surface-bg);
+        color: var(--text-dark);
         font-family: inherit;
         font-size: 0.9rem;
       }
-      .btn-primary,
-      .btn-reply {
-        padding: 10px 16px;
-        border: none;
-        border-radius: 8px;
-        background: var(--beer-gold, #f59e0b);
-        color: #1e293b;
-        font-weight: 800;
-        cursor: pointer;
-      }
-      .btn-primary:disabled,
-      .btn-reply:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
       .thread-item {
-        border: 1px solid var(--border-color, #e2e8f0);
-        background: var(--surface-bg, #f8fafc);
+        border: 1px solid var(--border-color);
+        background: var(--surface-bg);
         border-radius: 12px;
         padding: 14px;
         margin-bottom: 14px;
@@ -192,17 +184,17 @@ import { HeaderService } from '../../core/services/header.service';
         border-radius: 999px;
         font-size: 0.75rem;
         font-weight: 800;
-        background: #dcfce7;
-        color: #166534;
+        background: rgba(22, 163, 74, 0.14);
+        color: #16a34a;
       }
       .status-badge.open {
-        background: #fef3c7;
-        color: #92400e;
+        background: var(--beer-gold-soft);
+        color: var(--beer-gold);
       }
       .alias-note {
         font-size: 0.85rem;
         margin-bottom: 8px;
-        color: #475569;
+        color: var(--text-muted);
       }
       .messages-list {
         display: flex;
@@ -213,8 +205,8 @@ import { HeaderService } from '../../core/services/header.service';
       .msg-bubble {
         padding: 10px 12px;
         border-radius: 10px;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
       }
       .msg-bubble.admin {
         background: rgba(245, 158, 11, 0.1);

@@ -43,12 +43,16 @@ matchmaking:
       # Wysoka wartość (>150): System unika powtarzania pojedynków z poprzednich meczów.
       # Niska wartość (<30): Ci sami gracze będą często na siebie wpadać.
       same-opponent-penalty: 100
+      # Łagodniejsza pamięć składów z poprzednich kolejek w tym samym sezonie (0.2 = 20% powyższych kar).
+      season-history-weight: 0.2
 
     elo:
-      # Mnożnik różnicy sił zespołów (np. 0.5 * różnica 200 ELO = 100 pkt karnych).
-      # Wysoka wartość (>1.0): ELO staje się priorytetem, wymuszając wyrównane siły kosztem różnorodności.
-      # Niska wartość (<0.2): Pozwala na mecze faworytów z nowicjuszami.
+      # Bazowy mnożnik różnicy sił zespołów (skalowany trybem sezonu: FAIR_MIX 0.25x, SEASON_RESET 0.30x, BALANCED_ELO 1.0x).
       difference-weight: 0.5
+      # Po tylu dniach bez meczu w lidze stare ELO wygasza odchylenie od 1000 o 50% na potrzeby losowania.
+      decay-after-days: 400
+      # Korekta za każdy wynik z ostatnich 5 meczów (+12 wygrana, -12 porażka => max +/- 60 pkt).
+      form-step: 12
 
   streaks:
     # Zmęczenie: Punkty karne dodawane za N meczów zagranych z rzędu.

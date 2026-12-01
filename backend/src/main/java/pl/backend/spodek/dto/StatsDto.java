@@ -59,8 +59,42 @@ public class StatsDto {
     }
 
     // Zastąp odpowiednie linijki na samym dole pliku StatsDto.java:
-    public record FavoriteTeam(String teamName, Integer assetId, int matches, int wins, int goalsScored, int goalsConceded) {}
+    public record FavoriteTeam(String teamName, Integer assetId, String logoUrl, int matches, int wins, int goalsScored, int goalsConceded) {}
     public record PlayerRelations(String playerId, String alias, List<Relation> playedWith,
                                   List<Relation> playedAgainst, List<FavoriteTeam> favoriteTeams) {
-    } // ZAKTUALIZOWANE
+    }
+
+    public record StreakMetric(int current, int best) {}
+
+    public record PlayerProfileStatsResponse(
+            String playerId,
+            String leagueId,
+            String alias,
+            String imageUrl,
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int goals,
+            int ownGoals,
+            int assists,
+            int yellowCards,
+            int redCards,
+            int hattricks,
+            BigDecimal currentElo,
+            LocalDateTime lastMatchAt,
+            LocalDateTime lastWinAt,
+            LocalDateTime lastDrawAt,
+            LocalDateTime lastLossAt,
+            LocalDateTime lastGoalAt,
+            LocalDateTime lastAssistAt,
+            LocalDateTime lastHattrickAt,
+            StreakMetric winStreak,
+            StreakMetric unbeatenStreak,
+            StreakMetric drawStreak,
+            StreakMetric lossStreak,
+            StreakMetric cleanSheetStreak,
+            StreakMetric scoringStreak,
+            StreakMetric braceStreak
+    ) {}
 }

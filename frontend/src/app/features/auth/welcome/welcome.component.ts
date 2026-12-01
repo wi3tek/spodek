@@ -129,11 +129,11 @@ import { HeaderService } from '../../../core/services/header.service';
       h1 {
         margin: 0 0 8px;
         font-size: 1.4rem;
-        color: var(--primary-brown, #4a3427);
+        color: var(--heading-color);
       }
       .subtitle {
         margin: 0;
-        color: #64748b;
+        color: var(--text-muted);
         font-size: 0.95rem;
       }
       .switch-card {
@@ -165,11 +165,11 @@ import { HeaderService } from '../../../core/services/header.service';
       }
       .switch-text strong {
         font-size: 0.98rem;
-        color: var(--text-dark, #1e293b);
+        color: var(--text-dark);
       }
       .switch-text span {
         font-size: 0.84rem;
-        color: #64748b;
+        color: var(--text-muted);
       }
       .pill {
         padding: 4px 10px;
@@ -189,7 +189,7 @@ import { HeaderService } from '../../../core/services/header.service';
       label {
         font-weight: 700;
         font-size: 0.85rem;
-        color: var(--text-dark, #334155);
+        color: var(--text-dark);
       }
       input[type='text'],
       textarea {
@@ -197,7 +197,9 @@ import { HeaderService } from '../../../core/services/header.service';
         box-sizing: border-box;
         padding: 10px 12px;
         border-radius: 8px;
-        border: 1px solid #cbd5e1;
+        background: var(--surface-bg);
+        color: var(--text-dark);
+        border: 1px solid var(--border-color);
         font-family: inherit;
         font-size: 0.95rem;
       }
@@ -205,11 +207,11 @@ import { HeaderService } from '../../../core/services/header.service';
       .new-player-info p {
         margin: 6px 0 0;
         font-size: 0.88rem;
-        color: #475569;
+        color: var(--text-muted);
         line-height: 1.45;
       }
       .muted {
-        color: #64748b !important;
+        color: var(--text-muted) !important;
         font-size: 0.82rem !important;
       }
       .error-box {

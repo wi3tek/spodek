@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
 import { LogoScannerService } from '../../../core/services/logo-scanner.service';
-import { BadgeShape, PatternType } from '../../../core/models/team.model';
+import { ToastService } from '../../../core/services/toast.service';
+import { BadgeShape, PatternType, TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
 import {
   CenterElement,
   TeamShieldComponent,
@@ -20,6 +21,7 @@ import {
 export class TeamModalComponent implements OnInit {
   private adminService = inject(AdminService);
   private scannerService = inject(LogoScannerService);
+  private toast = inject(ToastService);
 
   team = input<any | null>(null);
 
@@ -30,11 +32,17 @@ export class TeamModalComponent implements OnInit {
   corsError = signal(false);
   private logoScanTimeout: any;
 
+  readonly teamTypes = TEAM_TYPE_OPTIONS;
+
   formData = signal({
     id: undefined as string | undefined,
     assetId: undefined as string | undefined,
     name: '',
+    namePl: '',
+    nameEn: '',
     alias: '',
+    type: 0,
+    country: '' as string | null,
     logoUrl: '',
     shapeType: 'SHIELD' as BadgeShape,
     patternType: 'SASH' as PatternType,
@@ -100,7 +108,7 @@ export class TeamModalComponent implements OnInit {
   save() {
     const data = this.formData();
     if (!data.name?.trim()) {
-      alert('Podaj przynajmniej nazwę drużyny!');
+      this.toast.show('Podaj przynajmniej nazwę drużyny!', 'error');
       return;
     }
 
@@ -110,10 +118,22 @@ export class TeamModalComponent implements OnInit {
     };
 
     if (this.isEditMode()) {
-      this.adminService.updateTeam(payload).subscribe(() => this.savedOut.emit());
+      this.adminService.updateTeam(payload).subscribe({
+        next: () => {
+          this.toast.show('Zapisano drużynę');
+          this.savedOut.emit();
+        },
+        error: (err) => this.toast.show(err?.error?.message || 'Błąd zapisu drużyny', 'error'),
+      });
     } else {
       const { id, ...newTeamPayload } = payload;
-      this.adminService.addTeam(newTeamPayload).subscribe(() => this.savedOut.emit());
+      this.adminService.addTeam(newTeamPayload).subscribe({
+        next: () => {
+          this.toast.show('Dodano drużynę');
+          this.savedOut.emit();
+        },
+        error: (err) => this.toast.show(err?.error?.message || 'Błąd dodawania drużyny', 'error'),
+      });
     }
   }
 

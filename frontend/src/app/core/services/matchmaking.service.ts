@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 export interface MatchmakingRequest {
   seasonId: string;
   matchweek: number;
+  modeOverride?: string | null;
 }
 
 export interface PlayerInfo {

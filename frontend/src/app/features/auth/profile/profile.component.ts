@@ -304,13 +304,13 @@ import { ToastService } from '../../../core/services/toast.service';
         display: flex;
         justify-content: space-between;
         align-items: center;
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid var(--border-color);
         padding-bottom: 10px;
         margin-bottom: 14px;
       }
       .summary-box {
-        background: var(--surface-bg, #f8fafc);
-        border: 1px solid #e2e8f0;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
         border-radius: 10px;
         padding: 12px;
         font-size: 0.88rem;
@@ -334,21 +334,22 @@ import { ToastService } from '../../../core/services/toast.service';
         gap: 10px;
         align-items: flex-start;
         padding: 10px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid var(--border-color);
+        background: var(--surface-bg);
         border-radius: 10px;
         cursor: pointer;
       }
       .radio-option.danger {
-        border-color: #fecaca;
-        background: #fef2f2;
+        border-color: rgba(239, 68, 68, 0.45);
+        background: rgba(220, 38, 38, 0.12);
       }
       .radio-option small {
         display: block;
-        color: #64748b;
+        color: var(--text-muted);
         margin-top: 2px;
       }
       .warn-txt {
-        color: #b45309 !important;
+        color: #f59e0b !important;
         font-weight: 600;
       }
       .transfer-selects {
@@ -356,7 +357,8 @@ import { ToastService } from '../../../core/services/toast.service';
         flex-direction: column;
         gap: 8px;
         padding: 10px;
-        background: #f8fafc;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
         border-radius: 8px;
       }
       .transfer-row {

@@ -17,6 +17,9 @@ public class MatchweekService {
 
     // Pobiera istniejącą sesję lub tworzy nową (pustą), jeśli to pierwsza interakcja
     public Matchweek getOrCreateMatchweek(String seasonId, int matchweekNumber) {
+        if (matchweekNumber < 1 || matchweekNumber > 999) {
+            throw new IllegalArgumentException("Numer kolejki musi mieścić się w zakresie 1–999.");
+        }
         return matchweekRepository.findBySeasonIdAndMatchweek(seasonId, matchweekNumber)
                 .orElseGet(() -> {
                     log.info("Tworzę nową sesję dla sezonu {} i kolejki {}", seasonId, matchweekNumber);
@@ -35,10 +38,19 @@ public class MatchweekService {
             throw new IllegalStateException("Nie można zmieniać obecności w zamkniętej kolejce!");
         }
 
-        matchweek.setPresentPlayerIds(presentPlayerIds);
+        List<String> sanitizedIds = presentPlayerIds == null
+                ? List.of()
+                : presentPlayerIds.stream()
+                        .filter(id -> id != null && !id.isBlank())
+                        .map(String::trim)
+                        .distinct()
+                        .limit(50)
+                        .toList();
+
+        matchweek.setPresentPlayerIds(sanitizedIds);
 
         log.info("Zaktualizowano listę obecności dla sezonu {}, kolejki {}. Zaznaczono {} graczy.",
-                seasonId, matchweekNumber, presentPlayerIds.size());
+                seasonId, matchweekNumber, sanitizedIds.size());
 
         return matchweekRepository.save(matchweek);
     }

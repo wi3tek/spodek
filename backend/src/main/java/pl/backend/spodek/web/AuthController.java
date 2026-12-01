@@ -56,7 +56,7 @@ public class AuthController {
 
     @PostMapping("/onboarding")
     public LoginResponse completeOnboarding(
-            @RequestBody OnboardingRequest request,
+            @Valid @RequestBody OnboardingRequest request,
             HttpServletResponse response
     ) {
         return authService.completeOnboarding(request, response);

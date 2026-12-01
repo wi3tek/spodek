@@ -55,6 +55,7 @@ public class LiveController {
             @RequestParam(defaultValue = "SEASON") String scope
     ) {
         Season season = seasonService.getBySeasonCode(seasonCode);
-        return ResponseEntity.ok(statsService.generateFullStats(season.getLeagueId(), season.getId(), scope));
+        String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
+        return ResponseEntity.ok(statsService.generateFullStats(season.getLeagueId(), season.getId(), normalizedScope));
     }
 }

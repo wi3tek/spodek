@@ -1,48 +1,48 @@
 .stats-container {
   padding: 20px;
-  border-radius: 20px;
-  margin-top: 30px;
-  background: white;
+  border-radius: var(--radius-lg);
+  margin-top: 22px;
+  background: var(--card-bg);
 
   .panel-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 2px solid #f1f5f9;
-    padding-bottom: 15px;
-    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 14px;
+    margin-bottom: 18px;
     flex-wrap: wrap;
-    gap: 15px;
+    gap: 12px;
 
     h2 {
       border: none;
       padding: 0;
       margin: 0;
-      color: var(--primary-brown);
-      font-size: 1.4rem;
+      color: var(--heading-color);
+      font-size: 1.25rem;
     }
   }
 
   .tabs {
     display: flex;
-    background: #f1f5f9;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
     padding: 4px;
-    border-radius: 8px;
+    border-radius: 10px;
 
     .tab-btn {
       background: transparent;
       border: none;
-      padding: 6px 16px;
-      border-radius: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
       font-weight: 700;
-      color: #64748b;
-      cursor: pointer;
-      transition: all 0.2s;
+      font-size: 0.8rem;
+      color: var(--text-muted);
 
       &.active {
-        background: white;
-        color: var(--primary-brown);
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        background: var(--header-gradient);
+        color: #ffffff;
+        box-shadow: 0 2px 8px rgba(53, 33, 16, 0.2);
       }
     }
   }
@@ -86,8 +86,8 @@
     }
 
     .fact-text {
-      h4 { margin: 0 0 5px 0; color: var(--primary-brown); font-size: 1.05rem; font-style:italic; }
-      .fact-desc { margin: 0 0 10px 0; font-size: 0.8rem; color: #64748b; font-style: italic; }
+      h4 { margin: 0 0 5px 0; color: var(--heading-color); font-size: 1.05rem; font-style:italic; }
+      .fact-desc { margin: 0 0 10px 0; font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
 
       .fact-items-list {
         list-style: none;
@@ -98,7 +98,7 @@
           display: flex;
           flex-direction: column; /* Zmiana układu z poziomego na pionowy */
           padding: 8px 0;
-          border-bottom: 1px dashed #e2e8f0;
+          border-bottom: 1px dashed var(--border-color);
           gap: 3px;
 
           &:last-child {
@@ -108,7 +108,7 @@
 
           .item-label {
             font-weight: 600;
-            color: #64748b;
+            color: var(--text-muted);
             font-size: 0.75rem;
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -156,19 +156,17 @@
     .selector-label {
       font-size: 0.8rem;
       font-weight: 700;
-      color: #64748b;
+      color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
 
     .player-select-dropdown {
-      background-color: #f8fafc;
-      border: 1px solid #e2e8f0;
+      background-color: var(--card-bg); color: var(--text-dark); border: 1px solid var(--border-color);
       border-radius: 8px;
       padding: 8px 16px;
       font-size: 0.9rem;
       font-weight: 700;
-      color: #1e293b;
       cursor: pointer;
       outline: none;
       transition: all 0.2s ease;
@@ -176,13 +174,13 @@
 
       &:hover {
         border-color: var(--beer-gold, #f59e0b);
-        background-color: white;
+        background-color: var(--surface-hover);
       }
 
       &:focus {
         border-color: var(--beer-gold, #f59e0b);
         box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
-        background-color: white;
+        background-color: var(--surface-hover);
       }
     }
   }

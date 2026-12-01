@@ -12,8 +12,13 @@ public class MatchmakingDto {
             @NotBlank(message = "seasonId jest wymagany")
             String seasonId,
             @Min(value = 1, message = "Numer kolejki musi być >= 1")
-            int matchweek
-    ) {}
+            int matchweek,
+            String modeOverride
+    ) {
+        public Request(String seasonId, int matchweek) {
+            this(seasonId, matchweek, null);
+        }
+    }
 
     public record PlayerInfo(
             String playerId,

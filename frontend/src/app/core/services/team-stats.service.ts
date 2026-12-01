@@ -7,6 +7,8 @@ export interface TeamStatEntry {
   teamId: string;
   alias: string;
   assetId: number;
+  logoUrl?: string | null;
+  type?: number;
   matches: number;
   wins: number;
   draws: number;
@@ -20,6 +22,7 @@ export interface TeamMapPoint {
   teamId: string;
   alias: string;
   assetId: number;
+  logoUrl?: string | null;
   lat: number;
   lng: number;
 }

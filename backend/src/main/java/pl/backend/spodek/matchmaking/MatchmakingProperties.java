@@ -22,11 +22,14 @@ public class MatchmakingProperties {
         public static class History {
             private int sameTeamPenalty;
             private int sameOpponentPenalty;
+            private double seasonHistoryWeight = 0.2; // Delikatna pamięć par z poprzednich kolejek sezonu
         }
 
         @Data
         public static class Elo {
-            private double differenceWeight = 0.5; // Domyślny mnożnik dla różnicy sił
+            private double differenceWeight = 0.5; // Bazowy mnożnik różnicy sił
+            private int decayAfterDays = 400;      // Po ilu dniach przerwy wygaszać odchylenie starego ELO
+            private int formStep = 12;             // Korekta za każdy wynik w ostatnich 5 meczach (+/- 60 pkt)
         }
     }
 

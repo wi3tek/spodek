@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.aggregation.ArrayOperators;
 import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
@@ -24,16 +25,18 @@ import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.LeagueRepository;
+import pl.backend.spodek.repository.LeagueTeamAliasRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.repository.UserRepository;
+import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
 
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -58,6 +61,7 @@ public class LeagueService {
     private final MatchweekRepository matchweekRepository;
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
+    private final LeagueTeamAliasRepository leagueTeamAliasRepository;
     private final LeagueAccessService accessService;
     private final CacheManager cacheManager;
     private final MongoTemplate mongoTemplate;
@@ -113,13 +117,7 @@ public class LeagueService {
     public LeagueViewResponse getLeagueById(String leagueId) {
         AppUser user = accessService.getCurrentUser();
         League league = accessService.assertCanViewLeague(user, leagueId);
-        boolean canManage = accessService.canManageLeague(user, league);
-        Set<String> memberLeagueIds = canManage ? Set.of() : accessService.getMemberLeagueIds(user.getId());
-        Set<String> editorLeagueIds = canManage ? Set.of() : accessService.getEditorLeagueIds(user.getId());
-        List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
-        Set<String> seasonIdsWithMatches = getSeasonIdsWithMatches(seasons);
-        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
-        return toViewResponse(league, user, memberLeagueIds, editorLeagueIds, seasons, seasonIdsWithMatches, effectiveLastMatchAt);
+        return buildSingleLeagueResponse(league, user);
     }
 
     public SharedLeaguePreview getSharedLeaguePreview(String shareCode) {
@@ -127,11 +125,14 @@ public class LeagueService {
         League league = leagueRepository.findByShareCodeIgnoreCase(normalized)
                 .orElseThrow(() -> new NoSuchElementException("Nie znaleziono ligi o kodzie: " + normalized));
 
-        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
+        boolean isPublic = League.VISIBILITY_PUBLIC.equals(league.getEffectiveVisibility());
+        LocalDateTime effectiveLastMatchAt = isPublic
+                ? resolveEffectiveLastMatchMap(List.of(league)).get(league.getId())
+                : null;
         return new SharedLeaguePreview(
                 league.getId(),
                 league.getName(),
-                league.getDescription(),
+                isPublic ? league.getDescription() : null,
                 league.getLogoUrl(),
                 league.getEffectiveVisibility(),
                 league.getShareCode(),
@@ -158,18 +159,7 @@ public class LeagueService {
         League league = accessService.assertCanManageLeague(leagueId);
         league.setShareCode(generateUniqueShareCode());
         League saved = leagueRepository.save(league);
-
-        List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
-        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(saved)).get(saved.getId());
-        return toViewResponse(
-                saved,
-                user,
-                Set.of(),
-                Set.of(),
-                seasons,
-                getSeasonIdsWithMatches(seasons),
-                effectiveLastMatchAt
-        );
+        return buildSingleLeagueResponse(saved, user);
     }
 
     public PagedResponse<LeaguePlayerEntry> getLeaguePlayers(String leagueId, int page, int size) {
@@ -294,10 +284,10 @@ public class LeagueService {
 
     private LocalDateTime extractLocalDateTime(Object rawDate) {
         if (rawDate instanceof Date d) {
-            return LocalDateTime.ofInstant(d.toInstant(), ZoneOffset.UTC);
+            return LocalDateTime.ofInstant(d.toInstant(), ZoneId.systemDefault());
         }
         if (rawDate instanceof Instant inst) {
-            return LocalDateTime.ofInstant(inst, ZoneOffset.UTC);
+            return LocalDateTime.ofInstant(inst, ZoneId.systemDefault());
         }
         if (rawDate instanceof LocalDateTime ldt) {
             return ldt;
@@ -317,16 +307,20 @@ public class LeagueService {
             throw new IllegalStateException("Plan FREE pozwala utworzyć maksymalnie 1 własną ligę. Poproś administratora o plan PRO.");
         }
 
-        if (league.getStatus() == null || league.getStatus().isBlank()) {
-            league.setStatus("ACTIVE");
-        }
-        league.setOwnerId(user.getId());
-        league.setVisibility(League.VISIBILITY_PUBLIC.equalsIgnoreCase(league.getVisibility())
-                ? League.VISIBILITY_PUBLIC
-                : League.VISIBILITY_PRIVATE);
-        league.setShareCode(generateUniqueShareCode());
+        League sanitized = League.builder()
+                .name(InputSanitizer.trimBounded(league.getName(), "Nazwa ligi", 80, true))
+                .description(InputSanitizer.trimBounded(league.getDescription(), "Opis ligi", 500, false))
+                .logoUrl(InputSanitizer.normalizeHttpUrl(league.getLogoUrl(), "Logo ligi", 1024))
+                .status("ACTIVE")
+                .type("SEASON")
+                .ownerId(user.getId())
+                .visibility(League.VISIBILITY_PUBLIC.equalsIgnoreCase(league.getVisibility())
+                        ? League.VISIBILITY_PUBLIC
+                        : League.VISIBILITY_PRIVATE)
+                .shareCode(generateUniqueShareCode())
+                .build();
 
-        League saved = leagueRepository.save(league);
+        League saved = leagueRepository.save(sanitized);
         return toViewResponse(saved, user, Set.of(), Set.of(), List.of(), Set.of(), saved.getLastMatchAt());
     }
 
@@ -335,13 +329,16 @@ public class LeagueService {
         League existing = accessService.assertCanManageLeague(leagueId);
 
         if (update.getName() != null && !update.getName().isBlank()) {
-            existing.setName(update.getName().trim());
+            existing.setName(InputSanitizer.trimBounded(update.getName(), "Nazwa ligi", 80, true));
         }
         if (update.getDescription() != null) {
-            existing.setDescription(update.getDescription());
+            existing.setDescription(InputSanitizer.trimBounded(update.getDescription(), "Opis ligi", 500, false));
         }
         if (update.getStatus() != null && !update.getStatus().isBlank()) {
-            existing.setStatus(update.getStatus());
+            String nextStatus = update.getStatus().trim().toUpperCase(Locale.ROOT);
+            if ("ACTIVE".equals(nextStatus) || "FINISHED".equals(nextStatus) || "ARCHIVED".equals(nextStatus)) {
+                existing.setStatus(nextStatus);
+            }
         }
         if (update.getVisibility() != null && !update.getVisibility().isBlank()) {
             existing.setVisibility(League.VISIBILITY_PUBLIC.equalsIgnoreCase(update.getVisibility())
@@ -349,20 +346,26 @@ public class LeagueService {
                     : League.VISIBILITY_PRIVATE);
         }
         if (update.getLogoUrl() != null) {
-            existing.setLogoUrl(update.getLogoUrl());
+            existing.setLogoUrl(InputSanitizer.normalizeHttpUrl(update.getLogoUrl(), "Logo ligi", 1024));
         }
         if (existing.getShareCode() == null || existing.getShareCode().isBlank()) {
             existing.setShareCode(generateUniqueShareCode());
         }
 
         League saved = leagueRepository.save(existing);
-        List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
-        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(saved)).get(saved.getId());
+        return buildSingleLeagueResponse(saved, user);
+    }
+
+    private LeagueViewResponse buildSingleLeagueResponse(League league, AppUser user) {
+        Set<String> memberLeagueIds = accessService.getMemberLeagueIds(user.getId());
+        Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
+        List<Season> seasons = seasonRepository.findByLeagueId(league.getId());
+        LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
         return toViewResponse(
-                saved,
+                league,
                 user,
-                Set.of(),
-                Set.of(),
+                memberLeagueIds,
+                editorLeagueIds,
                 seasons,
                 getSeasonIdsWithMatches(seasons),
                 effectiveLastMatchAt
@@ -391,13 +394,14 @@ public class LeagueService {
         }
 
         playerRepository.deleteByLeagueId(leagueId);
+        leagueTeamAliasRepository.deleteByLeagueId(leagueId);
         clearPlayersAndStatsCaches();
 
-        userRepository.findAll().forEach(u -> {
-            if (u.getWatchedLeagueIdsSafe().remove(leagueId)) {
-                userRepository.save(u);
-            }
-        });
+        mongoTemplate.updateMulti(
+                new Query(Criteria.where("watchedLeagueIds").is(leagueId)),
+                new Update().pull("watchedLeagueIds", leagueId),
+                AppUser.class
+        );
 
         leagueRepository.delete(league);
         log.info("🗑️ Usunięto ligę {} wraz z {} pustymi sezonami.", leagueId, seasons.size());
@@ -433,7 +437,7 @@ public class LeagueService {
         return normalized;
     }
 
-    private String generateUniqueShareCode() {
+    public String generateUniqueShareCode() {
         String code;
         do {
             StringBuilder sb = new StringBuilder(SHARE_CODE_LENGTH);
@@ -495,7 +499,7 @@ public class LeagueService {
     }
 
     private void clearPlayersAndStatsCaches() {
-        for (String name : List.of("playersCache", "seasonById", "seasonByCode", "leagueIdBySeason", "liveResponse", "stats", "teamStats")) {
+        for (String name : List.of("playersCache", "seasonById", "seasonByCode", "leagueIdBySeason", "liveResponse", "stats", "teamStats", "leagueTeamAliases", "playerProfileStats")) {
             Cache cache = cacheManager.getCache(name);
             if (cache != null) cache.clear();
         }

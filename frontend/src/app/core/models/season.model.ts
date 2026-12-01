@@ -16,4 +16,5 @@ export interface Season {
   updatedAt?: string;
   updatedBy?: string;
   logoUrl?: string;
+  matchmakingMode?: 'FAIR_MIX' | 'SEASON_RESET' | 'ROTATION_ONLY' | 'BALANCED_ELO' | string;
 }

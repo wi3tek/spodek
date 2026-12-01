@@ -36,10 +36,14 @@
 
     </div>
 
+    @if (errorMsg()) {
+      <div class="modal-error-banner">{{ errorMsg() }}</div>
+    }
+
     <!-- Stopka -->
     <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 15px;">
-      <button class="btn-secondary" (click)="close()">Anuluj</button>
-      <button class="btn-primary" (click)="save()">Zapisz Gracza</button>
+      <button class="btn btn--secondary" (click)="close()">Anuluj</button>
+      <button class="btn btn--primary" (click)="save()">Zapisz Gracza</button>
     </div>
   </div>
 </div>

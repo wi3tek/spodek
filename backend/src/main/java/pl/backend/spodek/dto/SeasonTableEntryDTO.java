@@ -26,6 +26,7 @@ public class SeasonTableEntryDTO {
     private int yellowCards;
     private int redCards;
     private int assists;
+    private int ownGoals;
     private BigDecimal winRatio;
     private BigDecimal currentElo;
     private BigDecimal eloDifference;

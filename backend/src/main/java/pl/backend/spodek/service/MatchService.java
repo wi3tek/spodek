@@ -33,10 +33,13 @@ public class MatchService {
     private final LiveEventPublisher liveEventPublisher;
     private final MatchMapper matchMapper;
     private final LeagueAccessService accessService;
+    private final LeagueTeamAliasService leagueTeamAliasService;
 
     public Match createMatch(Match match) {
+        validateMatchStructure(match);
         validatePlayersAvailability(match, null);
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
+        match.setId(null);
         match.setLeagueId(leagueId);
         match.setComments(formatCommentsWithAuthor(match.getComments(), null, leagueId));
         Match savedMatch = matchRepository.save(match);
@@ -52,6 +55,7 @@ public class MatchService {
     }
 
     public Match updateMatch(String matchId, Match matchDetails) {
+        validateMatchStructure(matchDetails);
         validatePlayersAvailability(matchDetails, matchId);
 
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
@@ -87,12 +91,14 @@ public class MatchService {
 
     public List<MatchDTO> getMatchesBySeason(String seasonId) {
         List<Match> matches = matchRepository.findBySeasonIdOrderByCreatedAtDesc(seasonId);
+        String leagueId = matches.isEmpty() ? seasonService.getLeagueIdBySeason(seasonId) : matches.getFirst().getLeagueId();
 
         Map<String, Team> teamMap = adminService.getTeamsMap();
         Map<String, Player> playerMap = adminService.getPlayersMap();
+        Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
 
         return matches.stream()
-                .map(m -> matchMapper.toDto(m, teamMap, playerMap))
+                .map(m -> matchMapper.toDto(m, teamMap, playerMap, leagueAliases))
                 .toList();
     }
 
@@ -216,7 +222,39 @@ public class MatchService {
                 .filter(Objects::nonNull)
                 .map(String::trim)
                 .filter(c -> !c.isEmpty())
+                .limit(50)
+                .map(c -> c.length() > 400 ? c.substring(0, 400) : c)
                 .map(c -> (existingSet.contains(c) || c.startsWith(prefix)) ? c : prefix + c)
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+    }
+
+    private void validateMatchStructure(Match match) {
+        if (match == null || match.getSeasonId() == null || match.getSeasonId().isBlank()) {
+            throw new IllegalArgumentException("Identyfikator sezonu jest wymagany.");
+        }
+        if (match.getMatchweek() < 1 || match.getMatchweek() > 999) {
+            throw new IllegalArgumentException("Numer kolejki musi mieścić się w zakresie 1–999.");
+        }
+        sanitizeSide(match.getHomeSide());
+        sanitizeSide(match.getAwaySide());
+    }
+
+    private void sanitizeSide(Match.MatchSide side) {
+        if (side == null) {
+            throw new IllegalArgumentException("Brak danych strony meczu.");
+        }
+        side.setGoals(Math.clamp(side.getGoals(), 0, 99));
+        if (side.getPlayers() != null) {
+            if (side.getPlayers().size() > 4) {
+                throw new IllegalArgumentException("Maksymalnie 4 graczy na jedną drużynę.");
+            }
+            for (Match.PlayerStats ps : side.getPlayers()) {
+                ps.setGoals(Math.clamp(ps.getGoals(), 0, 99));
+                ps.setOwnGoals(Math.clamp(ps.getOwnGoals(), 0, 20));
+                ps.setAssists(Math.clamp(ps.getAssists(), 0, 99));
+                ps.setYellowCards(Math.clamp(ps.getYellowCards(), 0, 20));
+                ps.setRedCards(Math.clamp(ps.getRedCards(), 0, 20));
+            }
+        }
     }
 }

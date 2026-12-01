@@ -1,127 +1,449 @@
 /* ==========================================================================
-   SEMANTRYCZNE ZMIENNE I MOTYWY
+   DESIGN SYSTEM ŚPODA•FC (FPL-Inspired Light & Dark Mode)
    ========================================================================== */
 
-/* --- DOMYŚLNY MOTYW: JASKINIA NIEDŹWIEDZIA (Jasny, Kremowy) --- */
 :root {
-  //--primary-brown: #6b4423;    /* Kolor futra */
-  --primary-brown: #523921; /* Kolor futra */
-  --sash-red: #c1442a; /* Czerwona szarfa */
-  --beer-gold: #f59e0b; /* Złoty kolor trunku */
-  --app-bg: #fffbeb; /* Kremowe tło aplikacji (zewnętrzne) */
-  --card-bg: #ffffff; /* Białe tło dla paneli/kart */
-  --surface-bg: #f8fafc; /* Szare tło dla tabel i list (zamiast beżu!) */
-  --text-dark: #1e293b; /* Główny ciemny tekst */
-  --text-muted: #64748b; /* Pomocniczy szary tekst */
-  --border-color: #f1f5f9; /* Jasne ramki */
+  /* Paleta bazowa ŚPODA•FC */
+  --primary-brown: #523921;
+  --primary-brown-deep: #382412;
+  --sash-red: #c1442a;
+  --beer-gold: #f59e0b;
+  --beer-gold-soft: rgba(245, 158, 11, 0.14);
+
+  /* Powierzchnie Light Mode */
+  --app-bg: #faf6ee;
+  --app-bg-gradient: radial-gradient(circle at top right, #fffdf9 0%, #faf6ee 52%, #f2e8d9 100%);
+  --card-bg: #ffffff;
+  --surface-bg: #f6f2ea;
+  --surface-hover: #eee7db;
+  --heading-color: #3d2815;
+  --text-dark: #1c1917;
+  --text-muted: #64748b;
+  --border-color: #e9e2d6;
+
+  /* Gradienty inspirowane FPL w barwach ŚPODA•FC */
+  --header-gradient: linear-gradient(120deg, #352110 0%, #523921 55%, #6b4423 100%);
+  --brand-gradient: linear-gradient(135deg, #523921 0%, #7a4d26 100%);
+  --cta-gradient: linear-gradient(135deg, #c1442a 0%, #d95d2b 100%);
+  --gold-gradient: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+
+  /* Elevation & Wymiary */
+  --shadow-sm: 0 1px 3px rgba(56, 36, 18, 0.06);
+  --shadow-md: 0 8px 24px -4px rgba(56, 36, 18, 0.08), 0 2px 6px rgba(56, 36, 18, 0.04);
+  --shadow-lg: 0 16px 40px -8px rgba(56, 36, 18, 0.16);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
   --border-radius: 16px;
+  --touch-min: 40px;
+  --header-height: 66px;
 }
 
-/* --- JASNY MOTYW: MUNDIAL FIFA 2026 (Oficjalne Kolory + Jasne tło) --- */
-body.theme-worldcup {
-  //--primary-brown: #2A398D;    /* Hermes Blue (Główny) */
-  --primary-brown: #1a2977; /* Hermes Blue (Główny) */
-  --sash-red: #E61D25; /* Torch Red (Przyciski) */
-  --beer-gold: #3CAC3B; /* Average Green (Statystyki) */
-  --app-bg: #e2e8f0; /* Chłodny, jasnoszary kolor tła aplikacji */
-  --card-bg: #ffffff; /* Czysta biel kart */
-  --surface-bg: #f1f5f9; /* Delikatnie szare tło wnętrza tabel */
+body.theme-dark {
+  --primary-brown: #6a4828;
+  --primary-brown-deep: #24180f;
+  --sash-red: #dc5639;
+  --beer-gold: #fbbf24;
+  --beer-gold-soft: rgba(251, 191, 36, 0.15);
 
-  /* UWAGA: Wracamy do CZYTELNEGO, ciemnego tekstu! */
-  --text-dark: #0f172a;
-  --text-muted: #475569;
-  --border-color: #cbd5e1;
-}
+  /* Powierzchnie Dark Mode (Ciepłe Espresso / Grafit) */
+  --app-bg: #120e0b;
+  --app-bg-gradient: radial-gradient(circle at top right, #231912 0%, #14100d 55%, #0e0b09 100%);
+  --card-bg: #1c1612;
+  --surface-bg: #251e19;
+  --surface-hover: #302720;
+  --heading-color: #f6e7d2;
+  --text-dark: #f1ede8;
+  --text-muted: #c2b5a7;
+  --border-color: #3a2f26;
 
-/* GLOBALNE ZASTOSOWANIE TŁA I TEKSTÓW */
-html, body {
-  overflow-x: clip;
-  width: 100%;
-  background-color: var(--app-bg);
-  color: var(--text-dark);
-  font-family: 'Inter', system-ui, sans-serif; /* Inter dla całego tekstu */
-  min-height: 100vh;
-  transition: background-color 0.3s ease, color 0.3s ease;
-}
+  --header-gradient: linear-gradient(120deg, #1b120b 0%, #2e1e11 58%, #472d18 100%);
+  --brand-gradient: linear-gradient(135deg, #3c2716 0%, #613e1f 100%);
+  --cta-gradient: linear-gradient(135deg, #c1442a 0%, #dc5639 100%);
+  --gold-gradient: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
 
-.card {
-  background: var(--card-bg) !important;
-  border-radius: var(--border-radius, 16px);
-  padding: 24px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-  border: 1px solid var(--border-color) !important;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 20px 44px -8px rgba(0, 0, 0, 0.65);
 
-  @media (max-width: 900px) {
-    border-radius: 0; /* Skoro dotykamy ekranu, usuwamy zaokrąglenia */
-    border-left: none !important;
-    border-right: none !important;
-    padding: 15px 10px; /* Zmniejszamy też wewnętrzne puste miejsce na mobile */
+  /* Globalna poprawa czytelności hardkodowanych nagłówków/elementów w podkomponentach */
+  h1, h2, h3, h4 {
+    color: var(--heading-color);
   }
 
-  .stats-panel {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  .card,
+  .modal-content,
+  .panel-block,
+  .welcome-card,
+  .guide-card,
+  .form-card {
+    background: var(--card-bg) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-dark);
   }
-}
 
-/* NAPRAWA INPUTÓW (M.IN. DODAWANIE MECZU) */
-input, select, .edit-input, .search-input {
-  background-color: var(--card-bg);
-  color: var(--text-dark);
-  border: 1px solid var(--border-color);
+  input, select, textarea {
+    background-color: var(--surface-bg);
+    color: var(--text-dark);
+    border-color: var(--border-color);
+  }
 
-  &:focus {
-    outline: none;
-    border-color: var(--beer-gold);
+  .msg-bubble,
+  .msg-line {
+    background: var(--surface-bg);
+    border-color: var(--border-color);
+    color: var(--text-dark);
   }
 }
 
 /* ==========================================================================
-   PRZYCISKI (DOPASOWANE DO MOTYWÓW)
+   BASE & TYPOGRAPHY
+   ========================================================================== */
+html, body {
+  overflow-x: clip;
+  width: 100%;
+  background-color: var(--app-bg);
+  background-image: var(--app-bg-gradient);
+  background-attachment: fixed;
+  color: var(--text-dark);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Montserrat', 'Inter', sans-serif;
+  letter-spacing: -0.02em;
+  color: var(--heading-color);
+}
+
+h1 { font-size: clamp(1.3rem, 3.6vw, 1.75rem); }
+h2 { font-size: clamp(1.1rem, 2.8vw, 1.38rem); }
+h3 { font-size: clamp(0.98rem, 2.2vw, 1.18rem); }
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--beer-gold);
+  outline-offset: 2px;
+}
+
+input, button, textarea, select {
+  font-family: inherit;
+}
+
+table,
+table td,
+.score-display,
+.spoda-score-digit,
+.match-time,
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Slim custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface-bg);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--primary-brown) 45%, transparent);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--beer-gold);
+}
+
+/* ==========================================================================
+   KARTY I KONTAINER GŁÓWNY
+   ========================================================================== */
+.dashboard-container {
+  padding: calc(var(--header-height) + 22px) 20px 32px;
+  max-width: 1380px;
+  margin: 0 auto;
+  box-sizing: border-box;
+
+  @media (max-width: 768px) {
+    padding: calc(58px + 12px) 12px calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+app-header {
+  display: block;
+}
+
+.card {
+  background: var(--card-bg) !important;
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-color) !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
+
+  @media (max-width: 768px) {
+    border-radius: var(--radius-md);
+    padding: 14px;
+  }
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+  flex-wrap: wrap;
+
+  h2 {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: var(--heading-color);
+  }
+}
+
+.panel-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.panel-subtitle {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/* FantaSKI-inspired Masthead w barwach ŚPODA•FC */
+.masthead-card {
+  background: var(--header-gradient);
+  color: #ffffff;
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 36%, transparent);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  @media (max-width: 768px) {
+    padding: 16px;
+    border-radius: var(--radius-md);
+    margin-bottom: 14px;
+  }
+
+  .masthead-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 320px;
+  }
+
+  .masthead-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fcd34d;
+  }
+
+  .masthead-title {
+    margin: 0;
+    color: #ffffff !important;
+    font-weight: 800;
+    line-height: 1.18;
+    overflow-wrap: anywhere;
+  }
+
+  .masthead-sub {
+    margin: 0;
+    font-size: 0.86rem;
+    color: rgba(255, 255, 255, 0.82);
+  }
+
+  .masthead-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+
+  .masthead-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+
+    &--gold {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+
+    &--code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      cursor: pointer;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.24);
+      }
+    }
+  }
+
+  .masthead-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+}
+
+.btn-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  &--accent {
+    background: var(--gold-gradient);
+    border-color: transparent;
+    color: #1f140a;
+    box-shadow: 0 3px 10px rgba(245, 158, 11, 0.28);
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.06);
+      background: var(--gold-gradient);
+    }
+  }
+}
+
+.empty-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-color);
+  background: var(--surface-bg);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+
+  .empty-icon {
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.modal-error-banner {
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  color: #dc2626;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.table-scroll-hint {
+  position: relative;
+}
+
+@media (max-width: 900px) {
+  .table-sticky-col th:nth-child(2),
+  .table-sticky-col td:nth-child(2) {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    background: var(--card-bg);
+    box-shadow: 3px 0 6px -2px rgba(0, 0, 0, 0.08);
+  }
+
+  .table-sticky-col th:nth-child(2) {
+    z-index: 6;
+    background: var(--surface-bg);
+  }
+}
+
+/* ==========================================================================
+   INPUTY I FORMULARZE
+   ========================================================================== */
+input, select, textarea, .edit-input, .search-input {
+  background-color: var(--surface-bg);
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+
+  &:focus {
+    outline: none;
+    border-color: var(--beer-gold);
+    box-shadow: 0 0 0 3px var(--beer-gold-soft);
+  }
+}
+
+/* ==========================================================================
+   PRZYCISKI (FPL-STYLE MICRO-INTERACTIONS)
    ========================================================================== */
 button {
-  transition: all 0.2s ease-in-out;
+  transition: transform 0.15s ease, filter 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   cursor: pointer;
   border: none;
 }
 
-/* NOWE: Sportowy Montserrat dla wszystkich nagłówków */
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Montserrat', sans-serif;
-  letter-spacing: -0.5px; /* Delikatne ściśnięcie dodaje dynamiki */
-}
-
-/* Wymuszenie czcionki dla elementów formularzy i przycisków */
-input, button, textarea, select {
-  font-family: inherit; /* Będą dziedziczyć 'Inter' z body */
-}
-
-/* NOWE: Magiczna funkcja dla cyfr w aplikacjach sportowych!
-   Dzięki "tabular-nums" cyfra "1" zajmuje tyle samo szerokości co "8".
-   Stosujemy to do wszystkich tabel (td) i widoków wyników (score). */
-table td,
-.score-display,
-.wc26-score-digit,
-.match-time {
-  font-variant-numeric: tabular-nums;
-  /* Opcjonalnie: wymuszenie Montserrat dla samych cyfr w wynikach */
-  font-family: 'Montserrat', sans-serif;
-}
-
 .btn-primary {
-  background-color: var(--sash-red);
-  color: white;
-  border: 1px solid var(--sash-red);
-  border-radius: 8px;
+  background: var(--cta-gradient);
+  color: #ffffff;
+  border: 1px solid transparent;
+  border-radius: 10px;
   font-weight: 700;
-  padding: 10px 20px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  box-shadow: 0 4px 12px rgba(230, 29, 37, 0.15);
+  padding: 10px 18px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 14px rgba(193, 68, 42, 0.26);
 
   &:hover:not(:disabled) {
-    filter: brightness(1.1);
-    transform: translateY(-2px);
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(193, 68, 42, 0.34);
   }
 
   &:active:not(:disabled) {
@@ -129,20 +451,11 @@ table td,
   }
 
   &:disabled {
-    background-color: var(--border-color);
-    border-color: var(--border-color);
+    background: var(--border-color);
     color: var(--text-muted);
     cursor: not-allowed;
     box-shadow: none;
   }
-}
-
-/* --- WSPÓLNY DESIGN SYSTEM LIGHT (ETAP 5) --- */
-:root {
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --touch-min: 40px;
 }
 
 .btn {
@@ -152,12 +465,11 @@ table td,
   gap: 6px;
   min-height: var(--touch-min);
   padding: 8px 16px;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease, background-color 0.15s ease;
 
   &:focus-visible {
     outline: 2px solid var(--beer-gold);
@@ -165,7 +477,7 @@ table td,
   }
 
   &:disabled {
-    opacity: 0.55;
+    opacity: 0.5;
     cursor: not-allowed;
   }
 
@@ -176,21 +488,35 @@ table td,
   }
 
   &--primary {
-    background-color: var(--sash-red);
-    color: #fff;
-    border-color: var(--sash-red);
+    background: var(--cta-gradient);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(193, 68, 42, 0.24);
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
   }
 
   &--secondary {
     background-color: var(--surface-bg);
     color: var(--text-dark);
     border-color: var(--border-color);
+
+    &:hover:not(:disabled) {
+      background-color: var(--surface-hover);
+      border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+    }
   }
 
   &--danger {
-    background-color: #fef2f2;
-    color: #b91c1c;
-    border-color: #fecaca;
+    background-color: rgba(220, 38, 38, 0.1);
+    color: #dc2626;
+    border-color: rgba(220, 38, 38, 0.25);
+
+    &:hover:not(:disabled) {
+      background-color: rgba(220, 38, 38, 0.18);
+    }
   }
 
   &--icon {
@@ -203,43 +529,31 @@ table td,
     font-size: 1rem;
     flex-shrink: 0;
     background: var(--surface-bg);
+    color: var(--text-dark);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
+    border-radius: 10px;
 
     &:hover:not(:disabled) {
-      background: #e2e8f0;
+      background: var(--surface-hover);
+      border-color: var(--beer-gold);
     }
   }
 }
 
-.panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 12px;
-  margin-bottom: 18px;
-  border-bottom: 2px solid var(--border-color);
-  flex-wrap: wrap;
-
-  h2 {
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-  }
-}
-
+/* ==========================================================================
+   LISTY LIG, SEZONÓW I BADŻE
+   ========================================================================== */
 .inline-create-card {
   background: var(--surface-bg);
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed color-mix(in srgb, var(--beer-gold) 55%, var(--border-color));
   padding: 16px;
   border-radius: var(--radius-md);
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 
   .input-row {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
 
   .full-input {
@@ -249,13 +563,8 @@ table td,
     background-color: var(--card-bg);
     color: var(--text-dark);
     border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    font-size: 0.95rem;
-
-    &:focus {
-      outline: none;
-      border-color: var(--beer-gold);
-    }
+    border-radius: 10px;
+    font-size: 0.92rem;
   }
 
   .inline-create-actions {
@@ -270,7 +579,7 @@ table td,
 .league-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .league-item {
@@ -280,13 +589,14 @@ table td,
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  background: #fafafa;
-  border-radius: var(--radius-md);
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
   border-left: 4px solid var(--beer-gold);
-  transition: background 0.2s;
+  border-radius: var(--radius-md);
+  transition: transform 0.16s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 
   &:hover {
-    background: #f1f5f9;
+    background: var(--surface-hover);
   }
 
   .league-info {
@@ -306,9 +616,21 @@ table td,
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: nowrap;
     flex-shrink: 0;
+  }
+
+  @media (max-width: 560px) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 14px;
+
+    .league-actions {
+      justify-content: flex-end;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-color);
+    }
   }
 }
 
@@ -318,38 +640,56 @@ table td,
   gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.73rem;
   font-weight: 700;
-  background: var(--surface-bg);
+  background: var(--card-bg);
   color: var(--text-muted);
   border: 1px solid var(--border-color);
 
   &--active {
-    background: #dcfce7;
-    color: #166534;
-    border-color: #bbf7d0;
+    background: rgba(22, 163, 74, 0.14);
+    color: #15803d;
+    border-color: rgba(22, 163, 74, 0.3);
   }
 
   &--warn {
-    background: #fef3c7;
-    color: #92400e;
-    border-color: #fde68a;
+    background: var(--beer-gold-soft);
+    color: #b45309;
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+}
+
+body.theme-dark .spoda-badge {
+  &--active {
+    color: #4ade80;
+  }
+  &--warn {
+    color: #fcd34d;
   }
 }
 
 .card-clickable {
   cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 
   &:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
   }
 
   &:focus-visible {
     outline: 2px solid var(--beer-gold);
     outline-offset: 2px;
   }
+}
+
+.animate-in {
+  animation: spodaFadeIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes spodaFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 768px) {
@@ -359,24 +699,6 @@ table td,
     height: 40px !important;
     min-width: 40px !important;
     min-height: 40px !important;
-    font-size: 1.05rem !important;
+    font-size: 1.02rem !important;
   }
-}
-
-/* --- ZAKTUALIZOWANA KLASA W styles.scss --- */
-.dashboard-container {
-  /* Górny padding (90px) spycha zawartość w dół, robiąc miejsce dla nagłówka! */
-  padding: 90px 20px 20px 20px;
-  max-width: 1400px;
-  margin: 0 auto;
-
-  /* Na telefonach zostawiamy też miejsce na Bottom Navigation Bar */
-  @media (max-width: 768px) {
-    padding: 75px 0 84px 0;
-  }
-}
-
-app-header {
-  display: block;
-  margin-bottom: 50px;
 }

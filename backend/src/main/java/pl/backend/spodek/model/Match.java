@@ -55,6 +55,7 @@ public class Match extends BaseDocument {
         private int yellowCards;
         private int redCards;
         private int goals;
+        private int ownGoals;
         private int assists;
 
         // NOWE POLA DLA ELO "NA ŻYWO" - TYLKO DLA TRWAJĄCYCH MECZÓW

@@ -125,6 +125,9 @@ public class LeagueAccessService {
     }
 
     public League assertCanViewLeague(AppUser user, String leagueId) {
+        if (user == null) {
+            throw new AccessDeniedException("Brak dostępu do tej ligi");
+        }
         League league = getLeagueOrThrow(leagueId);
         if (canManageLeague(user, league)
                 || League.VISIBILITY_PUBLIC.equals(league.getEffectiveVisibility())

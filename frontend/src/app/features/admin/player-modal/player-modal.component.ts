@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
 import { LeagueService } from '../../../core/services/league.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { Player } from '../../../core/models/player.model';
 import { League } from '../../../core/models/league.model';
 
@@ -15,6 +16,7 @@ import { League } from '../../../core/models/league.model';
 export class PlayerModalComponent implements OnInit {
   private readonly adminService = inject(AdminService);
   private readonly leagueService = inject(LeagueService);
+  private readonly toast = inject(ToastService);
 
   player = input<Player | null>(null);
   defaultLeagueId = input<string | null>(null);
@@ -24,6 +26,7 @@ export class PlayerModalComponent implements OnInit {
 
   isEditMode = false;
   leagues = signal<League[]>([]);
+  errorMsg = signal<string | null>(null);
   formData: Player = { id: '', name: '', alias: '', imageUrl: '', leagueId: null };
 
   @HostListener('document:keydown.escape')
@@ -62,26 +65,33 @@ export class PlayerModalComponent implements OnInit {
   }
 
   save() {
-    if (!this.formData.name || !this.formData.alias) {
-      alert('Wypełnij imię i ksywkę!');
+    this.errorMsg.set(null);
+    if (!this.formData.name?.trim() || !this.formData.alias?.trim()) {
+      this.errorMsg.set('Wypełnij imię i ksywkę gracza!');
       return;
     }
 
-    if (!this.isAliasUnique(this.formData.alias, this.formData.leagueId, this.formData.id)) {
-      alert('BŁĄD: Gracz o tej ksywce już istnieje w tej lidze!');
+    if (!this.isAliasUnique(this.formData.alias.trim(), this.formData.leagueId, this.formData.id)) {
+      this.errorMsg.set('Gracz o tej ksywce już istnieje w tej lidze.');
       return;
     }
 
     if (this.isEditMode) {
       this.adminService.updatePlayer(this.formData).subscribe({
-        next: () => this.savedOut.emit(),
-        error: (err) => alert(err?.error?.message || 'Błąd zapisu gracza'),
+        next: () => {
+          this.toast.show('Zapisano zmiany gracza');
+          this.savedOut.emit();
+        },
+        error: (err) => this.errorMsg.set(err?.error?.message || 'Błąd zapisu gracza'),
       });
     } else {
       const { id, ...newPlayer } = this.formData;
       this.adminService.addPlayer(newPlayer).subscribe({
-        next: () => this.savedOut.emit(),
-        error: (err) => alert(err?.error?.message || 'Błąd dodawania gracza'),
+        next: () => {
+          this.toast.show('Dodano nowego gracza');
+          this.savedOut.emit();
+        },
+        error: (err) => this.errorMsg.set(err?.error?.message || 'Błąd dodawania gracza'),
       });
     }
   }

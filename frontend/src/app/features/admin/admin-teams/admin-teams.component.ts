@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { TeamModalComponent } from '../team-modal/team-modal.component';
 import { AdminService } from '../../../core/services/admin.service';
 import { TeamShieldComponent } from '../../../shared/components/team-shield/team-shield.component';
+import { CommonService } from '../../../core/services/common.service';
 import { Team } from '../../../core/models/team.model';
 
 @Component({
@@ -14,6 +15,7 @@ import { Team } from '../../../core/models/team.model';
 })
 export class AdminTeamsComponent {
   public adminService = inject(AdminService);
+  public commonService = inject(CommonService);
 
   teamSearchTerm = signal('');
   teamCurrentPage = signal(1);

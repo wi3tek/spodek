@@ -15,4 +15,6 @@ public class PlayerContext {
     private int consecutiveBenched = 0;
     private Map<String, Integer> playedWith = new HashMap<>();
     private Map<String, Integer> playedAgainst = new HashMap<>();
+    private Map<String, Integer> seasonPlayedWith = new HashMap<>();
+    private Map<String, Integer> seasonPlayedAgainst = new HashMap<>();
 }

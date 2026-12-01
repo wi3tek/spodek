@@ -1,35 +1,74 @@
 <div class="dashboard-container">
 
   @if (league(); as currentLeague) {
-    <div class="card league-share-bar">
-      <div class="share-bar-info">
-        <span class="spoda-badge">
-          {{ currentLeague.visibility === 'PUBLIC' ? '🌍 Liga publiczna' : '🔒 Liga prywatna' }}
-        </span>
+    <section class="masthead-card animate-in" aria-label="Panel ligi">
+      <div class="masthead-main">
+        <span class="masthead-eyebrow">CENTRUM LIGOWE / LIGA</span>
+        <h1 class="masthead-title">{{ currentLeague.name }}</h1>
+        <div class="masthead-pills">
+          <span class="masthead-pill">
+            {{ currentLeague.visibility === 'PUBLIC' ? '🌍 Liga publiczna' : '🔒 Liga prywatna' }}
+          </span>
+          <span class="masthead-pill">📅 Sezony: {{ seasons().length }}</span>
+          <span class="masthead-pill">👥 Gracze: {{ playersTotalElements() }}</span>
+          @if (currentLeague.shareCode) {
+            <button
+              type="button"
+              class="masthead-pill masthead-pill--code"
+              (click)="copyShareCode()"
+              title="Kliknij, aby skopiować kod ligi"
+            >
+              🔑 {{ currentLeague.shareCode }} 📋
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="masthead-actions">
+        <button
+          type="button"
+          class="btn-glass"
+          (click)="showRulesTooltip.set(!showRulesTooltip())"
+          title="Wytyczne i zasady ligi"
+          aria-label="Zasady ligi"
+        >
+          ? Zasady
+        </button>
+        <a class="btn-glass" routerLink="/dashboard">← Ligi</a>
         @if (currentLeague.shareCode) {
+          <button type="button" class="btn-glass" (click)="shareLeague()">
+            🔗 Udostępnij
+          </button>
+        }
+        @if (canManageLeague()) {
           <button
             type="button"
-            class="spoda-badge code-badge"
-            (click)="copyShareCode()"
-            title="Kliknij, aby skopiować kod ligi"
+            class="btn-glass btn-glass--accent"
+            (click)="showAddForm.set(!showAddForm())"
           >
-            🔑 Kod ligi: <strong>{{ currentLeague.shareCode }}</strong> 📋
+            {{ showAddForm() ? 'Anuluj' : '+ Nowy Sezon' }}
           </button>
         }
       </div>
-      @if (currentLeague.shareCode) {
-        <button type="button" class="btn btn--secondary btn--sm" (click)="shareLeague()">
-          🔗 Udostępnij
-        </button>
-      }
-    </div>
+    </section>
+    @if (showRulesTooltip()) {
+      <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
+          📜 <em>„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.”</em>
+        </p>
+        <button type="button" class="btn btn--icon" (click)="showRulesTooltip.set(false)" aria-label="Zamknij">✕</button>
+      </div>
+    }
   }
 
   <div class="grid-layout">
 
     <section class="card seasons-panel">
       <div class="panel-header">
-        <h2>Sezony</h2>
+        <div class="panel-title-block">
+          <h2>Sezony</h2>
+          <p class="panel-subtitle">Kliknij kartę sezonu, aby przejść do meczów, tabeli i statystyk</p>
+        </div>
         @if (canManageLeague()) {
           <button class="btn btn--primary btn--sm" (click)="showAddForm.set(!showAddForm())">
             {{ showAddForm() ? 'Anuluj' : '+ Nowy Sezon' }}
@@ -63,6 +102,17 @@
                    (ngModelChange)="newSeasonMinMatches.set($event)"
                    placeholder="Minimalna liczba meczów...">
 
+            <div class="full-input" style="display: flex; flex-direction: column; gap: 4px; border: none; padding: 0; background: transparent;">
+              <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);" title="Określa, jak automatycznie dobierać pary 2v2 przy przycisku Zaproponuj">
+                🎲 Tryb dobierania składów (?)
+              </label>
+              <select class="full-input" [ngModel]="newSeasonMatchmakingMode()" (ngModelChange)="newSeasonMatchmakingMode.set($event)">
+                @for (mode of matchmakingModes; track mode.value) {
+                  <option [value]="mode.value" [title]="mode.hint">{{ mode.label }}</option>
+                }
+              </select>
+            </div>
+
             <label class="custom-toggle mt-2">
               <input type="checkbox"
                      [ngModel]="newSeasonUniqueTeams()"
@@ -71,11 +121,11 @@
               <span class="label-text">Unikalne drużyny</span>
             </label>
           </div>
-          @if (newSeasonLogoUrl()) {
+          @if (commonService.isSafeImageUrl(newSeasonLogoUrl())) {
             <div class="preview-logo-wrapper mt-10">
               <span class="preview-label">Podgląd loga:</span>
               <div class="logo-preview-box">
-                <img [src]="newSeasonLogoUrl()" alt="Podgląd">
+                <img [src]="newSeasonLogoUrl()" (error)="commonService.onImageError($event)" alt="Podgląd">
               </div>
             </div>
           }
@@ -91,7 +141,7 @@
                [class.editing]="editingSeasonId() === season.id"
                [class.clickable]="editingSeasonId() !== season.id"
                [class.card-clickable]="editingSeasonId() !== season.id"
-               [style.background-image]="season.image && editingSeasonId() !== season.id ? 'linear-gradient(rgba(250, 250, 250, 0.92), rgba(250, 250, 250, 0.92)), url(' + season.image + ')' : 'none'"
+               [style.background-image]="editingSeasonId() !== season.id ? commonService.getSafeCssBackground(season.image) : null"
                [routerLink]="editingSeasonId() !== season.id ? ['/season', season.id] : null">
 
             <div class="league-info">
@@ -120,6 +170,11 @@
                   <input type="text" class="sm-input" [(ngModel)]="season.image" placeholder="URL tła sezonu" [disabled]="season.status === 'FINISHED'">
                   <input type="text" class="sm-input" [(ngModel)]="season.logoUrl" placeholder="URL loga sezonu" [disabled]="season.status === 'FINISHED'">
                   <input type="number" class="sm-input" [(ngModel)]="season.minPlayerMatchAmount" placeholder="Min. liczba meczów" [disabled]="season.status === 'FINISHED'">
+                  <select class="sm-input" [(ngModel)]="season.matchmakingMode" [disabled]="season.status === 'FINISHED'" title="Tryb dobierania składów 2v2">
+                    @for (mode of matchmakingModes; track mode.value) {
+                      <option [value]="mode.value" [title]="mode.hint">{{ mode.label }}</option>
+                    }
+                  </select>
 
                   <label class="custom-toggle" [class.disabled]="season.status === 'FINISHED'">
                     <input type="checkbox" [(ngModel)]="season.uniqueTeams" [disabled]="season.status === 'FINISHED'">
@@ -205,14 +260,25 @@
             </div>
           </div>
         } @empty {
-          <div class="empty-state">Brak sezonów. Czas rozpocząć nową edycję! ⚽</div>
+          <div class="empty-box">
+            <span class="empty-icon">📅</span>
+            <p>Brak sezonów w tej lidze. Czas rozpocząć pierwszą edycję!</p>
+            @if (canManageLeague()) {
+              <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
+                + Utwórz pierwszy sezon
+              </button>
+            }
+          </div>
         }
       </div>
     </section>
 
     <section class="card stats-panel">
       <div class="panel-header">
-        <h2>👥 Gracze w tej lidze ({{ playersTotalElements() }})</h2>
+        <div class="panel-title-block">
+          <h2>👥 Gracze w tej lidze ({{ playersTotalElements() }})</h2>
+          <p class="panel-subtitle">Aktywność i powiązane konta w ramach tej ligi</p>
+        </div>
         @if (canManageLeague()) {
           <button class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">+ Dodaj gracza</button>
         }

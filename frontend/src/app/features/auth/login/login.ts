@@ -135,7 +135,7 @@ export class LoginComponent implements OnInit {
     if (code.length > 0) {
       this.router.navigate(['/live', code]);
     } else {
-      alert('Proszę podać kod ligi.');
+      this.authError.set('Proszę podać 8-znakowy kod ligi.');
     }
   }
 }

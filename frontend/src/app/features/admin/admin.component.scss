@@ -157,11 +157,11 @@
       .info {
         strong {
           font-size: 14px;
-          color: #333;
+          color: var(--text-dark);
         }
         small {
           font-size: 11px;
-          color: #999;
+          color: var(--text-muted);
         }
       }
 
@@ -192,15 +192,16 @@
 
     .ratings {
       font-size: 11px;
-      color: #666;
+      color: var(--text-muted);
       font-weight: 600;
-      background: #f0f0f0;
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
       padding: 2px 6px;
       border-radius: 4px;
     }
 
     .btn-icon[title="Anuluj"]:hover {
-      color: #64748b;
+      color: var(--text-muted);
     }
   }
 
@@ -245,7 +246,7 @@
   h3 {
     font-size: 14px;
     margin: 0 0 10px 0;
-    color: #777;
+    color: var(--heading-color);
   }
 
   .input-row {
@@ -360,16 +361,16 @@
 }
 
 .btn-secondary {
-  background: #e2e8f0;
-  color: #334155;
-  border: none;
+  background: var(--surface-bg);
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
   padding: 10px 20px;
   border-radius: 6px;
   cursor: pointer;
   font-weight: bold;
   transition: background 0.2s;
 
-  &:hover { background: #cbd5e1; }
+  &:hover { background: var(--surface-hover); }
 }
 
 .btn-save-sm {

@@ -97,6 +97,50 @@
         />
       </div>
 
+      <div class="form-group" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+        <div>
+          <span class="group-label">🏷️ Kategoria</span>
+          <select
+            [ngModel]="formData().type"
+            (ngModelChange)="updateField('type', +$event)"
+            class="standard-input"
+          >
+            @for (opt of teamTypes; track opt.code) {
+              <option [ngValue]="opt.code">{{ opt.label }}</option>
+            }
+          </select>
+        </div>
+        @if (formData().type === 0 || formData().type === 2) {
+          <div>
+            <span class="group-label">🌍 Kraj klubu (opcjonalnie)</span>
+            <input
+              [ngModel]="formData().country || ''"
+              (ngModelChange)="updateField('country', $event)"
+              class="standard-input"
+              placeholder="np. Hiszpania, Polska..."
+            />
+          </div>
+        }
+        <div>
+          <span class="group-label">🇵🇱 Nazwa PL</span>
+          <input
+            [ngModel]="formData().namePl || ''"
+            (ngModelChange)="updateField('namePl', $event)"
+            class="standard-input"
+            placeholder="Polska nazwa..."
+          />
+        </div>
+        <div>
+          <span class="group-label">🇬🇧 Nazwa EN</span>
+          <input
+            [ngModel]="formData().nameEn || ''"
+            (ngModelChange)="updateField('nameEn', $event)"
+            class="standard-input"
+            placeholder="Angielska nazwa..."
+          />
+        </div>
+      </div>
+
       <!-- SEKCJA: KOLORY -->
       <div class="form-group">
         <span class="group-label">🎨 Barwy klubowe</span>

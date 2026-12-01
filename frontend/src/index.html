@@ -1,16 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="pl">
 <head>
   <meta charset="utf-8"/>
   <title>ŚPODA•FC</title>
   <base href="/"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="theme-color" content="#3b2614"/>
   <link rel="icon" type="image/x-icon" href="/favicon.ico?v=1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Tourney:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800;900&family=Tourney:ital,wght@0,700..900;1,700..900&display=swap" rel="stylesheet">
   <style>
-    /* Usunięto stałe tło, dodano płynne przejście */
     body, html {
       margin: 0;
       padding: 0;
@@ -19,12 +19,9 @@
 
     .splash-screen {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(255, 255, 255, 0.7);
-      backdrop-filter: blur(3px);
+      inset: 0;
+      background: rgba(253, 250, 243, 0.85);
+      backdrop-filter: blur(6px);
       display: flex;
       justify-content: center;
       align-items: center;
@@ -45,12 +42,12 @@
       width: 100%;
       height: 100%;
       border: 5px solid transparent;
-      border-top-color: #33291F;
-      border-right-color: rgba(51, 41, 31, 0.3);
-      border-bottom-color: rgba(51, 41, 31, 0.1);
+      border-top-color: #523921;
+      border-right-color: rgba(245, 158, 11, 0.45);
+      border-bottom-color: rgba(82, 57, 33, 0.12);
       border-radius: 50%;
       animation: xbox-spin 1s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
-      box-shadow: 0 0 12px rgba(51, 41, 31, 0.25);
+      box-shadow: 0 0 14px rgba(82, 57, 33, 0.2);
     }
 
     .loader-logo {
@@ -103,6 +100,6 @@
 </head>
 <body>
 <app-root></app-root>
-  <noscript>Please enable JavaScript to continue using this application.</noscript>
+<noscript>Please enable JavaScript to continue using this application.</noscript>
 </body>
 </html>

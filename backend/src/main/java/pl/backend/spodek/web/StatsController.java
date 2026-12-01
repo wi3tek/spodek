@@ -22,6 +22,16 @@ public class StatsController {
             @RequestParam(defaultValue = "SEASON") String scope
     ) {
         accessService.assertCanViewLeague(leagueId);
-        return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId, scope));
+        String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
+        return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId, normalizedScope));
+    }
+
+    @GetMapping("/{leagueId}/players/{playerId}")
+    public ResponseEntity<StatsDto.PlayerProfileStatsResponse> getPlayerProfileStats(
+            @PathVariable String leagueId,
+            @PathVariable String playerId
+    ) {
+        accessService.assertCanViewLeague(leagueId);
+        return ResponseEntity.ok(statsService.generatePlayerProfileStats(leagueId, playerId));
     }
 }

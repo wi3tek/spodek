@@ -12,6 +12,10 @@ const ensureAuthenticated = (
     return onAuthenticated();
   }
 
+  if (!authService.hasSessionHint()) {
+    return router.parseUrl('/login');
+  }
+
   return authService.trySilentRefresh().pipe(
     map((res) => (res?.token ? onAuthenticated() : router.parseUrl('/login'))),
     catchError(() => of(router.parseUrl('/login'))),
@@ -101,11 +105,8 @@ export const routes: Routes = [
 
   {
     path: 'dashboard/league/new',
-    loadComponent: () =>
-      import('./features/leagues/league-form/league-form.component').then(
-        (m) => m.LeagueFormComponent,
-      ),
-    canActivate: [onboardingGuard],
+    redirectTo: '/dashboard',
+    pathMatch: 'full',
   },
   {
     path: 'admin',

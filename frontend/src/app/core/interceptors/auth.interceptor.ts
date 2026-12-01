@@ -49,7 +49,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         if (error.status === 401 && !isPublicRequest) {
           return authService.trySilentRefresh().pipe(
             catchError((refreshErr: HttpErrorResponse) => {
-              if (refreshErr.status === 401 || refreshErr.status === 403) {
+              if (
+                refreshErr.status === 401 ||
+                refreshErr.status === 403 ||
+                (refreshErr.status === 409 && !authService.isTokenValid())
+              ) {
                 authService.logout('Sesja wygasła. Zaloguj się ponownie.');
               }
               return throwError(() => refreshErr);
@@ -88,7 +92,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (token && !isPublicRequest && !authService.isTokenValid()) {
     return authService.trySilentRefresh().pipe(
       catchError((refreshErr: HttpErrorResponse) => {
-        if (refreshErr.status === 401 || refreshErr.status === 403) {
+        if (
+          refreshErr.status === 401 ||
+          refreshErr.status === 403 ||
+          (refreshErr.status === 409 && !authService.isTokenValid())
+        ) {
           authService.logout('Sesja wygasła. Zaloguj się ponownie.');
         }
         return throwError(() => refreshErr);

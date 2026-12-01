@@ -20,6 +20,8 @@ import {
   FavoriteTeam,
 } from '../../core/services/stats.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
+import { PlayerProfileModalComponent } from '../../shared/components/player-profile-modal/player-profile-modal.component';
+import { CommonService } from '../../core/services/common.service';
 import { Chart, ChartConfiguration } from 'chart.js';
 import { Router } from '@angular/router';
 import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
@@ -39,7 +41,7 @@ type TeamSortKey = 'matches' | 'winRatio' | 'avgScored' | 'avgConceded';
 @Component({
   selector: 'app-stats',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaLoaderComponent],
+  imports: [CommonModule, FormsModule, SpodaLoaderComponent, PlayerProfileModalComponent],
   templateUrl: './stats.component.html',
   styleUrls: ['./stats.component.scss'],
 })
@@ -81,6 +83,9 @@ export class StatsComponent implements OnChanges, OnDestroy {
 
   private statsService = inject(StatsService);
   private router = inject(Router);
+  public commonService = inject(CommonService);
+
+  showPlayerProfileModal = signal(false);
 
   // Dynamiczny getter sprawdzający, czy adres WWW to podgląd kibica
   get isReadOnlyMode(): boolean {

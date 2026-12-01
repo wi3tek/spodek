@@ -11,6 +11,7 @@ export interface SeasonTableEntry {
   goalsLost: number;
   goalDifference: number;
   assists: number;
+  ownGoals?: number;
   yellowCards: number;
   redCards: number;
   winRatio: number;

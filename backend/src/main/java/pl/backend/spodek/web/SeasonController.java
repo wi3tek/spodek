@@ -1,10 +1,14 @@
 package pl.backend.spodek.web;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.AdminUserDtos;
+import pl.backend.spodek.dto.RestDtos.SeasonResponse;
+import pl.backend.spodek.dto.RestDtos.SeasonUpsertRequest;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
+import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Season;
@@ -25,23 +29,25 @@ public class SeasonController {
     private final SeasonService seasonService;
     private final LeagueAccessService accessService;
     private final UserRepository userRepository;
+    private final RestEntityMapper mapper;
 
     @GetMapping("/league/{leagueId}")
-    public List<Season> getSeasonsByLeague(@PathVariable String leagueId) {
+    public List<SeasonResponse> getSeasonsByLeague(@PathVariable String leagueId) {
         accessService.assertCanViewLeague(leagueId);
         return seasonRepository.findByLeagueId(leagueId).stream()
                 .sorted(Comparator.comparing(Season::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(mapper::toSeasonResponse)
                 .toList();
     }
 
     @PostMapping
-    public Season createSeason(@RequestBody Season season) {
-        return seasonService.createSeason(season);
+    public SeasonResponse createSeason(@Valid @RequestBody SeasonUpsertRequest request) {
+        return mapper.toSeasonResponse(seasonService.createSeason(mapper.toSeason(request)));
     }
 
     @PutMapping("/{id}")
-    public Season updateSeason(@PathVariable String id, @RequestBody Season season) {
-        return seasonService.updateSeason(id, season);
+    public SeasonResponse updateSeason(@PathVariable String id, @Valid @RequestBody SeasonUpsertRequest request) {
+        return mapper.toSeasonResponse(seasonService.updateSeason(id, mapper.toSeason(request)));
     }
 
     @DeleteMapping("/{id}")
@@ -51,9 +57,9 @@ public class SeasonController {
     }
 
     @GetMapping("/{seasonId}")
-    public Season getSeasonsById(@PathVariable String seasonId) {
+    public SeasonResponse getSeasonsById(@PathVariable String seasonId) {
         accessService.assertCanViewSeason(seasonId);
-        return seasonService.getSeasonById(seasonId);
+        return mapper.toSeasonResponse(seasonService.getSeasonById(seasonId));
     }
 
     @GetMapping("/{seasonId}/table")

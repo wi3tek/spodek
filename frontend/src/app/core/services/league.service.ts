@@ -66,4 +66,19 @@ export class LeagueService {
   unwatchLeague(leagueId: string): Observable<string[]> {
     return this.http.delete<string[]>(`${this.apiUrl}/${leagueId}/watch`);
   }
+
+  getLeagueTeamAliases(leagueId: string): Observable<Record<string, string>> {
+    return this.http.get<Record<string, string>>(`${this.apiUrl}/${leagueId}/team-aliases`);
+  }
+
+  setLeagueTeamAlias(
+    leagueId: string,
+    teamId: string,
+    alias: string | null,
+  ): Observable<Record<string, string>> {
+    return this.http.put<Record<string, string>>(
+      `${this.apiUrl}/${leagueId}/team-aliases/${teamId}`,
+      { alias },
+    );
+  }
 }

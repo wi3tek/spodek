@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { AdminUserSummary, SupportService, SupportThread } from '../../../core/services/support.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { LeagueService } from '../../../core/services/league.service';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { League } from '../../../core/models/league.model';
 
 @Component({
@@ -192,20 +194,22 @@ import { League } from '../../../core/models/league.model';
       }
       .block-header h3 {
         margin: 0;
-        color: var(--primary-brown, #4a3427);
+        color: var(--heading-color);
       }
       .search-input {
         padding: 8px 12px;
         border-radius: 8px;
-        border: 1px solid #cbd5e1;
+        background: var(--surface-bg);
+        color: var(--text-dark);
+        border: 1px solid var(--border-color);
         min-width: 240px;
       }
       .thread-card {
-        border: 1px solid #e2e8f0;
+        border: 1px solid var(--border-color);
         border-radius: 10px;
         padding: 14px;
         margin-bottom: 12px;
-        background: var(--surface-bg, #f8fafc);
+        background: var(--surface-bg);
       }
       .thread-card.open {
         border-color: var(--beer-gold, #f59e0b);
@@ -222,7 +226,7 @@ import { League } from '../../../core/models/league.model';
       .alias-hint {
         margin-left: 8px;
         font-size: 0.82rem;
-        color: #475569;
+        color: var(--text-muted);
       }
       .status-pill {
         padding: 2px 8px;
@@ -243,19 +247,20 @@ import { League } from '../../../core/models/league.model';
         margin-bottom: 10px;
       }
       .msg-line {
-        background: #fff;
+        background: var(--card-bg);
+        color: var(--text-dark);
         padding: 8px 10px;
         border-radius: 8px;
         font-size: 0.86rem;
-        border: 1px solid #e2e8f0;
+        border: 1px solid var(--border-color);
       }
       .msg-line.admin {
-        background: rgba(245, 158, 11, 0.1);
+        background: var(--beer-gold-soft);
       }
       .msg-line .sender {
         font-weight: 700;
         margin-right: 6px;
-        color: #475569;
+        color: var(--heading-color);
       }
       .link-action-row,
       .reply-bar {
@@ -270,7 +275,9 @@ import { League } from '../../../core/models/league.model';
         min-width: 200px;
         padding: 7px 10px;
         border-radius: 6px;
-        border: 1px solid #cbd5e1;
+        background: var(--surface-bg);
+        color: var(--text-dark);
+        border: 1px solid var(--border-color);
       }
       .table-scroll {
         overflow-x: auto;
@@ -283,7 +290,7 @@ import { League } from '../../../core/models/league.model';
       .users-table th,
       .users-table td {
         padding: 10px 8px;
-        border-bottom: 1px solid #e2e8f0;
+        border-bottom: 1px solid var(--border-color);
         text-align: left;
         vertical-align: top;
       }
@@ -292,7 +299,7 @@ import { League } from '../../../core/models/league.model';
         flex-direction: column;
       }
       .user-cell small {
-        color: #64748b;
+        color: var(--text-muted);
       }
       .admin-badge {
         display: inline-block;
@@ -394,6 +401,8 @@ export class AdminUsersComponent implements OnInit {
   private supportService = inject(SupportService);
   private adminService = inject(AdminService);
   private leagueService = inject(LeagueService);
+  private confirmDialog = inject(ConfirmDialogService);
+  private toast = inject(ToastService);
 
   users = signal<AdminUserSummary[]>([]);
   threads = signal<SupportThread[]>([]);
@@ -436,8 +445,11 @@ export class AdminUsersComponent implements OnInit {
 
   changeAccess(user: AdminUserSummary, nextRole: string, nextPlan: string) {
     this.supportService.updateUserAccess(user.id, nextRole, nextPlan).subscribe({
-      next: () => this.loadAll(),
-      error: (err) => alert(err?.error?.message || 'Błąd zmiany uprawnień'),
+      next: () => {
+        this.toast.show('Zaktualizowano uprawnienia użytkownika');
+        this.loadAll();
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Błąd zmiany uprawnień', 'error'),
     });
   }
 
@@ -460,9 +472,10 @@ export class AdminUsersComponent implements OnInit {
     this.supportService.linkPlayerAndResolve(thread.id, playerId, reply || undefined).subscribe({
       next: () => {
         this.setReply(thread.id, '');
+        this.toast.show('Spięto konto i zamknięto zgłoszenie');
         this.loadAll();
       },
-      error: (err) => alert(err?.error?.message || 'Nie udało się spiąć konta'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się spiąć konta', 'error'),
     });
   }
 
@@ -472,17 +485,27 @@ export class AdminUsersComponent implements OnInit {
     this.supportService.linkUserToPlayer(userId, playerId).subscribe({
       next: () => {
         this.setSelectedPlayerForUser(userId, '');
+        this.toast.show('Podpięto profil gracza');
         this.loadAll();
       },
-      error: (err) => alert(err?.error?.message || 'Nie udało się podpiąć gracza'),
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się podpiąć gracza', 'error'),
     });
   }
 
-  unlinkPlayer(playerId: string) {
-    if (!confirm('Odpiąć tego gracza od konta użytkownika?')) return;
+  async unlinkPlayer(playerId: string) {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Odpinanie gracza',
+      message: 'Czy na pewno chcesz odpiąć ten profil gracza od konta użytkownika?',
+      confirmText: 'Odepnij',
+      variant: 'danger',
+    });
+    if (!ok) return;
     this.supportService.unlinkPlayer(playerId).subscribe({
-      next: () => this.loadAll(),
-      error: (err) => alert(err?.error?.message || 'Błąd odpinania gracza'),
+      next: () => {
+        this.toast.show('Odpięto profil gracza');
+        this.loadAll();
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Błąd odpinania gracza', 'error'),
     });
   }
 

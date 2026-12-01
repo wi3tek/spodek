@@ -19,6 +19,7 @@ public record MatchDTO(
             String assetId,
             String teamId,
             String teamName,
+            String logoUrl,
             int goals,
             List<PlayerInfoDTO> players
     ) {}
@@ -27,6 +28,7 @@ public record MatchDTO(
             String playerId,
             String alias,
             int goals,
+            int ownGoals,
             int assists,
             int yellowCards,
             int redCards,

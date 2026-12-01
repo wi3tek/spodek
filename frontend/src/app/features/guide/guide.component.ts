@@ -14,9 +14,12 @@ import { AuthService } from '../../core/services/auth.service';
         <div class="guide-header">
           <div>
             <h1>📖 Jak korzystać ze ŚPODA•FC</h1>
-            <p class="lead">Krótki i prosty przewodnik po funkcjach aplikacji — od szybkiego meczu na kanapie po własne ligi i statystyki.</p>
+            <p class="lead">
+              Krótki i prosty przewodnik po funkcjach aplikacji — od szybkiego meczu na kanapie po
+              własne ligi i statystyki.
+            </p>
           </div>
-          <a class="btn-back" [routerLink]="authService.isTokenValid() ? '/dashboard' : '/login'">
+          <a class="btn btn--secondary btn--sm" [routerLink]="authService.isTokenValid() ? '/dashboard' : '/login'">
             ← Wróć
           </a>
         </div>
@@ -25,48 +28,83 @@ import { AuthService } from '../../core/services/auth.service';
           <section class="guide-block">
             <h2>1. Pierwsze logowanie i spięcie ze starym profilem</h2>
             <p>
-              Nie każdy gracz na kanapie musi od razu zakładać konto — mecze można zapisywać na tzw. <strong>gości</strong>.
-              Kiedy znajomy zdecyduje się zalogować przez Google:
+              Nie każdy gracz na kanapie musi od razu zakładać konto — mecze można zapisywać na tzw.
+              <strong>gości</strong>. Kiedy znajomy zdecyduje się zalogować przez Google:
             </p>
             <ul>
-              <li><strong>Grałeś już u nas?</strong> Zaznacz <em>TAK</em> na ekranie powitalnym i wpisz swoją ksywkę. Konto poczeka jako <strong>USER</strong>, aż Admin podepnie je do Twoich historycznych meczów i ELO.</li>
-              <li><strong>Jesteś nowy?</strong> Zaznacz <em>NIE</em> — od razu dostajesz rolę <strong>PLAYER</strong> i możesz obserwować ligi lub założyć własną.</li>
-              <li><strong>Pomyliłeś wybór?</strong> W menu otwórz <strong>📩 Wiadomości</strong> i napisz krótką prośbę do Admina.</li>
+              <li>
+                <strong>Grałeś już u nas?</strong> Zaznacz <em>TAK</em> na ekranie powitalnym i
+                wpisz swoją ksywkę. Konto poczeka jako <strong>USER</strong>, aż Admin podepnie je
+                do Twoich historycznych meczów i ELO.
+              </li>
+              <li>
+                <strong>Jesteś nowy?</strong> Zaznacz <em>NIE</em> — od razu dostajesz rolę
+                <strong>PLAYER</strong> i możesz obserwować ligi lub założyć własną.
+              </li>
+              <li>
+                <strong>Pomyliłeś wybór?</strong> W menu otwórz <strong>📩 Wiadomości</strong> i
+                napisz krótką prośbę do Admina.
+              </li>
             </ul>
           </section>
 
           <section class="guide-block">
             <h2>2. Role i uprawnienia w aplikacji</h2>
             <ul>
-              <li><strong>USER</strong> — konto oczekujące; może przeglądać ligi publiczne oraz dodawać je do obserwowanych.</li>
-              <li><strong>PLAYER (plan FREE)</strong> — może utworzyć <strong>1 własną ligę</strong> oraz do <strong>3 sezonów</strong>, dodawać komentarze pod meczami i grać w dowolnej liczbie lig innych osób.</li>
+              <li>
+                <strong>USER</strong> — konto oczekujące; może przeglądać ligi publiczne oraz
+                dodawać je do obserwowanych.
+              </li>
+              <li>
+                <strong>PLAYER (plan FREE)</strong> — może utworzyć
+                <strong>1 własną ligę</strong> oraz do <strong>3 sezonów</strong>, dodawać
+                komentarze pod meczami i grać w dowolnej liczbie lig innych osób.
+              </li>
               <li><strong>PRO</strong> — brak limitu własnych lig i sezonów.</li>
-              <li><strong>Właściciel ligi &amp; Edytor sezonu</strong> — właściciel ligi zarządza nią w pełni (prywatność, sezony, usuwanie). W ustawieniach sezonu może też wskazać <strong>Edytorów sezonu</strong>, którzy mogą wpisywać i edytować mecze z kanapy.</li>
+              <li>
+                <strong>Właściciel ligi &amp; Edytor sezonu</strong> — właściciel ligi zarządza nią
+                w pełni (prywatność, sezony, usuwanie). W ustawieniach sezonu może też wskazać
+                <strong>Edytorów sezonu</strong>, którzy mogą wpisywać i edytować mecze z kanapy.
+              </li>
             </ul>
           </section>
 
           <section class="guide-block">
             <h2>3. Prywatność i obserwowanie lig</h2>
             <p>
-              Każda liga może być <strong>Prywatna</strong> (widoczna tylko dla właściciela, edytorów oraz przypisanych graczy) albo <strong>Publiczna</strong>.
-              Ligi publiczne pojawiają się na Dashboardzie każdego zalogowanego użytkownika — możesz kliknąć <strong>⭐ Obserwuj</strong>, żeby mieć je pod ręką (i w każdej chwili odobserwować).
+              Każda liga może być <strong>Prywatna</strong> (widoczna tylko dla właściciela,
+              edytorów oraz przypisanych graczy) albo <strong>Publiczna</strong>. Ligi publiczne
+              pojawiają się na Dashboardzie każdego zalogowanego użytkownika — możesz kliknąć
+              <strong>⭐ Obserwuj</strong>, żeby mieć je pod ręką (i w każdej chwili odobserwować).
             </p>
           </section>
 
           <section class="guide-block">
             <h2>4. Prowadzenie sezonu, kolejki i tryb Live</h2>
             <ul>
-              <li><strong>Kolejki i obecność</strong> — przed losowaniem par wybierz obecnych graczy na kanapie. Algorytm podpowie zbalansowane składy 1v1 lub 2v2.</li>
-              <li><strong>Tryb Live (Kiosk Mode)</strong> — każdy sezon ma swój 8-znakowy kod i kod QR. Osoby bez logowania mogą wpisać ten kod na ekranie logowania w zakładce <em>Śledź wyniki</em> i oglądać tabelę oraz mecze aktualizowane na żywo.</li>
-              <li><strong>Usuwanie</strong> — ze względów bezpieczeństwa usuniesz wyłącznie pusty sezon (bez meczów) oraz ligę bez aktywnych sezonów i meczów.</li>
+              <li>
+                <strong>Kolejki i obecność</strong> — przed losowaniem par wybierz obecnych graczy
+                na kanapie. Algorytm podpowie zbalansowane składy 1v1 lub 2v2.
+              </li>
+              <li>
+                <strong>Tryb Live (Kiosk Mode)</strong> — każdy sezon ma swój 8-znakowy kod i kod
+                QR. Osoby bez logowania mogą wpisać ten kod na ekranie logowania w zakładce
+                <em>Śledź wyniki</em> i oglądać tabelę oraz mecze aktualizowane na żywo.
+              </li>
+              <li>
+                <strong>Usuwanie</strong> — ze względów bezpieczeństwa usuniesz wyłącznie pusty
+                sezon (bez meczów) oraz ligę bez aktywnych sezonów i meczów.
+              </li>
             </ul>
           </section>
 
           <section class="guide-block">
             <h2>5. Ranking ELO i statystyki</h2>
             <p>
-              ELO liczy się niezależnie w obrębie każdej ligi — każdy zaczyna z domyślnym pułapem startowym i zyskuje lub traci punkty po zakończeniu meczu w zależności od siły rywali.
-              Na dole widoku sezonu znajdziesz wykres wyścigu pozycji, historię ELO, relacje między graczami (najlepsi partnerzy i rywale) oraz ciekawostki ligowe.
+              ELO liczy się niezależnie w obrębie każdej ligi — każdy zaczyna z domyślnym pułapem
+              startowym i zyskuje lub traci punkty po zakończeniu meczu w zależności od siły rywali.
+              Na dole widoku sezonu znajdziesz wykres wyścigu pozycji, historię ELO, relacje między
+              graczami (najlepsi partnerzy i rywale) oraz ciekawostki ligowe.
             </p>
           </section>
         </div>
@@ -78,7 +116,7 @@ import { AuthService } from '../../core/services/auth.service';
       .guide-page {
         max-width: 1000px;
         margin: 0 auto;
-        padding: 20px 16px 40px;
+        padding: calc(var(--header-height) + 20px) 16px 90px;
       }
       .guide-card {
         background: var(--card-bg, #ffffff);
@@ -100,21 +138,12 @@ import { AuthService } from '../../core/services/auth.service';
       h1 {
         margin: 0 0 6px;
         font-size: 1.45rem;
-        color: var(--primary-brown, #4a3427);
+        color: var(--heading-color);
       }
       .lead {
         margin: 0;
-        color: #64748b;
+        color: var(--text-muted);
         font-size: 0.95rem;
-      }
-      .btn-back {
-        text-decoration: none;
-        padding: 8px 14px;
-        border-radius: 8px;
-        background: var(--surface-bg, #f1f5f9);
-        color: var(--primary-brown, #4a3427);
-        font-weight: 700;
-        border: 1px solid var(--border-color, #cbd5e1);
       }
       .guide-grid {
         display: grid;

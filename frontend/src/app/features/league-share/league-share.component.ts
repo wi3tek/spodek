@@ -135,7 +135,9 @@ export class LeagueShareComponent implements OnInit {
     this.loading.set(true);
     this.leagueService.followLeagueByCode(code).subscribe({
       next: (league) => {
-        localStorage.removeItem(PENDING_LEAGUE_SHARE_KEY);
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem(PENDING_LEAGUE_SHARE_KEY);
+        }
         this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
         this.router.navigate(['/league', league.id]);
       },
@@ -148,7 +150,9 @@ export class LeagueShareComponent implements OnInit {
 
   loginToFollow(code: string) {
     if (!SHARE_CODE_REGEX.test(code)) return;
-    localStorage.setItem(PENDING_LEAGUE_SHARE_KEY, code);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(PENDING_LEAGUE_SHARE_KEY, code);
+    }
     this.router.navigate(['/login']);
   }
 }

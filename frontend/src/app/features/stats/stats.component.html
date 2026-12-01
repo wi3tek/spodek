@@ -188,6 +188,15 @@
                 <option [value]="rel.playerId">{{ rel.alias }}</option>
               }
             </select>
+            @if (!isReadOnlyMode && selectedPlayerId() && leagueId) {
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="showPlayerProfileModal.set(true)"
+              >
+                📊 Karta gracza w lidze
+              </button>
+            }
           </div>
 
           @if (selectedPlayerRelations()) {
@@ -307,7 +316,7 @@
                         <tr>
                           <td>
                             <div style="display: flex; align-items: center; gap: 8px;">
-                              <img [src]="'/logos/light/' + (team.assetId || 'default') + '.png'" width="20" style="object-fit: contain;">
+                              <img [src]="commonService.getTeamCrestUrl(team.assetId, team.logoUrl)" (error)="commonService.onImageError($event)" width="20" style="object-fit: contain;">
                               <strong>{{ team.teamName }}</strong>
                             </div>
                           </td>
@@ -372,3 +381,11 @@
     <div class="empty-state">Brak danych statystycznych.</div>
   }
 </div>
+
+@if (showPlayerProfileModal() && leagueId && selectedPlayerId()) {
+  <app-player-profile-modal
+    [leagueId]="leagueId"
+    [playerId]="selectedPlayerId()"
+    (closeOut)="showPlayerProfileModal.set(false)"
+  ></app-player-profile-modal>
+}

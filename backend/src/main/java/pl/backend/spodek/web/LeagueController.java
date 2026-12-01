@@ -1,15 +1,21 @@
 package pl.backend.spodek.web;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
 import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
 import pl.backend.spodek.dto.LeagueViewResponse;
-import pl.backend.spodek.model.League;
+import pl.backend.spodek.dto.RestDtos.LeagueUpsertRequest;
+import pl.backend.spodek.dto.RestDtos.TeamAliasRequest;
+import pl.backend.spodek.mapper.RestEntityMapper;
+import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.LeagueService;
+import pl.backend.spodek.service.LeagueTeamAliasService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -18,6 +24,9 @@ import java.util.Set;
 public class LeagueController {
 
     private final LeagueService leagueService;
+    private final LeagueTeamAliasService leagueTeamAliasService;
+    private final LeagueAccessService accessService;
+    private final RestEntityMapper mapper;
 
     @GetMapping
     public List<LeagueViewResponse> getAllLeagues() {
@@ -25,13 +34,13 @@ public class LeagueController {
     }
 
     @PostMapping
-    public LeagueViewResponse createLeague(@RequestBody League league) {
-        return leagueService.createLeague(league);
+    public LeagueViewResponse createLeague(@Valid @RequestBody LeagueUpsertRequest request) {
+        return leagueService.createLeague(mapper.toLeague(request));
     }
 
     @PutMapping("/{leagueId}")
-    public LeagueViewResponse updateLeague(@PathVariable String leagueId, @RequestBody League league) {
-        return leagueService.updateLeague(leagueId, league);
+    public LeagueViewResponse updateLeague(@PathVariable String leagueId, @Valid @RequestBody LeagueUpsertRequest request) {
+        return leagueService.updateLeague(leagueId, mapper.toLeague(request));
     }
 
     @DeleteMapping("/{leagueId}")
@@ -72,5 +81,20 @@ public class LeagueController {
     @DeleteMapping("/{leagueId}/watch")
     public Set<String> unwatchLeague(@PathVariable String leagueId) {
         return leagueService.unwatchLeague(leagueId);
+    }
+
+    @GetMapping("/{leagueId}/team-aliases")
+    public Map<String, String> getLeagueTeamAliases(@PathVariable String leagueId) {
+        accessService.assertCanViewLeague(leagueId);
+        return leagueTeamAliasService.getAliasMap(leagueId);
+    }
+
+    @PutMapping("/{leagueId}/team-aliases/{teamId}")
+    public Map<String, String> setLeagueTeamAlias(
+            @PathVariable String leagueId,
+            @PathVariable String teamId,
+            @Valid @RequestBody TeamAliasRequest request
+    ) {
+        return leagueTeamAliasService.setTeamAlias(leagueId, teamId, request.alias());
     }
 }

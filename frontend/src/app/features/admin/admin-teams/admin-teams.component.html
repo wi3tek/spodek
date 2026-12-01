@@ -1,16 +1,19 @@
 <section class="admin-section animate-in">
-  <div class="section-header team-header-flex">
-    <h2>⚽ Zarządzanie Drużynami</h2>
+  <div class="panel-header">
+    <div class="panel-title-block">
+      <h2>⚽ Zarządzanie Drużynami</h2>
+      <p class="panel-subtitle">Globalny słownik drużyn, ratingów oraz kolorów herbów</p>
+    </div>
     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
       <input type="text" class="search-input" placeholder="Szukaj drużyny..."
              (input)="teamSearchTerm.set($any($event.target).value); teamCurrentPage.set(1)">
-      <button class="btn-primary" (click)="openModal(null)">+ Dodaj Drużynę</button>
+      <button class="btn btn--primary btn--sm" (click)="openModal(null)">+ Dodaj Drużynę</button>
     </div>
   </div>
 
   <div class="list-container">
     @for (team of paginatedTeams(); track team.id) {
-      <div class="team-row card-clickable" (click)="openModal(team)">
+      <div class="team-row card-clickable" tabindex="0" (click)="openModal(team)" (keydown.enter)="openModal(team)">
         <div class="team-left-group" style="align-items: center;">
 
           <!-- LOGIKA WYŚWIETLANIA HERBU -->
@@ -36,7 +39,7 @@
               </app-team-shield>
             </div>
           } @else {
-            <img [src]="'/logos/light/' + team.assetId + '.png'" class="logo-small" alt="" style="margin-right: 15px; width: 40px; height: 40px;">
+            <img [src]="commonService.getTeamCrestUrl(team.assetId, team.logoUrl)" (error)="commonService.onImageError($event)" class="logo-small" alt="" style="margin-right: 15px; width: 40px; height: 40px; object-fit: contain;">
           }
 
           <div class="team-names">
@@ -47,10 +50,10 @@
         </div>
 
         <div class="team-right-group" (click)="$event.stopPropagation()">
-          <div class="ratings" title="Ocena ogólna (ATK - OBR)">
+          <div class="ratings tabular-nums" title="Ocena ogólna (ATK - OBR)">
             {{team.overallRating}} ({{team.attackRating}} - {{team.defenseRating}})
           </div>
-          <button class="btn-icon" (click)="openModal(team)" title="Edytuj (Otwiera Kreator)">✏️</button>
+          <button class="btn btn--icon" (click)="openModal(team)" title="Edytuj (Otwiera Kreator)">✏️</button>
         </div>
       </div>
     }

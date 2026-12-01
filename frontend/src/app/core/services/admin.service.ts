@@ -61,4 +61,22 @@ export class AdminService {
   getTeams(): Observable<any[]> {
     return this.http.get<any[]>(this.teamsUrl);
   }
+
+  quickCreateTeamForLeague(
+    leagueId: string,
+    payload: {
+      name: string;
+      alias?: string | null;
+      type: number;
+      country?: string | null;
+      logoUrl?: string | null;
+      attackScale: number;
+      midfieldScale: number;
+      defenseScale: number;
+    },
+  ): Observable<any> {
+    return this.http
+      .post<any>(`${this.teamsUrl}/league/${encodeURIComponent(leagueId)}/quick`, payload)
+      .pipe(tap(() => this.loadTeams()));
+  }
 }

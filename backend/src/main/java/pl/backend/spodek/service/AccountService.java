@@ -17,6 +17,7 @@ import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.LeagueRepository;
+import pl.backend.spodek.repository.LeagueTeamAliasRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
@@ -25,9 +26,10 @@ import pl.backend.spodek.repository.RefreshTokenRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.repository.SupportThreadRepository;
 import pl.backend.spodek.repository.UserRepository;
+import org.springframework.data.mongodb.core.query.Update;
+import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
 
-import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -39,6 +41,7 @@ public class AccountService {
 
     private final UserRepository userRepository;
     private final LeagueRepository leagueRepository;
+    private final LeagueTeamAliasRepository leagueTeamAliasRepository;
     private final SeasonRepository seasonRepository;
     private final MatchRepository matchRepository;
     private final MatchweekRepository matchweekRepository;
@@ -53,7 +56,7 @@ public class AccountService {
 
     public LoginResponse updateMyProfile(UserProfileDtos.UpdateProfileRequest request, HttpServletResponse response) {
         AppUser currentUser = accessService.getCurrentUser();
-        String newName = request.name().trim();
+        String newName = InputSanitizer.trimBounded(request.name(), "Nazwa profilu", 60, true);
 
         userRepository.findByEmailOrName(newName, newName)
                 .filter(existing -> !existing.getId().equals(currentUser.getId()))
@@ -61,7 +64,7 @@ public class AccountService {
                     throw new IllegalStateException("Nazwa '" + newName + "' jest już zajęta.");
                 });
 
-        String normalizedAvatar = normalizeAvatarUrl(request.avatarUrl());
+        String normalizedAvatar = InputSanitizer.normalizeHttpUrl(request.avatarUrl(), "URL avatara", 1024);
 
         authService.evictUserCache(currentUser);
         currentUser.setName(newName);
@@ -238,35 +241,19 @@ public class AccountService {
         ratingHistoryRepository.deleteByLeagueId(leagueId);
         seasonRepository.deleteByLeagueId(leagueId);
         playerRepository.deleteByLeagueId(leagueId);
+        leagueTeamAliasRepository.deleteByLeagueId(leagueId);
 
-        userRepository.findAll().forEach(u -> {
-            if (u.getWatchedLeagueIdsSafe().remove(leagueId)) {
-                userRepository.save(u);
-            }
-        });
+        mongoTemplate.updateMulti(
+                new Query(Criteria.where("watchedLeagueIds").is(leagueId)),
+                new Update().pull("watchedLeagueIds", leagueId),
+                AppUser.class
+        );
 
         leagueRepository.delete(league);
     }
 
-    private String normalizeAvatarUrl(String rawUrl) {
-        if (rawUrl == null || rawUrl.isBlank()) {
-            return null;
-        }
-        String trimmed = rawUrl.trim();
-        try {
-            URI uri = URI.create(trimmed);
-            String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
-            if ((!"https".equals(scheme) && !"http".equals(scheme)) || uri.getHost() == null) {
-                throw new IllegalArgumentException("Avatar musi być prawidłowym adresem URL (http/https).");
-            }
-            return trimmed;
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("Avatar musi być prawidłowym adresem URL (http/https).");
-        }
-    }
-
     private void clearDomainCaches() {
-        for (String name : List.of("playersCache", "seasonById", "seasonByCode", "leagueIdBySeason", "liveResponse", "stats", "teamStats")) {
+        for (String name : List.of("playersCache", "seasonById", "seasonByCode", "leagueIdBySeason", "liveResponse", "stats", "teamStats", "leagueTeamAliases", "playerProfileStats")) {
             Cache cache = cacheManager.getCache(name);
             if (cache != null) cache.clear();
         }

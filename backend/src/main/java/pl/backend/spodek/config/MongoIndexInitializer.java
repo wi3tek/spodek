@@ -13,14 +13,15 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Component;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.LeagueTeamAlias;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.RefreshToken;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.SupportThread;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.service.LeagueService;
 
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.List;
 
@@ -30,13 +31,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MongoIndexInitializer implements CommandLineRunner {
 
-    private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final int SHARE_CODE_LENGTH = 8;
-    private static final SecureRandom RANDOM = new SecureRandom();
-
     private final MongoTemplate mongoTemplate;
     private final LeagueRepository leagueRepository;
     private final MatchRepository matchRepository;
+    private final LeagueService leagueService;
 
     @Override
     public void run(String... args) {
@@ -52,6 +50,15 @@ public class MongoIndexInitializer implements CommandLineRunner {
 
         ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
+        ensureCompoundIndex(
+                LeagueTeamAlias.class,
+                "league_team_alias_idx",
+                new Index()
+                        .named("league_team_alias_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("teamId", Sort.Direction.ASC)
+                        .unique()
+        );
     }
 
     private void backfillLeaguesMetadata() {
@@ -59,7 +66,7 @@ public class MongoIndexInitializer implements CommandLineRunner {
         for (League league : leagues) {
             boolean changed = false;
             if (league.getShareCode() == null || league.getShareCode().isBlank()) {
-                league.setShareCode(generateUniqueShareCode());
+                league.setShareCode(leagueService.generateUniqueShareCode());
                 changed = true;
             }
             if (league.getLastMatchAt() == null) {
@@ -74,18 +81,6 @@ public class MongoIndexInitializer implements CommandLineRunner {
                 log.info(">>> Backfilled shareCode/lastMatchAt for league: {} ({})", league.getName(), league.getId());
             }
         }
-    }
-
-    private String generateUniqueShareCode() {
-        String code;
-        do {
-            StringBuilder sb = new StringBuilder(SHARE_CODE_LENGTH);
-            for (int i = 0; i < SHARE_CODE_LENGTH; i++) {
-                sb.append(CODE_CHARS.charAt(RANDOM.nextInt(CODE_CHARS.length())));
-            }
-            code = sb.toString();
-        } while (leagueRepository.existsByShareCodeIgnoreCase(code));
-        return code;
     }
 
     private void migratePlayerIndexes() {

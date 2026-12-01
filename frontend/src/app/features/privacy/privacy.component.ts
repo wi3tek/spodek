@@ -60,17 +60,18 @@ import { HeaderService } from '../../core/services/header.service';
         justify-content: center;
         align-items: center;
         padding: 24px;
-        background: radial-gradient(circle at top right, #fdfcfb 0%, #e2d1c3 100%);
+        background: var(--app-bg-gradient);
         box-sizing: border-box;
       }
       .privacy-card {
         max-width: 680px;
         width: 100%;
-        background: #fff;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
         border-radius: 20px;
         padding: 32px;
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.06);
-        color: #1e293b;
+        box-shadow: var(--shadow-lg);
+        color: var(--text-dark);
         line-height: 1.6;
       }
       .logo {
@@ -82,17 +83,17 @@ import { HeaderService } from '../../core/services/header.service';
       h1 {
         margin: 0 0 4px;
         font-size: 1.5rem;
-        color: #4a3427;
+        color: var(--heading-color);
       }
       .updated {
         margin: 0 0 24px;
         font-size: 0.85rem;
-        color: #64748b;
+        color: var(--text-muted);
       }
       h2 {
         margin: 18px 0 6px;
         font-size: 1.05rem;
-        color: #4a3427;
+        color: var(--heading-color);
       }
       p {
         margin: 0;
