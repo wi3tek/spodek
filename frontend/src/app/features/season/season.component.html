@@ -848,23 +848,30 @@
       }
     </div>
 
-    @if (season()?.leagueId && (activeTab() === 'all' || activeTab() === 'stats')) {
-      @defer (on viewport) {
-        <app-stats
-          [leagueId]="season()?.leagueId"
-          [seasonId]="seasonId()"
-          [seasonCode]="season()?.liveCode"
-          [refreshTrigger]="statsRefreshTrigger()">
-        </app-stats>
-        <app-team-stats
-          [leagueId]="season()?.leagueId"
-          [seasonId]="seasonId()"
-          [seasonCode]="season()?.liveCode"
-          [refreshTrigger]="statsRefreshTrigger()">
-        </app-team-stats>
-      } @placeholder {
-        <div class="card" style="padding: 1.5rem; text-align: center; opacity: 0.75;">
-          Ładowanie zaawansowanych statystyk...
+    @if (activeTab() === 'all' || activeTab() === 'stats') {
+      @if (season()?.leagueId) {
+        @defer (on viewport) {
+          <app-stats
+            [leagueId]="season()?.leagueId"
+            [seasonId]="seasonId()"
+            [seasonCode]="season()?.liveCode"
+            [refreshTrigger]="statsRefreshTrigger()">
+          </app-stats>
+          <app-team-stats
+            [leagueId]="season()?.leagueId"
+            [seasonId]="seasonId()"
+            [seasonCode]="season()?.liveCode"
+            [refreshTrigger]="statsRefreshTrigger()">
+          </app-team-stats>
+        } @placeholder {
+          <div class="card" style="padding: 1.5rem; text-align: center; opacity: 0.75;">
+            Ładowanie zaawansowanych statystyk...
+          </div>
+        }
+      } @else if (activeTab() === 'stats') {
+        <div class="card empty-box">
+          <span class="empty-icon">📊</span>
+          <p>Statystyki są niedostępne — nie załadowano jeszcze sezonu lub brak rozegranych spotkań.</p>
         </div>
       }
     }
@@ -950,7 +957,7 @@
                   (ngModelChange)="modalCommentText.set($event)"
                   (keyup.enter)="submitModalComment()"
                   placeholder="Dodaj komentarz do meczu..."
-                  style="flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid #cbd5e1;"
+                  style="flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-color);"
                 />
                 <button
                   class="btn-primary btn-sm"

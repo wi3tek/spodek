@@ -232,7 +232,7 @@
   input:checked + .slider { background-color: var(--beer-gold); }
   input:checked + .slider::after { transform: translateX(16px); }
 
-  .label-text { font-size: 0.85rem; color: #64748b; font-weight: 600; }
+  .label-text { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
 }
 
 .season-item {
@@ -323,9 +323,9 @@
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 20px;
-  background: #f1f5f9;
-  color: var(--primary-brown);
-  border: 1px solid #cbd5e1;
+  background: var(--surface-bg);
+  color: var(--heading-color);
+  border: 1px solid var(--border-color);
 }
 
 .input-row {
@@ -345,9 +345,9 @@
 }
 
 .sm-input:disabled {
-  background-color: #f1f5f9;
-  color: #94a3b8;
-  border-color: #e2e8f0;
+  background-color: var(--surface-bg);
+  color: var(--text-muted);
+  border-color: var(--border-color);
   cursor: not-allowed;
 }
 
@@ -356,7 +356,7 @@
   cursor: not-allowed;
 
   .slider {
-    background-color: #e2e8f0 !important;
+    background-color: var(--border-color) !important;
   }
 }
 

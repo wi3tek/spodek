@@ -21,10 +21,10 @@
 .error-code {
   font-size: 6rem;
   font-weight: 900;
-  color: var(--primary-brown);
+  color: var(--beer-gold);
   margin: 0;
   line-height: 1;
-  text-shadow: 2px 4px 10px rgba(0, 0, 0, 0.08);
+  text-shadow: 2px 4px 14px rgba(0, 0, 0, 0.14);
   animation: float 4s ease-in-out infinite;
 }
 
@@ -36,7 +36,7 @@
 
 .error-message {
   font-size: 1.4rem;
-  color: var(--primary-brown);
+  color: var(--heading-color);
   margin: 0;
   line-height: 1.3;
 }

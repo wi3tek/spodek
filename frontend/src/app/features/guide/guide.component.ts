@@ -9,7 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-    <div class="guide-page">
+    <div class="guide-page" [class.no-header]="!authService.isTokenValid()">
       <div class="guide-card">
         <div class="guide-header">
           <div>
@@ -118,6 +118,9 @@ import { AuthService } from '../../core/services/auth.service';
         margin: 0 auto;
         padding: calc(var(--header-height) + 20px) 16px 90px;
       }
+      .guide-page.no-header {
+        padding-top: 24px;
+      }
       .guide-card {
         background: var(--card-bg, #ffffff);
         border: 1px solid var(--border-color, #e2e8f0);
@@ -159,7 +162,7 @@ import { AuthService } from '../../core/services/auth.service';
       h2 {
         margin: 0 0 10px;
         font-size: 1.05rem;
-        color: var(--primary-brown, #4a3427);
+        color: var(--heading-color);
       }
       p,
       li {

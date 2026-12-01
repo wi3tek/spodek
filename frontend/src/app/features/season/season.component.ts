@@ -443,6 +443,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const id = this.route.snapshot.paramMap.get('id');
     if (codeParam) {
       this.isReadOnly.set(true);
+      this.headerService.setState({
+        title: 'Tryb na żywo',
+        backLink: null,
+        backText: undefined,
+        isReadOnly: true,
+        isVisible: true,
+      });
       this.loadPublicData(codeParam);
     } else if (id) {
       this.isReadOnly.set(false);

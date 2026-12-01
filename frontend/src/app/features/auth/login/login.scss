@@ -31,14 +31,14 @@
   /* === MOBILKA: PEŁNY EKRAN === */
   @media (max-width: 600px) {
     max-width: 100%;
-    width: 100%; /* Czyste 100% bez kombinowania z calc() */
-    min-height: 100dvh;
-    margin: 0; /* Reset marginesu, flexbox na rodzicu załatwi sprawę */
-    border-radius: 0;
-    border: none;
-    padding: 30px 24px;
-    justify-content: center;
-    box-shadow: none;
+    width: 100%;
+    min-height: auto;
+    margin: auto 0;
+    border-radius: 18px;
+    border: 1px solid var(--border-color);
+    padding: 24px 18px;
+    justify-content: flex-start;
+    box-shadow: var(--shadow-md);
     background: var(--card-bg);
   }
 }
@@ -226,25 +226,28 @@
 .btn-primary {
   width: 100%;
   padding: 15px;
-  background: #4a3427;
-  color: white;
-  border: none;
+  background: var(--cta-gradient);
+  color: #ffffff;
+  border: 1px solid transparent;
   border-radius: 12px;
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: all 0.25s ease;
   margin-top: 5px;
-  box-shadow: 0 4px 15px rgba(74, 52, 39, 0.2);
+  box-shadow: 0 4px 15px rgba(193, 68, 42, 0.28);
 
   &:hover:not(:disabled) {
-    background: #5d4232;
+    filter: brightness(1.07);
     transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(74, 52, 39, 0.3);
+    box-shadow: 0 8px 25px rgba(193, 68, 42, 0.36);
   }
 
   &:disabled {
-    background: #cbd5e1;
+    background: var(--surface-bg);
+    color: var(--text-muted);
+    border-color: var(--border-color);
+    opacity: 0.78;
     cursor: not-allowed;
     box-shadow: none;
   }
@@ -255,11 +258,12 @@
 }
 
 .login-footer {
-  margin-top: auto; /* Zawsze "spychnie" stopkę na sam dół (szczególnie na małych komórkach) */
-  padding-top: 20px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border-color);
   text-align: center;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 /* Animacja wejścia */
