@@ -92,7 +92,7 @@ ensureLineChartRegistered();
                     class="clickable-player-btn"
                     [disabled]="isReadOnly()"
                     (click)="playerClickOut.emit(row.playerId)"
-                    [title]="isReadOnly() ? row.alias : 'Kliknij, aby zobaczyć kartę gracza w lidze'"
+                    [title]="isReadOnly() ? row.alias : i18n.pick('Kliknij, aby zobaczyć kartę gracza w lidze', 'Click to view player card in league')"
                   >
                     <app-player-avatar
                       [alias]="row.alias"
@@ -164,8 +164,8 @@ ensureLineChartRegistered();
             type="button"
             class="btn btn--secondary btn--icon table-expand-btn"
             (click)="showFullTableModal.set(true)"
-            title="Pełna tabela na całym ekranie"
-            aria-label="Otwórz pełną tabelę na całym ekranie"
+            [title]="i18n.pick('Pełna tabela na całym ekranie', 'Full screen standings table')"
+            [attr.aria-label]="i18n.pick('Otwórz pełną tabelę na całym ekranie', 'Open full screen table')"
           >
             ⛶
           </button>
@@ -208,16 +208,16 @@ ensureLineChartRegistered();
           class="modal-content full-screen-modal full-screen-table-modal"
           role="dialog"
           aria-modal="true"
-          aria-label="Pełna tabela sezonu"
+          [attr.aria-label]="i18n.pick('Pełna tabela sezonu', 'Full season standings')"
           (click)="$event.stopPropagation()"
         >
           <div class="modal-header">
-            <h3>📊 Pełna Tabela — {{ season()?.name || 'Sezon' }}</h3>
+            <h3>📊 {{ i18n.pick('Pełna Tabela', 'Full Standings') }} — {{ season()?.name || i18n.pick('Sezon', 'Season') }}</h3>
             <button
               type="button"
               class="btn btn--icon"
               (click)="showFullTableModal.set(false)"
-              aria-label="Zamknij"
+              [attr.aria-label]="i18n.t('common.close')"
             >
               ✕
             </button>
@@ -233,8 +233,8 @@ ensureLineChartRegistered();
       <div class="modal-overlay" (click)="toggleFullScreenChart()">
         <div class="modal-content full-screen-modal" (click)="$event.stopPropagation()">
           <div class="modal-header">
-            <h3>📈 Wyścig w Tabeli (Wszyscy gracze)</h3>
-            <button type="button" class="btn btn--icon" (click)="toggleFullScreenChart()" aria-label="Zamknij">
+            <h3>📈 {{ i18n.pick('Wyścig w Tabeli (Wszyscy gracze)', 'Standings Race (All players)') }}</h3>
+            <button type="button" class="btn btn--icon" (click)="toggleFullScreenChart()" [attr.aria-label]="i18n.t('common.close')">
               ✕
             </button>
           </div>

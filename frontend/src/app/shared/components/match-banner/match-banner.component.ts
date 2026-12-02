@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { CommonService } from '../../../core/services/common.service';
+import { I18nService } from '../../../core/services/i18n.service';
 
 export interface TeamTooltipDetails {
   name: string;
@@ -22,7 +23,9 @@ export interface TeamTooltipDetails {
             alt="Logo sezonu"
             class="season-emblem"
           />
-          <span class="meta-tag">{{ isFinished() ? 'WYNIK KOŃCOWY' : 'NA ŻYWO' }}</span>
+          @if (!isFinished()) {
+            <span class="meta-tag">{{ i18n.pick('NA ŻYWO', 'LIVE') }}</span>
+          }
         </div>
 
         @if (matchDate()) {
@@ -433,6 +436,7 @@ export interface TeamTooltipDetails {
 })
 export class MatchBannerComponent {
   public commonService = inject(CommonService);
+  public i18n = inject(I18nService);
 
   homeTeamName = input.required<string>();
   awayTeamName = input.required<string>();

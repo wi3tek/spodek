@@ -1,6 +1,7 @@
 package pl.backend.spodek.model;
 
 import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -8,6 +9,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +51,9 @@ public class AppUser implements UserDetails {
     private String googleSub;
 
     private String avatarUrl;
+
+    @CreatedDate
+    private LocalDateTime createdAt;
 
     public String getEffectiveRole() {
         return (role != null && !role.isBlank()) ? role : ROLE_USER;

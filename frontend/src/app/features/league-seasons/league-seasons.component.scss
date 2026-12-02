@@ -237,7 +237,13 @@
 }
 
 .season-item {
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 92px;
+  padding: 14px 16px;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease;
   background-size: cover !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
@@ -250,6 +256,41 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
       transform: translateY(-2px);
     }
+  }
+
+  .season-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .season-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .season-card-title {
+    font-size: 1.04rem;
+    font-weight: 800;
+    color: var(--text-dark);
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .season-edit-btn {
+    flex-shrink: 0;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
   }
 
   .sm-input {
@@ -266,43 +307,9 @@
   @media (max-width: 560px) {
     flex-direction: column;
     align-items: stretch !important;
-    gap: 12px;
-    padding: 12px 14px;
-
-    .league-info {
-      width: 100%;
-
-      .view-group {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        align-items: flex-start;
-      }
-
-      .input-row {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 10px;
-
-        .sm-input {
-          max-width: 100% !important;
-        }
-      }
-    }
-
-    .league-actions {
-      width: 100%;
-      display: flex;
-      justify-content: flex-end;
-      margin-top: 5px;
-    }
-
-    .badges {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-      width: 100%;
-    }
+    gap: 10px;
+    min-height: 88px;
+    padding: 13px 14px;
   }
 }
 
@@ -362,24 +369,29 @@
 
 .season-details {
   display: flex;
-  gap: 8px;
+  gap: 6px 8px;
   align-items: center;
   flex-wrap: wrap;
-  margin-top: 4px;
 }
 
 .detail-item {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 20px;
-  background: var(--surface-bg);
-  color: var(--text-dark);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--text-muted);
   border: 1px solid var(--border-color);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  white-space: nowrap;
+
+  &--accent {
+    color: var(--heading-color);
+    border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+    background: var(--beer-gold-soft);
+  }
 }
 
 .readonly-dates {

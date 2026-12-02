@@ -2,6 +2,7 @@ import { Component, HostListener, OnInit, inject, input, output, signal } from '
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PlayerProfileStatsResponse, StatsService } from '../../../core/services/stats.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
 
@@ -19,8 +20,8 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
         (click)="$event.stopPropagation()"
       >
         <div class="modal-header">
-          <h3>📊 Karta gracza (Liga)</h3>
-          <button type="button" class="btn btn--icon" (click)="closeOut.emit()" aria-label="Zamknij">
+          <h3><span aria-hidden="true">📊</span> {{ i18n.pick('Karta gracza (Liga)', 'Player card (League)') }}</h3>
+          <button type="button" class="btn btn--icon" (click)="closeOut.emit()" [attr.aria-label]="i18n.t('common.close')">
             ✕
           </button>
         </div>
@@ -48,108 +49,108 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
                 [routerLink]="['/players', p.playerId]"
                 (click)="closeOut.emit()"
               >
-                📊 Pełne statystyki kariery
+                <span aria-hidden="true">📊</span> {{ i18n.pick('Pełne statystyki kariery', 'Full career stats') }}
               </a>
             </div>
 
             <div class="stats-kpis tabular-nums">
               <div class="kpi-tile">
-                <small>Mecze w lidze</small>
+                <small>{{ i18n.pick('Mecze w lidze', 'League matches') }}</small>
                 <strong>{{ p.matchesPlayed }}.</strong>
               </div>
               <div class="kpi-tile">
-                <small>W / R / P</small>
+                <small>{{ i18n.pick('W / R / P', 'W / D / L') }}</small>
                 <strong>{{ p.wins }} / {{ p.draws }} / {{ p.losses }}</strong>
               </div>
               <div class="kpi-tile">
-                <small>Gole na Śpodzie</small>
-                <strong>{{ p.goals }}. ⚽</strong>
+                <small>{{ i18n.pick('Gole na Śpodzie', 'Goals') }}</small>
+                <strong>{{ p.goals }}. <span aria-hidden="true">⚽</span></strong>
               </div>
               <div class="kpi-tile">
-                <small>Asysty w lidze</small>
-                <strong>{{ p.assists }}. 👟</strong>
+                <small>{{ i18n.pick('Asysty w lidze', 'Assists') }}</small>
+                <strong>{{ p.assists }}. <span aria-hidden="true">👟</span></strong>
               </div>
               @if (p.hattricks > 0) {
                 <div class="kpi-tile">
-                  <small>Hattricki</small>
-                  <strong>{{ p.hattricks }} 🎩</strong>
+                  <small>{{ i18n.pick('Hattricki', 'Hattricks') }}</small>
+                  <strong>{{ p.hattricks }} <span aria-hidden="true">🎩</span></strong>
                 </div>
               }
               @if (p.ownGoals > 0) {
                 <div class="kpi-tile">
-                  <small>Samobóje</small>
+                  <small>{{ i18n.pick('Samobóje', 'Own goals') }}</small>
                   <strong>{{ p.ownGoals }}</strong>
                 </div>
               }
               <div class="kpi-tile">
-                <small>Kartki 🟨 / 🟥</small>
+                <small>{{ i18n.pick('Kartki', 'Cards') }} <span aria-hidden="true">🟨 / 🟥</span></small>
                 <strong>{{ p.yellowCards }} / {{ p.redCards }}</strong>
               </div>
             </div>
 
             <div class="section-block">
-              <h4>⏱️ Ostatni raz w lidze</h4>
+              <h4><span aria-hidden="true">⏱️</span> {{ i18n.pick('Ostatni raz w lidze', 'Last time in league') }}</h4>
               <div class="events-grid tabular-nums">
                 <div class="event-row">
-                  <span>Ostatni mecz</span>
-                  <strong>{{ p.lastMatchAt ? (p.lastMatchAt | date: 'dd.MM.yyyy HH:mm') : 'Brak' }}</strong>
+                  <span>{{ i18n.pick('Ostatni mecz', 'Last match') }}</span>
+                  <strong>{{ p.lastMatchAt ? (p.lastMatchAt | date: 'dd.MM.yyyy HH:mm') : i18n.pick('Brak', 'None') }}</strong>
                 </div>
                 <div class="event-row">
-                  <span>Ostatnie zwycięstwo</span>
-                  <strong>{{ p.lastWinAt ? (p.lastWinAt | date: 'dd.MM.yyyy') : 'Brak' }}</strong>
+                  <span>{{ i18n.pick('Ostatnie zwycięstwo', 'Last win') }}</span>
+                  <strong>{{ p.lastWinAt ? (p.lastWinAt | date: 'dd.MM.yyyy') : i18n.pick('Brak', 'None') }}</strong>
                 </div>
                 <div class="event-row">
-                  <span>Ostatni remis</span>
-                  <strong>{{ p.lastDrawAt ? (p.lastDrawAt | date: 'dd.MM.yyyy') : 'Brak' }}</strong>
+                  <span>{{ i18n.pick('Ostatni remis', 'Last draw') }}</span>
+                  <strong>{{ p.lastDrawAt ? (p.lastDrawAt | date: 'dd.MM.yyyy') : i18n.pick('Brak', 'None') }}</strong>
                 </div>
                 <div class="event-row">
-                  <span>Ostatnia porażka</span>
-                  <strong>{{ p.lastLossAt ? (p.lastLossAt | date: 'dd.MM.yyyy') : 'Brak' }}</strong>
+                  <span>{{ i18n.pick('Ostatnia porażka', 'Last loss') }}</span>
+                  <strong>{{ p.lastLossAt ? (p.lastLossAt | date: 'dd.MM.yyyy') : i18n.pick('Brak', 'None') }}</strong>
                 </div>
                 <div class="event-row">
-                  <span>Ostatni gol</span>
-                  <strong>{{ p.lastGoalAt ? (p.lastGoalAt | date: 'dd.MM.yyyy') : 'Brak' }}</strong>
+                  <span>{{ i18n.pick('Ostatni gol', 'Last goal') }}</span>
+                  <strong>{{ p.lastGoalAt ? (p.lastGoalAt | date: 'dd.MM.yyyy') : i18n.pick('Brak', 'None') }}</strong>
                 </div>
                 <div class="event-row">
-                  <span>Ostatnia asysta</span>
-                  <strong>{{ p.lastAssistAt ? (p.lastAssistAt | date: 'dd.MM.yyyy') : 'Brak' }}</strong>
+                  <span>{{ i18n.pick('Ostatnia asysta', 'Last assist') }}</span>
+                  <strong>{{ p.lastAssistAt ? (p.lastAssistAt | date: 'dd.MM.yyyy') : i18n.pick('Brak', 'None') }}</strong>
                 </div>
                 <div class="event-row">
-                  <span>Ostatni hattrick</span>
-                  <strong>{{ p.lastHattrickAt ? (p.lastHattrickAt | date: 'dd.MM.yyyy') : 'Brak' }}</strong>
+                  <span>{{ i18n.pick('Ostatni hattrick', 'Last hattrick') }}</span>
+                  <strong>{{ p.lastHattrickAt ? (p.lastHattrickAt | date: 'dd.MM.yyyy') : i18n.pick('Brak', 'None') }}</strong>
                 </div>
               </div>
             </div>
 
             <div class="section-block">
-              <h4>🔥 Serie (bieżąca / rekord w lidze)</h4>
+              <h4><span aria-hidden="true">🔥</span> {{ i18n.pick('Serie (bieżąca / rekord w lidze)', 'Streaks (current / league record)') }}</h4>
               <div class="streaks-grid tabular-nums">
                 <div class="streak-chip">
-                  <span>Zwycięstwa</span>
+                  <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>
                   <strong>{{ p.winStreak.current }} / {{ p.winStreak.best }}</strong>
                 </div>
                 <div class="streak-chip">
-                  <span>Bez porażki</span>
+                  <span>{{ i18n.pick('Bez porażki', 'Unbeaten') }}</span>
                   <strong>{{ p.unbeatenStreak.current }} / {{ p.unbeatenStreak.best }}</strong>
                 </div>
                 <div class="streak-chip">
-                  <span>Z bramką</span>
+                  <span>{{ i18n.pick('Z bramką', 'Scoring') }}</span>
                   <strong>{{ p.scoringStreak.current }} / {{ p.scoringStreak.best }}</strong>
                 </div>
                 <div class="streak-chip">
-                  <span>Z 2+ golami</span>
+                  <span>{{ i18n.pick('Z 2+ golami', '2+ goals') }}</span>
                   <strong>{{ p.braceStreak.current }} / {{ p.braceStreak.best }}</strong>
                 </div>
                 <div class="streak-chip">
-                  <span>Czyste konta</span>
+                  <span>{{ i18n.pick('Czyste konta', 'Clean sheets') }}</span>
                   <strong>{{ p.cleanSheetStreak.current }} / {{ p.cleanSheetStreak.best }}</strong>
                 </div>
                 <div class="streak-chip">
-                  <span>Remisy</span>
+                  <span>{{ i18n.pick('Remisy', 'Draws') }}</span>
                   <strong>{{ p.drawStreak.current }} / {{ p.drawStreak.best }}</strong>
                 </div>
                 <div class="streak-chip">
-                  <span>Porażki</span>
+                  <span>{{ i18n.pick('Porażki', 'Losses') }}</span>
                   <strong>{{ p.lossStreak.current }} / {{ p.lossStreak.best }}</strong>
                 </div>
               </div>
@@ -271,6 +272,7 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
 })
 export class PlayerProfileModalComponent implements OnInit {
   private statsService = inject(StatsService);
+  public i18n = inject(I18nService);
 
   leagueId = input.required<string>();
   playerId = input.required<string>();

@@ -43,6 +43,7 @@ export interface AdminUserSummary {
   plan: 'FREE' | 'PRO';
   onboardingCompleted: boolean;
   avatarUrl?: string | null;
+  createdAt?: string | null;
   ownedLeaguesCount: number;
   linkedPlayers: LinkedPlayerSummary[];
 }

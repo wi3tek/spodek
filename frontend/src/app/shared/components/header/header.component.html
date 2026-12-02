@@ -107,9 +107,9 @@
 
       @if (!isStandalone() && (installPrompt() || isIOS())) {
         <div class="pwa-wrap">
-          <button class="btn-header-pill" (click)="installPWA()" title="Zainstaluj jako aplikację">
+          <button class="btn-header-pill" (click)="installPWA()" [title]="i18n.pick('Zainstaluj jako aplikację', 'Install as app')">
             <span>📱</span>
-            <span class="pill-label">Zainstaluj</span>
+            <span class="pill-label">{{ i18n.t('nav.install') }}</span>
           </button>
           @if (showIosInstruction()) {
             <div class="ios-instruction-tooltip">
@@ -188,11 +188,11 @@
           }
         </div>
       } @else {
-        <button class="btn-logout" (click)="logout()">Wyjdź</button>
+        <button class="btn-logout" (click)="logout()">{{ i18n.t('nav.exit') }}</button>
       }
     </div>
 
-    <!-- Mobile / Tablet Right Bar (wzorowane na FantaSKI: motyw + dzwoneczek + hamburger) -->
+    <!-- Mobile / Tablet Right Bar (powiadomienia + hamburger; motyw i język w szufladzie) -->
     <div class="mobile-header-actions mobile-only">
       @if (!isReadOnly() && authService.isTokenValid()) {
         <div class="notif-menu-wrap">
@@ -201,8 +201,8 @@
             class="btn-header-icon notif-bell-btn"
             (click)="toggleNotifMenu($event)"
             [attr.aria-expanded]="isNotifOpen()"
-            title="Powiadomienia"
-            aria-label="Powiadomienia"
+            [title]="i18n.t('nav.notifications')"
+            [attr.aria-label]="i18n.t('nav.notifications')"
           >
             🔔
             @if (notificationService.unreadCount() > 0) {
@@ -214,16 +214,6 @@
           }
         </div>
       }
-
-      <button
-        type="button"
-        class="btn-header-icon"
-        (click)="themeService.toggleTheme()"
-        [title]="themeService.isDarkMode() ? 'Przełącz na jasny motyw' : 'Przełącz na ciemny motyw'"
-        [attr.aria-label]="themeService.isDarkMode() ? 'Jasny motyw' : 'Ciemny motyw'"
-      >
-        {{ themeService.isDarkMode() ? '☀️' : '🌙' }}
-      </button>
 
       @if (!isStandalone() && (installPrompt() || isIOS())) {
         <div class="pwa-wrap">
@@ -308,32 +298,62 @@
     }
 
     <div class="drawer-section-label">{{ i18n.t('nav.app') }}</div>
-    <button type="button" class="drawer-link" (click)="i18n.toggleLang()">
-      🌐 {{ i18n.lang() === 'pl' ? 'Język: PL → ENG' : 'Language: ENG → PL' }}
-    </button>
+    <div class="drawer-lang-switch" role="group" aria-label="Polski / English">
+      <button
+        type="button"
+        class="drawer-lang-btn"
+        [class.active]="i18n.lang() === 'pl'"
+        (click)="i18n.setLang('pl')"
+      >
+        <svg class="lang-flag-svg" viewBox="0 0 18 12" aria-hidden="true">
+          <rect width="18" height="6" fill="#ffffff" />
+          <rect y="6" width="18" height="6" fill="#dc143c" />
+        </svg>
+        <span>Polski</span>
+      </button>
+      <button
+        type="button"
+        class="drawer-lang-btn"
+        [class.active]="i18n.lang() === 'en'"
+        (click)="i18n.setLang('en')"
+      >
+        <svg class="lang-flag-svg" viewBox="0 0 18 12" aria-hidden="true">
+          <rect width="18" height="12" fill="#012169" />
+          <path d="M0 0L18 12M18 0L0 12" stroke="#ffffff" stroke-width="2.2" />
+          <path d="M0 0L18 12M18 0L0 12" stroke="#c8102e" stroke-width="1.1" />
+          <path d="M9 0V12M0 6H18" stroke="#ffffff" stroke-width="3.6" />
+          <path d="M9 0V12M0 6H18" stroke="#c8102e" stroke-width="2" />
+        </svg>
+        <span>English</span>
+      </button>
+    </div>
     <button type="button" class="drawer-link" (click)="themeService.toggleTheme(); closeMobileMenu()">
-      {{ themeService.isDarkMode() ? '☀️ ' + i18n.t('theme.toLight') : '🌙 ' + i18n.t('theme.toDark') }}
+      @if (themeService.isDarkMode()) {
+        <span aria-hidden="true">☀️</span> {{ i18n.t('theme.toLight') }}
+      } @else {
+        <span aria-hidden="true">🌙</span> {{ i18n.t('theme.toDark') }}
+      }
     </button>
     @if (!isStandalone() && (installPrompt() || isIOS())) {
       <button type="button" class="drawer-link drawer-pwa-btn" (click)="installPWA(); closeMobileMenu()">
-        📱 Zainstaluj aplikację
+        <span aria-hidden="true">📱</span> {{ i18n.pick('Zainstaluj aplikację', 'Install app') }}
       </button>
     }
     @if (!isReadOnly() && authService.isTokenValid() && pushService.isSupported() && pushService.isServerConfigured()) {
       @if (pushService.isSubscribed()) {
         <button type="button" class="drawer-link" (click)="pushService.disablePush(); closeMobileMenu()">
-          🔕 Wyłącz powiadomienia Push
+          <span aria-hidden="true">🔕</span> {{ i18n.pick('Wyłącz powiadomienia Push', 'Disable Push notifications') }}
         </button>
       } @else {
         <button type="button" class="drawer-link drawer-pwa-btn" (click)="pushService.enablePush(); closeMobileMenu()">
-          📲 Włącz powiadomienia Push
+          <span aria-hidden="true">📲</span> {{ i18n.pick('Włącz powiadomienia Push', 'Enable Push notifications') }}
         </button>
       }
     }
 
     <div class="drawer-footer-actions">
       <button type="button" class="drawer-link logout-link" (click)="logout()">
-        🚪 {{ isReadOnly() || !authService.isTokenValid() ? 'Wyjdź' : 'Wyloguj się' }}
+        <span aria-hidden="true">🚪</span> {{ isReadOnly() || !authService.isTokenValid() ? i18n.t('nav.exit') : i18n.t('nav.logout') }}
       </button>
       <div class="drawer-version">ŚPODA•FC • v{{ appVersion }}</div>
     </div>
@@ -342,22 +362,22 @@
 
 <!-- WSPÓŁDZIELONY DROPDOWN POWIADOMIEŃ -->
 <ng-template #notifDropdownTpl>
-  <div class="notif-dropdown animate-in" role="dialog" aria-label="Lista powiadomień">
+  <div class="notif-dropdown animate-in" role="dialog" [attr.aria-label]="i18n.t('nav.notifications')">
     <div class="notif-dropdown-head">
-      <strong>🔔 Powiadomienia</strong>
+      <strong><span aria-hidden="true">🔔</span> {{ i18n.t('nav.notifications') }}</strong>
       <div style="display: flex; align-items: center; gap: 8px;">
         @if (pushService.canPrompt()) {
-          <button type="button" class="notif-mark-all" (click)="pushService.enablePush()" title="Otrzymuj powiadomienia także przy zamkniętej aplikacji">
-            📲 Włącz Push
+          <button type="button" class="notif-mark-all" (click)="pushService.enablePush()" [title]="i18n.pick('Otrzymuj powiadomienia także przy zamkniętej aplikacji', 'Receive notifications even when app is closed')">
+            <span aria-hidden="true">📲</span> {{ i18n.pick('Włącz Push', 'Enable Push') }}
           </button>
         } @else if (pushService.isSubscribed()) {
-          <button type="button" class="notif-mark-all" (click)="pushService.disablePush()" title="Wyłącz powiadomienia Push na tym urządzeniu">
-            🔕 Push wł.
+          <button type="button" class="notif-mark-all" (click)="pushService.disablePush()" [title]="i18n.pick('Wyłącz powiadomienia Push na tym urządzeniu', 'Disable Push notifications on this device')">
+            <span aria-hidden="true">🔕</span> {{ i18n.pick('Push wł.', 'Push on') }}
           </button>
         }
         @if (notificationService.unreadCount() > 0) {
           <button type="button" class="notif-mark-all" (click)="notificationService.markAllAsRead()">
-            Oznacz wszystkie
+            {{ i18n.pick('Oznacz wszystkie', 'Mark all read') }}
           </button>
         }
       </div>
@@ -383,7 +403,7 @@
           }
         </button>
       } @empty {
-        <div class="notif-empty">Brak powiadomień.</div>
+        <div class="notif-empty">{{ i18n.pick('Brak powiadomień.', 'No notifications.') }}</div>
       }
     </div>
   </div>

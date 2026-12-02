@@ -6,7 +6,13 @@
     aria-label="Formularz gracza"
   >
     <div class="spoda-modal-header">
-      <h3>{{ isEditMode ? i18n.pick('✏️ Edytuj gracza', '✏️ Edit player') : i18n.pick('✨ Dodaj nowego gracza', '✨ Add new player') }}</h3>
+      <h3>
+        @if (isEditMode) {
+          <span aria-hidden="true">✏️</span> {{ i18n.pick('Edytuj gracza', 'Edit player') }}
+        } @else {
+          <span aria-hidden="true">✨</span> {{ i18n.pick('Dodaj nowego gracza', 'Add new player') }}
+        }
+      </h3>
       <button type="button" class="btn btn--icon" (click)="close()" [attr.aria-label]="i18n.t('common.close')">✕</button>
     </div>
 

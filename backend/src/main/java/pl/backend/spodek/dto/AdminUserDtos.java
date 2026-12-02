@@ -2,6 +2,7 @@ package pl.backend.spodek.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public final class AdminUserDtos {
@@ -23,6 +24,7 @@ public final class AdminUserDtos {
             String plan,
             boolean onboardingCompleted,
             String avatarUrl,
+            LocalDateTime createdAt,
             long ownedLeaguesCount,
             List<LinkedPlayerSummary> linkedPlayers
     ) {}

@@ -77,12 +77,14 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
     text-decoration: none;
     color: inherit;
-    flex-shrink: 0;
 
     &--link {
+      flex: 0 1 auto;
       cursor: pointer;
       border-radius: 10px;
       padding: 2px 6px 2px 2px;
@@ -91,6 +93,16 @@
 
       &:hover {
         background: rgba(255, 255, 255, 0.1);
+      }
+    }
+
+    &:not(&--link) .app-title {
+      flex: 1 1 auto;
+      min-width: 0;
+
+      @media (max-width: 560px) {
+        font-size: 1.06rem;
+        letter-spacing: 0.04em;
       }
     }
   }
@@ -696,6 +708,48 @@
       color: var(--text-muted);
       font-weight: 800;
       padding: 10px 8px 4px;
+    }
+
+    .drawer-lang-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px 2px 8px;
+    }
+
+    .drawer-lang-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--card-bg);
+      color: var(--text-dark);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+
+      &:hover {
+        background: var(--surface-hover);
+      }
+
+      &.active {
+        background: var(--beer-gold-soft);
+        border-color: color-mix(in srgb, var(--beer-gold) 55%, transparent);
+        color: var(--heading-color);
+      }
+
+      .lang-flag-svg {
+        width: 18px;
+        height: 12px;
+        border-radius: 2px;
+        flex-shrink: 0;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
+      }
     }
 
     .drawer-link {

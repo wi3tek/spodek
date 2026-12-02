@@ -273,7 +273,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   copyLiveLink() {
     navigator.clipboard.writeText(this.liveUrl()).then(() => {
       this.linkCopied.set(true);
-      this.toast.show(this.i18n.pick('📋 Skopiowano link do śledzenia na żywo', '📋 Live tracking link copied'));
+      this.toast.show(`📋 ${this.i18n.pick('Skopiowano link do śledzenia na żywo', 'Live tracking link copied')}`);
       setTimeout(() => this.linkCopied.set(false), 2000);
     });
   }

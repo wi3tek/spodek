@@ -156,6 +156,9 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   formatMatchesLabel(count: number): string {
+    if (this.i18n.lang() === 'en') {
+      return count === 1 ? 'match' : 'matches';
+    }
     if (count === 1) return 'mecz';
     const mod10 = count % 10;
     const mod100 = count % 100;

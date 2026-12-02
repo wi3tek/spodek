@@ -60,7 +60,7 @@
                      (keydown)="onAttendanceKeyDown($event)"
                      (focus)="showAttendanceDropdown.set(true)"
                      (blur)="hideDropdown('attendance')"
-                     [placeholder]="i18n.pick('🔍 Dodaj z bazy...', '🔍 Add from database...')">
+                     [placeholder]="'🔍 ' + i18n.pick('Dodaj z bazy...', 'Add from database...')">
               @if (showAttendanceDropdown() && attendanceSuggestions().length > 0) {
                 <div class="suggestions">
                   @for (s of attendanceSuggestions(); track s.id; let i = $index) {
@@ -104,7 +104,7 @@
 
           <div style="display: flex; gap: 10px;">
             @if (allSuggestedMatches().length > 3) {
-              <button class="btn-secondary btn-sm" (click)="nextSuggestions()">{{ i18n.pick('Pokaż inne 🔄', 'Show others 🔄') }}</button>
+              <button class="btn-secondary btn-sm" (click)="nextSuggestions()">{{ i18n.pick('Pokaż inne', 'Show others') }} <span aria-hidden="true">🔄</span></button>
             }
             <button class="btn-magic btn-sm"
                     (click)="generateSuggestions()"
@@ -129,7 +129,11 @@
                 (keydown.enter)="applySuggestion(s)"
               >
                 <div class="s-score-badge" [style.background]="s.matchScore <= 0 ? '#22c55e' : 'var(--beer-gold)'">
-                  {{ s.matchScore <= 0 ? i18n.pick('🏆 Perfekcyjny Match', '🏆 Perfect Match') : i18n.pick('Punkty Karne: ', 'Penalty: ') + (s.matchScore | number:'1.0-0') }}
+                  @if (s.matchScore <= 0) {
+                    <span aria-hidden="true">🏆</span> {{ i18n.pick('Perfekcyjny Match', 'Perfect Match') }}
+                  } @else {
+                    {{ i18n.pick('Punkty Karne: ', 'Penalty: ') + (s.matchScore | number:'1.0-0') }}
+                  }
                 </div>
 
                 <div class="s-matchup">
@@ -469,7 +473,14 @@
     </div>
 
     <div class="comments-input-section">
-      <h3 class="side-title">🎙️ {{ i18n.pick('Relacja meczowa', 'Match commentary') }}</h3>
+      <h3 class="side-title">
+        <svg class="commentary-mic-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="22"/>
+        </svg>
+        {{ i18n.pick('Relacja meczowa', 'Match commentary') }}
+      </h3>
       @if (canComment()) {
         <div class="live-commentary-wrapper">
           <span class="live-badge">LIVE</span>
@@ -522,7 +533,11 @@
           <span class="slider round"></span>
         </label>
         <span class="status-label" [class.is-finished]="newMatch.finished">
-          {{ newMatch.finished ? i18n.pick('Zakończ 🔒', 'Finish 🔒') : i18n.pick('W trakcie ⚽', 'Live ⚽') }}
+          @if (newMatch.finished) {
+            {{ i18n.pick('Zakończ', 'Finish') }} <span aria-hidden="true">🔒</span>
+          } @else {
+            {{ i18n.pick('W trakcie', 'Live') }} <span aria-hidden="true">⚽</span>
+          }
         </span>
       </div>
 

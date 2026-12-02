@@ -14,8 +14,11 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.service.SupportService;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.bson.types.ObjectId;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -48,14 +51,8 @@ public class AdminUserController {
 
         return users.stream()
                 .sorted(Comparator.comparing(AppUser::getEmail, String.CASE_INSENSITIVE_ORDER))
-                .map(u -> new AdminUserDtos.UserSummaryResponse(
-                        u.getId(),
-                        u.getEmail(),
-                        u.getName(),
-                        u.getEffectiveRole(),
-                        u.getEffectivePlan(),
-                        u.isOnboardingDone(),
-                        u.getAvatarUrl(),
+                .map(u -> toUserSummary(
+                        u,
                         ownedCounts.getOrDefault(u.getId(), 0L),
                         linkedByUser.getOrDefault(u.getId(), List.of())
                 ))
@@ -97,17 +94,43 @@ public class AdminUserController {
                 ))
                 .toList();
 
-        return new AdminUserDtos.UserSummaryResponse(
-                saved.getId(),
-                saved.getEmail(),
-                saved.getName(),
-                saved.getEffectiveRole(),
-                saved.getEffectivePlan(),
-                saved.isOnboardingDone(),
-                saved.getAvatarUrl(),
+        return toUserSummary(
+                saved,
                 leagueRepository.countByOwnerId(saved.getId()),
                 linked
         );
+    }
+
+    private AdminUserDtos.UserSummaryResponse toUserSummary(
+            AppUser user,
+            long ownedLeaguesCount,
+            List<AdminUserDtos.LinkedPlayerSummary> linkedPlayers
+    ) {
+        return new AdminUserDtos.UserSummaryResponse(
+                user.getId(),
+                user.getEmail(),
+                user.getName(),
+                user.getEffectiveRole(),
+                user.getEffectivePlan(),
+                user.isOnboardingDone(),
+                user.getAvatarUrl(),
+                resolveCreatedAt(user),
+                ownedLeaguesCount,
+                linkedPlayers
+        );
+    }
+
+    private LocalDateTime resolveCreatedAt(AppUser user) {
+        if (user.getCreatedAt() != null) {
+            return user.getCreatedAt();
+        }
+        if (user.getId() != null && ObjectId.isValid(user.getId())) {
+            return LocalDateTime.ofInstant(
+                    new ObjectId(user.getId()).getDate().toInstant(),
+                    ZoneId.systemDefault()
+            );
+        }
+        return null;
     }
 
     @PostMapping("/users/link-player")

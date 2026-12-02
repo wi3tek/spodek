@@ -333,7 +333,18 @@ app-header {
 
     @media (max-width: 768px) {
       width: 100%;
-      justify-content: flex-end;
+      justify-content: flex-start;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+
+      .btn-glass:not(.btn-glass--icon) {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .btn-glass--icon {
+        flex: 0 0 38px;
+      }
     }
   }
 }
@@ -854,6 +865,7 @@ button {
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  min-height: 76px;
   box-sizing: border-box;
   gap: 12px;
   padding: 14px 16px;
@@ -892,12 +904,24 @@ button {
   @media (max-width: 560px) {
     flex-direction: column;
     align-items: stretch;
-    padding: 12px 14px;
+    min-height: 0;
+    padding: 13px 14px;
 
     .league-actions {
-      justify-content: flex-end;
-      padding-top: 8px;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      padding-top: 10px;
       border-top: 1px dashed var(--border-color);
+
+      .btn--secondary,
+      .btn--primary {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      .btn--icon {
+        flex: 0 0 40px;
+      }
     }
   }
 }

@@ -21,8 +21,8 @@
         <div class="leaderboards-grid">
 
           <div class="leaderboard-block">
-            <h4 class="board-title">✅ KS Wygrywy  </h4>
-            <div class="subtitle">Najwięcej wygranych %</div>
+            <h4 class="board-title"><span aria-hidden="true">✅</span> {{ i18n.pick('KS Wygrywy', 'Win Leaders') }}</h4>
+            <div class="subtitle">{{ i18n.pick('Najwięcej wygranych %', 'Highest win %') }}</div>
             <ul class="leaderboard-list">
               @for (t of statsData()!.leaderboards.highestWinRatio; track t.teamId; let i = $index) {
                 <li [class.top-three]="i < 3">
@@ -38,8 +38,8 @@
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">❌ KS Przegrywy</h4>
-            <div class="subtitle">Najmniej wygranych %</div>
+            <h4 class="board-title"><span aria-hidden="true">❌</span> {{ i18n.pick('KS Przegrywy', 'Strugglers') }}</h4>
+            <div class="subtitle">{{ i18n.pick('Najmniej wygranych %', 'Lowest win %') }}</div>
             <ul class="leaderboard-list">
               @for (t of statsData()!.leaderboards.lowestWinRatio; track t.teamId; let i = $index) {
                 <li [class.top-three]="i < 3">
@@ -55,8 +55,8 @@
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">⚽Do przodka</h4>
-            <div class="subtitle">Średnia Goli Strzelonych</div>
+            <h4 class="board-title"><span aria-hidden="true">⚽</span> {{ i18n.pick('Do przodka', 'Goal Machines') }}</h4>
+            <div class="subtitle">{{ i18n.pick('Średnia Goli Strzelonych', 'Avg Goals Scored') }}</div>
             <ul class="leaderboard-list">
               @for (t of statsData()!.leaderboards.highestAvgScored; track t.teamId; let i = $index) {
                 <li>
@@ -72,8 +72,8 @@
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">🥅 Do tyłka</h4>
-            <div class="subtitle">Średnia Goli Straconych</div>
+            <h4 class="board-title"><span aria-hidden="true">🥅</span> {{ i18n.pick('Do tyłka', 'Iron Defense') }}</h4>
+            <div class="subtitle">{{ i18n.pick('Średnia Goli Straconych (najniższa)', 'Lowest Avg Goals Conceded') }}</div>
             <ul class="leaderboard-list">
               @for (t of statsData()!.leaderboards.lowestAvgConceded; track t.teamId; let i = $index) {
                 <li>
@@ -89,8 +89,8 @@
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">🧤 Top ręczniki</h4>
-            <div class="subtitle">Średnia Goli Straconych</div>
+            <h4 class="board-title"><span aria-hidden="true">🧤</span> {{ i18n.pick('Top ręczniki', 'Leaky Defense') }}</h4>
+            <div class="subtitle">{{ i18n.pick('Średnia Goli Straconych (najwyższa)', 'Highest Avg Goals Conceded') }}</div>
             <ul class="leaderboard-list">
               @for (t of statsData()!.leaderboards.highestAvgConceded; track t.teamId; let i = $index) {
                 <li>
@@ -106,8 +106,8 @@
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">🤝 Gramy na remis</h4>
-            <div class="subtitle">Najwięcej Remisów</div>
+            <h4 class="board-title"><span aria-hidden="true">🤝</span> {{ i18n.pick('Gramy na remis', 'Draw Specialists') }}</h4>
+            <div class="subtitle">{{ i18n.pick('Najwięcej Remisów', 'Most Draws') }}</div>
             <ul class="leaderboard-list">
               @for (t of statsData()!.leaderboards.mostDraws; track t.teamId; let i = $index) {
                 <li>
@@ -123,8 +123,8 @@
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">❤️ Własne drużyny </h4>
-            <div class="subtitle">Najczęściej wybierane zespoły</div>
+            <h4 class="board-title"><span aria-hidden="true">❤️</span> {{ i18n.pick('Własne drużyny', 'Most Picked') }}</h4>
+            <div class="subtitle">{{ i18n.pick('Najczęściej wybierane zespoły', 'Most frequently picked teams') }}</div>
             <ul class="leaderboard-list">
               @for (t of statsData()!.leaderboards.mostPlayed; track t.teamId; let i = $index) {
                 <li>
@@ -143,6 +143,6 @@
       </div>
     </div>
   } @else {
-    <div class="empty-state">Brak danych drużynowych.</div>
+    <div class="empty-state">{{ i18n.pick('Brak danych drużynowych.', 'No team stats available.') }}</div>
   }
 </div>

@@ -87,7 +87,10 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
               [disabled]="saving() || name().trim().length < 2"
               (click)="saveProfile()"
             >
-              {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('💾 Zapisz profil', '💾 Save profile') }}
+              @if (!saving()) {
+                <span aria-hidden="true">💾</span>
+              }
+              {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zapisz profil', 'Save profile') }}
             </button>
           </div>
         </section>
@@ -132,7 +135,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                 </p>
                 @if (overview.canCreateMore) {
                   <button type="button" class="btn btn--secondary btn--sm" (click)="openPlayerModal(null)">
-                    {{ i18n.pick('✨ Utwórz mojego gracza', '✨ Create my player') }}
+                    <span aria-hidden="true">✨</span> {{ i18n.pick('Utwórz mojego gracza', 'Create my player') }}
                   </button>
                 }
               </div>

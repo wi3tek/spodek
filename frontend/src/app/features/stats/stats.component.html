@@ -38,16 +38,16 @@
           }
         </div>
       } @else {
-        <div class="empty-state">Rozegraj więcej meczów, aby odblokować osiągnięcia.</div>
+        <div class="empty-state">{{ i18n.pick('Rozegraj więcej meczów, aby odblokować osiągnięcia.', 'Play more matches to unlock Trivia & Records.') }}</div>
       }
 
       <div class="stats-section leaderboards-section">
-        <h3 class="section-title">⭐ Klasyfikacje Indywidualne</h3>
+        <h3 class="section-title"><span aria-hidden="true">⭐</span> {{ i18n.pick('Klasyfikacje Indywidualne', 'Individual Leaderboards') }}</h3>
 
         <div class="leaderboards-grid">
 
           <div class="leaderboard-block">
-            <h4 class="board-title">⚽ Najlepsi Strzelcy</h4>
+            <h4 class="board-title"><span aria-hidden="true">⚽</span> {{ i18n.pick('Najlepsi Strzelcy', 'Top Scorers') }}</h4>
             @if (statsData()!.leaderboards.topScorers.length > 0) {
               <ul class="leaderboard-list">
                 @for (entry of statsData()!.leaderboards.topScorers; track entry.alias; let i = $index) {
@@ -59,12 +59,12 @@
                 }
               </ul>
             } @else {
-              <div class="empty-state">Brak strzelonych bramek.</div>
+              <div class="empty-state">{{ i18n.pick('Brak strzelonych bramek.', 'No goals scored.') }}</div>
             }
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">🎯 Najlepsi Asystenci</h4>
+            <h4 class="board-title"><span aria-hidden="true">🎯</span> {{ i18n.pick('Najlepsi Asystenci', 'Top Assists') }}</h4>
             @if (statsData()!.leaderboards.topAssists.length > 0) {
               <ul class="leaderboard-list">
                 @for (entry of statsData()!.leaderboards.topAssists; track entry.alias; let i = $index) {
@@ -76,12 +76,12 @@
                 }
               </ul>
             } @else {
-              <div class="empty-state">Brak asyst.</div>
+              <div class="empty-state">{{ i18n.pick('Brak asyst.', 'No assists.') }}</div>
             }
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">🟨 Żółte Kartki</h4>
+            <h4 class="board-title"><span aria-hidden="true">🟨</span> {{ i18n.pick('Żółte Kartki', 'Yellow Cards') }}</h4>
             @if (statsData()!.leaderboards.yellowCards.length > 0) {
               <ul class="leaderboard-list">
                 @for (entry of statsData()!.leaderboards.yellowCards; track entry.alias; let i = $index) {
@@ -93,12 +93,12 @@
                 }
               </ul>
             } @else {
-              <div class="empty-state">Wszyscy grają czysto!</div>
+              <div class="empty-state">{{ i18n.pick('Wszyscy grają czysto!', 'Everyone plays fair!') }}</div>
             }
           </div>
 
           <div class="leaderboard-block">
-            <h4 class="board-title">🟥 Czerwone Kartki</h4>
+            <h4 class="board-title"><span aria-hidden="true">🟥</span> {{ i18n.pick('Czerwone Kartki', 'Red Cards') }}</h4>
             @if (statsData()!.leaderboards.redCards.length > 0) {
               <ul class="leaderboard-list">
                 @for (entry of statsData()!.leaderboards.redCards; track entry.alias; let i = $index) {
@@ -110,7 +110,7 @@
                 }
               </ul>
             } @else {
-              <div class="empty-state">Brak wykluczeń.</div>
+              <div class="empty-state">{{ i18n.pick('Brak wykluczeń.', 'No red cards.') }}</div>
             }
           </div>
 
@@ -119,22 +119,22 @@
       <div class="stats-section chart-section">
 
         <div class="chart-header">
-          <h3 class="section-title">📈 Historia Rankingu (ELO)</h3>
+          <h3 class="section-title"><span aria-hidden="true">📈</span> {{ i18n.pick('Historia Rankingu (ELO)', 'Rating History (ELO)') }}</h3>
 
           <div class="period-selector-wrapper">
             <!-- Wybór typu interwału -->
-            <label for="type-select" class="selector-label">Interwał:</label>
+            <label for="type-select" class="selector-label">{{ i18n.pick('Interwał:', 'Interval:') }}</label>
             <select
               id="type-select"
               [ngModel]="selectedChartType()"
               (ngModelChange)="onTypeChange($event)"
               class="period-select-dropdown">
-              <option value="day">Kolejka</option>
-              <option value="match">Mecz</option>
+              <option value="day">{{ i18n.t('season.matchweek') }}</option>
+              <option value="match">{{ i18n.pick('Mecz', 'Match') }}</option>
             </select>
 
             <!-- Wybór wartości (zależny od typu) -->
-            <label for="period-select" class="selector-label" style="margin-left: 10px;">Wartość:</label>
+            <label for="period-select" class="selector-label" style="margin-left: 10px;">{{ i18n.pick('Zakres:', 'Range:') }}</label>
             <select
               id="period-select"
               [ngModel]="selectedChartPeriod()"
@@ -142,26 +142,26 @@
               class="period-select-dropdown">
 
               @if (selectedChartType() === 'day') {
-                <option value="10">Ostatnie 10 kolejek</option>
-                <option value="20">Ostatnie 20 kolejek</option>
-                <option value="30">Ostatnie 30 kolejek</option>
-                <option value="50">Ostatnie 50 kolejek</option>
-                <option value="100">Ostatnie 100 kolejek</option>
-                <option value="all">Cała historia</option>
+                <option value="10">{{ i18n.pick('Ostatnie 10 kolejek', 'Last 10 matchweeks') }}</option>
+                <option value="20">{{ i18n.pick('Ostatnie 20 kolejek', 'Last 20 matchweeks') }}</option>
+                <option value="30">{{ i18n.pick('Ostatnie 30 kolejek', 'Last 30 matchweeks') }}</option>
+                <option value="50">{{ i18n.pick('Ostatnie 50 kolejek', 'Last 50 matchweeks') }}</option>
+                <option value="100">{{ i18n.pick('Ostatnie 100 kolejek', 'Last 100 matchweeks') }}</option>
+                <option value="all">{{ i18n.pick('Cała historia', 'All time') }}</option>
               } @else {
-                <option value="5">5 meczów</option>
-                <option value="10">10 meczów</option>
-                <option value="20">20 meczów</option>
-                <option value="30">30 meczów</option>
-                <option value="40">40 meczów</option>
-                <option value="50">50 meczów</option>
-                <option value="100">100 meczów</option>
-                <option value="200">200 meczów</option>
-                <option value="300">300 meczów</option>
-                <option value="400">400 meczów</option>
-                <option value="500">500 meczów</option>
-                <option value="1000">1000 meczów</option>
-                <option value="all">Cała historia</option>
+                <option value="5">5 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="10">10 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="20">20 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="30">30 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="40">40 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="50">50 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="100">100 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="200">200 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="300">300 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="400">400 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="500">500 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="1000">1000 {{ i18n.pick('meczów', 'matches') }}</option>
+                <option value="all">{{ i18n.pick('Cała historia', 'All time') }}</option>
               }
             </select>
           </div>
@@ -175,10 +175,10 @@
 
         <div class="stats-section relations-section">
 
-          <h3 class="section-title">⚔️ Lep-to-Lep</h3>
+          <h3 class="section-title"><span aria-hidden="true">⚔️</span> {{ i18n.pick('Lep-to-Lep (Relacje H2H)', 'Head-to-Head (H2H)') }}</h3>
 
           <div class="player-selector-wrapper">
-            <label for="player-select" class="selector-label">Filtruj gracza:</label>
+            <label for="player-select" class="selector-label">{{ i18n.pick('Filtruj gracza:', 'Filter player:') }}</label>
             <select
               id="player-select"
               [ngModel]="selectedPlayerId()"
@@ -194,7 +194,7 @@
                 class="btn btn--secondary btn--sm"
                 (click)="showPlayerProfileModal.set(true)"
               >
-                📊 Karta gracza w lidze
+                <span aria-hidden="true">📊</span> {{ i18n.pick('Karta gracza w lidze', 'Player league card') }}
               </button>
             }
           </div>
@@ -203,28 +203,28 @@
             <div class="relations-grid">
 
               <div class="relation-block">
-                <h4 class="rel-title">W parze</h4>
+                <h4 class="rel-title">{{ i18n.pick('W parze', 'As teammates') }}</h4>
                 <div class="table-container">
                   <table class="rel-table">
                     <thead>
                     <tr>
-                      <th>Gracz</th>
-                      <th class="center sortable" (click)="togglePartnerSort('matches')" title="Mecze">
-                        M{{ partnerSort().key === 'matches' ? (partnerSort().asc ? '▲' : '▼') : '' }}
+                      <th>{{ i18n.pick('Gracz', 'Player') }}</th>
+                      <th class="center sortable" (click)="togglePartnerSort('matches')" [title]="i18n.pick('Mecze', 'Matches')">
+                        {{ i18n.pick('M', 'P') }}{{ partnerSort().key === 'matches' ? (partnerSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="togglePartnerSort('winRatio')" title="Zwycięstwa">
-                        W%{{ partnerSort().key === 'winRatio' ? (partnerSort().asc ? '▲' : '▼') : '' }}
+                      <th class="center sortable" (click)="togglePartnerSort('winRatio')" [title]="i18n.pick('Zwycięstwa', 'Wins')">
+                        {{ i18n.pick('W%', 'W%') }}{{ partnerSort().key === 'winRatio' ? (partnerSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="togglePartnerSort('drawRatio')" title="Remisy">
-                        R%{{ partnerSort().key === 'drawRatio' ? (partnerSort().asc ? '▲' : '▼') : '' }}
+                      <th class="center sortable" (click)="togglePartnerSort('drawRatio')" [title]="i18n.pick('Remisy', 'Draws')">
+                        {{ i18n.pick('R%', 'D%') }}{{ partnerSort().key === 'drawRatio' ? (partnerSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="togglePartnerSort('lossRatio')" title="Porażki">
-                        P%{{ partnerSort().key === 'lossRatio' ? (partnerSort().asc ? '▲' : '▼') : '' }}
+                      <th class="center sortable" (click)="togglePartnerSort('lossRatio')" [title]="i18n.pick('Porażki', 'Losses')">
+                        {{ i18n.pick('P%', 'L%') }}{{ partnerSort().key === 'lossRatio' ? (partnerSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="togglePartnerSort('avgScored')" title="Śr. goli strzelonych">
+                      <th class="center sortable" (click)="togglePartnerSort('avgScored')" [title]="i18n.pick('Śr. goli strzelonych', 'Avg goals scored')">
                         ⚽+{{ partnerSort().key === 'avgScored' ? (partnerSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="togglePartnerSort('avgConceded')" title="Śr. goli straconych">
+                      <th class="center sortable" (click)="togglePartnerSort('avgConceded')" [title]="i18n.pick('Śr. goli straconych', 'Avg goals conceded')">
                         ⚽-{{ partnerSort().key === 'avgConceded' ? (partnerSort().asc ? '▲' : '▼') : '' }}
                       </th>
                     </tr>
@@ -247,28 +247,28 @@
               </div>
 
               <div class="relation-block">
-                <h4 class="rel-title">Przeciwko</h4>
+                <h4 class="rel-title">{{ i18n.pick('Przeciwko', 'Against') }}</h4>
                 <div class="table-container">
                   <table class="rel-table">
                     <thead>
                     <tr>
-                      <th>Gracz</th>
-                      <th class="center sortable" (click)="toggleAgainstSort('matches')" title="Mecze">
-                        M{{ againstSort().key === 'matches' ? (againstSort().asc ? '▲' : '▼') : '' }}
+                      <th>{{ i18n.pick('Gracz', 'Player') }}</th>
+                      <th class="center sortable" (click)="toggleAgainstSort('matches')" [title]="i18n.pick('Mecze', 'Matches')">
+                        {{ i18n.pick('M', 'P') }}{{ againstSort().key === 'matches' ? (againstSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleAgainstSort('winRatio')" title="Zwycięstwa">
-                        W%{{ againstSort().key === 'winRatio' ? (againstSort().asc ? '▲' : '▼') : '' }}
+                      <th class="center sortable" (click)="toggleAgainstSort('winRatio')" [title]="i18n.pick('Zwycięstwa', 'Wins')">
+                        {{ i18n.pick('W%', 'W%') }}{{ againstSort().key === 'winRatio' ? (againstSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleAgainstSort('drawRatio')" title="Remisy">
-                        R%{{ againstSort().key === 'drawRatio' ? (againstSort().asc ? '▲' : '▼') : '' }}
+                      <th class="center sortable" (click)="toggleAgainstSort('drawRatio')" [title]="i18n.pick('Remisy', 'Draws')">
+                        {{ i18n.pick('R%', 'D%') }}{{ againstSort().key === 'drawRatio' ? (againstSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleAgainstSort('lossRatio')" title="Porażki">
-                        P%{{ againstSort().key === 'lossRatio' ? (againstSort().asc ? '▲' : '▼') : '' }}
+                      <th class="center sortable" (click)="toggleAgainstSort('lossRatio')" [title]="i18n.pick('Porażki', 'Losses')">
+                        {{ i18n.pick('P%', 'L%') }}{{ againstSort().key === 'lossRatio' ? (againstSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleAgainstSort('avgScored')" title="Śr. goli strzelonych">
+                      <th class="center sortable" (click)="toggleAgainstSort('avgScored')" [title]="i18n.pick('Śr. goli strzelonych', 'Avg goals scored')">
                         ⚽+{{ againstSort().key === 'avgScored' ? (againstSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleAgainstSort('avgConceded')" title="Śr. goli straconych">
+                      <th class="center sortable" (click)="toggleAgainstSort('avgConceded')" [title]="i18n.pick('Śr. goli straconych', 'Avg goals conceded')">
                         ⚽-{{ againstSort().key === 'avgConceded' ? (againstSort().asc ? '▲' : '▼') : '' }}
                       </th>
                     </tr>
@@ -291,22 +291,22 @@
               </div>
 
               <div class="relation-block">
-                <h4 class="rel-title">Ulubione drużyny</h4>
+                <h4 class="rel-title">{{ i18n.pick('Ulubione drużyny', 'Favorite teams') }}</h4>
                 <div class="table-container">
                   <table class="rel-table">
                     <thead>
                     <tr>
-                      <th>Klub</th>
-                      <th class="center sortable" (click)="toggleTeamSort('matches')" title="Mecze">
-                        M{{ teamSort().key === 'matches' ? (teamSort().asc ? '▲' : '▼') : '' }}
+                      <th>{{ i18n.pick('Klub', 'Team') }}</th>
+                      <th class="center sortable" (click)="toggleTeamSort('matches')" [title]="i18n.pick('Mecze', 'Matches')">
+                        {{ i18n.pick('M', 'P') }}{{ teamSort().key === 'matches' ? (teamSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleTeamSort('winRatio')" title="Zwycięstwa">
-                        W%{{ teamSort().key === 'winRatio' ? (teamSort().asc ? '▲' : '▼') : '' }}
+                      <th class="center sortable" (click)="toggleTeamSort('winRatio')" [title]="i18n.pick('Zwycięstwa', 'Wins')">
+                        {{ i18n.pick('W%', 'W%') }}{{ teamSort().key === 'winRatio' ? (teamSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleTeamSort('avgScored')" title="Śr. goli strzelonych">
+                      <th class="center sortable" (click)="toggleTeamSort('avgScored')" [title]="i18n.pick('Śr. goli strzelonych', 'Avg goals scored')">
                         ⚽+{{ teamSort().key === 'avgScored' ? (teamSort().asc ? '▲' : '▼') : '' }}
                       </th>
-                      <th class="center sortable" (click)="toggleTeamSort('avgConceded')" title="Śr. goli straconych">
+                      <th class="center sortable" (click)="toggleTeamSort('avgConceded')" [title]="i18n.pick('Śr. goli straconych', 'Avg goals conceded')">
                         ⚽-{{ teamSort().key === 'avgConceded' ? (teamSort().asc ? '▲' : '▼') : '' }}
                       </th>
                     </tr>
@@ -333,12 +333,12 @@
 
             </div>
           } @else {
-            <div class="empty-state">Wybierz gracza z listy powyżej, aby zobaczyć statystyki H2H.</div>
+            <div class="empty-state">{{ i18n.pick('Wybierz gracza z listy powyżej, aby zobaczyć statystyki H2H.', 'Select a player above to view H2H stats.') }}</div>
           }
         </div>
 
         <div class="stats-section form-section">
-          <h3 class="section-title">🔥 Forma (Ostatnie 5 meczów)</h3>
+          <h3 class="section-title"><span aria-hidden="true">🔥</span> {{ i18n.pick('Forma (Ostatnie 5 meczów)', 'Form (Last 5 matches)') }}</h3>
           <div class="forms-grid">
             @for (player of statsData()!.forms; track player.playerId) {
               <div class="form-row">
@@ -370,7 +370,7 @@
                 </div>
               </div>
             } @empty {
-              <div class="empty-state">Brak danych o formie.</div>
+              <div class="empty-state">{{ i18n.pick('Brak danych o formie.', 'No form data.') }}</div>
             }
           </div>
         </div>
@@ -378,7 +378,7 @@
       </div>
     </div>
   } @else {
-    <div class="empty-state">Brak danych statystycznych.</div>
+    <div class="empty-state">{{ i18n.pick('Brak danych statystycznych.', 'No statistical data.') }}</div>
   }
 </div>
 

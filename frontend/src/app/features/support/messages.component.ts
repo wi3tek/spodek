@@ -57,7 +57,11 @@ import { I18nService } from '../../core/services/i18n.service';
             <div class="thread-item" [class.resolved]="t.status === 'RESOLVED'">
               <div class="thread-top">
                 <span class="type-badge">
-                  {{ t.type === 'LINK_PLAYER' ? i18n.pick('🔗 Spięcie konta', '🔗 Link account') : i18n.pick('💬 Wiadomość', '💬 Message') }}
+                  @if (t.type === 'LINK_PLAYER') {
+                    <span aria-hidden="true">🔗</span> {{ i18n.pick('Spięcie konta', 'Link account') }}
+                  } @else {
+                    <span aria-hidden="true">💬</span> {{ i18n.pick('Wiadomość', 'Message') }}
+                  }
                 </span>
                 <span class="status-badge" [class.open]="t.status === 'OPEN'">
                   {{ t.status === 'OPEN' ? i18n.pick('Otwarte', 'Open') : i18n.pick('Rozwiązane', 'Resolved') }}

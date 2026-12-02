@@ -674,7 +674,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
     request.subscribe({
       next: () => {
-        this.toast.show(this.i18n.pick('✅ Zapisano mecz', '✅ Match saved'));
+        this.toast.show(`✅ ${this.i18n.pick('Zapisano mecz', 'Match saved')}`);
         this.savedOut.emit();
       },
       error: (err) => {

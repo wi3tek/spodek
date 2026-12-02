@@ -13,7 +13,11 @@
   <section class="masthead-card animate-in" aria-label="Informacje o sezonie">
     <div class="masthead-main">
       <span class="masthead-eyebrow">
-        {{ season()?.status === 'FINISHED' ? i18n.pick('🏆 SEZON ZAKOŃCZONY', '🏆 SEASON FINISHED') : i18n.pick('🟢 SEZON AKTYWNY', '🟢 ACTIVE SEASON') }}
+        @if (season()?.status === 'FINISHED') {
+          <span aria-hidden="true">🏆</span> {{ i18n.pick('SEZON ZAKOŃCZONY', 'SEASON FINISHED') }}
+        } @else {
+          <span aria-hidden="true">🟢</span> {{ i18n.pick('SEZON AKTYWNY', 'ACTIVE SEASON') }}
+        }
       </span>
       <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
       <div class="masthead-pills">
@@ -224,7 +228,14 @@
 
         @if ((viewingMatch().comments && viewingMatch().comments.length > 0) || canComment() || isSeasonFinished()) {
           <div class="match-comments-display">
-            <h4>🎙️ {{ i18n.pick('Komentarz meczowy', 'Match commentary') }}</h4>
+            <h4 class="commentary-heading">
+              <svg class="commentary-mic-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+              {{ i18n.pick('Komentarz meczowy', 'Match commentary') }}
+            </h4>
             @if (viewingMatch().comments && viewingMatch().comments.length > 0) {
               <ul>
                 @for (c of viewingMatch().comments; track $index) {
@@ -290,7 +301,13 @@
         }
         <div class="detail-row">
           <span class="label">{{ i18n.pick('Unikalne drużyny:', 'Unique teams:') }}</span>
-          <span class="value">{{ season()?.uniqueTeams ? i18n.pick('Włączone ✅', 'Enabled ✅') : i18n.pick('Wyłączone ❌', 'Disabled ❌') }}</span>
+          <span class="value">
+            @if (season()?.uniqueTeams) {
+              {{ i18n.pick('Włączone', 'Enabled') }} <span aria-hidden="true">✅</span>
+            } @else {
+              {{ i18n.pick('Wyłączone', 'Disabled') }} <span aria-hidden="true">❌</span>
+            }
+          </span>
         </div>
         <div class="detail-row">
           <span class="label">{{ i18n.pick('Min. liczba meczów (do tabeli):', 'Min. matches (standings):') }}</span>
@@ -333,7 +350,11 @@
             🔑 {{ i18n.pick('Kod:', 'Code:') }} {{ season()?.liveCode }} 📋
           </button>
           <button type="button" class="btn btn--primary btn--sm" (click)="copyLiveLink()">
-            {{ linkCopied() ? i18n.pick('✓ Skopiowano link', '✓ Link copied') : i18n.pick('🔗 Kopiuj link Live', '🔗 Copy Live link') }}
+            @if (linkCopied()) {
+              ✓ {{ i18n.pick('Skopiowano link', 'Link copied') }}
+            } @else {
+              <span aria-hidden="true">🔗</span> {{ i18n.pick('Kopiuj link Live', 'Copy Live link') }}
+            }
           </button>
         </div>
       </div>

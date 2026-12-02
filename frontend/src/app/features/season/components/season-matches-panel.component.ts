@@ -13,11 +13,11 @@ import { I18nService } from '../../../core/services/i18n.service';
         <div class="panel-title-block">
           <h2>
             ⚽ {{ i18n.t('season.matches') }}
-            <span class="active-week-badge" title="Zmienisz ją w formularzu dodawania meczu">
+            <span class="active-week-badge" [title]="i18n.pick('Zmienisz ją w formularzu dodawania meczu', 'Change it in the match form')">
               {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}
             </span>
           </h2>
-          <p class="panel-subtitle">Kliknij ikonę oka na karcie meczu, aby zobaczyć szczegóły i komentarze</p>
+          <p class="panel-subtitle">{{ i18n.pick('Kliknij ikonę oka na karcie meczu, aby zobaczyć szczegóły i komentarze', 'Click the eye icon on a match card to view details and commentary') }}</p>
         </div>
 
         @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED') {
@@ -47,13 +47,13 @@ import { I18nService } from '../../../core/services/i18n.service';
               </div>
 
               <div class="header-right-actions">
-                <button class="btn-icon view" (click)="viewMatchOut.emit(m)" title="Szczegóły meczu">👁️</button>
+                <button class="btn-icon view" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')">👁️</button>
                 @if (m.finished) {
                   @if (canEdit() && season()?.status !== 'FINISHED') {
-                    <button class="btn-icon delete" (click)="deleteMatchOut.emit(m.id)" title="Usuń ten mecz">🗑️</button>
+                    <button class="btn-icon delete" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')">🗑️</button>
                   }
                 } @else if (canEdit() && season()?.status !== 'FINISHED') {
-                  <button class="btn-icon edit" (click)="editMatchOut.emit(m)" title="Edytuj mecz">✏️</button>
+                  <button class="btn-icon edit" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz', 'Edit match')">✏️</button>
                 }
               </div>
             </div>
@@ -92,7 +92,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                     <span class="player-stats-mini">
                       @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
                       @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
-                      @if (p.ownGoals > 0) { <small title="Samobój">(SB{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
+                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('SB', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
                     </span>
                   </div>
                 }
@@ -101,7 +101,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                 @for (p of m.awaySide.players; track p.playerId) {
                   <div class="player-entry">
                     <span class="player-stats-mini">
-                      @if (p.ownGoals > 0) { <small title="Samobój">(SB{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
+                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('SB', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
                       @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
                       @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
                     </span>
@@ -114,7 +114,7 @@ import { I18nService } from '../../../core/services/i18n.service';
         } @empty {
           <div class="empty-box">
             <span class="empty-icon">⚽</span>
-            <p>Brak rozegranych meczów w tym sezonie.</p>
+            <p>{{ i18n.pick('Brak rozegranych meczów w tym sezonie.', 'No matches played in this season yet.') }}</p>
           </div>
         }
       </div>
