@@ -45,17 +45,40 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '25'
+          cache: 'maven'
+          cache-dependency-path: 'backend/pom.xml'
+
+      - name: Konfiguracja mirror Maven Central (uniknięcie 429)
+        if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'backend' }}
+        run: |
+          mkdir -p ~/.m2
+          cat << 'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
 
       - name: Kompilacja Backend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'backend' }}
         working-directory: ./backend
-        run: mvn -B test-compile
+        run: |
+          chmod +x ./mvnw
+          ./mvnw -B test-compile
 
       - name: Setup Node.js dla Frontend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'frontend' }}
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: 'frontend/package-lock.json'
 
       - name: Build Frontend (Production)
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'frontend' }}
@@ -108,7 +131,22 @@ jobs:
 
       - name: Sync wersji -> Backend (pom.xml)
         working-directory: ./backend
-        run: mvn versions:set -DnewVersion=${{ env.NEW_VERSION }} -DgenerateBackupPoms=false
+        run: |
+          mkdir -p ~/.m2
+          cat << 'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+          chmod +x ./mvnw
+          ./mvnw versions:set -DnewVersion=${{ env.NEW_VERSION }} -DgenerateBackupPoms=false
 
       - name: Sync wersji -> Frontend (package.json)
         working-directory: ./frontend
