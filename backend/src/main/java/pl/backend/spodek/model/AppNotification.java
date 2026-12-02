@@ -21,6 +21,7 @@ public class AppNotification {
     public static final String TYPE_FRIEND_ACCEPTED = "FRIEND_ACCEPTED";
     public static final String TYPE_MATCH_ADDED = "MATCH_ADDED";
     public static final String TYPE_ACCOUNT_LINKED = "ACCOUNT_LINKED";
+    public static final String TYPE_MILESTONE = "MILESTONE";
 
     @Id
     private String id;

@@ -78,7 +78,7 @@ public class AdminService {
     public Player savePlayer(Player player) {
         AppUser currentUser = accessService.getCurrentUser();
 
-        String cleanName = InputSanitizer.trimBounded(player.getName(), "Imię gracza", 80, true);
+        String cleanName = InputSanitizer.trimBounded(player.getName(), "Imię gracza", 80, false);
         String cleanAlias = InputSanitizer.trimBounded(player.getAlias(), "Ksywka gracza", 40, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(player.getImageUrl(), "URL avatara gracza", 1024);
 

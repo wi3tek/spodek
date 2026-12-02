@@ -6,13 +6,13 @@
       @if (todayLabel()) {
         <span class="masthead-eyebrow">{{ todayLabel() }}</span>
       }
-      <h1 class="masthead-title">Cześć, {{ firstName() }}! 🙋‍♂️</h1>
-      <p class="masthead-sub">Zarządzaj swoimi ligami, dołączaj kodem i śledź spotkania na żywo.</p>
+      <h1 class="masthead-title">{{ i18n.pick('Cześć,', 'Hi,') }} {{ firstName() }}! 🙋‍♂️</h1>
+      <p class="masthead-sub">{{ i18n.pick('Zarządzaj swoimi ligami, dołączaj kodem i śledź spotkania na żywo.', 'Manage your leagues, join by code, and follow matches live.') }}</p>
       <div class="masthead-pills">
-        <span class="masthead-pill">🏆 Twoje ligi: {{ myLeagues().length }}</span>
-        <span class="masthead-pill">⭐ Obserwowane: {{ watchedLeagues().length }}</span>
+        <span class="masthead-pill">🏆 {{ i18n.pick('Twoje ligi:', 'Your leagues:') }} {{ myLeagues().length }}</span>
+        <span class="masthead-pill">⭐ {{ i18n.pick('Obserwowane:', 'Followed:') }} {{ watchedLeagues().length }}</span>
         <span class="masthead-pill masthead-pill--gold">
-          Plan: {{ authService.isAdmin() ? 'ADMIN' : authService.userPlan() }}
+          {{ i18n.pick('Plan:', 'Plan:') }} {{ authService.isAdmin() ? 'ADMIN' : authService.userPlan() }}
         </span>
       </div>
     </div>
@@ -20,10 +20,10 @@
     <div class="masthead-actions">
       @if (authService.isPlayer()) {
         <button type="button" class="btn-glass btn-glass--accent" (click)="toggleAddForm()">
-          + Nowa liga
+          {{ i18n.pick('+ Nowa liga', '+ New league') }}
         </button>
       }
-      <a class="btn-glass" routerLink="/guide">📖 Przewodnik</a>
+      <a class="btn-glass" routerLink="/guide">📖 {{ i18n.t('nav.guide') }}</a>
     </div>
   </section>
 
@@ -31,19 +31,18 @@
     <section class="card leagues-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>Twoje Ligi</h2>
-          <p class="panel-subtitle">Ligi, którymi zarządzasz lub w których rozgrywasz mecze</p>
+          <h2>{{ i18n.pick('Twoje Ligi', 'Your Leagues') }}</h2>
+          <p class="panel-subtitle">{{ i18n.pick('Ligi, którymi zarządzasz lub w których rozgrywasz mecze', 'Leagues you manage or play in') }}</p>
         </div>
-        @if (authService.isPlayer()) {
-          <button type="button" class="btn btn--primary btn--sm" (click)="toggleAddForm()">
-            + Nowa liga
-          </button>
-        }
       </div>
 
       @if (!authService.isPlayer()) {
         <div class="pending-banner">
-          ⏳ Twoje konto ma status <strong>USER</strong> i czeka na spięcie profilu przez Admina. W międzyczasie możesz przeglądać i obserwować ligi publiczne, albo napisać w zakładce <a routerLink="/messages">Wiadomości</a>.
+          @if (i18n.lang() === 'en') {
+            ⏳ Your account status is <strong>Pending</strong> and is waiting for an Administrator to link your profile. Meanwhile you can browse and follow public leagues, or write in <a routerLink="/messages">Messages</a>.
+          } @else {
+            ⏳ Twoje konto ma status <strong>Oczekujący</strong> i czeka na spięcie profilu przez Administratora. W międzyczasie możesz przeglądać i obserwować ligi publiczne, albo napisać w zakładce <a routerLink="/messages">Wiadomości</a>.
+          }
         </div>
       }
 
@@ -59,14 +58,14 @@
               <strong class="league-name">{{ liga.name }}</strong>
               <div class="league-meta">
                 <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
-                  {{ liga.status === 'ACTIVE' ? 'Aktywna' : 'Zakończona' }}
+                  {{ liga.status === 'ACTIVE' ? i18n.pick('Aktywna', 'Active') : i18n.pick('Zakończona', 'Finished') }}
                 </span>
                 <span class="spoda-badge">
-                  {{ liga.visibility === 'PUBLIC' ? '🌍 Publiczna' : '🔒 Prywatna' }}
+                  {{ liga.visibility === 'PUBLIC' ? i18n.pick('🌍 Publiczna', '🌍 Public') : i18n.pick('🔒 Prywatna', '🔒 Private') }}
                 </span>
                 @if (!liga.owner) {
                   <span class="spoda-badge">
-                    {{ liga.editor ? '✏️ Edytor' : '⚽ Uczestnik' }}
+                    {{ liga.editor ? i18n.pick('✏️ Edytor', '✏️ Editor') : i18n.pick('⚽ Uczestnik', '⚽ Player') }}
                   </span>
                 }
               </div>
@@ -77,9 +76,9 @@
                 <button
                   class="btn btn--secondary btn--sm"
                   (click)="shareLeague(liga)"
-                  title="Udostępnij link do ligi"
+                  [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
                 >
-                  🔗 Udostępnij
+                  🔗 {{ i18n.pick('Udostępnij', 'Share') }}
                 </button>
               }
               @if (liga.canManage) {
@@ -102,11 +101,11 @@
           </div>
         } @empty {
           <div class="empty-box">
-            <span class="empty-icon">⚽</span>
-            <p>Nie należysz jeszcze do żadnej ligi.</p>
+            <span class="empty-icon">🏟️</span>
+            <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi.', 'You are not in any league yet.') }}</p>
             @if (authService.isPlayer()) {
               <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
-                + Utwórz pierwszą ligę
+                {{ i18n.pick('+ Utwórz pierwszą ligę', '+ Create your first league') }}
               </button>
             }
           </div>
@@ -117,15 +116,15 @@
     <section class="card recent-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>⭐ Obserwowane Ligi</h2>
-          <p class="panel-subtitle">Śledzone rozgrywki lub dołączanie kodem od znajomego</p>
+          <h2>⭐ {{ i18n.pick('Obserwowane Ligi', 'Followed Leagues') }}</h2>
+          <p class="panel-subtitle">{{ i18n.pick('Śledzone rozgrywki lub dołączanie kodem od znajomego', 'Followed competitions or joining via a friend’s code') }}</p>
         </div>
         <button
           type="button"
           class="btn btn--secondary btn--sm"
           (click)="showJoinByCode.set(true)"
         >
-          🔑 Dołącz kodem
+          🔑 {{ i18n.pick('Dołącz kodem', 'Join by code') }}
         </button>
       </div>
 
@@ -141,29 +140,29 @@
               <strong class="league-name">{{ liga.name }}</strong>
               <div class="league-meta">
                 <span class="spoda-badge">
-                  {{ liga.visibility === 'PUBLIC' ? '🌍 Publiczna' : '🔒 Udostępniona' }}
+                  {{ liga.visibility === 'PUBLIC' ? i18n.pick('🌍 Publiczna', '🌍 Public') : i18n.pick('🔒 Udostępniona', '🔒 Shared') }}
                 </span>
               </div>
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
               @if (liga.shareCode) {
-                <button class="btn btn--icon" (click)="shareLeague(liga)" title="Udostępnij">🔗</button>
+                <button class="btn btn--icon" (click)="shareLeague(liga)" [title]="i18n.pick('Udostępnij', 'Share')">🔗</button>
               }
-              <button class="btn btn--icon" (click)="unwatch(liga)" title="Przestań obserwować">✕</button>
+              <button class="btn btn--icon" (click)="unwatch(liga)" [title]="i18n.pick('Przestań obserwować', 'Unfollow')">✕</button>
             </div>
           </div>
         } @empty {
           <div class="empty-box">
             <span class="empty-icon">⭐</span>
-            <p>Nie obserwujesz jeszcze żadnej ligi.</p>
+            <p>{{ i18n.pick('Nie obserwujesz jeszcze żadnej ligi.', 'You are not following any leagues yet.') }}</p>
           </div>
         }
       </div>
 
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>🌍 Publiczne Ligi do odkrycia</h2>
-          <p class="panel-subtitle">Otwarte ligi społeczności gotowe do obserwowania</p>
+          <h2>🌍 {{ i18n.pick('Publiczne Ligi do odkrycia', 'Public Leagues to discover') }}</h2>
+          <p class="panel-subtitle">{{ i18n.pick('Otwarte ligi społeczności gotowe do obserwowania', 'Open community leagues ready to follow') }}</p>
         </div>
       </div>
       <div class="league-list">
@@ -178,13 +177,13 @@
               <strong class="league-name">{{ liga.name }}</strong>
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
-              <button class="btn btn--secondary btn--sm" (click)="watch(liga)">⭐ Obserwuj</button>
+              <button class="btn btn--secondary btn--sm" (click)="watch(liga)">⭐ {{ i18n.pick('Obserwuj', 'Follow') }}</button>
             </div>
           </div>
         } @empty {
           <div class="empty-box">
             <span class="empty-icon">🌍</span>
-            <p>Brak innych lig publicznych do odkrycia.</p>
+            <p>{{ i18n.pick('Brak innych lig publicznych do odkrycia.', 'No other public leagues to discover.') }}</p>
           </div>
         }
       </div>
@@ -251,7 +250,7 @@
                   (ngModelChange)="newLeagueVisibility.set($event)"
                 >
                   <option value="PRIVATE">🔒 Prywatna (tylko przez zaproszenie lub kod)</option>
-                  <option value="PUBLIC">🌍 Publiczna (widoczna dla wszystkich)</option>
+                  <option value="PUBLIC">{{ i18n.pick('🌍 Publiczna (widoczna dla wszystkich)', '🌍 Public (visible to everyone)') }}</option>
                 </select>
               </div>
             </div>
@@ -259,14 +258,14 @@
 
           <div class="spoda-modal-footer">
             <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">
-              Anuluj
+              {{ i18n.t('common.cancel') }}
             </button>
             <button
               type="submit"
               class="btn btn--primary btn--sm"
               [disabled]="newLeagueName().trim().length < 3"
             >
-              ✨ Utwórz ligę
+              {{ i18n.pick('✨ Utwórz ligę', '✨ Create league') }}
             </button>
           </div>
         </form>
@@ -285,14 +284,14 @@
       >
         <div class="spoda-modal-header">
           <div>
-            <h3 id="joinLeagueTitle">🔑 Śledź ligę kodem</h3>
-            <p class="spoda-hint" style="margin: 2px 0 0;">Wpisz 8-znakowy kod udostępniony przez organizatora</p>
+            <h3 id="joinLeagueTitle">🔑 {{ i18n.pick('Śledź ligę kodem', 'Follow league by code') }}</h3>
+            <p class="spoda-hint" style="margin: 2px 0 0;">{{ i18n.pick('Wpisz 8-znakowy kod udostępniony przez organizatora', 'Enter the 8-character code shared by the organizer') }}</p>
           </div>
           <button
             type="button"
             class="btn btn--icon"
             (click)="showJoinByCode.set(false)"
-            aria-label="Zamknij"
+            [attr.aria-label]="i18n.t('common.close')"
           >
             ✕
           </button>
@@ -302,7 +301,7 @@
           <div class="spoda-modal-body">
             <div class="spoda-form-grid">
               <div class="spoda-field spoda-field--full">
-                <label class="spoda-label" for="joinShareCodeInput">Kod ligi *</label>
+                <label class="spoda-label" for="joinShareCodeInput">{{ i18n.pick('Kod ligi *', 'League code *') }}</label>
                 <input
                   id="joinShareCodeInput"
                   type="text"
@@ -310,7 +309,7 @@
                   name="joinShareCode"
                   [ngModel]="joinShareCode()"
                   (ngModelChange)="joinShareCode.set($event.toUpperCase())"
-                  placeholder="np. 3B64X6B3"
+                  [placeholder]="i18n.pick('np. 3B64X6B3', 'e.g. 3B64X6B3')"
                   maxlength="16"
                   style="text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700;"
                   required
@@ -322,14 +321,14 @@
 
           <div class="spoda-modal-footer">
             <button type="button" class="btn btn--secondary btn--sm" (click)="showJoinByCode.set(false)">
-              Anuluj
+              {{ i18n.t('common.cancel') }}
             </button>
             <button
               type="submit"
               class="btn btn--primary btn--sm"
               [disabled]="joiningByCode() || !joinShareCode().trim()"
             >
-              {{ joiningByCode() ? 'Dodawanie...' : '⭐ Obserwuj ligę' }}
+              {{ joiningByCode() ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('⭐ Obserwuj ligę', '⭐ Follow league') }}
             </button>
           </div>
         </form>

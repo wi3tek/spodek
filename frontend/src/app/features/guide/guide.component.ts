@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
 import { APP_VERSION } from '../../core/constants/app-version';
 
@@ -16,147 +17,277 @@ import { APP_VERSION } from '../../core/constants/app-version';
         <div class="guide-header">
           <div>
             <h1>
-              📖 Jak korzystać ze ŚPODA•FC
+              📖 {{ i18n.pick('Jak korzystać ze ŚPODA•FC', 'How to use ŚPODA•FC') }}
               <span class="guide-version">v{{ appVersion }}</span>
             </h1>
             <p class="lead">
-              Krótki i prosty przewodnik po funkcjach aplikacji — od szybkiego meczu na kanapie po
-              własne ligi i statystyki.
+              {{ i18n.pick(
+                'Krótki i prosty przewodnik po funkcjach aplikacji — od szybkiego meczu na kanapie po własne ligi i statystyki.',
+                'A short, simple guide to app features — from a quick couch match to custom leagues and stats.'
+              ) }}
             </p>
           </div>
           <a class="btn btn--secondary btn--sm" [routerLink]="authService.isTokenValid() ? '/dashboard' : '/login'">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6"/>
             </svg>
-            Wróć
+            {{ i18n.t('common.back') }}
           </a>
         </div>
 
-        <div class="guide-grid">
-          <section class="guide-block">
-            <h2>1. Pierwsze logowanie i spięcie ze starym profilem</h2>
-            <p>
-              Nie każdy gracz na kanapie musi od razu zakładać konto — mecze można zapisywać na tzw.
-              <strong>gości</strong>. Kiedy znajomy zdecyduje się zalogować przez Google:
-            </p>
-            <ul>
-              <li>
-                <strong>Grałeś już u nas?</strong> Zaznacz <em>TAK</em> na ekranie powitalnym i
-                wpisz swoją ksywkę. Konto poczeka jako <strong>USER</strong>, aż Admin podepnie je
-                do Twoich historycznych meczów i ELO.
-              </li>
-              <li>
-                <strong>Jesteś nowy?</strong> Zaznacz <em>NIE</em> — od razu dostajesz rolę
-                <strong>PLAYER</strong> i możesz obserwować ligi lub założyć własną.
-              </li>
-              <li>
-                <strong>Pomyliłeś wybór?</strong> W menu otwórz <strong>📩 Wiadomości</strong> i
-                napisz krótką prośbę do Admina.
-              </li>
-            </ul>
-          </section>
+        @if (i18n.lang() === 'en') {
+          <div class="guide-grid">
+            <section class="guide-block">
+              <h2>1. First sign-in &amp; linking an old profile</h2>
+              <p>
+                Not every couch player needs an account right away — matches can be recorded for
+                <strong>guests</strong>. When a friend decides to sign in with Google:
+              </p>
+              <ul>
+                <li>
+                  <strong>Played with us before?</strong> Select <em>YES</em> on the welcome screen and
+                  enter your nickname. Your account will wait as <strong>Pending</strong> until an
+                  Administrator links it to your historical matches and ELO.
+                </li>
+                <li>
+                  <strong>New here?</strong> Select <em>NO</em> — you immediately get the
+                  <strong>Player</strong> role and can follow leagues or play in friends' leagues.
+                </li>
+                <li>
+                  <strong>Picked the wrong option?</strong> Open <strong>📩 Messages</strong> in the
+                  menu and send a short request to an Administrator.
+                </li>
+              </ul>
+            </section>
 
-          <section class="guide-block">
-            <h2>2. Role i uprawnienia w aplikacji</h2>
-            <ul>
-              <li>
-                <strong>USER</strong> — konto oczekujące; może przeglądać ligi publiczne oraz
-                dodawać je do obserwowanych.
-              </li>
-              <li>
-                <strong>PLAYER (plan FREE)</strong> — może utworzyć
-                <strong>1 własną ligę</strong> oraz do <strong>3 sezonów</strong>, dodawać
-                komentarze pod meczami i grać w dowolnej liczbie lig innych osób.
-              </li>
-              <li><strong>PRO</strong> — brak limitu własnych lig i sezonów.</li>
-              <li>
-                <strong>Właściciel ligi &amp; Edytor sezonu</strong> — właściciel ligi zarządza nią
-                w pełni (prywatność, sezony, usuwanie). W ustawieniach sezonu może też wskazać
-                <strong>Edytorów sezonu</strong>, którzy mogą wpisywać i edytować mecze z kanapy.
-              </li>
-            </ul>
-          </section>
+            <section class="guide-block">
+              <h2>2. Roles &amp; account plans</h2>
+              <ul>
+                <li>
+                  <strong>Pending</strong> — account awaiting verification; can browse public leagues
+                  and add them to followed leagues.
+                </li>
+                <li>
+                  <strong>Player (FREE Account)</strong> — can create
+                  <strong>1 own player</strong>, comment on active matches, invite friends, and play
+                  in any number of other people's leagues.
+                </li>
+                <li>
+                  <strong>PRO Account</strong> — unlimited own players plus the ability to create custom
+                  leagues and run seasons.
+                </li>
+                <li>
+                  <strong>League Owner &amp; Season Editor</strong> — the League Owner manages the
+                  league completely (privacy, seasons, deleting). In season settings, they can assign
+                  <strong>Season Editors</strong> to enter and edit couch matches.
+                </li>
+              </ul>
+            </section>
 
-          <section class="guide-block">
-            <h2>3. Prywatność i obserwowanie lig</h2>
-            <p>
-              Każda liga może być <strong>Prywatna</strong> (widoczna tylko dla właściciela,
-              edytorów oraz przypisanych graczy) albo <strong>Publiczna</strong>. Ligi publiczne
-              pojawiają się na Dashboardzie każdego zalogowanego użytkownika — możesz kliknąć
-              <strong>⭐ Obserwuj</strong>, żeby mieć je pod ręką (i w każdej chwili odobserwować).
-            </p>
-          </section>
+            <section class="guide-block">
+              <h2>3. Privacy &amp; following leagues</h2>
+              <p>
+                Every league can be <strong>Private</strong> (visible only to the owner, editors, and
+                participating players) or <strong>Public</strong>. Public leagues appear on every
+                signed-in user's Dashboard — click <strong>⭐ Follow</strong> to keep them handy (and
+                unfollow anytime).
+              </p>
+            </section>
 
-          <section class="guide-block">
-            <h2>4. Prowadzenie sezonu, kolejki i tryb Live</h2>
-            <ul>
-              <li>
-                <strong>Kolejki i obecność</strong> — przed losowaniem par wybierz obecnych graczy
-                na kanapie. Algorytm podpowie zbalansowane składy 1v1 lub 2v2.
-              </li>
-              <li>
-                <strong>Tryb Live (Kiosk Mode)</strong> — każdy sezon ma swój 8-znakowy kod i kod
-                QR. Osoby bez logowania mogą wpisać ten kod na ekranie logowania w zakładce
-                <em>Śledź wyniki</em> i oglądać tabelę oraz mecze aktualizowane na żywo.
-              </li>
-              <li>
-                <strong>Usuwanie</strong> — ze względów bezpieczeństwa usuniesz wyłącznie pusty
-                sezon (bez meczów) oraz ligę bez aktywnych sezonów i meczów.
-              </li>
-            </ul>
-          </section>
+            <section class="guide-block">
+              <h2>4. Running a season, matchweeks &amp; Live mode</h2>
+              <ul>
+                <li>
+                  <strong>Matchweeks &amp; attendance</strong> — before drawing teams, select the
+                  players present on the couch. The algorithm suggests balanced 1v1 or 2v2 lineups.
+                </li>
+                <li>
+                  <strong>Live Mode (Kiosk Mode)</strong> — every season has an 8-character code and
+                  QR code. Anyone without logging in can enter this code on the login screen under
+                  <em>Follow Live</em> to watch standings and matches update live.
+                </li>
+                <li>
+                  <strong>Deleting</strong> — for safety, you can only delete an empty season (with no
+                  matches) and a league with no active seasons or matches.
+                </li>
+              </ul>
+            </section>
 
-          <section class="guide-block">
-            <h2>5. Ranking ELO i statystyki</h2>
-            <p>
-              ELO liczy się niezależnie w obrębie każdej ligi — każdy zaczyna z domyślnym pułapem
-              startowym i zyskuje lub traci punkty po zakończeniu meczu w zależności od siły rywali.
-              Na dole widoku sezonu znajdziesz wykres wyścigu pozycji, historię ELO, relacje między
-              graczami (najlepsi partnerzy i rywale) oraz ciekawostki ligowe.
-            </p>
-          </section>
+            <section class="guide-block">
+              <h2>5. ELO ranking &amp; stats</h2>
+              <p>
+                ELO is calculated independently within each league — everyone starts at the default
+                rating and gains or loses points after each finished match based on opponents' strength.
+                At the bottom of the season view you will find the position race chart, ELO history,
+                player relations (best partners &amp; rivals), and league trivia.
+              </p>
+            </section>
 
-          <section class="guide-block">
-            <h2>6. Profile Graczy („wolni strzelcy”) i zasada 1 konta w lidze</h2>
-            <ul>
-              <li>
-                <strong>Globalny gracz:</strong> każdy gracz posiada unikalną ksywkę w całym
-                systemie i nie jest przypisany na sztywno do jednej ligi — może zostać wyszukany i
-                zagrać w dowolnej lidze.
-              </li>
-              <li>
-                <strong>Moi gracze (Profil):</strong> w zakładce <strong>👤 Profil</strong>
-                zobaczysz swoich powiązanych graczy, ich krótką historię, pełne statystyki sezon po
-                sezonie oraz możesz użyć avatara wybranego gracza jako avatar konta.
-              </li>
-              <li>
-                <strong>Limit i usuwanie:</strong> w planie <strong>Konto darmowe</strong> możesz
-                utworzyć maksymalnie <strong>1 własnego gracza</strong> (w <strong>Konto PRO</strong>
-                bez limitu oraz dodatkowo tworzenie własnych lig). Gracza można usunąć wyłącznie
-                wtedy, gdy nie ma jeszcze żadnego rozegranego meczu.
-              </li>
-              <li>
-                <strong>Zakaz duplikatu konta w jednej lidze:</strong> jeden użytkownik może
-                występować w danej lidze <strong>tylko jednym swoim graczem</strong>. Dodanie dwóch
-                różnych graczy tego samego użytkownika do tego samego meczu lub do różnych meczów tej
-                samej ligi zostanie zablokowane komunikatem walidacyjnym.
-              </li>
-              <li>
-                <strong>Znajomi i powiadomienia:</strong> możesz zapraszać graczy z lig do znajomych
-                (w zakładce <strong>👥 Znajomi</strong> lub na liście graczy w lidze). Po
-                zaakceptowaniu zaproszenia oboje widzicie swoje profile, a dzwoneczek
-                <strong>🔔</strong> informuje na żywo o zaproszeniach oraz dodaniu nowego meczu z
-                Twoim udziałem.
-              </li>
-            </ul>
-          </section>
-        </div>
+            <section class="guide-block">
+              <h2>6. Player profiles &amp; 1-account-per-league rule</h2>
+              <ul>
+                <li>
+                  <strong>Global player:</strong> every player has a unique nickname across the entire
+                  system and is not locked to a single league — they can be searched and play in any
+                  league.
+                </li>
+                <li>
+                  <strong>My players (Profile):</strong> in the <strong>👤 My Profile</strong> tab you
+                  can see your linked players, short history, full season-by-season stats, and use any
+                  player's avatar as your account avatar.
+                </li>
+                <li>
+                  <strong>Limit &amp; deletion:</strong> on a <strong>FREE Account</strong> you can
+                  create up to <strong>1 own player</strong> (unlimited on a <strong>PRO Account</strong>,
+                  plus creating custom leagues and seasons). A player can only be deleted if they have no
+                  played matches yet.
+                </li>
+                <li>
+                  <strong>No duplicate accounts in one league:</strong> one user may appear in a given
+                  league with <strong>only one of their players</strong>. Adding two players owned by the
+                  same user to the same match or different matches in the same league will be blocked.
+                </li>
+                <li>
+                  <strong>Friends, milestones &amp; notifications:</strong> invite players from leagues
+                  as friends (in <strong>👥 Friends</strong> or the league player list). Once accepted,
+                  you can view each other's profiles, and the bell <strong>🔔</strong> (plus optional Push
+                  notifications) alerts you live about invites, new matches, and league milestones.
+                </li>
+              </ul>
+            </section>
+          </div>
+        } @else {
+          <div class="guide-grid">
+            <section class="guide-block">
+              <h2>1. Pierwsze logowanie i spięcie ze starym profilem</h2>
+              <p>
+                Nie każdy gracz na kanapie musi od razu zakładać konto — mecze można zapisywać na tzw.
+                <strong>gości</strong>. Kiedy znajomy zdecyduje się zalogować przez Google:
+              </p>
+              <ul>
+                <li>
+                  <strong>Grałeś już u nas?</strong> Zaznacz <em>TAK</em> na ekranie powitalnym i
+                  wpisz swoją ksywkę. Konto poczeka jako <strong>Oczekujący</strong>, aż Administrator
+                  podepnie je do Twoich historycznych meczów i ELO.
+                </li>
+                <li>
+                  <strong>Jesteś nowy?</strong> Zaznacz <em>NIE</em> — od razu dostajesz rolę
+                  <strong>Gracz</strong> i możesz obserwować ligi lub grać w ligach znajomych.
+                </li>
+                <li>
+                  <strong>Pomyliłeś wybór?</strong> W menu otwórz <strong>📩 Wiadomości</strong> i
+                  napisz krótką prośbę do Administratora.
+                </li>
+              </ul>
+            </section>
+
+            <section class="guide-block">
+              <h2>2. Role i plany konta</h2>
+              <ul>
+                <li>
+                  <strong>Oczekujący</strong> — konto w trakcie weryfikacji; może przeglądać ligi
+                  publiczne oraz dodawać je do obserwowanych.
+                </li>
+                <li>
+                  <strong>Gracz (Konto FREE)</strong> — może utworzyć
+                  <strong>1 własnego gracza</strong>, komentować aktywne mecze, zapraszać znajomych
+                  oraz grać w dowolnej liczbie lig innych osób.
+                </li>
+                <li>
+                  <strong>Konto PRO</strong> — brak limitu własnych graczy oraz możliwość tworzenia
+                  własnych lig i prowadzenia sezonów.
+                </li>
+                <li>
+                  <strong>Właściciel ligi &amp; Edytor sezonu</strong> — właściciel ligi zarządza nią
+                  w pełni (prywatność, sezony, usuwanie). W ustawieniach sezonu może też wskazać
+                  <strong>Edytorów sezonu</strong>, którzy wpisują i edytują mecze z kanapy.
+                </li>
+              </ul>
+            </section>
+
+            <section class="guide-block">
+              <h2>3. Prywatność i obserwowanie lig</h2>
+              <p>
+                Każda liga może być <strong>Prywatna</strong> (widoczna tylko dla właściciela,
+                edytorów oraz przypisanych graczy) albo <strong>Publiczna</strong>. Ligi publiczne
+                pojawiają się na Dashboardzie każdego zalogowanego użytkownika — możesz kliknąć
+                <strong>⭐ Obserwuj</strong>, żeby mieć je pod ręką (i w każdej chwili odobserwować).
+              </p>
+            </section>
+
+            <section class="guide-block">
+              <h2>4. Prowadzenie sezonu, kolejki i tryb Live</h2>
+              <ul>
+                <li>
+                  <strong>Kolejki i obecność</strong> — przed losowaniem par wybierz obecnych graczy
+                  na kanapie. Algorytm podpowie zbalansowane składy 1v1 lub 2v2.
+                </li>
+                <li>
+                  <strong>Tryb Live (Kiosk Mode)</strong> — każdy sezon ma swój 8-znakowy kod i kod
+                  QR. Osoby bez logowania mogą wpisać ten kod na ekranie logowania w zakładce
+                  <em>Śledź wyniki</em> i oglądać tabelę oraz mecze aktualizowane na żywo.
+                </li>
+                <li>
+                  <strong>Usuwanie</strong> — ze względów bezpieczeństwa usuniesz wyłącznie pusty
+                  sezon (bez meczów) oraz ligę bez aktywnych sezonów i meczów.
+                </li>
+              </ul>
+            </section>
+
+            <section class="guide-block">
+              <h2>5. Ranking ELO i statystyki</h2>
+              <p>
+                ELO liczy się niezależnie w obrębie każdej ligi — każdy zaczyna z domyślnym pułapem
+                startowym i zyskuje lub traci punkty po zakończeniu meczu w zależności od siły rywali.
+                Na dole widoku sezonu znajdziesz wykres wyścigu pozycji, historię ELO, relacje między
+                graczami (najlepsi partnerzy i rywale) oraz ciekawostki ligowe.
+              </p>
+            </section>
+
+            <section class="guide-block">
+              <h2>6. Profile Graczy („wolni strzelcy”) i zasada 1 konta w lidze</h2>
+              <ul>
+                <li>
+                  <strong>Globalny gracz:</strong> każdy gracz posiada unikalną ksywkę w całym
+                  systemie i nie jest przypisany na sztywno do jednej ligi — może zostać wyszukany i
+                  zagrać w dowolnej lidze.
+                </li>
+                <li>
+                  <strong>Moi gracze (Profil):</strong> w zakładce <strong>👤 Profil</strong>
+                  zobaczysz swoich powiązanych graczy, ich krótką historię, pełne statystyki sezon po
+                  sezonie oraz możesz użyć avatara wybranego gracza jako avatar konta.
+                </li>
+                <li>
+                  <strong>Limit i usuwanie:</strong> w planie <strong>Konto FREE</strong> możesz
+                  utworzyć maksymalnie <strong>1 własnego gracza</strong> (w <strong>Konto PRO</strong>
+                  bez limitu oraz dodatkowo tworzenie własnych lig i sezonów). Gracza można usunąć
+                  wyłącznie wtedy, gdy nie ma jeszcze żadnego rozegranego meczu.
+                </li>
+                <li>
+                  <strong>Zakaz duplikatu konta w jednej lidze:</strong> jeden użytkownik może
+                  występować w danej lidze <strong>tylko jednym swoim graczem</strong>. Dodanie dwóch
+                  różnych graczy tego samego użytkownika do tego samego meczu lub do różnych meczów tej
+                  samej ligi zostanie zablokowane komunikatem walidacyjnym.
+                </li>
+                <li>
+                  <strong>Znajomi, kamienie milowe i powiadomienia:</strong> możesz zapraszać graczy z
+                  lig do znajomych (w zakładce <strong>👥 Znajomi</strong> lub na liście graczy w lidze).
+                  Po zaakceptowaniu zaproszenia oboje widzicie swoje profile, a dzwoneczek
+                  <strong>🔔</strong> (oraz opcjonalne powiadomienia Push) informuje na żywo o
+                  zaproszeniach, nowych meczach oraz ligowych kamieniach milowych.
+                </li>
+              </ul>
+            </section>
+          </div>
+        }
 
         <section class="guide-block guide-matrix-block">
-          <h2>🛡️ Macierz uprawnień</h2>
+          <h2>🛡️ {{ i18n.pick('Macierz uprawnień', 'Permissions Matrix') }}</h2>
           <p>
-            Poniżej sprawdzisz dokładnie, jakie operacje może wykonywać każda z ról w systemie — od
-            nowo zarejestrowanego konta po właściciela ligi i administratora.
+            {{ i18n.pick(
+              'Poniżej sprawdzisz dokładnie, jakie operacje może wykonywać każda z ról w systemie — od konta oczekującego po właściciela ligi i administratora.',
+              'Below you can check what actions each role can perform — from a pending account to a League Owner and Administrator.'
+            ) }}
           </p>
           <app-permissions-matrix />
         </section>
@@ -256,13 +387,14 @@ import { APP_VERSION } from '../../core/constants/app-version';
 export class GuideComponent implements OnInit {
   readonly appVersion = APP_VERSION;
   public authService = inject(AuthService);
+  public i18n = inject(I18nService);
   private headerService = inject(HeaderService);
 
   ngOnInit() {
     this.headerService.setState({
-      title: 'Instrukcja obsługi',
+      title: this.i18n.pick('Instrukcja obsługi', 'User Guide'),
       backLink: this.authService.isTokenValid() ? '/dashboard' : '/login',
-      backText: 'Wróć',
+      backText: this.i18n.t('common.back'),
       isReadOnly: !this.authService.isTokenValid(),
       isVisible: this.authService.isTokenValid(),
     });

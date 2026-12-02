@@ -60,4 +60,23 @@ public final class SocialDtos {
             String targetUserId,
             String targetPlayerId
     ) {}
+
+    public record PushConfigResponse(
+            boolean enabled,
+            String publicKey
+    ) {}
+
+    public record PushKeys(
+            @jakarta.validation.constraints.NotBlank String p256dh,
+            @jakarta.validation.constraints.NotBlank String auth
+    ) {}
+
+    public record PushSubscriptionRequest(
+            @jakarta.validation.constraints.NotBlank String endpoint,
+            @jakarta.validation.Valid @jakarta.validation.constraints.NotNull PushKeys keys
+    ) {}
+
+    public record PushUnsubscribeRequest(
+            @jakarta.validation.constraints.NotBlank String endpoint
+    ) {}
 }

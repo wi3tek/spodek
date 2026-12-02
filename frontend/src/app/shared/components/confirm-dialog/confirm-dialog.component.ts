@@ -1,6 +1,7 @@
 import { Component, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { I18nService } from '../../../core/services/i18n.service';
 
 @Component({
   selector: 'app-confirm-dialog',
@@ -30,7 +31,7 @@ import { ConfirmDialogService } from '../../../core/services/confirm-dialog.serv
           <p class="confirm-msg">{{ req.message }}</p>
           <div class="confirm-actions">
             <button type="button" class="btn btn--secondary" (click)="dialog.respond(false)">
-              {{ req.cancelText || 'Anuluj' }}
+              {{ req.cancelText || i18n.t('common.cancel') }}
             </button>
             <button
               type="button"
@@ -39,7 +40,7 @@ import { ConfirmDialogService } from '../../../core/services/confirm-dialog.serv
               [class.btn--primary]="req.variant !== 'danger'"
               (click)="dialog.respond(true)"
             >
-              {{ req.confirmText || 'Potwierdź' }}
+              {{ req.confirmText || i18n.pick('Potwierdź', 'Confirm') }}
             </button>
           </div>
         </div>
@@ -101,6 +102,7 @@ import { ConfirmDialogService } from '../../../core/services/confirm-dialog.serv
 })
 export class ConfirmDialogComponent {
   readonly dialog = inject(ConfirmDialogService);
+  readonly i18n = inject(I18nService);
 
   @HostListener('document:keydown.escape')
   onEscape() {

@@ -15,6 +15,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { CommonService } from '../../core/services/common.service';
 import { FriendService } from '../../core/services/friend.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
 
 @Component({
@@ -35,6 +36,7 @@ export class LeagueSeasonsComponent implements OnInit {
   public commonService = inject(CommonService);
   public authService = inject(AuthService);
   private friendService = inject(FriendService);
+  public i18n = inject(I18nService);
 
   readonly playersPageSize = 10;
 

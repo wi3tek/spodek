@@ -1,6 +1,6 @@
 <div class="stats-container card">
   <div class="panel-header">
-    <h2>🛡️ Statystyki drużyn (cała liga)</h2>
+    <h2>🛡️ {{ i18n.pick('Statystyki drużyn (cała liga)', 'Team Stats (all-time league)') }}</h2>
   </div>
 
   @if (isLoading()) {
@@ -10,14 +10,13 @@
 
       @if (statsData()!.mapPoints.length > 0) {
         <div class="stats-section map-section">
-          <h3 class="section-title">🌍 Mapa Klubów</h3>
+          <h3 class="section-title">🌍 {{ i18n.pick('Mapa Klubów', 'Club Map') }}</h3>
           <div class="map-wrapper" #mapContainer></div>
         </div>
       }
 
       <div class="stats-section leaderboards-section">
-        <h3 class="section-title">📊 Klasyfikacje Drużyn (Min. 5 meczów w lidze... no chyba, że nikt nie ma 5 to
-          wtedy nie)</h3>
+        <h3 class="section-title">📊 {{ i18n.pick('Klasyfikacje Drużyn', 'Team Leaderboards') }}</h3>
 
         <div class="leaderboards-grid">
 

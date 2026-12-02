@@ -25,6 +25,7 @@ import { CommonService } from '../../core/services/common.service';
 import { Chart, ChartConfiguration } from 'chart.js';
 import { Router } from '@angular/router';
 import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
+import { I18nService } from '../../core/services/i18n.service';
 
 ensureLineChartRegistered();
 
@@ -84,6 +85,7 @@ export class StatsComponent implements OnChanges, OnDestroy {
   private statsService = inject(StatsService);
   private router = inject(Router);
   public commonService = inject(CommonService);
+  public i18n = inject(I18nService);
 
   showPlayerProfileModal = signal(false);
 

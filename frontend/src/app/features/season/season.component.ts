@@ -6,11 +6,9 @@ import {
   computed,
   OnDestroy,
   HostListener,
-  ElementRef,
-  ViewChild,
   effect,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -27,7 +25,6 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
 import { StatsComponent } from '../stats/stats.component';
 import { TeamStatsComponent } from '../team-stats/team-stats.component';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
-import { Chart, ChartConfiguration } from 'chart.js';
 import { CommonService } from '../../core/services/common.service';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -37,10 +34,10 @@ import { PlayerModalComponent } from '../admin/player-modal/player-modal.compone
 import { PlayerProfileModalComponent } from '../../shared/components/player-profile-modal/player-profile-modal.component';
 import { QuickTeamModalComponent } from '../../shared/components/quick-team-modal/quick-team-modal.component';
 import { LeagueService } from '../../core/services/league.service';
-import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
+import { I18nService } from '../../core/services/i18n.service';
 import { MatchBannerComponent } from '../../shared/components/match-banner/match-banner.component';
-
-ensureLineChartRegistered();
+import { SeasonMatchesPanelComponent } from './components/season-matches-panel.component';
+import { SeasonTablePanelComponent } from './components/season-table-panel.component';
 
 @Component({
   selector: 'app-season',
@@ -58,6 +55,8 @@ ensureLineChartRegistered();
     PlayerProfileModalComponent,
     QuickTeamModalComponent,
     MatchBannerComponent,
+    SeasonMatchesPanelComponent,
+    SeasonTablePanelComponent,
   ],
   templateUrl: './season.component.html',
   styleUrls: ['./season.component.scss'],
@@ -65,7 +64,6 @@ ensureLineChartRegistered();
 export class SeasonComponent implements OnInit, OnDestroy {
   // --- INJEKCJE SERWISÓW ---
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
   private matchService = inject(MatchService);
   private seasonService = inject(SeasonService);
   private leagueService = inject(LeagueService);
@@ -76,6 +74,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   public commonService = inject(CommonService);
   private headerService = inject(HeaderService);
   public authService = inject(AuthService);
+  public i18n = inject(I18nService);
   private toast = inject(ToastService);
   private confirmDialog = inject(ConfirmDialogService);
 
@@ -86,7 +85,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
   leagueTeamAliases = signal<Record<string, string>>({});
 
   // Filtry kategorii drużyn i szybki modal dodania brakującego klubu / aliasu ligowego
-  teamTypeFilter = signal<'ALL' | 'CLUB' | 'NATIONAL' | 'WOMEN'>('ALL');
+  teamGenderFilter = signal<'ALL' | 'MEN' | 'WOMEN'>('ALL');
+  teamCategoryFilter = signal<'ALL' | 'CLUB' | 'NATIONAL'>('ALL');
+  teamCountryFilter = signal<string>('ALL');
+  teamBrowserSide = signal<'home' | 'away' | null>(null);
+  teamBrowserQuery = signal<string>('');
   quickTeamTargetSide = signal<'home' | 'away' | null>(null);
   quickTeamInitialName = signal<string>('');
   editingAliasSide = signal<'home' | 'away' | null>(null);
@@ -181,37 +184,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
   // UI State
   linkCopied = signal(false);
   matchFormError = signal<string | null>(null);
+  liveError = signal<string | null>(null);
   activeTooltip = signal<string | null>(null);
-  sortKey = signal<string>('winRatio');
-  sortDirection = signal<'asc' | 'desc'>('desc');
-  currentPage = signal(1);
-  pageSize = 7;
   viewingMatch = signal<any | null>(null);
-  filterByMinMatches = signal<boolean>(false);
   showSeasonDetailsModal = signal<boolean>(false);
-  showFullTableModal = signal<boolean>(false);
-
-  isChartFullScreen = signal<boolean>(false);
-  bumpChartInterval = signal<'match' | 'matchweek'>('match');
-  private bumpChart: Chart | null = null;
-  private _bumpChartCanvas!: ElementRef<HTMLCanvasElement>;
-  private _bumpChartModalCanvas!: ElementRef<HTMLCanvasElement>;
-
-  @ViewChild('bumpChartCanvas') set bumpChartCanvas(content: ElementRef<HTMLCanvasElement>) {
-    if (content) {
-      this._bumpChartCanvas = content;
-      this.updateBumpChart();
-    }
-  }
-
-  @ViewChild('bumpChartModalCanvas') set bumpChartModalCanvas(
-    content: ElementRef<HTMLCanvasElement>,
-  ) {
-    if (content) {
-      this._bumpChartModalCanvas = content;
-      this.updateBumpChart();
-    }
-  }
 
   newMatch: any = {
     matchweek: 1,
@@ -310,10 +286,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
       .slice(0, 10);
   });
 
-  hasAnyOwnGoal = computed(() =>
-    this.tableData().some((row) => (row.ownGoals || 0) > 0),
-  );
-
   homeTeamSuggestions = computed(() => {
     const query = this.searchHomeTeam().trim().toLowerCase();
     this.matchStateTrigger();
@@ -332,15 +304,77 @@ export class SeasonComponent implements OnInit, OnDestroy {
     return this.filterTeamsForPicker(query, homeTeamId, usedInWeek);
   });
 
+  availableCountries = computed(() => {
+    const gender = this.teamGenderFilter();
+    const category = this.teamCategoryFilter();
+    if (category === 'NATIONAL') return [];
+    const countries = new Set<string>();
+    for (const t of this.allTeams()) {
+      const typeCode = t.type ?? 0;
+      const isWomen = typeCode === 2 || typeCode === 3;
+      const isNational = typeCode === 1 || typeCode === 3;
+      if (gender === 'MEN' && isWomen) continue;
+      if (gender === 'WOMEN' && !isWomen) continue;
+      if (isNational) continue;
+      if (t.country && t.country.trim()) {
+        countries.add(t.country.trim());
+      }
+    }
+    return Array.from(countries).sort((a, b) => a.localeCompare(b, 'pl'));
+  });
+
+  browsableTeams = computed(() => {
+    const side = this.teamBrowserSide();
+    if (!side) return [];
+    const query = this.teamBrowserQuery().trim().toLowerCase();
+    const excludedTeamId = side === 'home' ? this.newMatch.awaySide.teamId : this.newMatch.homeSide.teamId;
+    const usedInWeek = this.getUsedTeamIdsInMatchweek();
+    return this.filterTeamsForPicker(query, excludedTeamId, usedInWeek).sort((a, b) =>
+      this.getTeamDisplayName(a).localeCompare(this.getTeamDisplayName(b), 'pl'),
+    );
+  });
+
+  setTeamCategoryFilter(cat: 'ALL' | 'CLUB' | 'NATIONAL') {
+    this.teamCategoryFilter.set(cat);
+    if (cat === 'NATIONAL') {
+      this.teamCountryFilter.set('ALL');
+    }
+  }
+
+  openTeamBrowser(side: 'home' | 'away') {
+    this.teamBrowserQuery.set('');
+    this.teamBrowserSide.set(side);
+  }
+
+  pickTeamFromBrowser(team: any) {
+    const side = this.teamBrowserSide();
+    if (!side) return;
+    this.selectTeam(side, team);
+    this.teamBrowserSide.set(null);
+  }
+
+  private matchesTeamFilters(t: any): boolean {
+    const gender = this.teamGenderFilter();
+    const category = this.teamCategoryFilter();
+    const country = this.teamCountryFilter();
+    const typeCode = t.type ?? 0;
+    const isWomen = typeCode === 2 || typeCode === 3;
+    const isNational = typeCode === 1 || typeCode === 3;
+
+    if (gender === 'MEN' && isWomen) return false;
+    if (gender === 'WOMEN' && !isWomen) return false;
+    if (category === 'CLUB' && isNational) return false;
+    if (category === 'NATIONAL' && !isNational) return false;
+    if (country !== 'ALL' && (t.country || '').trim() !== country) return false;
+    return true;
+  }
+
   private filterTeamsForPicker(query: string, excludedTeamId: string, usedInWeek: string[]) {
-    const filter = this.teamTypeFilter();
     const aliases = this.leagueTeamAliases();
     return this.allTeams().filter((t) => {
       if (t.id === excludedTeamId || usedInWeek.includes(t.id)) return false;
-      const typeCode = t.type ?? 0;
-      if (filter === 'CLUB' && typeCode !== 0) return false;
-      if (filter === 'NATIONAL' && typeCode !== 1) return false;
-      if (filter === 'WOMEN' && typeCode !== 2 && typeCode !== 3) return false;
+      if (!this.matchesTeamFilters(t)) return false;
+      if (!query) return true;
 
       const leagueAlias = aliases[t.id] || '';
       return (
@@ -356,14 +390,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   getTeamDisplayName(team: any): string {
     if (!team) return '';
-    return (
-      this.leagueTeamAliases()[team.id] ||
-      team.alias ||
-      team.namePl ||
-      team.teamName ||
-      team.name ||
-      ''
-    );
+    return this.i18n.resolveTeamName(team, this.leagueTeamAliases()[team.id]);
   }
 
   minAllowedMatchweek = computed(() => {
@@ -374,31 +401,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
   maxAllowedMatchweek = computed(() => {
     const m = this.matches();
     return m.length === 0 ? 1 : Math.max(...m.map((match) => match.matchweek)) + 1;
-  });
-
-  paginatedMatches = computed(() => {
-    const startIndex = (this.currentPage() - 1) * this.pageSize;
-    return this.matches().slice(startIndex, startIndex + this.pageSize);
-  });
-
-  totalPages = computed(() => Math.ceil(this.matches().length / this.pageSize));
-
-  sortedTable = computed(() => {
-    let data = [...this.tableData()];
-    const key = this.sortKey();
-    const dir = this.sortDirection();
-    const currentSeason = this.season();
-
-    if (this.filterByMinMatches() && currentSeason?.minPlayerMatchAmount) {
-      data = data.filter((row) => row.matchesPlayed >= currentSeason.minPlayerMatchAmount);
-    }
-
-    return data.sort((a, b) => {
-      let valA = a[key];
-      let valB = b[key];
-      if (valA === valB) return b.points - a.points;
-      return dir === 'asc' ? valA - valB : valB - valA;
-    });
   });
 
   // GETTERS DLA BRAMEK I ASYST (uwzględniają samobóje przypisane rywalowi)
@@ -474,7 +476,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
       const navSeason = history.state?.season;
       if (navSeason && navSeason.id === id) {
         this.season.set(navSeason);
-        this.initFilterToggle(navSeason.status);
       }
       this.loadSeasonData(id);
       this.loadInitialData();
@@ -521,10 +522,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.showSeasonDetailsModal.set(false);
     } else if (this.viewingMatch()) {
       this.closeMatchDetails();
-    } else if (this.isChartFullScreen()) {
-      this.toggleFullScreenChart();
-    } else if (this.showFullTableModal()) {
-      this.showFullTableModal.set(false);
     } else if (this.showMatchForm()) {
       this.closeForm();
     }
@@ -548,6 +545,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   // --- ŁADOWANIE DANYCH ---
   private loadPublicData(code: string) {
+    this.liveError.set(null);
     this.liveService.getLiveResults(code).subscribe({
       next: (res) => {
         this.applyLiveUpdate(res);
@@ -556,7 +554,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
           error: (err) => console.error('Błąd strumienia read only:', err),
         });
       },
-      error: (err) => console.error('Błąd inicjalnego pobierania Live:', err),
+      error: () => {
+        this.liveError.set('Nie znaleziono sezonu o podanym kodzie lub kod wygasł.');
+      },
     });
   }
 
@@ -564,13 +564,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.season.set(res.season);
 
     this.seasonId.set(res.season.id);
-    this.initFilterToggle(res.season.status); // <--- DODANO
     const sorted = res.matches.sort(
       (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
     this.matches.set(sorted);
     this.tableData.set(res.table);
-    setTimeout(() => this.updateBumpChart(), 0);
     this.statsRefreshTrigger.update((v) => v + 1);
   }
 
@@ -582,7 +580,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.seasonService.getPermissions(id).subscribe((p) => this.permissions.set(p));
     this.seasonService.getSeasonById(id).subscribe((s) => {
       this.season.set(s);
-      this.initFilterToggle(s.status);
       if (s.leagueId) {
         this.adminService.getPlayers(s.leagueId).subscribe((p) => this.allPlayers.set(p));
         this.leagueService.getLeagueTeamAliases(s.leagueId).subscribe((map) => {
@@ -599,10 +596,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
 
     this.seasonService.getSeasonTable(id).subscribe({
-      next: (table) => {
-        this.tableData.set(table);
-        setTimeout(() => this.updateBumpChart(), 0);
-      },
+      next: (table) => this.tableData.set(table),
       error: (err) => console.error('Błąd pobierania tabeli:', err),
     });
   }
@@ -616,10 +610,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
 
     this.seasonService.getSeasonTable(seasonId, true).subscribe({
-      next: (table) => {
-        this.tableData.set(table);
-        setTimeout(() => this.updateBumpChart(false), 0);
-      },
+      next: (table) => this.tableData.set(table),
       error: (err) => console.error('Błąd cichego odświeżenia tabeli:', err),
     });
   }
@@ -627,9 +618,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
   // --- AKCJE UI I UDOSTĘPNIANIE ---
   setActiveTab(tab: 'all' | 'matches' | 'table' | 'stats') {
     this.activeTab.set(tab);
-    if (tab === 'all' || tab === 'table') {
-      setTimeout(() => this.updateBumpChart(), 0);
-    }
   }
 
   onQuickPlayerSaved() {
@@ -1264,24 +1252,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (input) input.select();
   }
 
-  toggleSort(key: string) {
-    if (this.sortKey() === key)
-      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-    else {
-      this.sortKey.set(key);
-      this.sortDirection.set('desc');
-    }
-    // Wywołanie aktualizacji wykresu po zmianie sortowania
-    setTimeout(() => this.updateBumpChart(), 0);
-  }
-
-  nextPage() {
-    if (this.currentPage() < this.totalPages()) this.currentPage.update((p) => p + 1);
-  }
-  prevPage() {
-    if (this.currentPage() > 1) this.currentPage.update((p) => p - 1);
-  }
-
   openPlayerProfile(playerId: string) {
     if (this.isReadOnly() || !playerId) return;
     this.selectedProfilePlayerId.set(playerId);
@@ -1292,204 +1262,5 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
   closeMatchDetails() {
     this.viewingMatch.set(null);
-  }
-
-  private initFilterToggle(status: string) {
-    if (status === 'FINISHED') {
-      this.filterByMinMatches.set(true);
-      this.onFilterToggleChange(true);
-      return;
-    }
-
-    const saved = localStorage.getItem('season_table_filter');
-    if (saved !== null) {
-      this.filterByMinMatches.set(saved === 'true');
-    } else {
-      // Domyślnie włączone dla zakończonych sezonów
-      this.filterByMinMatches.set(status === 'FINISHED');
-    }
-  }
-
-  onFilterToggleChange(val: boolean) {
-    this.filterByMinMatches.set(val);
-    localStorage.setItem('season_table_filter', String(val));
-    // Wywołanie aktualizacji wykresu po zmianie filtra
-    setTimeout(() => this.updateBumpChart(), 0);
-  }
-
-  toggleFullScreenChart() {
-    this.isChartFullScreen.set(!this.isChartFullScreen());
-    // Kiedy modal się otwiera, angular rysuje nowe płótno. Setter ViewChild zaktualizuje wykres automatycznie.
-  }
-
-  updateBumpChart(animate = true) {
-    if (!this.tableData().length) return;
-    const canvas = this.isChartFullScreen() ? this._bumpChartModalCanvas : this._bumpChartCanvas;
-    if (!canvas) return;
-
-    if (this.bumpChart) this.bumpChart.destroy();
-
-    const players = this.tableData();
-    const sortKey = this.sortKey();
-    const interval = this.bumpChartInterval();
-
-    // 1. Określamy limit kroków w zależności od wybranego trybu
-    let maxStep = 0;
-    if (interval === 'match') {
-      const finishedMatches = this.matches().filter((m) => m.finished).length;
-      maxStep = finishedMatches; // Globalny indeks max
-    } else {
-      maxStep = Math.max(...players.flatMap((p) => p.history?.map((h: any) => h.matchweek) || [0]));
-    }
-
-    // 2. Budujemy stany graczy (dla każdego kroku)
-    const statesAtStep = Array.from({ length: maxStep + 1 }, () => [] as any[]);
-
-    players.forEach((p) => {
-      let lastSnap = { points: 0, winRatio: 0, elo: 1000 };
-
-      for (let step = 0; step <= maxStep; step++) {
-        if (step === 0) {
-          statesAtStep[0].push({
-            playerId: p.playerId,
-            alias: p.alias,
-            points: 0,
-            winRatio: 0,
-            elo: 1000,
-          });
-          continue;
-        }
-
-        // Szukamy wszystkich snapshotów aż do aktualnego kroku
-        let validSnaps = [];
-        if (interval === 'match') {
-          validSnaps = p.history?.filter((h: any) => h.globalMatchIndex <= step) || [];
-        } else {
-          validSnaps = p.history?.filter((h: any) => h.matchweek <= step) || [];
-        }
-
-        if (validSnaps.length > 0) {
-          // sortujemy, by mieć pewność, że nadpiszemy ostatnim chronologicznym wynikiem
-          validSnaps.sort((a: any, b: any) => a.globalMatchIndex - b.globalMatchIndex);
-          lastSnap = validSnaps[validSnaps.length - 1];
-        }
-
-        // Pushujemy stan: albo zaktualizowany, albo utrzymany z poprzedniego kroku (pauza)
-        statesAtStep[step].push({
-          playerId: p.playerId,
-          alias: p.alias,
-          points: lastSnap.points,
-          winRatio: lastSnap.winRatio,
-          elo: lastSnap.elo,
-        });
-      }
-    });
-
-    // 3. Nadajemy rangę per krok
-    for (let step = 0; step <= maxStep; step++) {
-      statesAtStep[step].sort((a, b) => {
-        if (sortKey === 'points')
-          return b.points - a.points || b.winRatio - a.winRatio || b.elo - a.elo;
-        if (sortKey === 'winRatio')
-          return b.winRatio - a.winRatio || b.points - a.points || b.elo - a.elo;
-        if (sortKey === 'currentElo')
-          return b.elo - a.elo || b.points - a.points || b.winRatio - a.winRatio;
-        return b.points - a.points;
-      });
-      statesAtStep[step].forEach((state, index) => {
-        state.rank = index + 1;
-      });
-    }
-
-    const topPlayers = this.isChartFullScreen()
-      ? this.sortedTable()
-      : this.sortedTable().slice(0, 5);
-
-    const labels = Array.from({ length: maxStep + 1 }, (_, i) => {
-      if (i === 0) return 'Start';
-      return interval === 'match' ? `Mecz ${i}` : `Kol. ${i}`;
-    });
-
-    const colors = [
-      '#ef4444',
-      '#3b82f6',
-      '#10b981',
-      '#f59e0b',
-      '#8b5cf6',
-      '#ec4899',
-      '#14b8a6',
-      '#f97316',
-      '#6366f1',
-      '#84cc16',
-    ];
-
-    const datasets = topPlayers.map((p, idx) => {
-      const color = colors[idx % colors.length];
-      const dataPoints = [];
-      for (let step = 0; step <= maxStep; step++) {
-        const state = statesAtStep[step].find((s) => s.playerId === p.playerId);
-        dataPoints.push(state ? state.rank : null);
-      }
-      return {
-        label: p.alias,
-        data: dataPoints,
-        borderColor: color,
-        backgroundColor: color,
-        borderWidth: 3,
-        tension: 0.3,
-        pointRadius: 4,
-        pointHoverRadius: 7,
-      };
-    });
-
-    const config: ChartConfiguration = {
-      type: 'line',
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: animate ? undefined : false,
-        layout: { padding: { top: 16, bottom: 10, right: 12, left: 4 } },
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { position: 'top', labels: { font: { weight: 'bold' } } },
-          tooltip: {
-            callbacks: {
-              label: function (context) {
-                const rank = context.raw;
-                const step = context.dataIndex;
-                const playerId = topPlayers[context.datasetIndex].playerId;
-                const state = statesAtStep[step].find((s) => s.playerId === playerId);
-                let valStr = '';
-                if (state) {
-                  if (sortKey === 'points') valStr = `${state.points} pkt`;
-                  if (sortKey === 'winRatio') valStr = `${state.winRatio} WSP`;
-                  if (sortKey === 'currentElo') valStr = `${state.elo.toFixed(0)} ELO`;
-                }
-                return `${context.dataset.label}: ${rank} m-ce (${valStr})`;
-              },
-            },
-          },
-        },
-        scales: {
-          y: {
-            reverse: true,
-            min: 0.3,
-            max: statesAtStep[0].length + 0.6,
-            afterBuildTicks: (axis) => {
-              axis.ticks = Array.from({ length: statesAtStep[0].length }, (_, i) => ({
-                value: i + 1,
-              }));
-            },
-            ticks: { stepSize: 1, font: { weight: 'bold' } },
-            title: { display: true, text: 'Pozycja', font: { weight: 'bold' } },
-          },
-          x: { grid: { display: false } },
-        },
-      },
-    };
-
-    const ctx = canvas.nativeElement.getContext('2d');
-    if (ctx) this.bumpChart = new Chart(ctx, config);
   }
 }

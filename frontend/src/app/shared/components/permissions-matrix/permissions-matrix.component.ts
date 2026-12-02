@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { I18nService } from '../../../core/services/i18n.service';
 
 interface PermissionRow {
   action: string;
@@ -27,16 +28,16 @@ interface PlanLimitRow {
         <table class="matrix-table" aria-label="Macierz ról i uprawnień w ŚPODA FC">
           <thead>
             <tr>
-              <th>Uprawnienie / Akcja</th>
-              <th>Oczekujący</th>
-              <th>Gracz</th>
-              <th>Edytor sezonu</th>
-              <th>Właściciel ligi</th>
-              <th>Administrator</th>
+              <th>{{ i18n.pick('Uprawnienie / Akcja', 'Permission / Action') }}</th>
+              <th>{{ i18n.pick('Oczekujący', 'Pending') }}</th>
+              <th>{{ i18n.pick('Gracz', 'Player') }}</th>
+              <th>{{ i18n.pick('Edytor sezonu', 'Season Editor') }}</th>
+              <th>{{ i18n.pick('Właściciel ligi', 'League Owner') }}</th>
+              <th>{{ i18n.pick('Administrator', 'Administrator') }}</th>
             </tr>
           </thead>
           <tbody>
-            @for (row of rows; track row.action) {
+            @for (row of displayRows(); track row.action) {
               <tr>
                 <td class="action-cell">
                   <strong>{{ row.action }}</strong>
@@ -56,18 +57,18 @@ interface PlanLimitRow {
       </div>
 
       <div class="plans-box">
-        <h4>💳 Plany konta: Konto darmowe vs Konto PRO</h4>
+        <h4>💳 {{ i18n.pick('Plany konta: Konto FREE vs Konto PRO', 'Account plans: FREE Account vs PRO Account') }}</h4>
         <div class="matrix-scroll">
           <table class="matrix-table matrix-table--plans" aria-label="Porównanie planów konta">
             <thead>
               <tr>
-                <th>Funkcja / Limit</th>
-                <th>Konto darmowe</th>
-                <th>Konto PRO</th>
+                <th>{{ i18n.pick('Funkcja / Limit', 'Feature / Limit') }}</th>
+                <th>{{ i18n.pick('Konto FREE', 'FREE Account') }}</th>
+                <th>{{ i18n.pick('Konto PRO', 'PRO Account') }}</th>
               </tr>
             </thead>
             <tbody>
-              @for (plan of planRows; track plan.feature) {
+              @for (plan of displayPlanRows(); track plan.feature) {
                 <tr>
                   <td class="action-cell"><strong>{{ plan.feature }}</strong></td>
                   <td><span [class]="cellClass(plan.free)">{{ plan.free }}</span></td>
@@ -80,9 +81,15 @@ interface PlanLimitRow {
       </div>
 
       <p class="matrix-legend">
-        <strong>ℹ️ Wskazówka:</strong> Nowe konto zaczyna jako <strong>Oczekujący</strong>.
-        Po weryfikacji przez Administratora i podpięciu profilu gracza rola zmienia się automatycznie na
-        <strong>Gracz</strong>, a ligi tego gracza pojawiają się w <em>Moich ligach</em>.
+        @if (i18n.lang() === 'en') {
+          <strong>ℹ️ Tip:</strong> A new account starts as <strong>Pending</strong>.
+          Once verified by an Administrator and linked to a player profile, the role automatically changes to
+          <strong>Player</strong> and that player's leagues appear in <em>Your Leagues</em>.
+        } @else {
+          <strong>ℹ️ Wskazówka:</strong> Nowe konto zaczyna jako <strong>Oczekujący</strong>.
+          Po weryfikacji przez Administratora i podpięciu profilu gracza rola zmienia się automatycznie na
+          <strong>Gracz</strong>, a ligi tego gracza pojawiają się w <em>Twoich ligach</em>.
+        }
       </p>
     </div>
   `,
@@ -214,7 +221,9 @@ interface PlanLimitRow {
   ],
 })
 export class PermissionsMatrixComponent {
-  readonly rows: PermissionRow[] = [
+  public readonly i18n = inject(I18nService);
+
+  private readonly rowsPl: PermissionRow[] = [
     {
       action: 'Widok Live / Kiosk (kod udostępniania)',
       hint: 'Tryb tylko do odczytu pod adresem /live/:code',
@@ -296,7 +305,7 @@ export class PermissionsMatrixComponent {
     },
   ];
 
-  readonly planRows: PlanLimitRow[] = [
+  private readonly planRowsPl: PlanLimitRow[] = [
     {
       feature: 'Liczba własnych graczy (Wolny Strzelec)',
       free: '⚠️ Maks. 1 gracz',
@@ -313,6 +322,109 @@ export class PermissionsMatrixComponent {
       pro: '✅ Tak',
     },
   ];
+
+  private readonly rowsEn: PermissionRow[] = [
+    {
+      action: 'Live / Kiosk view (share code)',
+      hint: 'Read-only mode at /live/:code',
+      pending: '✅ Yes',
+      player: '✅ Yes',
+      editor: '✅ Yes',
+      owner: '✅ Yes',
+      admin: '✅ Yes',
+    },
+    {
+      action: 'Viewing your leagues and stats',
+      hint: 'Leagues your player is in, public leagues, or followed leagues',
+      pending: '⚠️ Public',
+      player: '✅ Yes',
+      editor: '✅ Yes',
+      owner: '✅ Yes',
+      admin: '✅ Yes',
+    },
+    {
+      action: 'Creating your own player',
+      hint: 'Deletion is only possible when the player has no played matches',
+      pending: '❌ No',
+      player: '✅ By plan',
+      editor: '✅ By plan',
+      owner: '✅ By plan',
+      admin: '✅ Yes',
+    },
+    {
+      action: 'League comments & inviting friends',
+      hint: 'Match commenting is only available in active seasons',
+      pending: '❌ No',
+      player: '✅ Yes',
+      editor: '✅ Yes',
+      owner: '✅ Yes',
+      admin: '✅ Yes',
+    },
+    {
+      action: 'Adding, editing & deleting matches and attendance',
+      hint: 'Season Editor only in seasons assigned by the League Owner',
+      pending: '❌ No',
+      player: '❌ No',
+      editor: '✅ Season',
+      owner: '✅ League',
+      admin: '✅ All',
+    },
+    {
+      action: 'Adding & editing couch guests (no account)',
+      hint: 'Editor can edit only own guests; League Owner can edit league guests',
+      pending: '❌ No',
+      player: '❌ No',
+      editor: '⚠️ Own',
+      owner: '✅ League',
+      admin: '✅ All',
+    },
+    {
+      action: 'Creating a league and new seasons',
+      hint: 'Requires a PRO Account; creator automatically becomes League Owner',
+      pending: '❌ No',
+      player: '⚠️ PRO Account',
+      editor: '❌ No',
+      owner: '✅ Yes',
+      admin: '✅ Yes',
+    },
+    {
+      action: 'Assigning Season Editors & custom team aliases',
+      pending: '❌ No',
+      player: '❌ No',
+      editor: '❌ No',
+      owner: '✅ League',
+      admin: '✅ All',
+    },
+    {
+      action: 'Admin Panel: linking accounts, global teams, migrations',
+      pending: '❌ No',
+      player: '❌ No',
+      editor: '❌ No',
+      owner: '❌ No',
+      admin: '✅ Yes',
+    },
+  ];
+
+  private readonly planRowsEn: PlanLimitRow[] = [
+    {
+      feature: 'Number of own players',
+      free: '⚠️ Max 1 player',
+      pro: '✅ Unlimited',
+    },
+    {
+      feature: 'Creating own leagues and running seasons',
+      free: '❌ Unavailable',
+      pro: '✅ Yes',
+    },
+    {
+      feature: 'Playing in others’ leagues, stats, friends & Season Editor role',
+      free: '✅ Yes',
+      pro: '✅ Yes',
+    },
+  ];
+
+  readonly displayRows = computed(() => (this.i18n.lang() === 'en' ? this.rowsEn : this.rowsPl));
+  readonly displayPlanRows = computed(() => (this.i18n.lang() === 'en' ? this.planRowsEn : this.planRowsPl));
 
   cellClass(value: string): string {
     if (value.startsWith('✅')) return 'perm-pill perm-pill--yes';

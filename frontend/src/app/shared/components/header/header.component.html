@@ -60,24 +60,24 @@
         <nav class="top-nav" aria-label="Nawigacja główna">
           <a class="btn-nav" routerLink="/dashboard" routerLinkActive="active">
             <span class="nav-ico">📊</span>
-            <span class="nav-text">Ligi</span>
+            <span class="nav-text">{{ i18n.t('nav.leagues') }}</span>
           </a>
           <a class="btn-nav" routerLink="/friends" routerLinkActive="active">
             <span class="nav-ico">👥</span>
-            <span class="nav-text">Znajomi</span>
+            <span class="nav-text">{{ i18n.t('nav.friends') }}</span>
           </a>
           <a class="btn-nav" routerLink="/messages" routerLinkActive="active">
             <span class="nav-ico">📩</span>
-            <span class="nav-text">Wiadomości</span>
+            <span class="nav-text">{{ i18n.t('nav.messages') }}</span>
           </a>
           <a class="btn-nav" routerLink="/guide" routerLinkActive="active">
             <span class="nav-ico">📖</span>
-            <span class="nav-text">Instrukcja</span>
+            <span class="nav-text">{{ i18n.t('nav.guide') }}</span>
           </a>
           @if (authService.isAdmin()) {
             <a class="btn-nav" routerLink="/admin" routerLinkActive="active">
               <span class="nav-ico">⚙️</span>
-              <span class="nav-text">Admin</span>
+              <span class="nav-text">{{ i18n.t('nav.admin') }}</span>
             </a>
           }
         </nav>
@@ -120,10 +120,20 @@
       }
 
       <button
+        type="button"
+        class="btn-header-pill btn-lang-pill"
+        (click)="i18n.toggleLang()"
+        [title]="i18n.lang() === 'pl' ? 'Język: PL (kliknij, aby przełączyć na ENG)' : 'Language: ENG (click to switch to PL)'"
+        aria-label="Przełącz język PL / ENG"
+      >
+        <span>{{ i18n.lang() === 'pl' ? 'PL' : 'ENG' }}</span>
+      </button>
+
+      <button
         class="btn-header-icon"
         (click)="themeService.toggleTheme()"
-        [title]="themeService.isDarkMode() ? 'Przełącz na jasny motyw' : 'Przełącz na ciemny motyw'"
-        [attr.aria-label]="themeService.isDarkMode() ? 'Jasny motyw' : 'Ciemny motyw'"
+        [title]="themeService.isDarkMode() ? i18n.t('theme.toLight') : i18n.t('theme.toDark')"
+        [attr.aria-label]="themeService.isDarkMode() ? i18n.t('theme.toLight') : i18n.t('theme.toDark')"
       >
         {{ themeService.isDarkMode() ? '☀️' : '🌙' }}
       </button>
@@ -164,15 +174,15 @@
                 <strong>{{ authService.userName() }}</strong>
                 <small>{{ authService.userEmail() }}</small>
               </div>
-              <a class="dropdown-item" routerLink="/profile" (click)="closeUserMenu()">👤 Mój profil</a>
-              <a class="dropdown-item" routerLink="/friends" (click)="closeUserMenu()">👥 Znajomi</a>
-              <a class="dropdown-item" routerLink="/messages" (click)="closeUserMenu()">📩 Wiadomości</a>
-              <a class="dropdown-item" routerLink="/guide" (click)="closeUserMenu()">📖 Instrukcja</a>
+              <a class="dropdown-item" routerLink="/profile" (click)="closeUserMenu()">👤 {{ i18n.t('nav.profile') }}</a>
+              <a class="dropdown-item" routerLink="/friends" (click)="closeUserMenu()">👥 {{ i18n.t('nav.friends') }}</a>
+              <a class="dropdown-item" routerLink="/messages" (click)="closeUserMenu()">📩 {{ i18n.t('nav.messages') }}</a>
+              <a class="dropdown-item" routerLink="/guide" (click)="closeUserMenu()">📖 {{ i18n.t('nav.guide') }}</a>
               @if (authService.isAdmin()) {
-                <a class="dropdown-item" routerLink="/admin" (click)="closeUserMenu()">⚙️ Panel Admina</a>
+                <a class="dropdown-item" routerLink="/admin" (click)="closeUserMenu()">⚙️ {{ i18n.t('nav.adminPanel') }}</a>
               }
               <div class="dropdown-sep"></div>
-              <button type="button" class="dropdown-item danger" (click)="logout()">🚪 Wyloguj się</button>
+              <button type="button" class="dropdown-item danger" (click)="logout()">🚪 {{ i18n.t('nav.logout') }}</button>
               <div class="dropdown-version">ŚPODA•FC v{{ appVersion }}</div>
             </div>
           }
@@ -284,27 +294,41 @@
         </div>
       </div>
 
-      <div class="drawer-section-label">Nawigacja</div>
-      <a class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 Centrum ligowe</a>
-      <a class="drawer-link" routerLink="/friends" routerLinkActive="active" (click)="closeMobileMenu()">👥 Znajomi</a>
-      <a class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 Wiadomości</a>
-      <a class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 Instrukcja</a>
+      <div class="drawer-section-label">{{ i18n.t('nav.navigation') }}</div>
+      <a class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 {{ i18n.t('nav.leaguesHub') }}</a>
+      <a class="drawer-link" routerLink="/friends" routerLinkActive="active" (click)="closeMobileMenu()">👥 {{ i18n.t('nav.friends') }}</a>
+      <a class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 {{ i18n.t('nav.messages') }}</a>
+      <a class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 {{ i18n.t('nav.guide') }}</a>
       @if (authService.isAdmin()) {
-        <a class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ Panel Admina</a>
+        <a class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ {{ i18n.t('nav.adminPanel') }}</a>
       }
 
-      <div class="drawer-section-label">Konto</div>
-      <a class="drawer-link" routerLink="/profile" routerLinkActive="active" (click)="closeMobileMenu()">👤 Mój profil</a>
+      <div class="drawer-section-label">{{ i18n.t('nav.account') }}</div>
+      <a class="drawer-link" routerLink="/profile" routerLinkActive="active" (click)="closeMobileMenu()">👤 {{ i18n.t('nav.profile') }}</a>
     }
 
-    <div class="drawer-section-label">Aplikacja</div>
+    <div class="drawer-section-label">{{ i18n.t('nav.app') }}</div>
+    <button type="button" class="drawer-link" (click)="i18n.toggleLang()">
+      🌐 {{ i18n.lang() === 'pl' ? 'Język: PL → ENG' : 'Language: ENG → PL' }}
+    </button>
     <button type="button" class="drawer-link" (click)="themeService.toggleTheme(); closeMobileMenu()">
-      {{ themeService.isDarkMode() ? '☀️ Tryb jasny' : '🌙 Tryb ciemny' }}
+      {{ themeService.isDarkMode() ? '☀️ ' + i18n.t('theme.toLight') : '🌙 ' + i18n.t('theme.toDark') }}
     </button>
     @if (!isStandalone() && (installPrompt() || isIOS())) {
       <button type="button" class="drawer-link drawer-pwa-btn" (click)="installPWA(); closeMobileMenu()">
         📱 Zainstaluj aplikację
       </button>
+    }
+    @if (!isReadOnly() && authService.isTokenValid() && pushService.isSupported() && pushService.isServerConfigured()) {
+      @if (pushService.isSubscribed()) {
+        <button type="button" class="drawer-link" (click)="pushService.disablePush(); closeMobileMenu()">
+          🔕 Wyłącz powiadomienia Push
+        </button>
+      } @else {
+        <button type="button" class="drawer-link drawer-pwa-btn" (click)="pushService.enablePush(); closeMobileMenu()">
+          📲 Włącz powiadomienia Push
+        </button>
+      }
     }
 
     <div class="drawer-footer-actions">
@@ -321,11 +345,22 @@
   <div class="notif-dropdown animate-in" role="dialog" aria-label="Lista powiadomień">
     <div class="notif-dropdown-head">
       <strong>🔔 Powiadomienia</strong>
-      @if (notificationService.unreadCount() > 0) {
-        <button type="button" class="notif-mark-all" (click)="notificationService.markAllAsRead()">
-          Oznacz wszystkie
-        </button>
-      }
+      <div style="display: flex; align-items: center; gap: 8px;">
+        @if (pushService.canPrompt()) {
+          <button type="button" class="notif-mark-all" (click)="pushService.enablePush()" title="Otrzymuj powiadomienia także przy zamkniętej aplikacji">
+            📲 Włącz Push
+          </button>
+        } @else if (pushService.isSubscribed()) {
+          <button type="button" class="notif-mark-all" (click)="pushService.disablePush()" title="Wyłącz powiadomienia Push na tym urządzeniu">
+            🔕 Push wł.
+          </button>
+        }
+        @if (notificationService.unreadCount() > 0) {
+          <button type="button" class="notif-mark-all" (click)="notificationService.markAllAsRead()">
+            Oznacz wszystkie
+          </button>
+        }
+      </div>
     </div>
     <div class="notif-list">
       @for (n of notificationService.notifications(); track n.id) {

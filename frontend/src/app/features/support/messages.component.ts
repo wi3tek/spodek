@@ -3,6 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SupportService, SupportThread } from '../../core/services/support.service';
 import { HeaderService } from '../../core/services/header.service';
+import { I18nService } from '../../core/services/i18n.service';
 
 @Component({
   selector: 'app-messages',
@@ -12,58 +13,60 @@ import { HeaderService } from '../../core/services/header.service';
     <div class="messages-page">
       <div class="messages-grid">
         <section class="card new-thread-card">
-          <h2>✉️ Nowa wiadomość do Admina</h2>
+          <h2>✉️ {{ i18n.pick('Nowa wiadomość do Administratora', 'New message to Administrator') }}</h2>
           <p class="hint">
-            Pomyliłeś się na ekranie powitalnym, grałeś już wcześniej albo chcesz zgłosić błąd /
-            prośbę o plan PRO? Napisz tutaj.
+            {{ i18n.pick(
+              'Pomyliłeś się na ekranie powitalnym, grałeś już wcześniej albo chcesz zgłosić błąd / prośbę o Konto PRO? Napisz tutaj.',
+              'Picked the wrong option on the welcome screen, played before, or want to report a bug / request a PRO Account? Write here.'
+            ) }}
           </p>
 
-          <label>Temat</label>
+          <label>{{ i18n.pick('Temat', 'Topic') }}</label>
           <select [ngModel]="newType()" (ngModelChange)="newType.set($event)">
-            <option value="LINK_PLAYER">Prośba o spięcie mojego konta z profilem gracza</option>
-            <option value="SUPPORT">Pytanie / Błąd / Sprawa do Admina</option>
+            <option value="LINK_PLAYER">{{ i18n.pick('Prośba o spięcie mojego konta z profilem gracza', 'Request to link my account with a player profile') }}</option>
+            <option value="SUPPORT">{{ i18n.pick('Pytanie / Błąd / Sprawa do Administratora', 'Question / Bug / Support request') }}</option>
           </select>
 
           @if (newType() === 'LINK_PLAYER') {
-            <label>Twoja ksywka / imię z boiska</label>
+            <label>{{ i18n.pick('Twoja ksywka z boiska', 'Your pitch nickname') }}</label>
             <input
               type="text"
               [ngModel]="requestedAlias()"
               (ngModelChange)="requestedAlias.set($event)"
-              placeholder="np. Tomek"
+              [placeholder]="i18n.pick('np. Tomek', 'e.g. Tom')"
             />
           }
 
-          <label>Wiadomość</label>
+          <label>{{ i18n.pick('Wiadomość', 'Message') }}</label>
           <textarea
             rows="4"
             [ngModel]="newMessage()"
             (ngModelChange)="newMessage.set($event)"
-            placeholder="Opisz krótko swoją sprawę..."
+            [placeholder]="i18n.pick('Opisz krótko swoją sprawę...', 'Briefly describe your request...')"
           ></textarea>
 
           <button class="btn btn--primary" [disabled]="!newMessage().trim()" (click)="createThread()">
-            Wyślij zgłoszenie
+            {{ i18n.pick('Wyślij zgłoszenie', 'Send message') }}
           </button>
         </section>
 
         <section class="card threads-card">
-          <h2>📩 Twoje zgłoszenia ({{ threads().length }})</h2>
+          <h2>📩 {{ i18n.pick('Twoje zgłoszenia', 'Your threads') }} ({{ threads().length }})</h2>
 
           @for (t of threads(); track t.id) {
             <div class="thread-item" [class.resolved]="t.status === 'RESOLVED'">
               <div class="thread-top">
                 <span class="type-badge">
-                  {{ t.type === 'LINK_PLAYER' ? '🔗 Spięcie konta' : '💬 Wiadomość' }}
+                  {{ t.type === 'LINK_PLAYER' ? i18n.pick('🔗 Spięcie konta', '🔗 Link account') : i18n.pick('💬 Wiadomość', '💬 Message') }}
                 </span>
                 <span class="status-badge" [class.open]="t.status === 'OPEN'">
-                  {{ t.status === 'OPEN' ? 'Otwarte' : 'Rozwiązane' }}
+                  {{ t.status === 'OPEN' ? i18n.pick('Otwarte', 'Open') : i18n.pick('Rozwiązane', 'Resolved') }}
                 </span>
               </div>
 
               @if (t.requestedPlayerAlias) {
                 <div class="alias-note">
-                  Szukany gracz: <strong>{{ t.requestedPlayerAlias }}</strong>
+                  {{ i18n.pick('Szukany gracz:', 'Requested player:') }} <strong>{{ t.requestedPlayerAlias }}</strong>
                 </div>
               }
 
@@ -87,19 +90,19 @@ import { HeaderService } from '../../core/services/header.service';
                   [ngModel]="replyTextMap()[t.id] || ''"
                   (ngModelChange)="setReplyText(t.id, $event)"
                   (keyup.enter)="sendReply(t.id)"
-                  placeholder="Napisz odpowiedź..."
+                  [placeholder]="i18n.pick('Napisz odpowiedź...', 'Write a reply...')"
                 />
                 <button
                   class="btn btn--primary btn--sm"
                   [disabled]="!(replyTextMap()[t.id] || '').trim()"
                   (click)="sendReply(t.id)"
                 >
-                  Wyślij
+                  {{ i18n.pick('Wyślij', 'Send') }}
                 </button>
               </div>
             </div>
           } @empty {
-            <div class="empty-state">Nie masz jeszcze żadnych zgłoszeń ani wiadomości.</div>
+            <div class="empty-state">{{ i18n.pick('Nie masz jeszcze żadnych zgłoszeń ani wiadomości.', 'You have no support threads or messages yet.') }}</div>
           }
         </section>
       </div>
@@ -243,6 +246,7 @@ import { HeaderService } from '../../core/services/header.service';
 export class MessagesComponent implements OnInit {
   private supportService = inject(SupportService);
   private headerService = inject(HeaderService);
+  public i18n = inject(I18nService);
 
   threads = signal<SupportThread[]>([]);
   newType = signal<'LINK_PLAYER' | 'SUPPORT'>('LINK_PLAYER');
@@ -252,9 +256,9 @@ export class MessagesComponent implements OnInit {
 
   ngOnInit() {
     this.headerService.setState({
-      title: 'Wiadomości i zgłoszenia',
+      title: this.i18n.pick('Wiadomości i zgłoszenia', 'Messages & Support'),
       backLink: '/dashboard',
-      backText: '← Centrum ligowe',
+      backText: this.i18n.t('nav.leaguesHub'),
     });
     this.loadThreads();
   }

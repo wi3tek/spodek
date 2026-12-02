@@ -2,20 +2,20 @@
 
   <section class="masthead-card" aria-label="Panel ligi">
     <div class="masthead-main">
-      <span class="masthead-eyebrow">CENTRUM LIGOWE / LIGA</span>
-      <h1 class="masthead-title">{{ league()?.name || 'Wczytywanie ligi...' }}</h1>
+      <span class="masthead-eyebrow">{{ i18n.pick('CENTRUM LIGOWE / LIGA', 'LEAGUE HUB / LEAGUE') }}</span>
+      <h1 class="masthead-title">{{ league()?.name || i18n.pick('Wczytywanie ligi...', 'Loading league...') }}</h1>
       <div class="masthead-pills">
         <span class="masthead-pill">
-          {{ league()?.visibility === 'PUBLIC' ? '🌍 Liga publiczna' : '🔒 Liga prywatna' }}
+          {{ league()?.visibility === 'PUBLIC' ? i18n.pick('🌍 Liga publiczna', '🌍 Public league') : i18n.pick('🔒 Liga prywatna', '🔒 Private league') }}
         </span>
-        <span class="masthead-pill">📅 Sezony: {{ seasons().length }}</span>
-        <span class="masthead-pill">👥 Gracze: {{ playersTotalElements() }}</span>
+        <span class="masthead-pill">📅 {{ i18n.pick('Sezony:', 'Seasons:') }} {{ seasons().length }}</span>
+        <span class="masthead-pill">👥 {{ i18n.pick('Gracze:', 'Players:') }} {{ playersTotalElements() }}</span>
         @if (league()?.shareCode) {
           <button
             type="button"
             class="masthead-pill masthead-pill--code"
             (click)="copyShareCode()"
-            title="Kliknij, aby skopiować kod ligi"
+            [title]="i18n.pick('Kliknij, aby skopiować kod ligi', 'Click to copy league code')"
           >
             🔑 {{ league()!.shareCode }} 📋
           </button>
@@ -25,17 +25,17 @@
 
     <div class="masthead-actions">
       @if (league()?.shareCode) {
-        <button type="button" class="btn-glass" (click)="shareLeague()" title="Udostępnij link do ligi">
-          🔗 Udostępnij
+        <button type="button" class="btn-glass" (click)="shareLeague()" [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')">
+          🔗 {{ i18n.pick('Udostępnij', 'Share') }}
         </button>
       }
       <button
         type="button"
         class="btn-glass"
         (click)="showPermissionsModal.set(true)"
-        title="Macierz uprawnień w lidze i sezonach"
+        [title]="i18n.pick('Macierz uprawnień w lidze i sezonach', 'Permissions matrix')"
       >
-        🛡️ Uprawnienia
+        🛡️ {{ i18n.pick('Uprawnienia', 'Permissions') }}
       </button>
       <button
         type="button"
@@ -62,12 +62,12 @@
     <section class="card seasons-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>Sezony</h2>
-          <p class="panel-subtitle">Kliknij kartę sezonu, aby przejść do meczów, tabeli i statystyk</p>
+          <h2>{{ i18n.pick('Sezony', 'Seasons') }}</h2>
+          <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę sezonu, aby przejść do meczów, tabeli i statystyk', 'Click a season card to open matches, standings, and stats') }}</p>
         </div>
         @if (canManageLeague()) {
           <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
-            + Nowy Sezon
+            {{ i18n.pick('+ Nowy Sezon', '+ New Season') }}
           </button>
         }
       </div>
@@ -84,7 +84,7 @@
                 <div class="header-row">
                   <span class="title">{{ season.name }}</span>
                   <span class="status" [class.active]="season.status === 'ACTIVE'" (click)="$event.stopPropagation(); toggleStatus(season)">
-                    {{ season.status === 'ACTIVE' ? 'Aktywny' : 'Zakończony' }}
+                    {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
                   </span>
                 </div>
 
@@ -92,11 +92,11 @@
                   <span class="detail-item">📅 Start: {{ season.startDate | date:'dd.MM.yyyy' }}</span>
 
                   @if (season.status === 'FINISHED' && season.endDate) {
-                    <span class="detail-item end-date">🛑 Koniec: {{ season.endDate | date:'dd.MM.yyyy' }}</span>
+                    <span class="detail-item end-date">🛑 {{ i18n.pick('Koniec:', 'End:') }} {{ season.endDate | date:'dd.MM.yyyy' }}</span>
                   }
 
                   @if (season.uniqueTeams) {
-                    <span class="detail-item">🛡️ Unikalne Drużyny</span>
+                    <span class="detail-item">🛡️ {{ i18n.pick('Unikalne Drużyny', 'Unique Teams') }}</span>
                   }
                   <span class="detail-item">🎯 Min. meczów: {{ season.minPlayerMatchAmount || 0 }}</span>
                 </div>
@@ -146,9 +146,6 @@
                 <a [routerLink]="['/players', p.id]" style="color: inherit; text-decoration: none;">
                   <strong>{{ p.alias }}</strong>
                 </a>
-                @if (p.name && p.name !== p.alias) {
-                  <small class="player-real-name">{{ p.name }}</small>
-                }
                 @if (p.friendshipStatus === 'ACCEPTED') {
                   <span class="spoda-badge spoda-badge--active">👥 Znajomy</span>
                 } @else if (p.friendshipStatus === 'PENDING_SENT') {

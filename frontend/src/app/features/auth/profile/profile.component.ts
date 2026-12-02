@@ -12,6 +12,7 @@ import { AdminService } from '../../../core/services/admin.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { MyPlayer, MyPlayersOverview } from '../../../core/models/player.model';
 import { PlayerCareerStatsResponse, StatsService } from '../../../core/services/stats.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 
 @Component({
@@ -22,7 +23,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
     <div class="dashboard-container profile-page">
       <div class="profile-grid">
         <section class="card profile-card">
-          <h2>👤 Mój Profil</h2>
+          <h2>👤 {{ i18n.t('nav.profile') }}</h2>
 
           <div class="avatar-preview-row">
             <div class="avatar-circle">
@@ -40,16 +41,16 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
           </div>
 
           <div class="form-col">
-            <label for="profileName">Wyświetlana nazwa</label>
+            <label for="profileName">{{ i18n.pick('Wyświetlana nazwa', 'Display name') }}</label>
             <input
               id="profileName"
               type="text"
               [ngModel]="name()"
               (ngModelChange)="name.set($event)"
-              placeholder="Twoja nazwa"
+              [placeholder]="i18n.pick('Twoja nazwa', 'Your name')"
             />
 
-            <label for="profileAvatar">URL avatara / logo (opcjonalnie)</label>
+            <label for="profileAvatar">{{ i18n.pick('URL avatara / logo (opcjonalnie)', 'Avatar / logo URL (optional)') }}</label>
             <input
               id="profileAvatar"
               type="url"
@@ -60,7 +61,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
 
             @if (playerAvatars().length > 0) {
               <div class="avatar-picker-block">
-                <small class="picker-label">Lub wybierz avatar od przypisanego gracza:</small>
+                <small class="picker-label">{{ i18n.pick('Lub wybierz avatar od przypisanego gracza:', 'Or pick an avatar from a linked player:') }}</small>
                 <div class="avatar-chips-row">
                   @for (p of playerAvatars(); track p.id) {
                     <button
@@ -86,7 +87,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
               [disabled]="saving() || name().trim().length < 2"
               (click)="saveProfile()"
             >
-              {{ saving() ? 'Zapisywanie...' : '💾 Zapisz profil' }}
+              {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('💾 Zapisz profil', '💾 Save profile') }}
             </button>
           </div>
         </section>
@@ -95,16 +96,16 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
         <section class="card my-players-card">
           <div class="players-card-head">
             <div>
-              <h2>🎮 Moi gracze</h2>
+              <h2>🎮 {{ i18n.pick('Moi gracze', 'My players') }}</h2>
               @if (myPlayersOverview(); as overview) {
                 <p class="players-status-line">
                   @if (overview.players.length > 0) {
-                    <span class="status-linked">✓ Powiązano ({{ overview.players.length }})</span>
+                    <span class="status-linked">✓ {{ i18n.pick('Powiązano', 'Linked') }} ({{ overview.players.length }})</span>
                   } @else {
-                    <span class="status-unlinked">Brak powiązanych profili gracza</span>
+                    <span class="status-unlinked">{{ i18n.pick('Brak powiązanych profili gracza', 'No linked player profiles') }}</span>
                   }
                   <span class="plan-limit-note">
-                    • {{ overview.unlimited ? 'Plan PRO / ADMIN: bez limitu' : 'Plan FREE: maks. 1 własny gracz' }}
+                    • {{ overview.unlimited ? i18n.pick('Konto PRO / ADMIN: bez limitu', 'PRO / ADMIN Account: unlimited') : i18n.pick('Konto FREE: maks. 1 własny gracz', 'FREE Account: max 1 own player') }}
                   </span>
                 </p>
               }
@@ -112,23 +113,26 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
 
             @if (myPlayersOverview()?.canCreateMore) {
               <button type="button" class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">
-                + Utwórz gracza
+                {{ i18n.pick('+ Utwórz gracza', '+ Create player') }}
               </button>
             }
           </div>
 
           @if (loadingPlayers()) {
-            <p class="muted-text">Ładowanie Twoich profili graczy...</p>
+            <p class="muted-text">{{ i18n.pick('Ładowanie Twoich profili graczy...', 'Loading your player profiles...') }}</p>
           } @else if (myPlayersOverview(); as overview) {
             @if (overview.players.length === 0) {
               <div class="empty-players-box">
                 <p>
-                  Nie masz jeszcze przypisanego gracza. Utwórz swojego gracza teraz albo poproś
-                  Administratora w zakładce <strong>📩 Wiadomości</strong> o podpięcie historycznego profilu.
+                  @if (i18n.lang() === 'en') {
+                    You do not have a linked player yet. Create your player now or ask an Administrator in <strong>📩 Messages</strong> to link a historical profile.
+                  } @else {
+                    Nie masz jeszcze przypisanego gracza. Utwórz swojego gracza teraz albo poproś Administratora w zakładce <strong>📩 Wiadomości</strong> o podpięcie historycznego profilu.
+                  }
                 </p>
                 @if (overview.canCreateMore) {
                   <button type="button" class="btn btn--secondary btn--sm" (click)="openPlayerModal(null)">
-                    ✨ Utwórz mojego gracza
+                    {{ i18n.pick('✨ Utwórz mojego gracza', '✨ Create my player') }}
                   </button>
                 }
               </div>
@@ -139,10 +143,9 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                     <div class="my-player-top">
                       <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl ?? undefined" fontSize="1rem"></app-player-avatar>
                       <div class="my-player-meta">
-                        <small>{{ p.name }}</small>
                         <div class="my-player-stats-line tabular-nums">
-                          <span>Mecze: <strong>{{ p.matchesCount }}</strong></span>
-                          <span>Z/R/P: <strong>{{ p.wins }}/{{ p.draws }}/{{ p.losses }}</strong></span>
+                          <span>{{ i18n.pick('Mecze:', 'Matches:') }} <strong>{{ p.matchesCount }}</strong></span>
+                          <span>{{ i18n.pick('Z/R/P:', 'W/D/L:') }} <strong>{{ p.wins }}/{{ p.draws }}/{{ p.losses }}</strong></span>
                           <span>⚽ {{ p.goals }}</span>
                           <span>👟 {{ p.assists }}</span>
                         </div>
@@ -159,7 +162,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                       </div>
                     } @else {
                       <div class="my-player-leagues">
-                        <span class="league-pill league-pill--empty">Wolny strzelec — czeka na pierwszy mecz w lidze</span>
+                        <span class="league-pill league-pill--empty">{{ i18n.pick('Wolny strzelec — czeka na pierwszy mecz w lidze', 'Free agent — waiting for first league match') }}</span>
                       </div>
                     }
 
@@ -169,7 +172,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                         class="btn btn--secondary btn--sm"
                         (click)="openHistoryModal(p)"
                       >
-                        📜 Krótka historia
+                        📜 {{ i18n.pick('Krótka historia', 'Short history') }}
                       </button>
                       <a
                         class="btn btn--secondary btn--sm"
@@ -944,6 +947,7 @@ export class ProfileComponent implements OnInit {
   private adminService = inject(AdminService);
   private statsService = inject(StatsService);
   private confirmDialog = inject(ConfirmDialogService);
+  public i18n = inject(I18nService);
 
   name = signal('');
   avatarUrl = signal('');

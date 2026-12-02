@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { HeaderService } from '../../../core/services/header.service';
+import { I18nService } from '../../../core/services/i18n.service';
 
 @Component({
   selector: 'app-welcome',
@@ -14,9 +15,12 @@ import { HeaderService } from '../../../core/services/header.service';
       <div class="welcome-card">
         <div class="welcome-header">
           <img src="/logo.png" alt="ŚPODA•FC" class="logo" />
-          <h1>Witaj w ŚPODA•FC, {{ authService.userName() || 'Graczu' }}!</h1>
+          <h1>{{ i18n.pick('Witaj w ŚPODA•FC,', 'Welcome to ŚPODA•FC,') }} {{ authService.userName() || i18n.pick('Graczu', 'Player') }}!</h1>
           <p class="subtitle">
-            Zanim przejdziesz dalej, powiedz nam jedną rzecz, żebyśmy dobrze skonfigurowali Twoje konto:
+            {{ i18n.pick(
+              'Zanim przejdziesz dalej, powiedz nam jedną rzecz, żebyśmy dobrze skonfigurowali Twoje konto:',
+              'Before you continue, tell us one thing so we can set up your account properly:'
+            ) }}
           </p>
         </div>
 
@@ -28,50 +32,61 @@ import { HeaderService } from '../../../core/services/header.service';
               (ngModelChange)="playedBefore.set($event)"
             />
             <div class="switch-text">
-              <strong>Czy rozgrywałeś już u nas mecze wcześniej?</strong>
+              <strong>{{ i18n.pick('Czy rozgrywałeś już u nas mecze wcześniej?', 'Have you played matches with us before?') }}</strong>
               <span>
                 {{
                   playedBefore()
-                    ? 'TAK — grałem już na kanapie / offline i mam zapisany profil gracza'
-                    : 'NIE — zakładam nowe konto od zera (chcę przeglądać lub prowadzić własną ligę)'
+                    ? i18n.pick('TAK — grałem już na kanapie / offline i mam zapisany profil gracza', 'YES — I already played on the couch / offline and have a player profile')
+                    : i18n.pick('NIE — zakładam nowe konto od zera (chcę przeglądać lub grać w ligach)', 'NO — I am creating a fresh account (to browse or play in leagues)')
                 }}
               </span>
             </div>
-            <div class="pill">{{ playedBefore() ? 'TAK' : 'NIE' }}</div>
+            <div class="pill">{{ playedBefore() ? i18n.pick('TAK', 'YES') : i18n.pick('NIE', 'NO') }}</div>
           </label>
         </div>
 
         @if (playedBefore()) {
           <div class="link-form">
-            <label for="aliasInput">Twoja ksywka / imię z boiska</label>
+            <label for="aliasInput">{{ i18n.pick('Twoja ksywka z boiska', 'Your pitch nickname') }}</label>
             <input
               id="aliasInput"
               type="text"
               [ngModel]="requestedPlayerAlias()"
               (ngModelChange)="requestedPlayerAlias.set($event)"
-              placeholder="np. Tomek, Krzyś, Kuba..."
+              [placeholder]="i18n.pick('np. Tomek, Krzyś, Kuba...', 'e.g. Tom, Chris, Jack...')"
             />
 
-            <label for="descInput">Dodatkowe informacje dla Admina</label>
+            <label for="descInput">{{ i18n.pick('Dodatkowe informacje dla Administratora', 'Extra details for the Administrator') }}</label>
             <textarea
               id="descInput"
               rows="3"
               [ngModel]="description()"
               (ngModelChange)="description.set($event)"
-              placeholder="Napisz w jakiej lidze/ekipie grałeś i jak się nazywasz, żeby Admin mógł bezpiecznie spiąć Twój profil."
+              [placeholder]="i18n.pick('Napisz w jakiej lidze/ekipie grałeś, żeby Administrator mógł bezpiecznie spiąć Twój profil.', 'Write which league/group you played in so the Administrator can safely link your profile.')"
             ></textarea>
 
             <p class="info-note">
-              Po wysłaniu Twoje konto pozostanie w trybie oczekiwania (<strong>USER</strong>) – możesz już obserwować publiczne ligi, a gdy Admin podepnie Twój profil gracza, od razu zobaczysz swoje ELO i mecze.
+              @if (i18n.lang() === 'en') {
+                After sending, your account will stay as <strong>Pending</strong> — you can already follow public leagues, and once an Administrator links your player profile you will immediately see your ELO and matches.
+              } @else {
+                Po wysłaniu Twoje konto pozostanie w trybie <strong>Oczekujący</strong> – możesz już obserwować publiczne ligi, a gdy Administrator podepnie Twój profil gracza, od razu zobaczysz swoje ELO i mecze.
+              }
             </p>
           </div>
         } @else {
           <div class="new-player-info">
             <p>
-              Dostaniesz od razu uprawnienia <strong>PLAYER</strong>: możesz tworzyć własną ligę i sezony (plan FREE: 1 liga, 3 sezony), dołączać do gier oraz obserwować publiczne rozgrywki.
+              @if (i18n.lang() === 'en') {
+                You immediately receive the <strong>Player</strong> role (FREE Account: 1 own player, playing in others’ leagues, stats &amp; friends).
+              } @else {
+                Dostaniesz od razu rolę <strong>Gracz</strong> (Konto FREE: 1 własny gracz, gra w ligach innych osób, statystyki i znajomi).
+              }
             </p>
             <p class="muted">
-              Pomyliłeś się? Bez obaw — w każdej chwili napiszesz do Admina ze swojej skrzynki 📩 w menu.
+              {{ i18n.pick(
+                'Pomyliłeś się? Bez obaw — w każdej chwili napiszesz do Administratora ze swojej skrzynki 📩 w menu.',
+                'Made a mistake? No worries — you can message an Administrator anytime from 📩 Messages in the menu.'
+              ) }}
             </p>
           </div>
         }
@@ -88,10 +103,10 @@ import { HeaderService } from '../../../core/services/header.service';
           >
             {{
               isSubmitting()
-                ? 'Zapisywanie...'
+                ? i18n.pick('Zapisywanie...', 'Saving...')
                 : playedBefore()
-                  ? 'Wyślij prośbę o spięcie konta'
-                  : 'Zaczynajmy!'
+                  ? i18n.pick('Wyślij prośbę o spięcie konta', 'Send account link request')
+                  : i18n.pick('Zaczynajmy!', 'Let’s get started!')
             }}
           </button>
         </div>
@@ -246,6 +261,7 @@ import { HeaderService } from '../../../core/services/header.service';
 })
 export class WelcomeComponent implements OnInit {
   public authService = inject(AuthService);
+  public i18n = inject(I18nService);
   private headerService = inject(HeaderService);
   private router = inject(Router);
 

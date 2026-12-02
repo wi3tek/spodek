@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HeaderService } from '../../core/services/header.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { PlayerCareerStatsResponse, StatsService } from '../../core/services/stats.service';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
@@ -19,60 +20,57 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
       } @else if (error()) {
         <div class="card center-box">
           <p class="err-msg">{{ error() }}</p>
-          <a routerLink="/profile" class="btn btn--secondary btn--sm">Powrót do profilu</a>
+          <a routerLink="/profile" class="btn btn--secondary btn--sm">{{ i18n.pick('Powrót do profilu', 'Back to profile') }}</a>
         </div>
       } @else if (career(); as c) {
         <!-- MASTHEAD GRACZA -->
         <section class="masthead-card animate-in">
           <div class="masthead-main">
-            <span class="masthead-eyebrow">📊 KARIERA ZAWODNIKA</span>
+            <span class="masthead-eyebrow">📊 {{ i18n.pick('KARIERA ZAWODNIKA', 'PLAYER CAREER') }}</span>
             <div class="career-hero-row">
               <app-player-avatar [alias]="c.alias" [imageUrl]="c.imageUrl ?? undefined" fontSize="1.35rem"></app-player-avatar>
               <div>
                 <h1 class="masthead-title">{{ c.alias }}</h1>
-                @if (c.name) {
-                  <p class="masthead-sub">{{ c.name }}</p>
-                }
               </div>
             </div>
             <div class="masthead-pills">
-              <span class="masthead-pill">🏆 Ligi: {{ c.totals.leaguesCount }}</span>
-              <span class="masthead-pill">📅 Sezony: {{ c.totals.seasonsCount }}</span>
+              <span class="masthead-pill">🏆 {{ i18n.pick('Ligi:', 'Leagues:') }} {{ c.totals.leaguesCount }}</span>
+              <span class="masthead-pill">📅 {{ i18n.pick('Sezony:', 'Seasons:') }} {{ c.totals.seasonsCount }}</span>
               <span class="masthead-pill masthead-pill--gold">⭐ Max ELO: {{ c.totals.highestCurrentElo | number: '1.0-0' }}</span>
             </div>
           </div>
 
           <div class="masthead-actions">
-            <a routerLink="/profile" class="btn-glass">👤 Profil</a>
+            <a routerLink="/profile" class="btn-glass">👤 {{ i18n.pick('Profil', 'Profile') }}</a>
           </div>
         </section>
 
         <!-- PODSUMOWANIE CAŁEJ KARIERY -->
         <section class="card career-totals-card animate-in">
-          <h2>🎯 Statystyki ogólne</h2>
+          <h2>🎯 {{ i18n.pick('Statystyki ogólne', 'Overall stats') }}</h2>
           <div class="totals-grid tabular-nums">
             <div class="kpi-tile">
-              <small>Mecze</small>
+              <small>{{ i18n.pick('Mecze', 'Matches') }}</small>
               <strong>{{ c.totals.matchesPlayed }}</strong>
             </div>
             <div class="kpi-tile">
-              <small>Z / R / P</small>
+              <small>{{ i18n.pick('Z / R / P', 'W / D / L') }}</small>
               <strong>{{ c.totals.wins }} / {{ c.totals.draws }} / {{ c.totals.losses }}</strong>
             </div>
             <div class="kpi-tile">
-              <small>WSP.W (% zw.)</small>
+              <small>{{ i18n.pick('WSP.W (% zw.)', 'WIN RATIO (%)') }}</small>
               <strong>{{ c.totals.winRatio | number: '1.2-2' }} ({{ c.totals.winPercentage }}%)</strong>
             </div>
             <div class="kpi-tile">
-              <small>Bramki</small>
+              <small>{{ i18n.pick('Bramki', 'Goals') }}</small>
               <strong>{{ c.totals.goals }} ⚽</strong>
             </div>
             <div class="kpi-tile">
-              <small>Asysty</small>
+              <small>{{ i18n.pick('Asysty', 'Assists') }}</small>
               <strong>{{ c.totals.assists }} 👟</strong>
             </div>
             <div class="kpi-tile">
-              <small>Kartki 🟨 / 🟥</small>
+              <small>{{ i18n.pick('Kartki', 'Cards') }} 🟨 / 🟥</small>
               <strong>{{ c.totals.yellowCards }} / {{ c.totals.redCards }}</strong>
             </div>
           </div>
@@ -81,7 +79,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
         <!-- CIEKAWOSTKI -->
         @if (c.funFacts.length > 0) {
           <section class="card fun-facts-section animate-in">
-            <h2>✨ Ciekawostki i rekordy</h2>
+            <h2>✨ {{ i18n.pick('Ciekawostki i rekordy', 'Trivia & records') }}</h2>
             <div class="fun-facts-grid">
               @for (fact of c.funFacts; track fact.title) {
                 <article class="fun-fact-card">
@@ -392,6 +390,7 @@ export class PlayerCareerStatsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private statsService = inject(StatsService);
   private headerService = inject(HeaderService);
+  public i18n = inject(I18nService);
 
   loading = signal(true);
   error = signal<string | null>(null);
@@ -399,9 +398,9 @@ export class PlayerCareerStatsComponent implements OnInit {
 
   ngOnInit() {
     this.headerService.setState({
-      title: 'Statystyki gracza',
+      title: this.i18n.pick('Statystyki gracza', 'Player Stats'),
       backLink: '/profile',
-      backText: 'Profil',
+      backText: this.i18n.pick('Profil', 'Profile'),
     });
 
     const playerId = this.route.snapshot.paramMap.get('playerId');

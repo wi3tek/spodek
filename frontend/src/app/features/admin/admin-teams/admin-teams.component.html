@@ -1,13 +1,13 @@
 <section class="admin-section animate-in">
   <div class="panel-header">
     <div class="panel-title-block">
-      <h2>⚽ Zarządzanie Drużynami</h2>
-      <p class="panel-subtitle">Globalny słownik drużyn, ratingów oraz kolorów herbów</p>
+      <h2>⚽ {{ i18n.pick('Zarządzanie Drużynami', 'Team Management') }}</h2>
+      <p class="panel-subtitle">{{ i18n.pick('Globalny słownik drużyn, ratingów oraz kolorów herbów', 'Global dictionary of teams, ratings, and crest colors') }}</p>
     </div>
     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-      <input type="text" class="search-input" placeholder="Szukaj drużyny..."
+      <input type="text" class="search-input" [placeholder]="i18n.pick('Szukaj drużyny...', 'Search team...')"
              (input)="teamSearchTerm.set($any($event.target).value); teamCurrentPage.set(1)">
-      <button class="btn btn--primary btn--sm" (click)="openModal(null)">+ Dodaj Drużynę</button>
+      <button class="btn btn--primary btn--sm" (click)="openModal(null)">{{ i18n.pick('+ Dodaj Drużynę', '+ Add Team') }}</button>
     </div>
   </div>
 

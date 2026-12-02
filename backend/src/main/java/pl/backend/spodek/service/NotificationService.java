@@ -26,6 +26,7 @@ public class NotificationService {
     private static final long SSE_TIMEOUT_MS = 30 * 60 * 1000L;
 
     private final AppNotificationRepository notificationRepository;
+    private final WebPushService webPushService;
     private final Map<String, CopyOnWriteArrayList<SseEmitter>> emittersByUser = new ConcurrentHashMap<>();
 
     public SseEmitter subscribe(String userId) {
@@ -73,6 +74,7 @@ public class NotificationService {
         AppNotification saved = notificationRepository.save(entity);
         NotificationItem item = toItem(saved);
         pushToUser(recipientUserId, item);
+        webPushService.sendToUserAsync(recipientUserId, item);
         return item;
     }
 

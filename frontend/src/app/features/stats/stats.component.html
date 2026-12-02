@@ -1,13 +1,13 @@
 <div class="stats-container card">
   <div class="panel-header">
-    <h2>🧑‍🌾 Chłopskie statystyki</h2>
+    <h2>🧑‍🌾 {{ i18n.pick('Chłopskie statystyki', 'Player Stats & Insights') }}</h2>
     <div class="tabs">
       <button class="tab-btn"
               [class.active]="scope() === 'SEASON'"
-              (click)="changeScope('SEASON')">SEZON</button>
+              (click)="changeScope('SEASON')">{{ i18n.pick('SEZON', 'SEASON') }}</button>
       <button class="tab-btn"
               [class.active]="scope() === 'ALL_TIME'"
-              (click)="changeScope('ALL_TIME')">CAŁA HISTORIA</button>
+              (click)="changeScope('ALL_TIME')">{{ i18n.pick('CAŁA HISTORIA', 'ALL TIME') }}</button>
     </div>
   </div>
 
@@ -16,7 +16,7 @@
   } @else if (statsData()) {
     <div class="stats-content">
 
-      <h3 class="section-title">🏆 Ciekawostki</h3>
+      <h3 class="section-title">🏆 {{ i18n.pick('Ciekawostki', 'Trivia & Records') }}</h3>
       @if (statsData()!.funFacts.length > 0) {
         <div class="fun-facts-grid">
           @for (fact of statsData()!.funFacts; track fact.title) {

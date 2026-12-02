@@ -5,6 +5,7 @@ import { PlayerModalComponent } from '../player-modal/player-modal.component';
 import { AdminService } from '../../../core/services/admin.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { Player } from '../../../core/models/player.model';
 
 @Component({
@@ -16,6 +17,7 @@ import { Player } from '../../../core/models/player.model';
 })
 export class AdminPlayersComponent {
   public adminService = inject(AdminService);
+  public i18n = inject(I18nService);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
 

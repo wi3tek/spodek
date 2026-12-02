@@ -241,10 +241,27 @@
     color: #ffffff;
     font-size: 0.8rem;
     font-weight: 700;
+    cursor: pointer;
 
     &:hover {
       background: rgba(255, 255, 255, 0.22);
     }
+  }
+
+  .btn-lang-pill {
+    padding: 0 10px;
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+  }
+
+  .lang-beta {
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.22);
+    color: #fde68a;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
   }
 
   .btn-header-icon {

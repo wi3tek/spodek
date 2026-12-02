@@ -7,7 +7,7 @@ import {
   Player,
   SelfPlayerUpsertRequest,
 } from '../models/player.model';
-import { Observable, tap } from 'rxjs';
+import { Observable, shareReplay, tap } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
@@ -17,6 +17,7 @@ export class AdminService {
 
   players = signal<Player[]>([]);
   teams = signal<any[]>([]);
+  private teamsCache$?: Observable<any[]>;
 
   // --- GRACZE ---
   loadPlayers(leagueId?: string) {
@@ -66,22 +67,31 @@ export class AdminService {
   }
 
   // --- DRUŻYNY ---
-  loadTeams() {
-    this.http.get<any[]>(this.teamsUrl).subscribe((data) => {
+  loadTeams(forceRefresh = false) {
+    if (forceRefresh) {
+      this.teamsCache$ = undefined;
+    }
+    this.getTeams().subscribe((data) => {
       this.teams.set(data);
     });
   }
 
   addTeam(team: any): Observable<any> {
-    return this.http.post(this.teamsUrl, team).pipe(tap(() => this.loadTeams()));
+    return this.http.post(this.teamsUrl, team).pipe(tap(() => this.loadTeams(true)));
   }
 
   updateTeam(team: any): Observable<any> {
-    return this.http.put(`${this.teamsUrl}/${team.id}`, team).pipe(tap(() => this.loadTeams()));
+    return this.http.put(`${this.teamsUrl}/${team.id}`, team).pipe(tap(() => this.loadTeams(true)));
   }
 
   getTeams(): Observable<any[]> {
-    return this.http.get<any[]>(this.teamsUrl);
+    if (!this.teamsCache$) {
+      this.teamsCache$ = this.http.get<any[]>(this.teamsUrl).pipe(
+        tap((data) => this.teams.set(data)),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+    }
+    return this.teamsCache$;
   }
 
   quickCreateTeamForLeague(
@@ -99,6 +109,6 @@ export class AdminService {
   ): Observable<any> {
     return this.http
       .post<any>(`${this.teamsUrl}/league/${encodeURIComponent(leagueId)}/quick`, payload)
-      .pipe(tap(() => this.loadTeams()));
+      .pipe(tap(() => this.loadTeams(true)));
   }
 }

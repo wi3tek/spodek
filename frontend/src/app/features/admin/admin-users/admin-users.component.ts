@@ -6,6 +6,7 @@ import { AdminService } from '../../../core/services/admin.service';
 import { LeagueService } from '../../../core/services/league.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { League } from '../../../core/models/league.model';
 
 @Component({
@@ -16,7 +17,7 @@ import { League } from '../../../core/models/league.model';
     <div class="admin-users-wrap">
       <section class="panel-block">
         <div class="block-header">
-          <h3>📩 Zgłoszenia i prośby o spięcie konta ({{ openThreadsCount() }} otwarte)</h3>
+          <h3>📩 {{ i18n.pick('Zgłoszenia i prośby o spięcie konta', 'Requests & account linking') }} ({{ openThreadsCount() }} {{ i18n.pick('otwarte', 'open') }})</h3>
         </div>
 
         @for (t of threads(); track t.id) {
@@ -24,9 +25,9 @@ import { League } from '../../../core/models/league.model';
             <div class="thread-head">
               <div>
                 <strong>{{ t.userName }}</strong> ({{ t.userEmail }})
-                <span class="badge">{{ t.type === 'LINK_PLAYER' ? '🔗 Spięcie gracza' : '💬 Wsparcie' }}</span>
+                <span class="badge">{{ t.type === 'LINK_PLAYER' ? i18n.pick('🔗 Spięcie gracza', '🔗 Link player') : i18n.pick('💬 Wsparcie', '💬 Support') }}</span>
                 @if (t.requestedPlayerAlias) {
-                  <span class="alias-hint">Ksywka: <strong>{{ t.requestedPlayerAlias }}</strong></span>
+                  <span class="alias-hint">{{ i18n.pick('Ksywka:', 'Nickname:') }} <strong>{{ t.requestedPlayerAlias }}</strong></span>
                 }
               </div>
               <span class="status-pill" [class.open]="t.status === 'OPEN'">{{ t.status }}</span>
@@ -47,9 +48,9 @@ import { League } from '../../../core/models/league.model';
                   [ngModel]="selectedPlayerForThread()[t.id] || ''"
                   (ngModelChange)="setSelectedPlayerForThread(t.id, $event)"
                 >
-                  <option value="">-- Wybierz wolnego gracza do spięcia --</option>
+                  <option value="">{{ i18n.pick('-- Wybierz wolnego gracza do spięcia --', '-- Select unlinked player --') }}</option>
                   @for (p of availableUnlinkedPlayers(); track p.id) {
-                    <option [value]="p.id">{{ p.alias }} ({{ p.name }}) — Wolny strzelec</option>
+                    <option [value]="p.id">{{ p.alias }}</option>
                   }
                 </select>
                 <button
@@ -57,7 +58,7 @@ import { League } from '../../../core/models/league.model';
                   [disabled]="!selectedPlayerForThread()[t.id]"
                   (click)="linkAndResolve(t)"
                 >
-                  🔗 Podepnij i zamknij
+                  🔗 {{ i18n.pick('Podepnij i zamknij', 'Link & close') }}
                 </button>
               </div>
             }
@@ -67,28 +68,28 @@ import { League } from '../../../core/models/league.model';
                 type="text"
                 [ngModel]="replyMap()[t.id] || ''"
                 (ngModelChange)="setReply(t.id, $event)"
-                placeholder="Odpowiedz użytkownikowi..."
+                [placeholder]="i18n.pick('Odpowiedz użytkownikowi...', 'Reply to user...')"
               />
-              <button class="btn-secondary btn-sm" (click)="replyThread(t.id)">Odpisz</button>
+              <button class="btn-secondary btn-sm" (click)="replyThread(t.id)">{{ i18n.pick('Odpisz', 'Reply') }}</button>
               @if (t.status === 'OPEN') {
-                <button class="btn-secondary btn-sm" (click)="closeThread(t.id)">Zamknij</button>
+                <button class="btn-secondary btn-sm" (click)="closeThread(t.id)">{{ i18n.t('common.close') }}</button>
               }
             </div>
           </div>
         } @empty {
-          <p class="empty-msg">Brak zgłoszeń.</p>
+          <p class="empty-msg">{{ i18n.pick('Brak zgłoszeń.', 'No requests.') }}</p>
         }
       </section>
 
       <section class="panel-block">
         <div class="block-header">
-          <h3>👥 Użytkownicy ({{ users().length }})</h3>
+          <h3>👥 {{ i18n.pick('Użytkownicy', 'Users') }} ({{ users().length }})</h3>
           <input
             type="text"
             class="search-input"
             [ngModel]="searchUser()"
             (ngModelChange)="searchUser.set($event)"
-            placeholder="Szukaj po nazwie lub mailu..."
+            [placeholder]="i18n.pick('Szukaj po nazwie lub mailu...', 'Search by name or email...')"
           />
         </div>
 
@@ -96,12 +97,12 @@ import { League } from '../../../core/models/league.model';
           <table class="users-table">
             <thead>
               <tr>
-                <th>Użytkownik</th>
-                <th>Rola</th>
-                <th>Plan</th>
-                <th>Własne ligi</th>
-                <th>Powiązani gracze</th>
-                <th>Akcje</th>
+                <th>{{ i18n.pick('Użytkownik', 'User') }}</th>
+                <th>{{ i18n.pick('Rola', 'Role') }}</th>
+                <th>{{ i18n.pick('Plan', 'Plan') }}</th>
+                <th>{{ i18n.pick('Własne ligi', 'Owned leagues') }}</th>
+                <th>{{ i18n.pick('Powiązani gracze', 'Linked players') }}</th>
+                <th>{{ i18n.pick('Status', 'Status') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -403,6 +404,7 @@ export class AdminUsersComponent implements OnInit {
   private leagueService = inject(LeagueService);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
+  public i18n = inject(I18nService);
 
   users = signal<AdminUserSummary[]>([]);
   threads = signal<SupportThread[]>([]);

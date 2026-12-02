@@ -14,6 +14,7 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { TeamStatsResponse, TeamStatsService } from '../../core/services/team-stats.service';
 import { CommonService } from '../../core/services/common.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
+import { I18nService } from '../../core/services/i18n.service';
 import * as L from 'leaflet';
 import { Router } from '@angular/router';
 
@@ -36,6 +37,7 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
   private teamStatsService = inject(TeamStatsService);
   private router = inject(Router);
   public commonService = inject(CommonService);
+  public i18n = inject(I18nService);
 
   get isReadOnlyMode(): boolean {
     return this.router.url.includes('/live/');

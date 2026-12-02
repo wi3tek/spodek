@@ -8,6 +8,7 @@ import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { PENDING_LEAGUE_SHARE_KEY } from '../league-share/league-share.component';
 
 @Component({
@@ -23,6 +24,7 @@ export class DashboardComponent implements OnInit {
   private toast = inject(ToastService);
   private confirmDialog = inject(ConfirmDialogService);
   public authService = inject(AuthService);
+  public i18n = inject(I18nService);
 
   leagues = signal<League[]>([]);
   isLoading = signal(true);
@@ -42,7 +44,8 @@ export class DashboardComponent implements OnInit {
 
   todayLabel = computed(() => {
     try {
-      return new Intl.DateTimeFormat('pl-PL', {
+      const locale = this.i18n.lang() === 'en' ? 'en-US' : 'pl-PL';
+      return new Intl.DateTimeFormat(locale, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',

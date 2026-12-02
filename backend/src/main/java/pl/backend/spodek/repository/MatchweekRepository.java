@@ -10,6 +10,8 @@ public interface MatchweekRepository extends MongoRepository<Matchweek, String> 
 
     Optional<Matchweek> findBySeasonIdAndMatchweek(String seasonId, int matchweek);
 
+    void deleteBySeasonIdAndMatchweek(String seasonId, int matchweek);
+
     void deleteBySeasonId(String seasonId);
 
     void deleteBySeasonIdIn(Collection<String> seasonIds);

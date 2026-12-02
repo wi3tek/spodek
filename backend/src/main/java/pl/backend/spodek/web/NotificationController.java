@@ -1,14 +1,19 @@
 package pl.backend.spodek.web;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import pl.backend.spodek.dto.SocialDtos.NotificationListResponse;
+import pl.backend.spodek.dto.SocialDtos.PushConfigResponse;
+import pl.backend.spodek.dto.SocialDtos.PushSubscriptionRequest;
+import pl.backend.spodek.dto.SocialDtos.PushUnsubscribeRequest;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.NotificationService;
+import pl.backend.spodek.service.WebPushService;
 
 @RestController
 @RequestMapping("/api/notifications")
@@ -16,6 +21,7 @@ import pl.backend.spodek.service.NotificationService;
 public class NotificationController {
 
     private final NotificationService notificationService;
+    private final WebPushService webPushService;
     private final LeagueAccessService accessService;
 
     @GetMapping
@@ -41,6 +47,30 @@ public class NotificationController {
     public ResponseEntity<Void> markAllAsRead() {
         AppUser user = accessService.getCurrentUser();
         notificationService.markAllAsRead(user.getId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/push-config")
+    public PushConfigResponse getPushConfig() {
+        return new PushConfigResponse(webPushService.isEnabled(), webPushService.getPublicKey());
+    }
+
+    @PostMapping("/push-subscribe")
+    public ResponseEntity<Void> subscribePush(@Valid @RequestBody PushSubscriptionRequest request) {
+        AppUser user = accessService.getCurrentUser();
+        webPushService.saveSubscription(
+                user.getId(),
+                request.endpoint(),
+                request.keys().p256dh(),
+                request.keys().auth()
+        );
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/push-unsubscribe")
+    public ResponseEntity<Void> unsubscribePush(@Valid @RequestBody PushUnsubscribeRequest request) {
+        AppUser user = accessService.getCurrentUser();
+        webPushService.removeSubscription(user.getId(), request.endpoint());
         return ResponseEntity.noContent().build();
     }
 }

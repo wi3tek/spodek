@@ -13,6 +13,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { CommonService } from '../../core/services/common.service';
+import { I18nService } from '../../core/services/i18n.service';
 
 @Component({
   selector: 'app-friends',
@@ -22,26 +23,26 @@ import { CommonService } from '../../core/services/common.service';
     <div class="dashboard-container friends-page">
       <section class="masthead-card animate-in">
         <div class="masthead-main">
-          <span class="masthead-eyebrow">🤝 SPOŁECZNOŚĆ ŚPODA•FC</span>
-          <h1 class="masthead-title">👥 Znajomi</h1>
+          <span class="masthead-eyebrow">🤝 {{ i18n.pick('SPOŁECZNOŚĆ ŚPODA•FC', 'ŚPODA•FC COMMUNITY') }}</span>
+          <h1 class="masthead-title">👥 {{ i18n.t('nav.friends') }}</h1>
           <div class="masthead-pills">
-            <span class="masthead-pill">Znajomi: {{ overview()?.friends?.length || 0 }}</span>
+            <span class="masthead-pill">{{ i18n.t('nav.friends') }}: {{ overview()?.friends?.length || 0 }}</span>
             @if ((overview()?.incomingRequests?.length || 0) > 0) {
               <span class="masthead-pill masthead-pill--gold">
-                📩 Zaproszenia: {{ overview()?.incomingRequests?.length }}
+                📩 {{ i18n.pick('Zaproszenia:', 'Invites:') }} {{ overview()?.incomingRequests?.length }}
               </span>
             }
           </div>
         </div>
         <div class="masthead-actions">
-          <a routerLink="/profile" class="btn-glass">👤 Mój Profil</a>
+          <a routerLink="/profile" class="btn-glass">👤 {{ i18n.t('nav.profile') }}</a>
         </div>
       </section>
 
       <!-- ZAPROSZENIA PRZYCHODZĄCE -->
       @if ((overview()?.incomingRequests?.length || 0) > 0) {
         <section class="card incoming-card animate-in">
-          <h2>📩 Oczekujące zaproszenia ({{ overview()!.incomingRequests.length }})</h2>
+          <h2>📩 {{ i18n.pick('Oczekujące zaproszenia', 'Pending invites') }} ({{ overview()!.incomingRequests.length }})</h2>
           <div class="friends-grid">
             @for (req of overview()!.incomingRequests; track req.friendshipId) {
               <article class="friend-tile friend-tile--incoming">
@@ -54,7 +55,7 @@ import { CommonService } from '../../core/services/common.service';
                   <div class="ft-info">
                     <strong>{{ req.userName }}</strong>
                     @if (req.since) {
-                      <small>Wysłano: {{ req.since | date: 'dd.MM.yyyy HH:mm' }}</small>
+                      <small>{{ i18n.pick('Wysłano:', 'Sent:') }} {{ req.since | date: 'dd.MM.yyyy HH:mm' }}</small>
                     }
                   </div>
                 </div>
@@ -74,7 +75,7 @@ import { CommonService } from '../../core/services/common.service';
                     [disabled]="busyId() === req.friendshipId"
                     (click)="accept(req)"
                   >
-                    ✅ Akceptuj
+                    ✅ {{ i18n.pick('Akceptuj', 'Accept') }}
                   </button>
                   <button
                     type="button"
@@ -82,7 +83,7 @@ import { CommonService } from '../../core/services/common.service';
                     [disabled]="busyId() === req.friendshipId"
                     (click)="decline(req)"
                   >
-                    ✕ Odrzuć
+                    ✕ {{ i18n.pick('Odrzuć', 'Decline') }}
                   </button>
                 </div>
               </article>
@@ -93,9 +94,12 @@ import { CommonService } from '../../core/services/common.service';
 
       <!-- WYSZUKIWARKA + SUGESTIE Z TWOICH LIG -->
       <section class="card search-friends-card animate-in">
-        <h2>🔍 Znajdź znajomych z lig</h2>
+        <h2>🔍 {{ i18n.pick('Znajdź znajomych z lig', 'Find friends from leagues') }}</h2>
         <p class="section-sub">
-          Wpisz ksywkę gracza albo nazwę konta (min. 2 znaki) lub zaproś osoby spotkane w swoich ligach.
+          {{ i18n.pick(
+            'Wpisz ksywkę gracza albo nazwę konta (min. 2 znaki) lub zaproś osoby spotkane w swoich ligach.',
+            'Enter a player nickname or account name (min. 2 chars) or invite people from your leagues.'
+          ) }}
         </p>
 
         <div class="search-bar-row">
@@ -104,12 +108,12 @@ import { CommonService } from '../../core/services/common.service';
             class="spoda-control"
             [ngModel]="searchQuery()"
             (ngModelChange)="onSearchChange($event)"
-            placeholder="Szukaj po ksywce gracza lub nazwie konta..."
+            [placeholder]="i18n.pick('Szukaj po ksywce gracza lub nazwie konta...', 'Search by player nickname or account name...')"
           />
         </div>
 
         @if (searching()) {
-          <p class="muted-msg">Szukam graczy...</p>
+          <p class="muted-msg">{{ i18n.pick('Szukam graczy...', 'Searching players...') }}</p>
         } @else if (searchQuery().trim().length >= 2) {
           <div class="friends-grid" style="margin-top: 12px;">
             @for (c of searchResults(); track c.userId) {
@@ -122,7 +126,7 @@ import { CommonService } from '../../core/services/common.service';
                   }
                   <div class="ft-info">
                     <strong>{{ c.userName }}</strong>
-                    <small>{{ c.players.length > 0 ? 'Ksywki: ' + formatAliases(c) : 'Użytkownik aplikacji' }}</small>
+                    <small>{{ c.players.length > 0 ? i18n.pick('Ksywki: ', 'Nicknames: ') + formatAliases(c) : i18n.pick('Użytkownik aplikacji', 'App user') }}</small>
                   </div>
                 </div>
                 <div class="ft-actions">
@@ -132,18 +136,18 @@ import { CommonService } from '../../core/services/common.service';
                     [disabled]="busyId() === c.userId"
                     (click)="inviteCandidate(c)"
                   >
-                    ➕ Dodaj do znajomych
+                    ➕ {{ i18n.pick('Dodaj do znajomych', 'Add friend') }}
                   </button>
                 </div>
               </article>
             } @empty {
-              <p class="muted-msg">Brak nowych kandydatów pasujących do „{{ searchQuery() }}”.</p>
+              <p class="muted-msg">{{ i18n.pick('Brak nowych kandydatów pasujących do', 'No matching candidates for') }} „{{ searchQuery() }}”.</p>
             }
           </div>
         }
 
         @if ((overview()?.suggestions?.length || 0) > 0 && searchQuery().trim().length < 2) {
-          <h3 class="sub-head">🏟️ Osoby z Twoich lig</h3>
+          <h3 class="sub-head">🏟️ {{ i18n.pick('Osoby z Twoich lig', 'People from your leagues') }}</h3>
           <div class="friends-grid">
             @for (s of overview()!.suggestions; track s.userId) {
               <article class="friend-tile">
@@ -172,7 +176,7 @@ import { CommonService } from '../../core/services/common.service';
                     [disabled]="busyId() === s.userId"
                     (click)="inviteCandidate(s)"
                   >
-                    ➕ Dodaj do znajomych
+                    ➕ {{ i18n.pick('Dodaj do znajomych', 'Add friend') }}
                   </button>
                 </div>
               </article>
@@ -183,9 +187,9 @@ import { CommonService } from '../../core/services/common.service';
 
       <!-- TWOI ZNAJOMI -->
       <section class="card friends-list-card animate-in">
-        <h2>✅ Twoi znajomi ({{ overview()?.friends?.length || 0 }})</h2>
+        <h2>✅ {{ i18n.pick('Twoi znajomi', 'Your friends') }} ({{ overview()?.friends?.length || 0 }})</h2>
         @if (loading()) {
-          <p class="muted-msg">Ładowanie znajomych...</p>
+          <p class="muted-msg">{{ i18n.pick('Ładowanie znajomych...', 'Loading friends...') }}</p>
         } @else {
           <div class="friends-grid">
             @for (f of overview()?.friends || []; track f.friendshipId) {
@@ -199,7 +203,7 @@ import { CommonService } from '../../core/services/common.service';
                   <div class="ft-info">
                     <strong>{{ f.userName }}</strong>
                     @if (f.since) {
-                      <small>Znajomi od {{ f.since | date: 'dd.MM.yyyy' }}</small>
+                      <small>{{ i18n.pick('Znajomi od', 'Friends since') }} {{ f.since | date: 'dd.MM.yyyy' }}</small>
                     }
                   </div>
                 </div>
@@ -207,7 +211,7 @@ import { CommonService } from '../../core/services/common.service';
                 @if (f.players.length > 0) {
                   <div class="ft-players">
                     @for (pl of f.players; track pl.playerId) {
-                      <a [routerLink]="['/players', pl.playerId]" class="player-chip" title="Zobacz statystyki gracza">
+                      <a [routerLink]="['/players', pl.playerId]" class="player-chip" [title]="i18n.pick('Zobacz statystyki gracza', 'View player stats')">
                         📊 {{ pl.alias }}
                       </a>
                     }
@@ -221,13 +225,13 @@ import { CommonService } from '../../core/services/common.service';
                     [disabled]="busyId() === f.friendshipId"
                     (click)="removeFriend(f)"
                   >
-                    🗑️ Usuń
+                    🗑️ {{ i18n.t('common.delete') }}
                   </button>
                 </div>
               </article>
             } @empty {
               <div class="empty-friends">
-                <p>Nie masz jeszcze potwierdzonych znajomych. Wyślij zaproszenie osobom ze swoich lig!</p>
+                <p>{{ i18n.pick('Nie masz jeszcze potwierdzonych znajomych. Wyślij zaproszenie osobom ze swoich lig!', 'You have no confirmed friends yet. Send an invite to players in your leagues!') }}</p>
               </div>
             }
           </div>
@@ -237,7 +241,7 @@ import { CommonService } from '../../core/services/common.service';
       <!-- WYSŁANE ZAPROSZENIA -->
       @if ((overview()?.outgoingRequests?.length || 0) > 0) {
         <section class="card outgoing-card animate-in">
-          <h2>⏳ Wysłane zaproszenia ({{ overview()!.outgoingRequests.length }})</h2>
+          <h2>⏳ {{ i18n.pick('Wysłane zaproszenia', 'Sent invites') }} ({{ overview()!.outgoingRequests.length }})</h2>
           <div class="friends-grid">
             @for (out of overview()!.outgoingRequests; track out.friendshipId) {
               <article class="friend-tile">
@@ -402,6 +406,7 @@ export class FriendsComponent implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly notificationService = inject(NotificationService);
   public readonly commonService = inject(CommonService);
+  public readonly i18n = inject(I18nService);
 
   overview = signal<FriendsOverview | null>(null);
   loading = signal(true);
@@ -423,9 +428,9 @@ export class FriendsComponent implements OnInit {
 
   ngOnInit() {
     this.headerService.setState({
-      title: 'Znajomi',
+      title: this.i18n.t('nav.friends'),
       backLink: '/dashboard',
-      backText: 'Ligi',
+      backText: this.i18n.t('nav.leagues'),
     });
     this.loadOverview();
   }

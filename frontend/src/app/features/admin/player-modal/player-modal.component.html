@@ -6,8 +6,8 @@
     aria-label="Formularz gracza"
   >
     <div class="spoda-modal-header">
-      <h3>{{ isEditMode ? '✏️ Edytuj gracza' : '✨ Dodaj nowego gracza' }}</h3>
-      <button type="button" class="btn btn--icon" (click)="close()" aria-label="Zamknij">✕</button>
+      <h3>{{ isEditMode ? i18n.pick('✏️ Edytuj gracza', '✏️ Edit player') : i18n.pick('✨ Dodaj nowego gracza', '✨ Add new player') }}</h3>
+      <button type="button" class="btn btn--icon" (click)="close()" [attr.aria-label]="i18n.t('common.close')">✕</button>
     </div>
 
     <div class="spoda-modal-body">
@@ -24,32 +24,27 @@
           }
         </div>
         <div style="min-width: 0;">
-          <strong style="display: block; font-size: 0.96rem; color: var(--heading-color);">{{ formData.alias || 'Nowy zawodnik' }}</strong>
-          <span class="spoda-hint">{{ formData.name || 'Wpisz dane gracza poniżej' }}</span>
+          <strong style="display: block; font-size: 0.96rem; color: var(--heading-color);">{{ formData.alias || i18n.pick('Nowy zawodnik', 'New player') }}</strong>
+          <span class="spoda-hint">{{ i18n.pick('Alias widoczny w tabelach i meczach', 'Nickname shown in tables and matches') }}</span>
         </div>
       </div>
 
       <div class="spoda-form-grid">
-        <div class="spoda-field">
-          <label class="spoda-label" for="playerAliasInput">Ksywka na boisku *</label>
-          <input id="playerAliasInput" [(ngModel)]="formData.alias" class="spoda-control" placeholder="np. Kowal" maxlength="40">
-        </div>
-
-        <div class="spoda-field">
-          <label class="spoda-label" for="playerNameInput">Imię i nazwisko *</label>
-          <input id="playerNameInput" [(ngModel)]="formData.name" class="spoda-control" placeholder="np. Jan Kowalski" maxlength="80">
+        <div class="spoda-field spoda-field--full">
+          <label class="spoda-label" for="playerAliasInput">{{ i18n.pick('Ksywka na boisku (alias) *', 'Pitch nickname (alias) *') }}</label>
+          <input id="playerAliasInput" [(ngModel)]="formData.alias" class="spoda-control" [placeholder]="i18n.pick('np. Kowal', 'e.g. Smithy')" maxlength="40">
         </div>
 
         <div class="spoda-field spoda-field--full">
-          <label class="spoda-label" for="playerAvatarInput">URL avatara (opcjonalnie)</label>
+          <label class="spoda-label" for="playerAvatarInput">{{ i18n.pick('URL avatara (opcjonalnie)', 'Avatar URL (optional)') }}</label>
           <input id="playerAvatarInput" type="url" [(ngModel)]="formData.imageUrl" class="spoda-control" placeholder="https://..." maxlength="1024">
         </div>
       </div>
     </div>
 
     <div class="spoda-modal-footer">
-      <button type="button" class="btn btn--secondary btn--sm" (click)="close()">Anuluj</button>
-      <button type="button" class="btn btn--primary btn--sm" (click)="save()">💾 Zapisz gracza</button>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="close()">{{ i18n.t('common.cancel') }}</button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="save()">💾 {{ i18n.pick('Zapisz gracza', 'Save player') }}</button>
     </div>
   </div>
 </div>

@@ -4,10 +4,10 @@
 
     <div class="error-icon">🟨🟥</div>
 
-    <h2 class="error-message">{{ errorMessage }}</h2>
+    <h2 class="error-message">{{ i18n.pick('Nie możesz tak...', 'Page not found...') }}</h2>
 
     <p class="error-desc">
-      Strona, której szukasz nie istnieje lub została przeniesiona.
+      {{ i18n.pick('Strona, której szukasz nie istnieje lub została przeniesiona.', 'The page you are looking for does not exist or has been moved.') }}
     </p>
 
     <br>
@@ -22,7 +22,7 @@
     <br>
 
     <button class="btn-primary" routerLink="/dashboard">
-      Powrót do: Centrum ligowe
+      {{ i18n.pick('Powrót do: Centrum ligowe', 'Back to: League Hub') }}
     </button>
   </div>
 </div>

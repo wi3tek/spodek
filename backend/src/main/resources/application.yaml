@@ -14,6 +14,12 @@ server:
     min-response-size: 1024
     mime-types: application/json,application/xml,text/html,text/xml,text/plain,text/css,application/javascript,text/event-stream
 
+app:
+  webpush:
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:admin@spoda.top}
+
 jwt:
   expiration-ms: ${JWT_EXPIRATION_MS:900000}
   refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}

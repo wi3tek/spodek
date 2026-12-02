@@ -7,6 +7,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { CommonService } from '../../../core/services/common.service';
 import { HeaderService } from '../../../core/services/header.service';
 import { AppNotification, NotificationService } from '../../../core/services/notification.service';
+import { PushNotificationService } from '../../../core/services/push-notification.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { APP_VERSION } from '../../../core/constants/app-version';
 
 @Component({
@@ -21,6 +23,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
   public authService = inject(AuthService);
   public commonService = inject(CommonService);
   public notificationService = inject(NotificationService);
+  public pushService = inject(PushNotificationService);
+  public i18n = inject(I18nService);
   private readonly headerService = inject(HeaderService);
   private readonly router = inject(Router);
   private navSub?: Subscription;
@@ -113,6 +117,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     if (type === 'FRIEND_ACCEPTED') return '🤝';
     if (type === 'MATCH_ADDED') return '⚽';
     if (type === 'ACCOUNT_LINKED') return '✅';
+    if (type === 'MILESTONE') return '🏆';
     return '🔔';
   }
 

@@ -3,6 +3,7 @@
   "name": "ŚPODA•FC",
   "short_name": "ŚPODA•FC",
   "display": "standalone",
+  "handle_links": "preferred",
   "scope": "/",
   "start_url": "/",
   "background_color": "#FDEFCA",

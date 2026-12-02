@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { HeaderService } from '../../../core/services/header.service';
+import { LiveService } from '../../../core/services/live.service';
+import { I18nService } from '../../../core/services/i18n.service';
 
 declare global {
   interface Window {
@@ -61,6 +63,8 @@ export class LoginComponent implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
   private headerService = inject(HeaderService);
+  private liveService = inject(LiveService);
+  public i18n = inject(I18nService);
 
   ngOnInit() {
     localStorage.removeItem('access_token');
@@ -132,10 +136,14 @@ export class LoginComponent implements OnInit {
 
   protected enterAsGuest() {
     const code = this.publicLeagueCode.trim();
-    if (code.length > 0) {
-      this.router.navigate(['/live', code]);
-    } else {
-      this.authError.set('Proszę podać 8-znakowy kod ligi.');
+    if (!code) {
+      this.authError.set(this.i18n.pick('Proszę podać 8-znakowy kod ligi.', 'Please enter the 8-character season code.'));
+      return;
     }
+    this.authError.set(null);
+    this.liveService.getLiveResults(code).subscribe({
+      next: () => this.router.navigate(['/live', code]),
+      error: () => this.authError.set(this.i18n.pick('Nie znaleziono sezonu o podanym kodzie.', 'No season found with the given code.')),
+    });
   }
 }

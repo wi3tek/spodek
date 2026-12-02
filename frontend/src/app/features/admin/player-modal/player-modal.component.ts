@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { Player } from '../../../core/models/player.model';
 
 @Component({
@@ -14,6 +15,7 @@ import { Player } from '../../../core/models/player.model';
 export class PlayerModalComponent implements OnInit {
   private readonly adminService = inject(AdminService);
   private readonly toast = inject(ToastService);
+  public readonly i18n = inject(I18nService);
 
   player = input<Player | null>(null);
   defaultLeagueId = input<string | null>(null);
@@ -53,8 +55,8 @@ export class PlayerModalComponent implements OnInit {
 
   save() {
     this.errorMsg.set(null);
-    if (!this.formData.name?.trim() || !this.formData.alias?.trim()) {
-      this.errorMsg.set('Wypełnij imię i ksywkę gracza!');
+    if (!this.formData.alias?.trim()) {
+      this.errorMsg.set('Wypełnij ksywkę (alias) gracza!');
       return;
     }
 

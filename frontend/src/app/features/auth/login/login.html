@@ -3,21 +3,21 @@
 
     <div class="login-header">
       <img src="/logo.png" alt="Logo" class="login-logo">
-      <p>Witamy oficjalnie!</p>
+      <p>{{ i18n.pick('Witamy oficjalnie!', 'Welcome!') }}</p>
     </div>
 
     <div class="tabs">
       <button
         type="button"
         [class.active]="activeTab === 'login'"
-        (click)="activeTab = 'login'">
-        Zaloguj
+        (click)="activeTab = 'login'; authError.set(null)">
+        {{ i18n.pick('Zaloguj', 'Sign in') }}
       </button>
       <button
         type="button"
         [class.active]="activeTab === 'guest'"
-        (click)="activeTab = 'guest'">
-        Śledź wyniki
+        (click)="activeTab = 'guest'; authError.set(null)">
+        {{ i18n.pick('Śledź wyniki', 'Follow Live') }}
       </button>
     </div>
 
@@ -25,14 +25,14 @@
       @if (activeTab === 'login') {
         <div class="google-auth-section">
           @if (googleClientId()) {
-            <p class="auth-hint">Zaloguj się bezpiecznie jednym kliknięciem kontem Google:</p>
+            <p class="auth-hint">{{ i18n.pick('Zaloguj się bezpiecznie jednym kliknięciem kontem Google:', 'Sign in securely with one click via Google:') }}</p>
             <div class="google-btn-wrapper" #googleBtnContainer></div>
           } @else if (!localLoginEnabled()) {
-            <p class="auth-hint">Logowanie Google jest chwilowo niedostępne.</p>
+            <p class="auth-hint">{{ i18n.pick('Logowanie Google jest chwilowo niedostępne.', 'Google sign-in is temporarily unavailable.') }}</p>
           }
 
           @if (isSigningIn()) {
-            <p class="auth-status">Logowanie w toku...</p>
+            <p class="auth-status">{{ i18n.pick('Logowanie w toku...', 'Signing in...') }}</p>
           }
 
           @if (authError()) {
@@ -41,11 +41,11 @@
 
           @if (localLoginEnabled()) {
             @if (googleClientId()) {
-              <div class="dev-divider"><span>lub logowanie lokalne (DEV)</span></div>
+              <div class="dev-divider"><span>{{ i18n.pick('lub logowanie lokalne (DEV)', 'or local sign-in (DEV)') }}</span></div>
             }
             <form (ngSubmit)="onSubmit()" #loginForm="ngForm">
               <div class="input-group">
-                <label for="email">E-mail / Login</label>
+                <label for="email">{{ i18n.pick('E-mail / Login', 'Email / Username') }}</label>
                 <div class="input-wrapper">
                   <span class="icon">👤</span>
                   <input
@@ -53,13 +53,13 @@
                     id="email"
                     name="email"
                     [(ngModel)]="credentials.login"
-                    placeholder="Twój adres e-mail"
+                    [placeholder]="i18n.pick('Twój adres e-mail', 'Your email address')"
                     required>
                 </div>
               </div>
 
               <div class="input-group">
-                <label for="password">Hasło</label>
+                <label for="password">{{ i18n.pick('Hasło', 'Password') }}</label>
                 <div class="input-wrapper">
                   <span class="icon">🔒</span>
                   <input
@@ -73,7 +73,7 @@
               </div>
 
               <button type="submit" class="btn-primary" [disabled]="!loginForm.valid">
-                Zaloguj się
+                {{ i18n.pick('Zaloguj się', 'Sign in') }}
               </button>
             </form>
           }
@@ -83,29 +83,33 @@
       @if (activeTab === 'guest') {
         <div class="guest-section">
           <div class="input-group">
-            <label for="leagueCode">Kod ligi</label>
+            <label for="leagueCode">{{ i18n.pick('Kod sezonu', 'Season code') }}</label>
             <div class="input-wrapper">
               <span class="icon">🏆</span>
               <input
                 type="text"
                 id="leagueCode"
                 maxlength="8"
-                placeholder="Podaj 8-znakowy kod ligi"
+                [placeholder]="i18n.pick('Podaj 8-znakowy kod sezonu', 'Enter 8-character season code')"
                 [(ngModel)]="publicLeagueCode"
                 (keyup.enter)="enterAsGuest()"
                 autofocus>
             </div>
           </div>
 
+          @if (authError()) {
+            <div class="auth-error">{{ authError() }}</div>
+          }
+
           <button class="btn-primary" (click)="enterAsGuest()" [disabled]="!publicLeagueCode.trim()">
-            Śledź wyniki na żywo
+            {{ i18n.pick('Śledź wyniki na żywo', 'Follow live results') }}
           </button>
         </div>
       }
     </div>
 
     <div class="login-footer">
-      <p>&copy; 2026 ŚPODA•FC · <a routerLink="/guide" class="privacy-link">Instrukcja</a> · <a routerLink="/privacy" class="privacy-link">Polityka prywatności</a></p>
+      <p>&copy; 2026 ŚPODA•FC · <a routerLink="/guide" class="privacy-link">{{ i18n.t('nav.guide') }}</a> · <a routerLink="/privacy" class="privacy-link">{{ i18n.pick('Polityka prywatności', 'Privacy Policy') }}</a></p>
     </div>
 
   </div>

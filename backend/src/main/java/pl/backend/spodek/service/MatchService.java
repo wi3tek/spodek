@@ -16,6 +16,7 @@ import pl.backend.spodek.model.Team;
 import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
@@ -38,6 +39,7 @@ public class MatchService {
     private final LeagueAccessService accessService;
     private final LeagueTeamAliasService leagueTeamAliasService;
     private final NotificationService notificationService;
+    private final MatchweekRepository matchweekRepository;
 
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match createMatch(Match match) {
@@ -54,6 +56,7 @@ public class MatchService {
 
         if (savedMatch.isFinished()) {
             ratingHistoryService.applyMatchRating(savedMatch);
+            notifyLeagueMilestonesIfReached(savedMatch, leagueId);
         }
 
         liveEventPublisher.publishEvent(match.getSeasonId(), match.getLeagueId());
@@ -106,6 +109,153 @@ public class MatchService {
         }
     }
 
+    private static final Set<Integer> MILESTONE_THRESHOLDS = Set.of(10, 25, 50, 100, 150, 200, 250, 300, 500, 1000);
+
+    private void notifyLeagueMilestonesIfReached(Match finishedMatch, String leagueId) {
+        try {
+            if (finishedMatch == null || leagueId == null) {
+                return;
+            }
+            List<Player> leaguePlayers = playerRepository.findByLeagueId(leagueId);
+            if (leaguePlayers.isEmpty()) {
+                return;
+            }
+            Map<String, String> playerAliases = new HashMap<>();
+            Set<String> recipientUserIds = new LinkedHashSet<>();
+            for (Player p : leaguePlayers) {
+                playerAliases.put(p.getId(), p.getAlias());
+                if (p.getUserId() != null && !p.getUserId().isBlank()) {
+                    recipientUserIds.add(p.getUserId());
+                }
+            }
+            if (recipientUserIds.isEmpty()) {
+                return;
+            }
+
+            List<Match> finishedLeagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
+            String leagueName = leagueRepository.findById(leagueId)
+                    .map(League::getName)
+                    .orElse("Liga");
+
+            List<String> milestoneMessages = new ArrayList<>();
+            collectSideMilestones(finishedMatch.getHomeSide(), finishedMatch.getAwaySide(), finishedLeagueMatches, playerAliases, milestoneMessages);
+            collectSideMilestones(finishedMatch.getAwaySide(), finishedMatch.getHomeSide(), finishedLeagueMatches, playerAliases, milestoneMessages);
+
+            if (milestoneMessages.isEmpty()) {
+                return;
+            }
+
+            String link = "/season/" + finishedMatch.getSeasonId();
+            for (String text : milestoneMessages) {
+                for (String uid : recipientUserIds) {
+                    notificationService.createAndPush(
+                            uid,
+                            AppNotification.TYPE_MILESTONE,
+                            "🏆 Kamień milowy — " + leagueName,
+                            text,
+                            leagueId,
+                            finishedMatch.getSeasonId(),
+                            link
+                    );
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Nie udało się sprawdzić kamieni milowych dla meczu {}: {}", finishedMatch.getId(), ex.getMessage());
+        }
+    }
+
+    private void collectSideMilestones(
+            Match.MatchSide side,
+            Match.MatchSide opponentSide,
+            List<Match> finishedLeagueMatches,
+            Map<String, String> playerAliases,
+            List<String> outMessages
+    ) {
+        if (side == null || side.getPlayers() == null || side.getPlayers().isEmpty()) {
+            return;
+        }
+        int ownScore = side.getGoals();
+        int oppScore = opponentSide != null ? opponentSide.getGoals() : 0;
+        boolean wonThisMatch = ownScore > oppScore;
+
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            String playerId = ps.getPlayerId();
+            if (playerId == null) {
+                continue;
+            }
+            int totalMatches = 0;
+            int totalWins = 0;
+            int totalGoals = 0;
+            int totalAssists = 0;
+
+            for (Match m : finishedLeagueMatches) {
+                Match.PlayerStats found = findPlayerInSide(m.getHomeSide(), playerId);
+                boolean inHome = found != null;
+                if (!inHome) {
+                    found = findPlayerInSide(m.getAwaySide(), playerId);
+                }
+                if (found == null) {
+                    continue;
+                }
+                totalMatches++;
+                totalGoals += found.getGoals();
+                totalAssists += found.getAssists();
+                int hScore = m.getHomeSide() != null ? m.getHomeSide().getGoals() : 0;
+                int aScore = m.getAwaySide() != null ? m.getAwaySide().getGoals() : 0;
+                if ((inHome && hScore > aScore) || (!inHome && aScore > hScore)) {
+                    totalWins++;
+                }
+            }
+
+            String alias = playerAliases.getOrDefault(playerId, "Gracz");
+            List<String> achievements = new ArrayList<>();
+            if (MILESTONE_THRESHOLDS.contains(totalMatches)) {
+                achievements.add(totalMatches + ". mecz");
+            }
+            if (wonThisMatch && MILESTONE_THRESHOLDS.contains(totalWins)) {
+                achievements.add(totalWins + ". wygrana");
+            }
+            Integer crossedGoals = crossedThreshold(totalGoals - ps.getGoals(), totalGoals);
+            if (crossedGoals != null) {
+                achievements.add(crossedGoals + ". gol");
+            }
+            Integer crossedAssists = crossedThreshold(totalAssists - ps.getAssists(), totalAssists);
+            if (crossedAssists != null) {
+                achievements.add(crossedAssists + ". asysta");
+            }
+            if (ps.getGoals() >= 3) {
+                achievements.add("hattrick (" + ps.getGoals() + " gole)");
+            }
+            if (!achievements.isEmpty()) {
+                outMessages.add(alias + ": " + String.join(", ", achievements) + " w lidze!");
+            }
+        }
+    }
+
+    private Match.PlayerStats findPlayerInSide(Match.MatchSide side, String playerId) {
+        if (side == null || side.getPlayers() == null) {
+            return null;
+        }
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            if (playerId.equals(ps.getPlayerId())) {
+                return ps;
+            }
+        }
+        return null;
+    }
+
+    private Integer crossedThreshold(int before, int after) {
+        if (after <= before) {
+            return null;
+        }
+        for (Integer threshold : MILESTONE_THRESHOLDS) {
+            if (before < threshold && after >= threshold) {
+                return threshold;
+            }
+        }
+        return null;
+    }
+
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match updateMatch(String matchId, Match matchDetails) {
         validateMatchStructure(matchDetails);
@@ -137,6 +287,7 @@ public class MatchService {
 
         if (updatedMatch.isFinished()) {
             ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
+            notifyLeagueMilestonesIfReached(updatedMatch, updatedMatch.getLeagueId());
         }
 
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
@@ -286,7 +437,15 @@ public class MatchService {
                 .orElseThrow(() -> new IllegalArgumentException("Mecz o podanym ID nie istnieje: " + matchId));
 
         String leagueId = existingMatch.getLeagueId();
+        String seasonId = existingMatch.getSeasonId();
+        int matchweekNumber = existingMatch.getMatchweek();
         matchRepository.delete(existingMatch);
+
+        if (matchRepository.findBySeasonIdAndMatchweek(seasonId, matchweekNumber).isEmpty()) {
+            matchweekRepository.findBySeasonIdAndMatchweek(seasonId, matchweekNumber)
+                    .filter(mw -> mw.getPresentPlayerIds() == null || mw.getPresentPlayerIds().isEmpty())
+                    .ifPresent(matchweekRepository::delete);
+        }
 
         LocalDateTime latestRemaining = matchRepository.findFirstByLeagueIdOrderByCreatedAtDesc(leagueId)
                 .map(Match::getCreatedAt)

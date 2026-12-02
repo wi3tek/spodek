@@ -1,19 +1,28 @@
 <div class="dashboard-container">
 
+  @if (liveError()) {
+    <section class="card animate-in" style="text-align: center; padding: 36px 20px; max-width: 520px; margin: 24px auto;">
+      <div style="font-size: 2.5rem; margin-bottom: 10px;">🔍</div>
+      <h2 style="margin: 0 0 8px;">{{ i18n.pick('Nie znaleziono sezonu', 'Season not found') }}</h2>
+      <p style="color: var(--text-muted); margin: 0 0 18px;">{{ liveError() }}</p>
+      <a class="btn btn--primary" routerLink="/login">← {{ i18n.pick('Wróć do logowania', 'Back to sign in') }}</a>
+    </section>
+  } @else {
+
   <!-- SEASON MASTHEAD (FantaSKI-inspired clarity w barwach ŚPODA•FC) -->
   <section class="masthead-card animate-in" aria-label="Informacje o sezonie">
     <div class="masthead-main">
       <span class="masthead-eyebrow">
-        {{ season()?.status === 'FINISHED' ? '🏆 SEZON ZAKOŃCZONY' : '🟢 SEZON AKTYWNY' }}
+        {{ season()?.status === 'FINISHED' ? i18n.pick('🏆 SEZON ZAKOŃCZONY', '🏆 SEASON FINISHED') : i18n.pick('🟢 SEZON AKTYWNY', '🟢 ACTIVE SEASON') }}
       </span>
-      <h1 class="masthead-title">{{ season()?.name || 'Sezon' }}</h1>
+      <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
       <div class="masthead-pills">
-        <span class="masthead-pill">🗓️ Kolejka: {{ activeMatchweek() }}</span>
+        <span class="masthead-pill">🗓️ {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
         @if (season()?.startDate) {
-          <span class="masthead-pill">📅 Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
+          <span class="masthead-pill">📅 {{ i18n.pick('Start:', 'Start:') }} {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
         }
         @if (season()?.minPlayerMatchAmount) {
-          <span class="masthead-pill masthead-pill--gold">🎯 Min. meczów: {{ season()?.minPlayerMatchAmount }}</span>
+          <span class="masthead-pill masthead-pill--gold">🎯 {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
         }
       </div>
     </div>
@@ -24,19 +33,19 @@
           type="button"
           class="btn-glass"
           (click)="showQrModal.set(true)"
-          title="Udostępnij sezon (kod QR i kod na żywo)"
+          [title]="i18n.pick('Udostępnij sezon (kod QR i kod na żywo)', 'Share season (QR & live code)')"
           aria-label="Udostępnij sezon i kod QR"
         >
-          <span aria-hidden="true">📱</span> Udostępnij
+          <span aria-hidden="true">📱</span> {{ i18n.pick('Udostępnij', 'Share') }}
         </button>
       }
       <button
         type="button"
         class="btn-glass"
         (click)="showSeasonDetailsModal.set(true)"
-        title="Szczegóły i ustawienia sezonu"
+        [title]="i18n.pick('Szczegóły i ustawienia sezonu', 'Season details & settings')"
       >
-        ⚙️ Szczegóły
+        ⚙️ {{ i18n.pick('Szczegóły', 'Details') }}
       </button>
       <button
         type="button"
@@ -222,11 +231,25 @@
           </div>
         </div>
       }
-      <div class="team-filter-pills" role="group" aria-label="Filtr kategorii drużyn">
-        <button type="button" class="filter-pill" [class.active]="teamTypeFilter() === 'ALL'" (click)="teamTypeFilter.set('ALL')">Wszystkie</button>
-        <button type="button" class="filter-pill" [class.active]="teamTypeFilter() === 'CLUB'" (click)="teamTypeFilter.set('CLUB')">Kluby (M)</button>
-        <button type="button" class="filter-pill" [class.active]="teamTypeFilter() === 'NATIONAL'" (click)="teamTypeFilter.set('NATIONAL')">Kadry (M)</button>
-        <button type="button" class="filter-pill" [class.active]="teamTypeFilter() === 'WOMEN'" (click)="teamTypeFilter.set('WOMEN')">Kobiece</button>
+      <div class="team-filters-bar">
+        <div class="team-filter-pills" role="group" aria-label="Filtr płci drużyn">
+          <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'ALL'" (click)="teamGenderFilter.set('ALL')">Wszystkie</button>
+          <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'MEN'" (click)="teamGenderFilter.set('MEN')">Męskie</button>
+          <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'WOMEN'" (click)="teamGenderFilter.set('WOMEN')">Kobiece</button>
+        </div>
+        <div class="team-filter-pills" role="group" aria-label="Filtr kategorii drużyn">
+          <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'ALL'" (click)="setTeamCategoryFilter('ALL')">Wszystkie</button>
+          <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'CLUB'" (click)="setTeamCategoryFilter('CLUB')">Kluby</button>
+          <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'NATIONAL'" (click)="setTeamCategoryFilter('NATIONAL')">Reprezentacje</button>
+        </div>
+        @if (availableCountries().length > 0) {
+          <select class="filter-select" [ngModel]="teamCountryFilter()" (ngModelChange)="teamCountryFilter.set($event)" aria-label="Filtr kraju">
+            <option value="ALL">🌍 Wszystkie kraje</option>
+            @for (c of availableCountries(); track c) {
+              <option [value]="c">{{ c }}</option>
+            }
+          </select>
+        }
       </div>
 
       <div class="match-form-layout">
@@ -237,7 +260,7 @@
             <h3 class="side-title">Gospodarze</h3>
 
             @if (!newMatch.homeSide.teamId) {
-              <div class="input-group">
+              <div class="input-group team-input-row">
                 <input class="search-input" type="text"
                        [ngModel]="searchHomeTeam()"
                        (ngModelChange)="searchHomeTeam.set($event); activeHomeTeamIndex.set(-1)"
@@ -245,6 +268,9 @@
                        (focus)="showHomeTeamDropdown.set(true)"
                        (blur)="hideDropdown('homeTeam')"
                        placeholder="Szukaj drużyny (min. 2 znaki)...">
+                <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" title="Przeglądaj listę drużyn wg kategorii i kraju">
+                  📋 Lista
+                </button>
                 @if (showHomeTeamDropdown() && (homeTeamSuggestions().length > 0 || (searchHomeTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
                   <div class="suggestions">
                     @for (t of homeTeamSuggestions(); track t.id; let i = $index) {
@@ -388,7 +414,7 @@
             <h3 class="side-title">Goście</h3>
 
             @if (!newMatch.awaySide.teamId) {
-              <div class="input-group">
+              <div class="input-group team-input-row">
                 <input class="search-input" type="text"
                        [ngModel]="searchAwayTeam()"
                        (ngModelChange)="searchAwayTeam.set($event); activeAwayTeamIndex.set(-1)"
@@ -396,6 +422,9 @@
                        (focus)="showAwayTeamDropdown.set(true)"
                        (blur)="hideDropdown('awayTeam')"
                        placeholder="Szukaj drużyny (min. 2 znaki)...">
+                <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" title="Przeglądaj listę drużyn wg kategorii i kraju">
+                  📋 Lista
+                </button>
                 @if (showAwayTeamDropdown() && (awayTeamSuggestions().length > 0 || (searchAwayTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
                   <div class="suggestions">
                     @for (t of awayTeamSuggestions(); track t.id; let i = $index) {
@@ -590,298 +619,40 @@
 
   <div>
     <div class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu">
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">🎯 Przegląd</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">⚽ Mecze</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">📊 Tabela & Wyścig</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">📈 Statystyki</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">🎯 {{ i18n.pick('Przegląd', 'Overview') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">⚽ {{ i18n.t('season.matches') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">📊 {{ i18n.t('season.standings') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">📈 {{ i18n.t('season.stats') }}</button>
     </div>
 
     <div class="grid-layout">
 
       @if (activeTab() === 'all' || activeTab() === 'matches') {
-      <section class="card matches-panel" [style.grid-column]="activeTab() === 'matches' ? '1 / -1' : null">
-        <div class="panel-header matches-header">
-          <div class="panel-title-block">
-            <h2>
-              ⚽ Mecze
-              <span class="active-week-badge" title="Zmienisz ją w formularzu dodawania meczu">Kolejka: {{ activeMatchweek() }}</span>
-            </h2>
-            <p class="panel-subtitle">Kliknij ikonę oka na karcie meczu, aby zobaczyć szczegóły i komentarze</p>
-          </div>
-
-          @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED') {
-            <div class="header-actions">
-              <button class="btn btn--primary btn--sm" (click)="addNewMatch()">+ Dodaj Mecz</button>
-            </div>
-          }
-        </div>
-
-        <div class="match-list">
-          @for (m of paginatedMatches(); track m.id) {
-            <div class="match-element animate-in" [class.finished]="m.finished">
-
-              <div class="match-header-row">
-                <div class="match-time">{{m.matchweek}} kolejka</div>
-
-                <div class="match-status-center">
-                  @if (m.finished) {
-                    <span class="status-tag">Zakończony 🔒</span>
-                  } @else {
-                    <span class="status-tag active">W trakcie...
-                    <span class="blinking-ball"><img src="/trionda.png"></span></span>
-                  }
-                </div>
-
-                <div class="header-right-actions">
-                  @if (m.finished) {
-                    <button class="btn-icon view" (click)="viewMatchDetails(m)" title="Szczegóły meczu">👁️</button>
-                    @if (canEdit() && season()?.status !== 'FINISHED') {
-                      <button class="btn-icon delete" (click)="deleteMatch(m.id)" title="Usuń ten mecz">🗑️</button>
-                    }
-                  } @else {
-                    <button class="btn-icon view" (click)="viewMatchDetails(m)" title="Szczegóły meczu">👁️</button>
-                    @if (canEdit() && season()?.status !== 'FINISHED') {
-                      <button class="btn-icon edit" (click)="editMatch(m)" title="Edytuj mecz">✏️</button>
-                    }}
-                </div>
-              </div>
-
-              <div class="scoreboard-container">
-                <app-match-banner
-                  [homeTeamName]="m.homeSide.teamName"
-                  [awayTeamName]="m.awaySide.teamName"
-                  [homeAssetId]="m.homeSide.assetId"
-                  [awayAssetId]="m.awaySide.assetId"
-                  [homeLogoUrl]="m.homeSide.logoUrl"
-                  [awayLogoUrl]="m.awaySide.logoUrl"
-                  [homeGoals]="m.homeSide.goals"
-                  [awayGoals]="m.awaySide.goals"
-                  [matchDate]="m.createdAt"
-                  [seasonLogoUrl]="season()?.logoUrl"
-                  [isFinished]="m.finished"
-                  [homeDetails]="getFullTeamDetails(m.homeSide.teamId, m.homeSide.teamName)"
-                  [awayDetails]="getFullTeamDetails(m.awaySide.teamId, m.awaySide.teamName)"
-                  [activeTooltipSide]="
-      activeTooltip() === m.id + '-home'
-        ? 'home'
-        : activeTooltip() === m.id + '-away'
-          ? 'away'
-          : null
-    "
-                  (teamClick)="toggleTooltip(m.id, $event.side, $event.event)"
-                ></app-match-banner>
-              </div>
-              <div style="display: flex; justify-content: space-between; padding: 0 10px; margin-top: 5px;">
-                <div class="players-col home-players">
-                  @for (p of m.homeSide.players; track p.playerId) {
-                    <div class="player-entry">
-                      <span class="player-alias">{{ p.alias }}</span>
-                      <span class="player-stats-mini">
-                      @if (p.goals > 0) { <small>⚽{{p.goals}}</small> }
-                        @if (p.assists > 0) { <small>👟{{p.assists}}</small> }
-                        @if (p.ownGoals > 0) { <small title="Samobój">(SB{{p.ownGoals > 1 ? ' ' + p.ownGoals : ''}})</small> }
-                    </span>
-                    </div>
-                  }
-                </div>
-                <div class="players-col away-players">
-                  @for (p of m.awaySide.players; track p.playerId) {
-                    <div class="player-entry">
-                    <span class="player-stats-mini">
-                      @if (p.ownGoals > 0) { <small title="Samobój">(SB{{p.ownGoals > 1 ? ' ' + p.ownGoals : ''}})</small> }
-                      @if (p.assists > 0) { <small>👟{{p.assists}}</small> }
-                      @if (p.goals > 0) { <small>⚽{{p.goals}}</small> }
-                    </span>
-                      <span class="player-alias">{{ p.alias }}</span>
-                    </div>
-                  }
-                </div>
-              </div>
-
-            </div>
-          } @empty {
-            <div class="empty-box">
-              <span class="empty-icon">⚽</span>
-              <p>Brak rozegranych meczów w tym sezonie.</p>
-            </div>
-          }
-        </div>
-
-        @if (totalPages() > 1) {
-          <div class="pagination-wrapper">
-            <button class="btn-page" (click)="prevPage()" [disabled]="currentPage() === 1">◀</button>
-            <span class="page-info">Strona <strong>{{ currentPage() }}</strong> z {{ totalPages() }}</span>
-            <button class="btn-page" (click)="nextPage()" [disabled]="currentPage() === totalPages()">▶</button>
-          </div>
-        }
-      </section>
+        <app-season-matches-panel
+          [style.grid-column]="activeTab() === 'matches' ? '1 / -1' : null"
+          [matches]="matches()"
+          [season]="season()"
+          [activeMatchweek]="activeMatchweek()"
+          [canEdit]="canEdit()"
+          [showMatchForm]="showMatchForm()"
+          [teams]="allTeams()"
+          [leagueTeamAliases]="leagueTeamAliases()"
+          (addMatchOut)="addNewMatch()"
+          (editMatchOut)="editMatch($event)"
+          (deleteMatchOut)="deleteMatch($event)"
+          (viewMatchOut)="viewMatchDetails($event)"
+        ></app-season-matches-panel>
       }
-
-      <ng-template #seasonTableTpl let-full="full">
-        <div
-          class="table-scroll-container table-scroll-hint table-sticky-col"
-          [class.table-scroll-container--full]="full"
-        >
-          <table class="wietek-table" [class.wietek-table--full]="full">
-            <thead>
-              <tr>
-                <th>Poz</th>
-                <th (click)="toggleSort('alias')" class="sortable">
-                  Gracz @if (sortKey() === 'alias') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('matchesPlayed')" class="sortable center">
-                  M @if (sortKey() === 'matchesPlayed') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('wins')" class="sortable center col-secondary" title="Wygrane">
-                  W @if (sortKey() === 'wins') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('draws')" class="sortable center col-secondary" title="Remisy">
-                  R @if (sortKey() === 'draws') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('losses')" class="sortable center col-secondary" title="Porażki">
-                  P @if (sortKey() === 'losses') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('goalsScored')" class="sortable center col-secondary">
-                  ⚽ @if (sortKey() === 'goalsScored') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('assists')" class="sortable center col-secondary">
-                  👟 @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                @if (hasAnyOwnGoal()) {
-                  <th (click)="toggleSort('ownGoals')" class="sortable center col-secondary" title="Bramki samobójcze">
-                    SB @if (sortKey() === 'ownGoals') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                  </th>
-                }
-                <th (click)="toggleSort('goalsLost')" class="sortable center col-secondary">
-                  BS @if (sortKey() === 'goalsLost') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('goalDifference')" class="sortable center col-secondary">
-                  +/- @if (sortKey() === 'goalDifference') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('yellowCards')" class="sortable center col-secondary">
-                  🟨 @if (sortKey() === 'yellowCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('redCards')" class="sortable center col-secondary">
-                  🟥 @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('currentElo')" class="sortable center highlight">
-                  RATING @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('points')" class="sortable center">
-                  Pkt @if (sortKey() === 'points') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-                <th (click)="toggleSort('winRatio')" class="sortable highlight">
-                  WSP.W @if (sortKey() === 'winRatio') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of sortedTable(); track row.playerId; let i = $index) {
-                <tr class="animate-in">
-                  <td>{{ i + 1 }}</td>
-                  <td>
-                    <button
-                      type="button"
-                      class="clickable-player-btn"
-                      [disabled]="isReadOnly()"
-                      (click)="openPlayerProfile(row.playerId)"
-                      [title]="isReadOnly() ? row.alias : 'Kliknij, aby zobaczyć kartę gracza w lidze'"
-                    >
-                      <app-player-avatar
-                        [alias]="row.alias"
-                        [imageUrl]="row.imageUrl"
-                        fontSize="0.95rem">
-                      </app-player-avatar>
-                    </button>
-                  </td>
-                  <td>{{ row.matchesPlayed }}</td>
-                  <td class="col-secondary" style="color: #22c55e; font-weight: 700;">{{ row.wins }}</td>
-                  <td class="col-secondary" style="color: var(--text-muted);">{{ row.draws }}</td>
-                  <td class="col-secondary" style="color: #ef4444;">{{ row.losses }}</td>
-                  <td class="col-secondary">{{ row.goalsScored }}</td>
-                  <td class="col-secondary">{{ row.assists }}</td>
-                  @if (hasAnyOwnGoal()) {
-                    <td class="col-secondary">{{ row.ownGoals || 0 }}</td>
-                  }
-                  <td class="col-secondary">{{ row.goalsLost }}</td>
-                  <td class="col-secondary" [style.color]="row.goalDifference > 0 ? '#22c55e' : (row.goalDifference < 0 ? '#ef4444' : '#94a3b8')">
-                    {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
-                  </td>
-                  <td class="col-secondary">{{ row.yellowCards }}</td>
-                  <td class="col-secondary">{{ row.redCards }}</td>
-                  <td class="center" style="font-weight: 700;">
-                    <div style="display: flex; flex-direction: column; align-items: center; line-height: 1;">
-                      <span style="color: var(--primary-brown);">{{ (row.currentElo || 1000) | number:'1.0-0' }}</span>
-                      @if (row.eloDifference !== 0) {
-                        <small [style.color]="row.eloDifference > 0 ? '#22c55e' : '#ef4444'" style="font-size: 0.65rem;">
-                          {{ row.eloDifference > 0 ? '+' : '' }}{{ row.eloDifference | number:'1.0-0' }}
-                        </small>
-                      }
-                    </div>
-                  </td>
-                  <td>{{ row.points }}</td>
-                  <td class="highlight-val">{{ row.winRatio | number:'1.2-2' }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </ng-template>
 
       @if (activeTab() === 'all' || activeTab() === 'table') {
-      <section class="card stats-panel" [style.grid-column]="activeTab() === 'table' ? '1 / -1' : null">
-        <div class="panel-header">
-          <h2>📊 Tabela</h2>
-          <div class="table-header-actions">
-            @if (season()?.minPlayerMatchAmount) {
-              <div class="table-filter-toggle">
-                <span class="filter-label">Tylko sklasyfikowani (min. {{ season()?.minPlayerMatchAmount }} meczów)</span>
-
-                <!-- Wykorzystujemy istniejące już style przełącznika 'switch' -->
-                <label class="switch">
-                  <input type="checkbox"
-                         [ngModel]="filterByMinMatches()"
-                         (ngModelChange)="onFilterToggleChange($event)">
-                  <span class="slider"></span>
-                </label>
-              </div>
-            }
-            <button
-              type="button"
-              class="btn btn--secondary btn--icon table-expand-btn"
-              (click)="showFullTableModal.set(true)"
-              title="Pełna tabela na całym ekranie"
-              aria-label="Otwórz pełną tabelę na całym ekranie"
-            >
-              ⛶
-            </button>
-          </div>
-        </div>
-        <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: false }"></ng-container>
-      </section>
-      @if (tableData().length > 0) {
-        <section class="card bump-chart-panel animate-in" style="grid-column: 1 / -1;">
-          <div class="chart-header">
-            <h3>📈 Wyścig w Tabeli</h3>
-
-            <div class="chart-controls">
-              <select class="period-select" [ngModel]="bumpChartInterval()" (ngModelChange)="bumpChartInterval.set($event); updateBumpChart()">
-                <option value="match">Krok: Mecz po meczu</option>
-                <option value="matchweek">Krok: Po każdej Kolejce</option>
-              </select>
-              <button class="btn-secondary btn-sm" (click)="toggleFullScreenChart()">
-                🔲 Pełny ekran
-              </button>
-            </div>
-          </div>
-
-          <div class="chart-scroll-wrapper">
-            <div class="chart-wrapper inline-chart">
-              <canvas #bumpChartCanvas></canvas>
-            </div>
-          </div>
-        </section>
-      }
+        <app-season-table-panel
+          [style.grid-column]="activeTab() === 'table' ? '1 / -1' : null"
+          [tableData]="tableData()"
+          [matches]="matches()"
+          [season]="season()"
+          [isReadOnly]="isReadOnly()"
+          (playerClickOut)="openPlayerProfile($event)"
+        ></app-season-table-panel>
       }
     </div>
 
@@ -914,6 +685,7 @@
     }
 
   </div>
+  }
 </div>
 
 @if (viewingMatch()) {
@@ -1009,43 +781,6 @@
             }
           </div>
         }
-      </div>
-    </div>
-  </div>
-}
-
-@if (showFullTableModal()) {
-  <div class="modal-overlay" (click)="showFullTableModal.set(false)">
-    <div
-      class="modal-content full-screen-modal full-screen-table-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Pełna tabela sezonu"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="modal-header">
-        <h3>📊 Pełna Tabela — {{ season()?.name || 'Sezon' }}</h3>
-        <button type="button" class="btn-close" (click)="showFullTableModal.set(false)" aria-label="Zamknij">✕</button>
-      </div>
-      <div class="modal-body">
-        <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: true }"></ng-container>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- NOWE: MODAL PEŁNEGO EKRANU DLA WYKRESU (DODAJ NA SAMYM DOLE OBOK INNYCH MODALI) -->
-@if (isChartFullScreen()) {
-  <div class="modal-overlay" (click)="toggleFullScreenChart()">
-    <div class="modal-content full-screen-modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>📈 Wyścig w Tabeli (Wszyscy gracze)</h3>
-        <button class="btn-close" (click)="toggleFullScreenChart()">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="chart-wrapper-fullscreen">
-          <canvas #bumpChartModalCanvas></canvas>
-        </div>
       </div>
     </div>
   </div>
@@ -1211,4 +946,62 @@
     [playerId]="selectedProfilePlayerId()!"
     (closeOut)="selectedProfilePlayerId.set(null)">
   </app-player-profile-modal>
+}
+
+@if (teamBrowserSide(); as side) {
+  <div class="spoda-modal-overlay" (click)="teamBrowserSide.set(null)">
+    <div class="spoda-modal team-browser-modal" (click)="$event.stopPropagation()">
+      <div class="spoda-modal-header">
+        <h3>📋 Wybierz drużynę ({{ side === 'home' ? 'Gospodarze' : 'Goście' }})</h3>
+        <button type="button" class="btn-close" (click)="teamBrowserSide.set(null)">✕</button>
+      </div>
+      <div class="spoda-modal-body">
+        <div class="team-filters-bar">
+          <div class="team-filter-pills">
+            <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'ALL'" (click)="teamGenderFilter.set('ALL')">Wszystkie</button>
+            <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'MEN'" (click)="teamGenderFilter.set('MEN')">Męskie</button>
+            <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'WOMEN'" (click)="teamGenderFilter.set('WOMEN')">Kobiece</button>
+          </div>
+          <div class="team-filter-pills">
+            <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'ALL'" (click)="setTeamCategoryFilter('ALL')">Wszystkie</button>
+            <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'CLUB'" (click)="setTeamCategoryFilter('CLUB')">Kluby</button>
+            <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'NATIONAL'" (click)="setTeamCategoryFilter('NATIONAL')">Reprezentacje</button>
+          </div>
+          @if (availableCountries().length > 0) {
+            <select class="filter-select" [ngModel]="teamCountryFilter()" (ngModelChange)="teamCountryFilter.set($event)" aria-label="Filtr kraju">
+              <option value="ALL">🌍 Wszystkie kraje</option>
+              @for (c of availableCountries(); track c) {
+                <option [value]="c">{{ c }}</option>
+              }
+            </select>
+          }
+        </div>
+        <input
+          class="search-input"
+          type="text"
+          [ngModel]="teamBrowserQuery()"
+          (ngModelChange)="teamBrowserQuery.set($event)"
+          placeholder="Filtruj nazwę klubu lub kraj..."
+          style="width: 100%;"
+        />
+        @if (browsableTeams().length === 0) {
+          <p class="empty-hint" style="margin-top: 14px; text-align: center;">Brak drużyn spełniających wybrane kryteria.</p>
+        } @else {
+          <div class="team-browser-list">
+            @for (t of browsableTeams(); track t.id) {
+              <button type="button" class="team-browser-item" (click)="pickTeamFromBrowser(t)">
+                <img [src]="commonService.getTeamCrestUrl(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" alt="" />
+                <div class="team-browser-meta">
+                  <strong>{{ getTeamDisplayName(t) }}</strong>
+                  @if (t.country) {
+                    <small>{{ t.country }}</small>
+                  }
+                </div>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
 }

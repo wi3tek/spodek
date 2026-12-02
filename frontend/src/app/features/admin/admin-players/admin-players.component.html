@@ -1,17 +1,17 @@
 <section class="admin-section animate-in">
   <div class="panel-header">
     <div class="panel-title-block">
-      <h2>🙋‍♂️ Zarządzanie Graczami</h2>
-      <p class="panel-subtitle">Globalna i ligowa baza zawodników dostępnych w aplikacji</p>
+      <h2>🙋‍♂️ {{ i18n.pick('Zarządzanie Graczami', 'Player Management') }}</h2>
+      <p class="panel-subtitle">{{ i18n.pick('Globalna baza zawodników dostępnych w aplikacji', 'Global database of players available in the app') }}</p>
     </div>
     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
       <input
         type="text"
         class="search-input"
-        placeholder="Szukaj gracza..."
+        [placeholder]="i18n.pick('Szukaj gracza...', 'Search player...')"
         (input)="playerSearchTerm.set($any($event.target).value); playerCurrentPage.set(1)"
       />
-      <button class="btn btn--primary btn--sm" (click)="openModal(null)">+ Dodaj Gracza</button>
+      <button class="btn btn--primary btn--sm" (click)="openModal(null)">{{ i18n.pick('+ Dodaj Gracza', '+ Add Player') }}</button>
     </div>
   </div>
 
