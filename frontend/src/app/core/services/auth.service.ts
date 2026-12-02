@@ -98,9 +98,10 @@ export class AuthService implements OnDestroy {
   private authConfig$?: Observable<AuthConfig>;
   private refreshInFlight$?: Observable<AuthResponse | null>;
   private tokenExpiresAtMs: number | null = null;
+  private silentRefreshAttemptedForExpMs: number | null = null;
   private isLoggingOut = false;
 
-  timeleft = 300;
+  private readonly silentRefreshLeadSeconds = 60;
 
   constructor() {
     if (typeof localStorage !== 'undefined') {
@@ -349,6 +350,7 @@ export class AuthService implements OnDestroy {
     this.clearTimer();
     this.showSessionWarning.set(false);
     const expiresAtMs = this.tokenExpiresAtMs ?? Date.now() + expiresInSeconds * 1000;
+    this.silentRefreshAttemptedForExpMs = null;
     this.updateTimeLeft(expiresAtMs);
 
     this.timerRef = setInterval(() => {
@@ -360,7 +362,24 @@ export class AuthService implements OnDestroy {
     const now = Date.now();
     const left = Math.max(0, Math.floor((expiresAtMs - now) / 1000));
     this.sessionTimeLeft.set(left);
-    this.showSessionWarning.set(left > 0 && left <= this.timeleft);
+
+    // Proaktywny, cichy refresh sesji w tle bez przerywania pracy komunikatem "DOGRYWKA"
+    if (
+      left <= this.silentRefreshLeadSeconds &&
+      this.silentRefreshAttemptedForExpMs !== expiresAtMs
+    ) {
+      this.silentRefreshAttemptedForExpMs = expiresAtMs;
+      this.trySilentRefresh().subscribe({
+        next: (res) => {
+          if (!res && left === 0) {
+            this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
+          }
+        },
+        error: () => {
+          // Błąd sieciowy — ponowimy przy left === 0 lub powrocie karty
+        },
+      });
+    }
 
     if (left === 0) {
       this.clearTimer();
@@ -371,7 +390,7 @@ export class AuthService implements OnDestroy {
           }
         },
         error: () => {
-          // Błąd sieciowy przy automatycznym odświeżaniu
+          this.showSessionWarning.set(true);
         },
       });
     }

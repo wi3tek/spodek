@@ -1,6 +1,7 @@
-import { Component, inject, signal, computed, HostListener, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, HostListener, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 import { ThemeService } from '../../../core/services/theme.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CommonService } from '../../../core/services/common.service';
@@ -13,11 +14,13 @@ import { HeaderService } from '../../../core/services/header.service';
   templateUrl: './header.component.html',
   styleUrls: ['./header.component.scss'],
 })
-export class HeaderComponent implements OnInit {
+export class HeaderComponent implements OnInit, OnDestroy {
   public themeService = inject(ThemeService);
   public authService = inject(AuthService);
   public commonService = inject(CommonService);
   private readonly headerService = inject(HeaderService);
+  private readonly router = inject(Router);
+  private navSub?: Subscription;
 
   title = computed(() => this.headerService.state().title);
   backLink = computed(() => this.headerService.state().backLink);
@@ -48,6 +51,15 @@ export class HeaderComponent implements OnInit {
 
     const userAgent = window.navigator.userAgent.toLowerCase();
     this.isIOS.set(/iphone|ipad|ipod/.test(userAgent));
+
+    this.navSub = this.router.events
+      .pipe(filter((evt): evt is NavigationStart => evt instanceof NavigationStart))
+      .subscribe(() => this.closeMobileMenu());
+  }
+
+  ngOnDestroy() {
+    this.navSub?.unsubscribe();
+    this.syncBodyScroll(false);
   }
 
   @HostListener('window:scroll', [])

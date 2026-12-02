@@ -18,17 +18,14 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
     `
       .spinner-overlay {
         position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(255, 255, 255, 0.7);
-        backdrop-filter: blur(3px);
+        inset: 0;
+        background: color-mix(in srgb, var(--app-bg) 74%, transparent);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
         display: flex;
         justify-content: center;
         align-items: center;
-        /* ZMIANA: Mniej niż z-index headera (który ma 1000) */
-        z-index: 990;
+        z-index: 10050;
       }
     `,
   ],

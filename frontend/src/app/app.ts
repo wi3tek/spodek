@@ -1,6 +1,13 @@
 // frontend/src/app/app.ts
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationStart,
+  Router,
+  RouterOutlet,
+} from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs';
@@ -8,6 +15,7 @@ import { LoadingSpinnerComponent } from './features/loading-spinner/loading-spin
 import { HeaderComponent } from './shared/components/header/header.component';
 import { HeaderService } from './core/services/header.service';
 import { ThemeService } from './core/services/theme.service';
+import { LoadingService } from './core/services/loading.service';
 import { ToastContainerComponent } from './shared/components/toast-container/toast-container.component';
 import { ConfirmDialogComponent } from './shared/components/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
@@ -35,10 +43,31 @@ export class App implements OnInit {
   protected readonly title = signal('fifowa-spoda-ui');
   private swUpdate = inject(SwUpdate);
   private confirmDialog = inject(ConfirmDialogService);
+  private router = inject(Router);
+  private loadingService = inject(LoadingService);
   protected headerService = inject(HeaderService);
   private _themeService = inject(ThemeService); // Inicjalizacja motywu przy starcie
 
   ngOnInit() {
+    let routeLoadingActive = false;
+    this.router.events.subscribe((evt) => {
+      if (evt instanceof NavigationStart) {
+        if (!routeLoadingActive) {
+          routeLoadingActive = true;
+          this.loadingService.show();
+        }
+      } else if (
+        evt instanceof NavigationEnd ||
+        evt instanceof NavigationCancel ||
+        evt instanceof NavigationError
+      ) {
+        if (routeLoadingActive) {
+          routeLoadingActive = false;
+          this.loadingService.hide();
+        }
+      }
+    });
+
     if (this.swUpdate.isEnabled) {
       this.swUpdate.versionUpdates
         .pipe(filter((evt): evt is VersionReadyEvent => evt.type === 'VERSION_READY'))

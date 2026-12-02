@@ -99,6 +99,16 @@ body.theme-dark {
 /* ==========================================================================
    BASE & TYPOGRAPHY
    ========================================================================== */
+html {
+  scrollbar-gutter: stable;
+  background-color: #faf6ee;
+}
+
+html:has(body.theme-dark) {
+  background-color: #120e0b;
+  color-scheme: dark;
+}
+
 html, body {
   overflow-x: clip;
   width: 100%;
@@ -163,6 +173,7 @@ table td,
 .dashboard-container {
   padding: calc(var(--header-height) + 22px) 20px 32px;
   max-width: 1380px;
+  min-height: 100dvh;
   margin: 0 auto;
   box-sizing: border-box;
 
