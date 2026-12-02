@@ -28,6 +28,9 @@ export interface LeaguePlayerEntry {
   global: boolean;
   matchesCount: number;
   lastMatchAt?: string | null;
+  friendshipStatus?: 'ACCEPTED' | 'PENDING_SENT' | 'PENDING_RECEIVED' | null;
+  friendshipId?: string | null;
+  canInviteFriend?: boolean;
 }
 
 export interface PagedResponse<T> {

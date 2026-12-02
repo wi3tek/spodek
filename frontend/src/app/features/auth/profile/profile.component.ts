@@ -1,17 +1,23 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   AuthService,
   DeleteAccountPreview,
 } from '../../../core/services/auth.service';
 import { HeaderService } from '../../../core/services/header.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { AdminService } from '../../../core/services/admin.service';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { MyPlayer, MyPlayersOverview } from '../../../core/models/player.model';
+import { PlayerCareerStatsResponse, StatsService } from '../../../core/services/stats.service';
+import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink, PlayerAvatarComponent],
   template: `
     <div class="dashboard-container profile-page">
       <div class="profile-grid">
@@ -52,6 +58,25 @@ import { ToastService } from '../../../core/services/toast.service';
               placeholder="https://..."
             />
 
+            @if (playerAvatars().length > 0) {
+              <div class="avatar-picker-block">
+                <small class="picker-label">Lub wybierz avatar od przypisanego gracza:</small>
+                <div class="avatar-chips-row">
+                  @for (p of playerAvatars(); track p.id) {
+                    <button
+                      type="button"
+                      class="avatar-chip"
+                      [class.active]="avatarUrl().trim() === (p.imageUrl || '').trim()"
+                      (click)="selectPlayerAvatar(p)"
+                    >
+                      <img [src]="p.imageUrl!" [alt]="p.alias" />
+                      <span>{{ p.alias }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
             @if (profileError()) {
               <div class="err-box">{{ profileError() }}</div>
             }
@@ -66,10 +91,129 @@ import { ToastService } from '../../../core/services/toast.service';
           </div>
         </section>
 
+        <!-- SEKCJA: MOI GRACZE -->
+        <section class="card my-players-card">
+          <div class="players-card-head">
+            <div>
+              <h2>🎮 Moi gracze</h2>
+              @if (myPlayersOverview(); as overview) {
+                <p class="players-status-line">
+                  @if (overview.players.length > 0) {
+                    <span class="status-linked">✓ Powiązano ({{ overview.players.length }})</span>
+                  } @else {
+                    <span class="status-unlinked">Brak powiązanych profili gracza</span>
+                  }
+                  <span class="plan-limit-note">
+                    • {{ overview.unlimited ? 'Plan PRO / ADMIN: bez limitu' : 'Plan FREE: maks. 1 własny gracz' }}
+                  </span>
+                </p>
+              }
+            </div>
+
+            @if (myPlayersOverview()?.canCreateMore) {
+              <button type="button" class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">
+                + Utwórz gracza
+              </button>
+            }
+          </div>
+
+          @if (loadingPlayers()) {
+            <p class="muted-text">Ładowanie Twoich profili graczy...</p>
+          } @else if (myPlayersOverview(); as overview) {
+            @if (overview.players.length === 0) {
+              <div class="empty-players-box">
+                <p>
+                  Nie masz jeszcze przypisanego gracza. Utwórz swojego gracza teraz albo poproś
+                  Administratora w zakładce <strong>📩 Wiadomości</strong> o podpięcie historycznego profilu.
+                </p>
+                @if (overview.canCreateMore) {
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="openPlayerModal(null)">
+                    ✨ Utwórz mojego gracza
+                  </button>
+                }
+              </div>
+            } @else {
+              <div class="my-players-list">
+                @for (p of overview.players; track p.id) {
+                  <article class="my-player-item">
+                    <div class="my-player-top">
+                      <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl ?? undefined" fontSize="1rem"></app-player-avatar>
+                      <div class="my-player-meta">
+                        <small>{{ p.name }}</small>
+                        <div class="my-player-stats-line tabular-nums">
+                          <span>Mecze: <strong>{{ p.matchesCount }}</strong></span>
+                          <span>Z/R/P: <strong>{{ p.wins }}/{{ p.draws }}/{{ p.losses }}</strong></span>
+                          <span>⚽ {{ p.goals }}</span>
+                          <span>👟 {{ p.assists }}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    @if (p.leagues.length > 0) {
+                      <div class="my-player-leagues">
+                        @for (l of p.leagues; track l.leagueId) {
+                          <a class="league-pill" [routerLink]="['/league', l.leagueId]">
+                            {{ l.leagueName }} • {{ l.currentElo | number: '1.0-0' }} ELO ({{ l.matchesCount }})
+                          </a>
+                        }
+                      </div>
+                    } @else {
+                      <div class="my-player-leagues">
+                        <span class="league-pill league-pill--empty">Wolny strzelec — czeka na pierwszy mecz w lidze</span>
+                      </div>
+                    }
+
+                    <div class="my-player-actions">
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--sm"
+                        (click)="openHistoryModal(p)"
+                      >
+                        📜 Krótka historia
+                      </button>
+                      <a
+                        class="btn btn--secondary btn--sm"
+                        [routerLink]="['/players', p.id]"
+                      >
+                        📊 Pełne statystyki
+                      </a>
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--sm"
+                        (click)="openPlayerModal(p)"
+                      >
+                        ✏️ Edytuj
+                      </button>
+                      @if (p.imageUrl) {
+                        <button
+                          type="button"
+                          class="btn btn--secondary btn--sm"
+                          (click)="applyPlayerAvatarAndSave(p)"
+                        >
+                          🖼️ Użyj avatara
+                        </button>
+                      }
+                      @if (p.canDelete) {
+                        <button
+                          type="button"
+                          class="btn btn--danger btn--sm"
+                          (click)="deleteOwnPlayer(p)"
+                        >
+                          🗑️ Usuń
+                        </button>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          }
+        </section>
+
         <section class="card danger-card">
           <h2>⚠️ Strefa bezpieczeństwa</h2>
           <p class="danger-desc">
-            Usunięcie konta jest nieodwracalne. Twoje powiązane profile <strong>Player</strong> w ligach zostaną odpięte i pozostaną w historii jako profile bez konta (mecze i ELO nie zostaną skasowane).
+            Usunięcie konta jest nieodwracalne. Twoje powiązane profile <strong>Player</strong> zostaną odpięte i pozostaną w historii jako profile bez konta (mecze i ELO nie zostaną skasowane).
           </p>
 
           <button class="btn btn--danger" (click)="openDeleteModal()">
@@ -79,9 +223,171 @@ import { ToastService } from '../../../core/services/toast.service';
       </div>
     </div>
 
+    <!-- MODAL TWORZENIA / EDYCJI WŁASNEGO GRACZA -->
+    @if (showPlayerModal()) {
+      <div class="spoda-modal-overlay">
+        <div
+          class="spoda-modal-card spoda-modal-card--sm animate-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Formularz własnego gracza"
+        >
+          <div class="spoda-modal-header">
+            <h3>{{ editingOwnPlayer() ? '✏️ Edytuj mojego gracza' : '✨ Utwórz mojego gracza' }}</h3>
+            <button type="button" class="btn btn--icon" (click)="closePlayerModal()" aria-label="Zamknij">✕</button>
+          </div>
+
+          <form (ngSubmit)="saveOwnPlayer()">
+            <div class="spoda-modal-body">
+              @if (playerModalError()) {
+                <div class="err-box">{{ playerModalError() }}</div>
+              }
+
+              <div class="spoda-form-grid">
+                <div class="spoda-field">
+                  <label class="spoda-label" for="ownPlayerAlias">Unikalna ksywka *</label>
+                  <input
+                    id="ownPlayerAlias"
+                    type="text"
+                    class="spoda-control"
+                    name="ownPlayerAlias"
+                    [ngModel]="playerFormAlias()"
+                    (ngModelChange)="playerFormAlias.set($event)"
+                    placeholder="np. Maciek"
+                    maxlength="40"
+                    required
+                    autofocus
+                  />
+                </div>
+
+                <div class="spoda-field">
+                  <label class="spoda-label" for="ownPlayerName">Imię / Opis *</label>
+                  <input
+                    id="ownPlayerName"
+                    type="text"
+                    class="spoda-control"
+                    name="ownPlayerName"
+                    [ngModel]="playerFormName()"
+                    (ngModelChange)="playerFormName.set($event)"
+                    placeholder="np. Maciej Kowalski"
+                    maxlength="80"
+                    required
+                  />
+                </div>
+
+                <div class="spoda-field spoda-field--full">
+                  <label class="spoda-label" for="ownPlayerAvatar">URL avatara (opcjonalnie)</label>
+                  <input
+                    id="ownPlayerAvatar"
+                    type="url"
+                    class="spoda-control"
+                    name="ownPlayerAvatar"
+                    [ngModel]="playerFormImageUrl()"
+                    (ngModelChange)="playerFormImageUrl.set($event)"
+                    placeholder="https://..."
+                    maxlength="1024"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="spoda-modal-footer">
+              <button type="button" class="btn btn--secondary btn--sm" (click)="closePlayerModal()">Anuluj</button>
+              <button
+                type="submit"
+                class="btn btn--primary btn--sm"
+                [disabled]="savingOwnPlayer() || !playerFormAlias().trim() || !playerFormName().trim()"
+              >
+                {{ savingOwnPlayer() ? 'Zapisywanie...' : '💾 Zapisz gracza' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+
+    <!-- MODAL KRÓTKIEJ HISTORII GRACZA -->
+    @if (historyModalPlayer(); as hp) {
+      <div class="spoda-modal-overlay" (click)="closeHistoryModal()">
+        <div
+          class="spoda-modal-card animate-in"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Krótka historia gracza"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="spoda-modal-header">
+            <h3>📜 Krótka historia: {{ hp.alias }}</h3>
+            <button type="button" class="btn btn--icon" (click)="closeHistoryModal()" aria-label="Zamknij">✕</button>
+          </div>
+
+          <div class="spoda-modal-body">
+            @if (loadingHistory()) {
+              <p class="muted-text">Ładowanie ostatnich meczów...</p>
+            } @else if (historyError()) {
+              <div class="err-box">{{ historyError() }}</div>
+            } @else if (historyCareer(); as hc) {
+              <div class="history-summary-row tabular-nums">
+                <div><span>Ligi</span><strong>{{ hc.totals.leaguesCount }}</strong></div>
+                <div><span>Sezony</span><strong>{{ hc.totals.seasonsCount }}</strong></div>
+                <div><span>Mecze</span><strong>{{ hc.totals.matchesPlayed }}</strong></div>
+                <div><span>Z/R/P</span><strong>{{ hc.totals.wins }}/{{ hc.totals.draws }}/{{ hc.totals.losses }}</strong></div>
+                <div><span>⚽ / 👟</span><strong>{{ hc.totals.goals }} / {{ hc.totals.assists }}</strong></div>
+              </div>
+
+              @if (hc.recentMatches.length === 0) {
+                <p class="muted-text">Ten gracz nie rozegrał jeszcze żadnych zakończonych meczów.</p>
+              } @else {
+                <div class="recent-matches-list">
+                  @for (m of hc.recentMatches; track m.matchId) {
+                    <div class="recent-match-row">
+                      <span
+                        class="result-badge"
+                        [class.res-w]="m.result === 'W'"
+                        [class.res-d]="m.result === 'D'"
+                        [class.res-l]="m.result === 'L'"
+                      >
+                        {{ m.result === 'W' ? 'Z' : m.result === 'D' ? 'R' : 'P' }}
+                      </span>
+                      <div class="rm-main">
+                        <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
+                        <small>
+                          {{ m.leagueName }} • {{ m.seasonName }} • {{ m.createdAt | date: 'dd.MM.yyyy HH:mm' }}
+                        </small>
+                      </div>
+                      <div class="rm-stats tabular-nums">
+                        @if (m.goals > 0) { <span>⚽{{ m.goals }}</span> }
+                        @if (m.assists > 0) { <span>👟{{ m.assists }}</span> }
+                        @if (m.eloDelta !== null && m.eloDelta !== undefined) {
+                          <small [style.color]="m.eloDelta >= 0 ? '#16a34a' : '#dc2626'">
+                            {{ m.eloDelta >= 0 ? '+' : '' }}{{ m.eloDelta | number: '1.0-0' }}
+                          </small>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            }
+          </div>
+
+          <div class="spoda-modal-footer">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="closeHistoryModal()">Zamknij</button>
+            <a
+              class="btn btn--primary btn--sm"
+              [routerLink]="['/players', hp.id]"
+              (click)="closeHistoryModal()"
+            >
+              📊 Pełne statystyki w ligach
+            </a>
+          </div>
+        </div>
+      </div>
+    }
+
     @if (showDeleteModal()) {
-      <div class="modal-overlay" (click)="showDeleteModal.set(false)">
-        <div class="modal-content delete-modal" (click)="$event.stopPropagation()">
+      <div class="modal-overlay">
+        <div class="modal-content delete-modal">
           <div class="modal-header">
             <h3>🗑️ Usuwanie konta</h3>
             <button class="btn btn--icon" (click)="showDeleteModal.set(false)">✕</button>
@@ -203,13 +509,20 @@ import { ToastService } from '../../../core/services/toast.service';
     `
       .profile-grid {
         display: grid;
-        grid-template-columns: 1.3fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 20px;
         align-items: start;
       }
-      @media (max-width: 768px) {
+      .my-players-card {
+        grid-column: 1 / -1;
+        order: -1;
+      }
+      @media (max-width: 820px) {
         .profile-grid {
           grid-template-columns: 1fr;
+        }
+        .my-players-card {
+          order: 0;
         }
       }
       .avatar-preview-row {
@@ -267,6 +580,246 @@ import { ToastService } from '../../../core/services/toast.service';
         border-radius: 8px;
         border: 1px solid #cbd5e1;
         font-size: 0.95rem;
+      }
+      .avatar-picker-block {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px;
+        border-radius: 10px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+      }
+      .picker-label {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        font-weight: 700;
+      }
+      .avatar-chips-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .avatar-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px 4px 5px;
+        border-radius: 999px;
+        border: 1px solid var(--border-color);
+        background: var(--card-bg);
+        color: var(--text-dark);
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+
+        img {
+          width: 22px;
+          height: 22px;
+          border-radius: 50%;
+          object-fit: cover;
+        }
+
+        &.active {
+          border-color: var(--beer-gold);
+          background: var(--beer-gold-soft);
+        }
+      }
+      .players-card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+
+        h2 {
+          margin: 0 0 4px;
+        }
+      }
+      .players-status-line {
+        margin: 0;
+        font-size: 0.84rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .status-linked {
+        color: #16a34a;
+        font-weight: 700;
+      }
+      .status-unlinked {
+        color: #d97706;
+        font-weight: 700;
+      }
+      .plan-limit-note {
+        color: var(--text-muted);
+      }
+      .muted-text {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+      }
+      .empty-players-box {
+        padding: 16px;
+        border-radius: 12px;
+        border: 1px dashed var(--border-color);
+        background: var(--surface-bg);
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+
+        p {
+          margin: 0;
+          font-size: 0.9rem;
+          color: var(--text-muted);
+          line-height: 1.45;
+        }
+      }
+      .my-players-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 12px;
+      }
+      .my-player-item {
+        padding: 14px;
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+        background: var(--surface-bg);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .my-player-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .my-player-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        small {
+          color: var(--text-muted);
+          font-size: 0.78rem;
+        }
+      }
+      .my-player-stats-line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        strong {
+          color: var(--text-dark);
+        }
+      }
+      .my-player-leagues {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .league-pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--border-color);
+        background: var(--card-bg);
+        color: var(--heading-color);
+        font-size: 0.76rem;
+        font-weight: 700;
+        text-decoration: none;
+
+        &:hover {
+          border-color: var(--beer-gold);
+        }
+        &--empty {
+          color: var(--text-muted);
+          font-weight: 600;
+        }
+      }
+      .my-player-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: auto;
+      }
+      .history-summary-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+        gap: 8px;
+
+        div {
+          padding: 8px;
+          border-radius: 10px;
+          background: var(--surface-bg);
+          border: 1px solid var(--border-color);
+          display: flex;
+          flex-direction: column;
+          text-align: center;
+          span {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-weight: 700;
+          }
+          strong {
+            font-size: 1rem;
+            color: var(--heading-color);
+          }
+        }
+      }
+      .recent-matches-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .recent-match-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+      }
+      .result-badge {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 0.8rem;
+        flex-shrink: 0;
+        color: #fff;
+        &.res-w { background: #16a34a; }
+        &.res-d { background: #64748b; }
+        &.res-l { background: #dc2626; }
+      }
+      .rm-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        strong {
+          font-size: 0.86rem;
+          color: var(--text-dark);
+        }
+        small {
+          font-size: 0.75rem;
+          color: var(--text-muted);
+        }
+      }
+      .rm-stats {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        flex-shrink: 0;
       }
       .danger-desc {
         font-size: 0.9rem;
@@ -388,11 +941,30 @@ export class ProfileComponent implements OnInit {
   public authService = inject(AuthService);
   private headerService = inject(HeaderService);
   private toast = inject(ToastService);
+  private adminService = inject(AdminService);
+  private statsService = inject(StatsService);
+  private confirmDialog = inject(ConfirmDialogService);
 
   name = signal('');
   avatarUrl = signal('');
   saving = signal(false);
   profileError = signal<string | null>(null);
+
+  loadingPlayers = signal(true);
+  myPlayersOverview = signal<MyPlayersOverview | null>(null);
+
+  showPlayerModal = signal(false);
+  editingOwnPlayer = signal<MyPlayer | null>(null);
+  playerFormAlias = signal('');
+  playerFormName = signal('');
+  playerFormImageUrl = signal('');
+  savingOwnPlayer = signal(false);
+  playerModalError = signal<string | null>(null);
+
+  historyModalPlayer = signal<MyPlayer | null>(null);
+  loadingHistory = signal(false);
+  historyError = signal<string | null>(null);
+  historyCareer = signal<PlayerCareerStatsResponse | null>(null);
 
   showDeleteModal = signal(false);
   loadingPreview = signal(false);
@@ -403,24 +975,65 @@ export class ProfileComponent implements OnInit {
   deleting = signal(false);
   deleteError = signal<string | null>(null);
 
+  playerAvatars = computed(() =>
+    (this.myPlayersOverview()?.players || []).filter((p) => !!(p.imageUrl && p.imageUrl.trim())),
+  );
+
   canTransferAll = computed(() => {
     const p = this.preview();
     if (!p || p.leaguesWithMatches.length === 0) return false;
     return p.leaguesWithMatches.every((l) => l.transferCandidates.length > 0);
   });
 
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.showPlayerModal()) {
+      this.closePlayerModal();
+    } else if (this.historyModalPlayer()) {
+      this.closeHistoryModal();
+    } else if (this.showDeleteModal()) {
+      this.showDeleteModal.set(false);
+    }
+  }
+
   ngOnInit() {
     this.headerService.setState({
       title: 'Mój Profil',
       backLink: '/dashboard',
-      backText: '← Centrum ligowe',
+      backText: 'Ligi',
     });
     this.name.set(this.authService.userName() || '');
     this.avatarUrl.set(this.authService.userAvatarUrl() || '');
+    this.loadMyPlayers();
+  }
+
+  loadMyPlayers() {
+    this.loadingPlayers.set(true);
+    this.adminService.getMyPlayers().subscribe({
+      next: (res) => {
+        this.myPlayersOverview.set(res);
+        this.loadingPlayers.set(false);
+      },
+      error: () => {
+        this.loadingPlayers.set(false);
+      },
+    });
   }
 
   onAvatarError(event: Event) {
     (event.target as HTMLImageElement).style.display = 'none';
+  }
+
+  selectPlayerAvatar(player: MyPlayer) {
+    if (player.imageUrl) {
+      this.avatarUrl.set(player.imageUrl);
+    }
+  }
+
+  applyPlayerAvatarAndSave(player: MyPlayer) {
+    if (!player.imageUrl) return;
+    this.avatarUrl.set(player.imageUrl);
+    this.saveProfile();
   }
 
   saveProfile() {
@@ -441,6 +1054,104 @@ export class ProfileComponent implements OnInit {
           this.profileError.set(err?.error?.message || 'Nie udało się zapisać profilu.');
         },
       });
+  }
+
+  openPlayerModal(player: MyPlayer | null) {
+    this.editingOwnPlayer.set(player);
+    this.playerModalError.set(null);
+    if (player) {
+      this.playerFormAlias.set(player.alias);
+      this.playerFormName.set(player.name);
+      this.playerFormImageUrl.set(player.imageUrl || '');
+    } else {
+      this.playerFormAlias.set('');
+      this.playerFormName.set(this.authService.userName() || '');
+      this.playerFormImageUrl.set(this.authService.userAvatarUrl() || '');
+    }
+    this.showPlayerModal.set(true);
+  }
+
+  closePlayerModal() {
+    this.showPlayerModal.set(false);
+    this.editingOwnPlayer.set(null);
+  }
+
+  saveOwnPlayer() {
+    const alias = this.playerFormAlias().trim();
+    const name = this.playerFormName().trim();
+    const imageUrl = this.playerFormImageUrl().trim() || null;
+    if (!alias || !name) {
+      this.playerModalError.set('Wypełnij ksywkę i imię gracza.');
+      return;
+    }
+
+    this.savingOwnPlayer.set(true);
+    this.playerModalError.set(null);
+
+    const editing = this.editingOwnPlayer();
+    const req$ = editing
+      ? this.adminService.updateMyPlayer(editing.id, { name, alias, imageUrl })
+      : this.adminService.createMyPlayer({ name, alias, imageUrl });
+
+    req$.subscribe({
+      next: () => {
+        this.savingOwnPlayer.set(false);
+        this.closePlayerModal();
+        this.loadMyPlayers();
+        if (!editing && this.authService.userRole() === 'ROLE_USER') {
+          this.authService.trySilentRefresh().subscribe();
+        }
+        this.toast.show(editing ? '✅ Zaktualizowano gracza' : '✅ Utworzono nowego gracza');
+      },
+      error: (err) => {
+        this.savingOwnPlayer.set(false);
+        this.playerModalError.set(err?.error?.message || 'Nie udało się zapisać gracza.');
+      },
+    });
+  }
+
+  async deleteOwnPlayer(player: MyPlayer) {
+    if (!player.canDelete) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Usuwanie gracza',
+      message: `Czy na pewno chcesz usunąć swojego gracza "${player.alias}"?`,
+      confirmText: 'Usuń gracza',
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    this.adminService.deleteMyPlayer(player.id).subscribe({
+      next: () => {
+        this.toast.show('🗑️ Gracz został usunięty');
+        this.loadMyPlayers();
+      },
+      error: (err) => {
+        this.toast.show(err?.error?.message || 'Nie udało się usunąć gracza.', 'error');
+      },
+    });
+  }
+
+  openHistoryModal(player: MyPlayer) {
+    this.historyModalPlayer.set(player);
+    this.historyCareer.set(null);
+    this.historyError.set(null);
+    this.loadingHistory.set(true);
+
+    this.statsService.getPlayerCareerStats(player.id).subscribe({
+      next: (res) => {
+        this.historyCareer.set(res);
+        this.loadingHistory.set(false);
+      },
+      error: (err) => {
+        this.loadingHistory.set(false);
+        this.historyError.set(err?.error?.message || 'Nie udało się pobrać historii gracza.');
+      },
+    });
+  }
+
+  closeHistoryModal() {
+    this.historyModalPlayer.set(null);
+    this.historyCareer.set(null);
   }
 
   openDeleteModal() {

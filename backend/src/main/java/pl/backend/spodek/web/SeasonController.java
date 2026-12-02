@@ -83,7 +83,8 @@ public class SeasonController {
 
         boolean canManageLeague = accessService.canManageLeague(user, league);
         boolean canEditMatches = canManageLeague || season.getEditorUserIdsSafe().contains(user.getId());
-        boolean canComment = canEditMatches || accessService.isPlayerOrAdmin(user);
+        boolean isSeasonActive = !"FINISHED".equalsIgnoreCase(season.getStatus());
+        boolean canComment = isSeasonActive && accessService.isPlayerOrAdmin(user);
         String commentAuthorAlias = accessService.resolveDisplayAlias(season.getLeagueId(), user);
 
         return new SeasonPermissionsResponse(canManageLeague, canEditMatches, canComment, commentAuthorAlias);

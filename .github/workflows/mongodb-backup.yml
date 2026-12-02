@@ -1,0 +1,91 @@
+name: Backup MongoDB (Cloudflare R2 + Artifacts)
+
+on:
+  schedule:
+    # Codziennie o 03:00 UTC (04:00 / 05:00 czasu polskiego)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mongodb-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Zainstaluj MongoDB Database Tools (mongodump)
+        run: |
+          if ! command -v mongodump >/dev/null 2>&1; then
+            TOOLS_VER="100.20.1"
+            ARCHIVE="mongodb-database-tools-ubuntu2404-x86_64-${TOOLS_VER}.tgz"
+            curl -fsSL "https://fastdl.mongodb.org/tools/db/${ARCHIVE}" -o "${ARCHIVE}"
+            tar -zxf "${ARCHIVE}"
+            sudo install -m 0755 "mongodb-database-tools-ubuntu2404-x86_64-${TOOLS_VER}/bin/mongodump" /usr/local/bin/mongodump
+            rm -rf "${ARCHIVE}" "mongodb-database-tools-ubuntu2404-x86_64-${TOOLS_VER}"
+          fi
+          mongodump --version
+
+      - name: Wykonaj zrzut MongoDB i opcjonalnie zaszyfruj
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          if [ -z "$MONGODB_URI" ]; then
+            echo "::error::Brak sekretu MONGODB_URI w ustawieniach repozytorium GitHub (Settings -> Secrets and variables -> Actions)."
+            exit 1
+          fi
+
+          mkdir -p backups
+          STAMP=$(date -u +"%Y-%m-%d_%H-%M-%S")
+          RAW_FILE="backups/spodek-${STAMP}.archive.gz"
+
+          mongodump --uri="$MONGODB_URI" --archive="$RAW_FILE" --gzip
+
+          if [ ! -s "$RAW_FILE" ]; then
+            echo "::error::Plik backupu jest pusty!"
+            exit 1
+          fi
+
+          FINAL_FILE="$RAW_FILE"
+          if [ -n "$BACKUP_ENCRYPTION_KEY" ]; then
+            ENC_FILE="${RAW_FILE}.enc"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt \
+              -in "$RAW_FILE" -out "$ENC_FILE" -pass env:BACKUP_ENCRYPTION_KEY
+            rm -f "$RAW_FILE"
+            FINAL_FILE="$ENC_FILE"
+            echo "Backup został zaszyfrowany algorytmem AES-256-CBC."
+          else
+            echo "::warning::Sekret BACKUP_ENCRYPTION_KEY nie jest ustawiony — backup zapisany bez dodatkowego szyfrowania."
+          fi
+
+          echo "BACKUP_PATH=$FINAL_FILE" >> "$GITHUB_ENV"
+          echo "BACKUP_NAME=$(basename "$FINAL_FILE")" >> "$GITHUB_ENV"
+          ls -lh "$FINAL_FILE"
+
+      - name: Wyślij backup do Cloudflare R2 (jeśli skonfigurowano)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        run: |
+          if [ -z "$R2_BUCKET" ] || [ -z "$R2_ENDPOINT" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "Pominięto wysyłkę do Cloudflare R2 (brak pełnej konfiguracji sekretów R2_*). Backup trafi do GitHub Artifacts."
+            exit 0
+          fi
+          aws s3 cp "$BACKUP_PATH" "s3://${R2_BUCKET}/mongodb/${BACKUP_NAME}" \
+            --endpoint-url "$R2_ENDPOINT"
+          echo "Przesłano do Cloudflare R2: s3://${R2_BUCKET}/mongodb/${BACKUP_NAME}"
+
+      - name: Zapisz backup w GitHub Actions Artifacts (14 dni)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: ${{ env.BACKUP_PATH }}
+          retention-days: 14
+          if-no-files-found: error

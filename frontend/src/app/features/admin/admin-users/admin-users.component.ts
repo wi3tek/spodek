@@ -49,7 +49,7 @@ import { League } from '../../../core/models/league.model';
                 >
                   <option value="">-- Wybierz wolnego gracza do spięcia --</option>
                   @for (p of availableUnlinkedPlayers(); track p.id) {
-                    <option [value]="p.id">{{ p.alias }} ({{ p.name }}) — {{ leagueName(p.leagueId) }}</option>
+                    <option [value]="p.id">{{ p.alias }} ({{ p.name }}) — Wolny strzelec</option>
                   }
                 </select>
                 <button

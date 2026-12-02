@@ -20,7 +20,7 @@
     <div class="masthead-actions">
       @if (authService.isPlayer()) {
         <button type="button" class="btn-glass btn-glass--accent" (click)="toggleAddForm()">
-          {{ showAddForm() ? 'Zamknij formularz' : '+ Nowa liga' }}
+          + Nowa liga
         </button>
       }
       <a class="btn-glass" routerLink="/guide">📖 Przewodnik</a>
@@ -35,48 +35,11 @@
           <p class="panel-subtitle">Ligi, którymi zarządzasz lub w których rozgrywasz mecze</p>
         </div>
         @if (authService.isPlayer()) {
-          <button class="btn btn--primary btn--sm" (click)="toggleAddForm()">
-            {{ showAddForm() ? 'Anuluj' : '+ Nowa liga' }}
+          <button type="button" class="btn btn--primary btn--sm" (click)="toggleAddForm()">
+            + Nowa liga
           </button>
         }
       </div>
-
-      @if (authService.isPlayer() && showAddForm()) {
-        <div class="inline-create-card animate-in">
-          <div class="spoda-form-grid">
-            <div class="spoda-field">
-              <label class="spoda-label" for="newLeagueNameInput">Nazwa nowej ligi *</label>
-              <input
-                id="newLeagueNameInput"
-                type="text"
-                class="spoda-control"
-                [ngModel]="newLeagueName()"
-                (ngModelChange)="newLeagueName.set($event)"
-                placeholder="np. Orlikowa Ekipa..."
-              >
-            </div>
-            <div class="spoda-field">
-              <label class="spoda-label" for="newLeagueVisibilitySelect">Widoczność</label>
-              <select
-                id="newLeagueVisibilitySelect"
-                class="spoda-control"
-                [ngModel]="newLeagueVisibility()"
-                (ngModelChange)="newLeagueVisibility.set($event)"
-              >
-                <option value="PRIVATE">🔒 Prywatna (tylko ekipa)</option>
-                <option value="PUBLIC">🌍 Publiczna (widoczna dla zalogowanych)</option>
-              </select>
-            </div>
-          </div>
-          @if (leagueError()) {
-            <div class="inline-error">{{ leagueError() }}</div>
-          }
-          <div class="inline-create-actions">
-            <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">Anuluj</button>
-            <button type="button" class="btn btn--primary btn--sm" (click)="saveLeague()">Stwórz ligę</button>
-          </div>
-        </div>
-      }
 
       @if (!authService.isPlayer()) {
         <div class="pending-banner">
@@ -89,6 +52,7 @@
           <div
             class="league-item card-clickable"
             [routerLink]="['/league', liga.id]"
+            [state]="{ league: liga }"
             tabindex="0"
           >
             <div class="league-info">
@@ -159,45 +123,18 @@
         <button
           type="button"
           class="btn btn--secondary btn--sm"
-          (click)="showJoinByCode.set(!showJoinByCode())"
+          (click)="showJoinByCode.set(true)"
         >
-          {{ showJoinByCode() ? 'Zamknij' : '🔑 Dołącz kodem' }}
+          🔑 Dołącz kodem
         </button>
       </div>
-
-      @if (showJoinByCode()) {
-        <div class="inline-create-card animate-in">
-          <div class="spoda-field">
-            <label class="spoda-label" for="joinLeagueCodeInput">Kod zaproszenia / śledzenia ligi</label>
-            <div class="join-by-code-box" style="margin-bottom: 0;">
-              <input
-                id="joinLeagueCodeInput"
-                type="text"
-                class="spoda-control full-input"
-                maxlength="12"
-                [ngModel]="joinShareCode()"
-                (ngModelChange)="joinShareCode.set($event)"
-                (keyup.enter)="followByCode()"
-                placeholder="Wpisz 8-znakowy kod ligi..."
-              >
-              <button
-                type="button"
-                class="btn btn--primary btn--sm"
-                [disabled]="joiningByCode() || !joinShareCode().trim()"
-                (click)="followByCode()"
-              >
-                {{ joiningByCode() ? '...' : '+ Śledź' }}
-              </button>
-            </div>
-          </div>
-        </div>
-      }
 
       <div class="league-list" style="margin-bottom: 24px;">
         @for (liga of watchedLeagues(); track liga.id) {
           <div
             class="league-item card-clickable"
             [routerLink]="['/league', liga.id]"
+            [state]="{ league: liga }"
             tabindex="0"
           >
             <div class="league-info">
@@ -234,6 +171,7 @@
           <div
             class="league-item card-clickable"
             [routerLink]="['/league', liga.id]"
+            [state]="{ league: liga }"
             tabindex="0"
           >
             <div class="league-info">
@@ -252,5 +190,151 @@
       </div>
     </section>
   </div>
+
+  <!-- MODAL: NOWA LIGA -->
+  @if (authService.isPlayer() && showAddForm()) {
+    <div class="spoda-modal-overlay">
+      <section
+        class="spoda-modal-card spoda-modal-card--sm animate-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="createLeagueTitle"
+      >
+        <div class="spoda-modal-header">
+          <div>
+            <h3 id="createLeagueTitle">🏆 Nowa liga</h3>
+            <p class="spoda-hint" style="margin: 2px 0 0;">Utwórz przestrzeń dla swojej grupy lub turnieju</p>
+          </div>
+          <button
+            type="button"
+            class="btn btn--icon"
+            (click)="showAddForm.set(false)"
+            aria-label="Zamknij"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form (ngSubmit)="saveLeague()">
+          <div class="spoda-modal-body">
+            @if (leagueError()) {
+              <div style="padding: 10px 12px; border-radius: 10px; background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.3); color: #dc2626; font-size: 0.85rem; font-weight: 600;">
+                {{ leagueError() }}
+              </div>
+            }
+
+            <div class="spoda-form-grid">
+              <div class="spoda-field spoda-field--full">
+                <label class="spoda-label" for="newLeagueNameInput">Nazwa ligi *</label>
+                <input
+                  id="newLeagueNameInput"
+                  type="text"
+                  class="spoda-control"
+                  name="newLeagueName"
+                  [ngModel]="newLeagueName()"
+                  (ngModelChange)="newLeagueName.set($event)"
+                  placeholder="np. Fifowa Śpoda"
+                  minlength="3"
+                  maxlength="60"
+                  required
+                  autofocus
+                />
+              </div>
+
+              <div class="spoda-field spoda-field--full">
+                <label class="spoda-label" for="newLeagueVisibilitySelect">Widoczność</label>
+                <select
+                  id="newLeagueVisibilitySelect"
+                  class="spoda-control"
+                  name="newLeagueVisibility"
+                  [ngModel]="newLeagueVisibility()"
+                  (ngModelChange)="newLeagueVisibility.set($event)"
+                >
+                  <option value="PRIVATE">🔒 Prywatna (tylko przez zaproszenie lub kod)</option>
+                  <option value="PUBLIC">🌍 Publiczna (widoczna dla wszystkich)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="spoda-modal-footer">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">
+              Anuluj
+            </button>
+            <button
+              type="submit"
+              class="btn btn--primary btn--sm"
+              [disabled]="newLeagueName().trim().length < 3"
+            >
+              ✨ Utwórz ligę
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  <!-- MODAL: ŚLEDŹ LIGĘ KODEM -->
+  @if (showJoinByCode()) {
+    <div class="spoda-modal-overlay">
+      <section
+        class="spoda-modal-card spoda-modal-card--sm animate-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="joinLeagueTitle"
+      >
+        <div class="spoda-modal-header">
+          <div>
+            <h3 id="joinLeagueTitle">🔑 Śledź ligę kodem</h3>
+            <p class="spoda-hint" style="margin: 2px 0 0;">Wpisz 8-znakowy kod udostępniony przez organizatora</p>
+          </div>
+          <button
+            type="button"
+            class="btn btn--icon"
+            (click)="showJoinByCode.set(false)"
+            aria-label="Zamknij"
+          >
+            ✕
+          </button>
+        </div>
+
+        <form (ngSubmit)="followByCode()">
+          <div class="spoda-modal-body">
+            <div class="spoda-form-grid">
+              <div class="spoda-field spoda-field--full">
+                <label class="spoda-label" for="joinShareCodeInput">Kod ligi *</label>
+                <input
+                  id="joinShareCodeInput"
+                  type="text"
+                  class="spoda-control"
+                  name="joinShareCode"
+                  [ngModel]="joinShareCode()"
+                  (ngModelChange)="joinShareCode.set($event.toUpperCase())"
+                  placeholder="np. 3B64X6B3"
+                  maxlength="16"
+                  style="text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700;"
+                  required
+                  autofocus
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="spoda-modal-footer">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="showJoinByCode.set(false)">
+              Anuluj
+            </button>
+            <button
+              type="submit"
+              class="btn btn--primary btn--sm"
+              [disabled]="joiningByCode() || !joinShareCode().trim()"
+            >
+              {{ joiningByCode() ? 'Dodawanie...' : '⭐ Obserwuj ligę' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
 
 </div>

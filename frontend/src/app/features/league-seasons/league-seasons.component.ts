@@ -14,11 +14,13 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { CommonService } from '../../core/services/common.service';
+import { FriendService } from '../../core/services/friend.service';
+import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
 
 @Component({
   selector: 'app-league-seasons',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, PlayerModalComponent],
+  imports: [CommonModule, RouterLink, FormsModule, PlayerModalComponent, PermissionsMatrixComponent],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
 })
@@ -32,6 +34,7 @@ export class LeagueSeasonsComponent implements OnInit {
   private confirmDialog = inject(ConfirmDialogService);
   public commonService = inject(CommonService);
   public authService = inject(AuthService);
+  private friendService = inject(FriendService);
 
   readonly playersPageSize = 10;
 
@@ -49,6 +52,9 @@ export class LeagueSeasonsComponent implements OnInit {
   showPlayerModal = signal(false);
   editingLeaguePlayer = signal<Player | null>(null);
   showRulesTooltip = signal(false);
+  showPermissionsModal = signal(false);
+  isLoadingSeasons = signal(true);
+  isLoadingPlayers = signal(true);
 
   showAddForm = signal(false);
 
@@ -57,30 +63,6 @@ export class LeagueSeasonsComponent implements OnInit {
   newSeasonImage = signal<string>('');
   newSeasonMinMatches = signal<number>(10);
   newSeasonUniqueTeams = signal<boolean>(true);
-  newSeasonMatchmakingMode = signal<string>('FAIR_MIX');
-
-  readonly matchmakingModes = [
-    {
-      value: 'FAIR_MIX',
-      label: 'Sprawiedliwe mieszanie (Zalecany)',
-      hint: 'Najpierw równa liczba meczów i nowe pary. Aktualne ligowe ELO (wygaszane po 400 dniach przerwy) + świeża forma lekko pomagają wyrównać składy.',
-    },
-    {
-      value: 'SEASON_RESET',
-      label: 'Nowy start w tym sezonie',
-      hint: 'Każdy gracz startuje w tym sezonie z równą siłą (1000), bez bagażu sprzed lat.',
-    },
-    {
-      value: 'ROTATION_ONLY',
-      label: 'Tylko rotacja (Bez ELO)',
-      hint: 'Ignoruje ranking — liczy się wyłącznie równy czas gry i maksymalne mieszanie ludzi.',
-    },
-    {
-      value: 'BALANCED_ELO',
-      label: 'Równe siły (Priorytet ELO)',
-      hint: 'Mocniej dąży do wyrównanego rankingu obu drużyn w losowaniu.',
-    },
-  ];
 
   editingSeasonId = signal<string | null>(null);
   editingSeason = computed(
@@ -99,21 +81,36 @@ export class LeagueSeasonsComponent implements OnInit {
     if (this.showAddForm()) {
       this.showAddForm.set(false);
     }
+    if (this.showPermissionsModal()) {
+      this.showPermissionsModal.set(false);
+    }
   }
 
   ngOnInit() {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.leagueId.set(id);
+      const navLeague = history.state?.league as League | undefined;
+      if (navLeague && navLeague.id === id) {
+        this.league.set(navLeague);
+        this.headerService.setState({
+          title: navLeague.name,
+          backLink: '/dashboard',
+          backText: 'Ligi',
+        });
+      }
       this.loadData(id);
     }
   }
 
   loadData(id: string) {
+    this.isLoadingSeasons.set(this.seasons().length === 0);
     this.leagueService.getLeagueById(id).subscribe((l) => {
       this.league.set(l);
       this.headerService.setState({
         title: l.name,
+        backLink: '/dashboard',
+        backText: 'Ligi',
       });
       if (l.canManage) {
         this.seasonService
@@ -124,20 +121,29 @@ export class LeagueSeasonsComponent implements OnInit {
 
     this.loadLeaguePlayers(id, this.playersPage());
 
-    this.seasonService.getSeasonsByLeague(id).subscribe((s) => {
-      const sortedSeasons = s.sort((a, b) => {
-        return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
-      });
-      this.seasons.set(sortedSeasons);
+    this.seasonService.getSeasonsByLeague(id).subscribe({
+      next: (s) => {
+        const sortedSeasons = s.sort((a, b) => {
+          return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
+        });
+        this.seasons.set(sortedSeasons);
+        this.isLoadingSeasons.set(false);
+      },
+      error: () => this.isLoadingSeasons.set(false),
     });
   }
 
   loadLeaguePlayers(id: string, page: number) {
-    this.leagueService.getLeaguePlayers(id, page, this.playersPageSize).subscribe((res) => {
-      this.leaguePlayers.set(res.content);
-      this.playersPage.set(res.page);
-      this.playersTotalElements.set(res.totalElements);
-      this.playersTotalPages.set(res.totalPages);
+    this.isLoadingPlayers.set(this.leaguePlayers().length === 0);
+    this.leagueService.getLeaguePlayers(id, page, this.playersPageSize).subscribe({
+      next: (res) => {
+        this.leaguePlayers.set(res.content);
+        this.playersPage.set(res.page);
+        this.playersTotalElements.set(res.totalElements);
+        this.playersTotalPages.set(res.totalPages);
+        this.isLoadingPlayers.set(false);
+      },
+      error: () => this.isLoadingPlayers.set(false),
     });
   }
 
@@ -208,7 +214,7 @@ export class LeagueSeasonsComponent implements OnInit {
       logoUrl: this.newSeasonLogoUrl(),
       minPlayerMatchAmount: this.newSeasonMinMatches(),
       uniqueTeams: this.newSeasonUniqueTeams(),
-      matchmakingMode: this.newSeasonMatchmakingMode(),
+      matchmakingMode: 'FAIR_MIX',
       status: 'ACTIVE',
     };
 
@@ -218,7 +224,6 @@ export class LeagueSeasonsComponent implements OnInit {
         this.newSeasonImage.set('');
         this.newSeasonMinMatches.set(10);
         this.newSeasonUniqueTeams.set(true);
-        this.newSeasonMatchmakingMode.set('FAIR_MIX');
         this.newSeasonLogoUrl.set('');
         this.showAddForm.set(false);
         this.toast.show('Utworzono nowy sezon');
@@ -273,7 +278,6 @@ export class LeagueSeasonsComponent implements OnInit {
       season.status !== original.status ||
       season.endDate !== original.endDate ||
       season.logoUrl !== original?.logoUrl ||
-      (season.matchmakingMode || 'FAIR_MIX') !== (original.matchmakingMode || 'FAIR_MIX') ||
       currEditors !== origEditors
     );
   }
@@ -357,6 +361,32 @@ export class LeagueSeasonsComponent implements OnInit {
         }
       },
       error: (err) => this.toast.show(err?.error?.message || 'Nie można usunąć gracza.', 'error'),
+    });
+  }
+
+  sendFriendInvite(player: LeaguePlayerEntry) {
+    if (!player.id) return;
+    this.friendService.sendRequest({ targetPlayerId: player.id }).subscribe({
+      next: () => {
+        this.toast.show(`👋 Wysłano zaproszenie do znajomych (${player.alias})`);
+        if (this.leagueId()) {
+          this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
+        }
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się wysłać zaproszenia.', 'error'),
+    });
+  }
+
+  acceptFriendInvite(player: LeaguePlayerEntry) {
+    if (!player.friendshipId) return;
+    this.friendService.acceptRequest(player.friendshipId).subscribe({
+      next: () => {
+        this.toast.show(`🤝 ${player.alias} jest teraz w Twoich znajomych`);
+        if (this.leagueId()) {
+          this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
+        }
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zaakceptować zaproszenia.', 'error'),
     });
   }
 

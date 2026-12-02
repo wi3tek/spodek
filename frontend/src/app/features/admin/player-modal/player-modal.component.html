@@ -1,10 +1,9 @@
-<div class="spoda-modal-overlay" (click)="close()">
+<div class="spoda-modal-overlay">
   <div
     class="spoda-modal-card spoda-modal-card--sm animate-in"
     role="dialog"
     aria-modal="true"
     aria-label="Formularz gracza"
-    (click)="$event.stopPropagation()"
   >
     <div class="spoda-modal-header">
       <h3>{{ isEditMode ? '✏️ Edytuj gracza' : '✨ Dodaj nowego gracza' }}</h3>
@@ -44,16 +43,6 @@
         <div class="spoda-field spoda-field--full">
           <label class="spoda-label" for="playerAvatarInput">URL avatara (opcjonalnie)</label>
           <input id="playerAvatarInput" type="url" [(ngModel)]="formData.imageUrl" class="spoda-control" placeholder="https://..." maxlength="1024">
-        </div>
-
-        <div class="spoda-field spoda-field--full">
-          <label class="spoda-label" for="playerLeagueSelect">Przypisanie do ligi</label>
-          <select id="playerLeagueSelect" [(ngModel)]="formData.leagueId" class="spoda-control">
-            <option [ngValue]="null">🌐 Globalny / Historyczny</option>
-            @for (l of leagues(); track l.id) {
-              <option [ngValue]="l.id">{{ l.name }}</option>
-            }
-          </select>
         </div>
       </div>
     </div>

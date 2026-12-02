@@ -1,5 +1,6 @@
 import { Component, HostListener, OnInit, inject, input, output, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { PlayerProfileStatsResponse, StatsService } from '../../../core/services/stats.service';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
@@ -7,7 +8,7 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
 @Component({
   selector: 'app-player-profile-modal',
   standalone: true,
-  imports: [CommonModule, DatePipe, PlayerAvatarComponent, SpodaLoaderComponent],
+  imports: [CommonModule, DatePipe, RouterLink, PlayerAvatarComponent, SpodaLoaderComponent],
   template: `
     <div class="modal-overlay" (click)="closeOut.emit()">
       <div
@@ -39,6 +40,16 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
                 <span>Aktualne ELO</span>
                 <strong class="tabular-nums">{{ p.currentElo | number: '1.0-0' }}</strong>
               </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+              <a
+                class="btn btn--secondary btn--sm"
+                [routerLink]="['/players', p.playerId]"
+                (click)="closeOut.emit()"
+              >
+                📊 Pełne statystyki kariery
+              </a>
             </div>
 
             <div class="stats-kpis tabular-nums">

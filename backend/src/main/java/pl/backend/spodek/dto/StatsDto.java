@@ -97,4 +97,92 @@ public class StatsDto {
             StreakMetric scoringStreak,
             StreakMetric braceStreak
     ) {}
+
+    public record PlayerRecentMatchDto(
+            String matchId,
+            String leagueId,
+            String leagueName,
+            String seasonId,
+            String seasonName,
+            LocalDateTime createdAt,
+            String playerTeamName,
+            String opponentTeamName,
+            int scoredGoals,
+            int concededGoals,
+            String result,
+            int goals,
+            int assists,
+            int ownGoals,
+            int yellowCards,
+            int redCards,
+            BigDecimal eloAfter,
+            BigDecimal eloDelta
+    ) {}
+
+    public record PlayerSeasonCareerStats(
+            String seasonId,
+            String seasonName,
+            String status,
+            LocalDateTime startDate,
+            LocalDateTime endDate,
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int goals,
+            int assists,
+            int ownGoals,
+            int yellowCards,
+            int redCards,
+            double winRatio,
+            double winPercentage,
+            BigDecimal endElo
+    ) {}
+
+    public record PlayerLeagueCareerStats(
+            String leagueId,
+            String leagueName,
+            BigDecimal currentElo,
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int goals,
+            int assists,
+            int ownGoals,
+            int yellowCards,
+            int redCards,
+            double winRatio,
+            double winPercentage,
+            List<PlayerSeasonCareerStats> seasons
+    ) {}
+
+    public record PlayerCareerTotals(
+            int leaguesCount,
+            int seasonsCount,
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int goals,
+            int assists,
+            int ownGoals,
+            int yellowCards,
+            int redCards,
+            double winRatio,
+            double winPercentage,
+            BigDecimal highestCurrentElo
+    ) {}
+
+    public record PlayerCareerStatsResponse(
+            String playerId,
+            String alias,
+            String name,
+            String imageUrl,
+            boolean ownedByCurrentUser,
+            PlayerCareerTotals totals,
+            List<PlayerLeagueCareerStats> leagues,
+            List<PlayerRecentMatchDto> recentMatches,
+            List<FunFact> funFacts
+    ) {}
 }

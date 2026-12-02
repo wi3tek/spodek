@@ -20,10 +20,12 @@ import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
 import pl.backend.spodek.dto.LeaguePlayerDtos.SharedLeaguePreview;
 import pl.backend.spodek.dto.LeagueViewResponse;
 import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.Friendship;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.repository.FriendshipRepository;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.LeagueTeamAliasRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
@@ -61,6 +63,7 @@ public class LeagueService {
     private final MatchweekRepository matchweekRepository;
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
+    private final FriendshipRepository friendshipRepository;
     private final LeagueTeamAliasRepository leagueTeamAliasRepository;
     private final LeagueAccessService accessService;
     private final CacheManager cacheManager;
@@ -172,35 +175,53 @@ public class LeagueService {
 
         Map<String, PlayerMatchSummary> statsByPlayer = aggregatePlayerStatsInLeague(leagueId);
 
-        List<Player> leaguePlayers = playerRepository.findByLeagueId(leagueId);
-        List<Player> globalPlayers = playerRepository.findByLeagueIdIsNull();
-
-        Map<String, Player> candidates = new LinkedHashMap<>();
-        for (Player p : leaguePlayers) {
-            candidates.put(p.getId(), p);
-        }
-        for (Player p : globalPlayers) {
-            if (statsByPlayer.containsKey(p.getId())) {
-                candidates.putIfAbsent(p.getId(), p);
-            }
+        Map<String, Friendship> friendshipByOtherUser = new HashMap<>();
+        for (Friendship f : friendshipRepository.findByRequesterIdOrRecipientId(user.getId(), user.getId())) {
+            String otherId = user.getId().equals(f.getRequesterId()) ? f.getRecipientId() : f.getRequesterId();
+            friendshipByOtherUser.put(otherId, f);
         }
 
-        List<LeaguePlayerEntry> allEntries = candidates.values().stream()
+        List<Player> candidates = statsByPlayer.isEmpty()
+                ? List.of()
+                : playerRepository.findAllById(statsByPlayer.keySet());
+
+        List<LeaguePlayerEntry> allEntries = candidates.stream()
                 .map(p -> {
                     PlayerMatchSummary summary = statsByPlayer.get(p.getId());
                     long matchesCount = summary != null ? summary.matchesCount() : 0L;
                     LocalDateTime lastMatchAt = summary != null ? summary.lastMatchAt() : null;
-                    boolean isGlobal = p.getLeagueId() == null || p.getLeagueId().isBlank();
+                    String targetUserId = p.getUserId();
+                    boolean isOtherAccount = targetUserId != null && !targetUserId.isBlank() && !user.getId().equals(targetUserId);
+
+                    String friendshipStatus = null;
+                    String friendshipId = null;
+                    if (isOtherAccount) {
+                        Friendship rel = friendshipByOtherUser.get(targetUserId);
+                        if (rel != null) {
+                            friendshipId = rel.getId();
+                            if (Friendship.STATUS_ACCEPTED.equals(rel.getStatus())) {
+                                friendshipStatus = "ACCEPTED";
+                            } else if (user.getId().equals(rel.getRequesterId())) {
+                                friendshipStatus = "PENDING_SENT";
+                            } else {
+                                friendshipStatus = "PENDING_RECEIVED";
+                            }
+                        }
+                    }
+
                     return new LeaguePlayerEntry(
                             p.getId(),
                             canManage ? p.getName() : null,
                             p.getAlias(),
                             p.getImageUrl(),
-                            p.getLeagueId(),
+                            null,
                             canManage ? p.getUserId() : null,
-                            isGlobal,
+                            true,
                             matchesCount,
-                            lastMatchAt
+                            lastMatchAt,
+                            friendshipStatus,
+                            friendshipId,
+                            isOtherAccount && friendshipStatus == null
                     );
                 })
                 .sorted(Comparator
@@ -393,7 +414,6 @@ public class LeagueService {
             seasonRepository.deleteAll(seasons);
         }
 
-        playerRepository.deleteByLeagueId(leagueId);
         leagueTeamAliasRepository.deleteByLeagueId(leagueId);
         clearPlayersAndStatsCaches();
 

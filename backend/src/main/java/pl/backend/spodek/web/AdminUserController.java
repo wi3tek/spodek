@@ -41,11 +41,8 @@ public class AdminUserController {
         Map<String, List<AdminUserDtos.LinkedPlayerSummary>> linkedByUser = new HashMap<>();
         for (Player p : playerRepository.findAll()) {
             if (p.getUserId() != null && !p.getUserId().isBlank()) {
-                String lName = p.getLeagueId() != null
-                        ? leagueNames.getOrDefault(p.getLeagueId(), "Liga")
-                        : "Globalna / Historyczna";
                 linkedByUser.computeIfAbsent(p.getUserId(), ignored -> new ArrayList<>())
-                        .add(new AdminUserDtos.LinkedPlayerSummary(p.getId(), p.getAlias(), p.getLeagueId(), lName));
+                        .add(new AdminUserDtos.LinkedPlayerSummary(p.getId(), p.getAlias(), null, "Wolny strzelec"));
             }
         }
 
@@ -91,14 +88,12 @@ public class AdminUserController {
         AppUser saved = userRepository.save(user);
         supportService.evictUserDetailsCache(saved);
 
-        Map<String, String> leagueNames = leagueRepository.findAll().stream()
-                .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
         List<AdminUserDtos.LinkedPlayerSummary> linked = playerRepository.findByUserId(saved.getId()).stream()
                 .map(p -> new AdminUserDtos.LinkedPlayerSummary(
                         p.getId(),
                         p.getAlias(),
-                        p.getLeagueId(),
-                        p.getLeagueId() != null ? leagueNames.getOrDefault(p.getLeagueId(), "Liga") : "Globalna / Historyczna"
+                        null,
+                        "Wolny strzelec"
                 ))
                 .toList();
 

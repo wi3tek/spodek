@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
 import { Season } from '../models/season.model';
 import { SeasonTableEntry } from '../models/season-table-entry-model';
+import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
 export interface SeasonPermissions {
   canManageLeague: boolean;
@@ -45,8 +46,9 @@ export class SeasonService {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 
-  getSeasonTable(seasonId: string): Observable<SeasonTableEntry[]> {
-    return this.http.get<SeasonTableEntry[]>(`${this.apiUrl}/${seasonId}/table`);
+  getSeasonTable(seasonId: string, skipLoading = false): Observable<SeasonTableEntry[]> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+    return this.http.get<SeasonTableEntry[]>(`${this.apiUrl}/${seasonId}/table`, { context });
   }
 
   getPermissions(seasonId: string): Observable<SeasonPermissions> {

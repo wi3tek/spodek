@@ -47,7 +47,12 @@ import { HeaderService } from '../../core/services/header.service';
         </section>
 
         <div class="actions">
-          <a routerLink="/login" class="btn-back">← Powrót do logowania</a>
+          <a routerLink="/login" class="btn btn--secondary btn--sm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+            Powrót do logowania
+          </a>
         </div>
       </div>
     </div>

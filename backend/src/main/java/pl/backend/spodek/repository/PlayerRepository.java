@@ -10,6 +10,12 @@ public interface PlayerRepository extends MongoRepository<Player, String> {
 
     List<Player> findByUserId(String userId);
 
+    long countByUserId(String userId);
+
+    Optional<Player> findByAliasNormalized(String aliasNormalized);
+
+    Optional<Player> findByAliasIgnoreCase(String alias);
+
     List<Player> findByLeagueId(String leagueId);
 
     List<Player> findByLeagueIdIsNull();

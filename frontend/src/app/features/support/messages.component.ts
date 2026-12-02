@@ -154,13 +154,16 @@ import { HeaderService } from '../../core/services/header.service';
       textarea {
         width: 100%;
         box-sizing: border-box;
-        padding: 9px 12px;
         border-radius: 8px;
         border: 1px solid var(--border-color);
-        background: var(--surface-bg);
+        background-color: var(--surface-bg);
         color: var(--text-dark);
         font-family: inherit;
         font-size: 0.9rem;
+      }
+      input,
+      textarea {
+        padding: 9px 12px;
       }
       .thread-item {
         border: 1px solid var(--border-color);
@@ -251,7 +254,7 @@ export class MessagesComponent implements OnInit {
     this.headerService.setState({
       title: 'Wiadomości i zgłoszenia',
       backLink: '/dashboard',
-      backText: '← Dashboard',
+      backText: '← Centrum ligowe',
     });
     this.loadThreads();
   }

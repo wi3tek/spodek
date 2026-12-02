@@ -11,13 +11,12 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="modal-overlay" (click)="closeOut.emit()">
+    <div class="modal-overlay">
       <div
         class="modal-content modal-sm quick-team-modal"
         role="dialog"
         aria-modal="true"
         aria-label="Dodaj brakującą drużynę"
-        (click)="$event.stopPropagation()"
       >
         <div class="modal-header">
           <h3>⚽ Dodaj brakującą drużynę</h3>
@@ -187,12 +186,14 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
       .qt-field select {
         width: 100%;
         box-sizing: border-box;
-        padding: 9px 11px;
         border-radius: 8px;
         border: 1px solid var(--border-color);
-        background: var(--surface-bg);
+        background-color: var(--surface-bg);
         color: var(--text-dark);
         font-size: 0.9rem;
+      }
+      .qt-field input {
+        padding: 9px 11px;
       }
       .qt-logo-preview {
         display: flex;

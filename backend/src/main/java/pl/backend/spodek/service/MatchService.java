@@ -2,11 +2,14 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.MatchDTO;
 import pl.backend.spodek.event.LiveEventPublisher;
 import pl.backend.spodek.mapper.MatchMapper;
+import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Team;
@@ -34,11 +37,14 @@ public class MatchService {
     private final MatchMapper matchMapper;
     private final LeagueAccessService accessService;
     private final LeagueTeamAliasService leagueTeamAliasService;
+    private final NotificationService notificationService;
 
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match createMatch(Match match) {
         validateMatchStructure(match);
         validatePlayersAvailability(match, null);
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
+        validateUserUniquenessInLeague(match, leagueId, null);
         match.setId(null);
         match.setLeagueId(leagueId);
         match.setComments(formatCommentsWithAuthor(match.getComments(), null, leagueId));
@@ -51,14 +57,62 @@ public class MatchService {
         }
 
         liveEventPublisher.publishEvent(match.getSeasonId(), match.getLeagueId());
+        notifyMatchParticipants(savedMatch, leagueId);
         return savedMatch;
     }
 
+    private void notifyMatchParticipants(Match savedMatch, String leagueId) {
+        try {
+            String creatorId = null;
+            try {
+                creatorId = accessService.getCurrentUser().getId();
+            } catch (Exception ignored) {
+                // Brak kontekstu sesji (np. import)
+            }
+
+            List<String> participantPlayerIds = new ArrayList<>();
+            if (savedMatch.getHomeSide() != null && savedMatch.getHomeSide().getPlayers() != null) {
+                savedMatch.getHomeSide().getPlayers().forEach(ps -> participantPlayerIds.add(ps.getPlayerId()));
+            }
+            if (savedMatch.getAwaySide() != null && savedMatch.getAwaySide().getPlayers() != null) {
+                savedMatch.getAwaySide().getPlayers().forEach(ps -> participantPlayerIds.add(ps.getPlayerId()));
+            }
+            if (participantPlayerIds.isEmpty()) {
+                return;
+            }
+
+            String leagueName = leagueRepository.findById(leagueId)
+                    .map(League::getName)
+                    .orElse("Liga");
+
+            Set<String> notifiedUsers = new HashSet<>();
+            for (Player player : playerRepository.findAllById(participantPlayerIds)) {
+                String uid = player.getUserId();
+                if (uid == null || uid.isBlank() || uid.equals(creatorId) || !notifiedUsers.add(uid)) {
+                    continue;
+                }
+                notificationService.createAndPush(
+                        uid,
+                        AppNotification.TYPE_MATCH_ADDED,
+                        "⚽ Nowy mecz w lidze " + leagueName,
+                        "Dodano nowy mecz z udziałem gracza " + player.getAlias() + " w lidze " + leagueName + ".",
+                        leagueId,
+                        savedMatch.getSeasonId(),
+                        "/season/" + savedMatch.getSeasonId()
+                );
+            }
+        } catch (Exception ex) {
+            log.warn("Nie udało się wysłać powiadomień o meczu {}: {}", savedMatch.getId(), ex.getMessage());
+        }
+    }
+
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match updateMatch(String matchId, Match matchDetails) {
         validateMatchStructure(matchDetails);
         validatePlayersAvailability(matchDetails, matchId);
 
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
+        validateUserUniquenessInLeague(matchDetails, existingMatch.getLeagueId(), matchId);
 
         if (existingMatch.isFinished()) {
             log.warn("🚫 Odmowa edycji: Mecz {} jest już zakończony!", matchId);
@@ -138,6 +192,63 @@ public class MatchService {
         }
     }
 
+    private void validateUserUniquenessInLeague(Match match, String leagueId, String excludeMatchId) {
+        if (leagueId == null || leagueId.isBlank()) {
+            return;
+        }
+        List<String> incomingIds = new ArrayList<>();
+        if (match.getHomeSide() != null && match.getHomeSide().getPlayers() != null) {
+            match.getHomeSide().getPlayers().forEach(p -> incomingIds.add(p.getPlayerId()));
+        }
+        if (match.getAwaySide() != null && match.getAwaySide().getPlayers() != null) {
+            match.getAwaySide().getPlayers().forEach(p -> incomingIds.add(p.getPlayerId()));
+        }
+        if (incomingIds.isEmpty()) {
+            return;
+        }
+
+        Map<String, Player> incomingPlayers = new LinkedHashMap<>();
+        for (Player p : playerRepository.findAllById(incomingIds)) {
+            incomingPlayers.put(p.getId(), p);
+        }
+
+        // 1. Ten sam użytkownik nie może mieć dwóch różnych graczy w tym samym meczu
+        Map<String, Player> seenUserInMatch = new HashMap<>();
+        for (String pId : incomingIds) {
+            Player player = incomingPlayers.get(pId);
+            if (player == null || player.getUserId() == null || player.getUserId().isBlank()) {
+                continue;
+            }
+            Player firstPlayer = seenUserInMatch.putIfAbsent(player.getUserId(), player);
+            if (firstPlayer != null && !firstPlayer.getId().equals(player.getId())) {
+                throw new IllegalStateException(
+                        "Użytkownik ma już zarejestrowanego gracza: " + firstPlayer.getAlias() + " w tej lidze. Sprawdź zasady."
+                );
+            }
+        }
+
+        // 2. Ten sam użytkownik nie może mieć innego gracza w innych meczach tej samej ligi
+        for (Player player : incomingPlayers.values()) {
+            if (player.getUserId() == null || player.getUserId().isBlank()) {
+                continue;
+            }
+            List<Player> userPlayers = playerRepository.findByUserId(player.getUserId());
+            for (Player other : userPlayers) {
+                if (other.getId().equals(player.getId())) {
+                    continue;
+                }
+                boolean alreadyPlayedInLeague = matchRepository.findByLeagueIdAndPlayerInvolvement(leagueId, other.getId())
+                        .stream()
+                        .anyMatch(m -> excludeMatchId == null || !excludeMatchId.equals(m.getId()));
+                if (alreadyPlayedInLeague) {
+                    throw new IllegalStateException(
+                            "Użytkownik ma już zarejestrowanego gracza: " + other.getAlias() + " w tej lidze. Sprawdź zasady."
+                    );
+                }
+            }
+        }
+    }
+
     private String getPlayerAliasFromMatch(Match match, String playerId) {
         if (match.getHomeSide() != null) {
             for (var p : match.getHomeSide().getPlayers()) {
@@ -169,6 +280,7 @@ public class MatchService {
         }
     }
 
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public void deleteMatch(String matchId) {
         Match existingMatch = matchRepository.findById(matchId)
                 .orElseThrow(() -> new IllegalArgumentException("Mecz o podanym ID nie istnieje: " + matchId));
@@ -197,6 +309,7 @@ public class MatchService {
         });
     }
 
+    @CacheEvict(value = "liveResponse", allEntries = true)
     public Match addComment(String matchId, String commentText) {
         Match existingMatch = matchRepository.findById(matchId)
                 .orElseThrow(() -> new NoSuchElementException("Mecz nie istnieje: " + matchId));

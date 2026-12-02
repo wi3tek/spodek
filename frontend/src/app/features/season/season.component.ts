@@ -10,7 +10,7 @@ import {
   ViewChild,
   effect,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -48,6 +48,7 @@ ensureLineChartRegistered();
   imports: [
     CommonModule,
     FormsModule,
+    RouterLink,
     SpodaLoaderComponent,
     StatsComponent,
     TeamStatsComponent,
@@ -80,6 +81,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   showQrModal = signal(false);
   showRulesPopover = signal(false);
+  showMatchmakingHelpModal = signal(false);
   selectedProfilePlayerId = signal<string | null>(null);
   leagueTeamAliases = signal<Record<string, string>>({});
 
@@ -89,7 +91,16 @@ export class SeasonComponent implements OnInit, OnDestroy {
   quickTeamInitialName = signal<string>('');
   editingAliasSide = signal<'home' | 'away' | null>(null);
   editingAliasValue = signal<string>('');
-  matchmakingModeOverride = signal<string | null>(null);
+  matchmakingModeOverride = signal<string | null>(
+    typeof localStorage !== 'undefined' ? localStorage.getItem('spoda_matchmaking_mode') : null,
+  );
+
+  setMatchmakingModeOverride(mode: string) {
+    this.matchmakingModeOverride.set(mode);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('spoda_matchmaking_mode', mode);
+    }
+  }
 
   activeTab = signal<'all' | 'matches' | 'table' | 'stats'>('all');
   showQuickPlayerModal = signal(false);
@@ -100,11 +111,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
     canComment: false,
   });
 
+  isSeasonFinished = computed(() => this.season()?.status === 'FINISHED');
   canEdit = computed(
     () => !this.isReadOnly() && (this.authService.isAdmin() || this.permissions().canEditMatches),
   );
   canComment = computed(
-    () => !this.isReadOnly() && (this.authService.isAdmin() || this.permissions().canComment),
+    () =>
+      !this.isReadOnly() &&
+      !this.isSeasonFinished() &&
+      (this.authService.isAdmin() || this.permissions().canComment),
   );
   modalCommentText = signal('');
 
@@ -165,6 +180,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   // UI State
   linkCopied = signal(false);
+  matchFormError = signal<string | null>(null);
   activeTooltip = signal<string | null>(null);
   sortKey = signal<string>('winRatio');
   sortDirection = signal<'asc' | 'desc'>('desc');
@@ -173,6 +189,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   viewingMatch = signal<any | null>(null);
   filterByMinMatches = signal<boolean>(false);
   showSeasonDetailsModal = signal<boolean>(false);
+  showFullTableModal = signal<boolean>(false);
 
   isChartFullScreen = signal<boolean>(false);
   bumpChartInterval = signal<'match' | 'matchweek'>('match');
@@ -429,7 +446,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       if (currentSeason) {
         this.headerService.setState({
           title: currentSeason.name,
-          backText: readOnly ? undefined : '← Powrót do ligi',
+          backText: readOnly ? undefined : 'Liga',
           backLink: readOnly ? null : ['/league', currentSeason.leagueId],
           isReadOnly: readOnly,
           logoUrl: currentSeason.logoUrl,
@@ -454,6 +471,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
     } else if (id) {
       this.isReadOnly.set(false);
       this.seasonId.set(id);
+      const navSeason = history.state?.season;
+      if (navSeason && navSeason.id === id) {
+        this.season.set(navSeason);
+        this.initFilterToggle(navSeason.status);
+      }
       this.loadSeasonData(id);
       this.loadInitialData();
     }
@@ -485,7 +507,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscapeKey() {
-    if (this.selectedProfilePlayerId()) {
+    if (this.showMatchmakingHelpModal()) {
+      this.showMatchmakingHelpModal.set(false);
+    } else if (this.selectedProfilePlayerId()) {
       this.selectedProfilePlayerId.set(null);
     } else if (this.quickTeamTargetSide()) {
       this.quickTeamTargetSide.set(null);
@@ -499,6 +523,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.closeMatchDetails();
     } else if (this.isChartFullScreen()) {
       this.toggleFullScreenChart();
+    } else if (this.showFullTableModal()) {
+      this.showFullTableModal.set(false);
     } else if (this.showMatchForm()) {
       this.closeForm();
     }
@@ -523,13 +549,14 @@ export class SeasonComponent implements OnInit, OnDestroy {
   // --- ŁADOWANIE DANYCH ---
   private loadPublicData(code: string) {
     this.liveService.getLiveResults(code).subscribe({
-      next: (res) => this.applyLiveUpdate(res),
+      next: (res) => {
+        this.applyLiveUpdate(res);
+        this.liveSubscription = this.liveService.streamLiveResults(code).subscribe({
+          next: (streamRes) => this.applyLiveUpdate(streamRes),
+          error: (err) => console.error('Błąd strumienia read only:', err),
+        });
+      },
       error: (err) => console.error('Błąd inicjalnego pobierania Live:', err),
-    });
-
-    this.liveSubscription = this.liveService.streamLiveResults(code).subscribe({
-      next: (res) => this.applyLiveUpdate(res),
-      error: (err) => console.error('Błąd strumienia read only:', err),
     });
   }
 
@@ -577,6 +604,23 @@ export class SeasonComponent implements OnInit, OnDestroy {
         setTimeout(() => this.updateBumpChart(), 0);
       },
       error: (err) => console.error('Błąd pobierania tabeli:', err),
+    });
+  }
+
+  private refreshMatchesAndTableSilently(seasonId: string) {
+    this.matchService.getMatchesBySeason(seasonId, true).subscribe((m) => {
+      const sorted = m.sort(
+        (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+      this.matches.set(sorted);
+    });
+
+    this.seasonService.getSeasonTable(seasonId, true).subscribe({
+      next: (table) => {
+        this.tableData.set(table);
+        setTimeout(() => this.updateBumpChart(false), 0);
+      },
+      error: (err) => console.error('Błąd cichego odświeżenia tabeli:', err),
     });
   }
 
@@ -713,11 +757,56 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   // --- ZARZĄDZANIE FORMULARZEM MECZU ---
+  private findDuplicateUserPlayerAliasInLeague(candidate: any): string | null {
+    const candidateId = candidate?.id;
+    const playerObj = candidate?.userId !== undefined
+      ? candidate
+      : this.allPlayers().find((p) => p.id === candidateId);
+    const userId = playerObj?.userId;
+    if (!userId) return null;
+
+    // 1. Sprawdź innych graczy wybranego już składu w formularzu meczu
+    const selectedIds = this.getSelectedPlayerIds();
+    for (const selectedId of selectedIds) {
+      if (selectedId === candidateId) continue;
+      const other = this.allPlayers().find((p) => p.id === selectedId);
+      if (other?.userId === userId) {
+        return other.alias;
+      }
+    }
+
+    // 2. Sprawdź innych graczy występujących w dotychczasowych meczach tego sezonu
+    for (const match of this.matches()) {
+      if (this.editingMatch()?.id === match.id) continue;
+      const sidePlayers = [
+        ...(match.homeSide?.players || []),
+        ...(match.awaySide?.players || []),
+      ];
+      for (const mp of sidePlayers) {
+        if (mp.playerId === candidateId) continue;
+        const other = this.allPlayers().find((p) => p.id === mp.playerId);
+        if (other?.userId === userId) {
+          return other.alias;
+        }
+      }
+    }
+    return null;
+  }
+
   addPlayerToSide(side: 'home' | 'away', player: any) {
     const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     const isAlreadyAdded = target.players.some((p: any) => p.playerId === player.id);
 
     if (!isAlreadyAdded && target.players.length < 2) {
+      const conflictAlias = this.findDuplicateUserPlayerAliasInLeague(player);
+      if (conflictAlias) {
+        this.matchFormError.set(
+          `Użytkownik ma już zarejestrowanego gracza: ${conflictAlias} w tej lidze. Sprawdź zasady.`,
+        );
+        return;
+      }
+
+      this.matchFormError.set(null);
       target.players.push({
         playerId: player.id,
         alias: player.alias,
@@ -862,7 +951,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.allSuggestedMatches.set([]);
     this.currentSuggestionPage.set(0);
     this.loadAttendanceForWeek(this.activeMatchweek());
-    setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
   }
 
   changePlayerGoals(player: any, delta: number | null, directValue?: number) {
@@ -892,7 +980,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       comments: this.newMatch.comments || [],
     };
 
-    this.matchService.updateMatch(editing.id, payload).subscribe({
+    this.matchService.updateMatch(editing.id, payload, true).subscribe({
       next: (updated) => {
         this.matches.update((list) =>
           list.map((m) =>
@@ -920,8 +1008,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.loadAttendanceForWeek(match.matchweek);
     this.matchStateTrigger.update((v) => v + 1);
     this.showMatchForm.set(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    this.statsRefreshTrigger.update((v) => v + 1);
   }
 
   closeForm() {
@@ -931,6 +1017,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   private resetForm() {
     this.editingMatch.set(null);
+    this.matchFormError.set(null);
     this.searchHomeTeam.set('');
     this.searchAwayTeam.set('');
     this.editingAliasSide.set(null);
@@ -945,12 +1032,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   saveFullMatch() {
     if (!this.isFormValid()) return;
+    this.matchFormError.set(null);
     if (this.homeAssists > this.homeOwnScoredGoals) {
-      this.toast.show('Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'error');
+      this.matchFormError.set('Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!');
       return;
     }
     if (this.awayAssists > this.awayOwnScoredGoals) {
-      this.toast.show('Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'error');
+      this.matchFormError.set('Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!');
       return;
     }
 
@@ -965,17 +1053,21 @@ export class SeasonComponent implements OnInit, OnDestroy {
     };
 
     const request = this.editingMatch()
-      ? this.matchService.updateMatch(this.editingMatch().id, payload)
-      : this.matchService.createMatch(payload);
+      ? this.matchService.updateMatch(this.editingMatch().id, payload, true)
+      : this.matchService.createMatch(payload, true);
 
     request.subscribe({
       next: () => {
-        this.loadSeasonData(this.seasonId()!);
         this.closeForm();
+        this.refreshMatchesAndTableSilently(this.seasonId()!);
         this.statsRefreshTrigger.update((v) => v + 1);
         this.toast.show('✅ Zapisano mecz');
       },
-      error: (err) => this.toast.show('Błąd zapisu: ' + (err.error?.message || 'Nieznany błąd serwera'), 'error'),
+      error: (err) => {
+        const message = err?.error?.message || 'Nieznany błąd serwera podczas zapisu meczu.';
+        this.matchFormError.set(message);
+        this.toast.show(message, 'error');
+      },
     });
   }
 
@@ -988,9 +1080,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
 
-    this.matchService.deleteMatch(matchId).subscribe({
+    this.matchService.deleteMatch(matchId, true).subscribe({
       next: () => {
-        this.loadSeasonData(this.seasonId()!);
+        this.refreshMatchesAndTableSilently(this.seasonId()!);
         this.matchStateTrigger.update((v) => v + 1);
         if (this.editingMatch()?.id === matchId) this.closeForm();
         this.statsRefreshTrigger.update((v) => v + 1);
@@ -1099,7 +1191,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   submitModalComment() {
     const match = this.viewingMatch();
     const text = this.modalCommentText().trim();
-    if (!match?.id || !text) return;
+    if (!this.canComment() || !match?.id || !text) return;
 
     this.matchService.addComment(match.id, text).subscribe({
       next: (updated) => {
@@ -1230,7 +1322,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     // Kiedy modal się otwiera, angular rysuje nowe płótno. Setter ViewChild zaktualizuje wykres automatycznie.
   }
 
-  updateBumpChart() {
+  updateBumpChart(animate = true) {
     if (!this.tableData().length) return;
     const canvas = this.isChartFullScreen() ? this._bumpChartModalCanvas : this._bumpChartCanvas;
     if (!canvas) return;
@@ -1356,7 +1448,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        layout: { padding: { top: 8, bottom: 8, right: 8 } },
+        animation: animate ? undefined : false,
+        layout: { padding: { top: 16, bottom: 10, right: 12, left: 4 } },
         interaction: { mode: 'index', intersect: false },
         plugins: {
           legend: { position: 'top', labels: { font: { weight: 'bold' } } },
@@ -1381,8 +1474,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
         scales: {
           y: {
             reverse: true,
-            min: 0.6,
-            max: statesAtStep[0].length + 0.4,
+            min: 0.3,
+            max: statesAtStep[0].length + 0.6,
             afterBuildTicks: (axis) => {
               axis.ticks = Array.from({ length: statesAtStep[0].length }, (_, i) => ({
                 value: i + 1,

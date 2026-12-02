@@ -79,14 +79,99 @@
 /* ==========================================================================
    FORMULARZ DODAWANIA / EDYCJI MECZU
    ========================================================================== */
+.match-validation-banner {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: #b91c1c;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  .mv-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    flex: 1;
+    min-width: 220px;
+
+    strong {
+      display: block;
+      font-size: 0.86rem;
+      margin-bottom: 2px;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+  }
+
+  .mv-icon {
+    font-size: 1.1rem;
+    line-height: 1.2;
+  }
+
+  .mv-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mv-guide-link {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: inherit;
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+
+  .btn-close-mini {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid rgba(220, 38, 38, 0.28);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-weight: 800;
+  }
+}
+
+.season-masthead-actions {
+  @media (max-width: 520px) {
+    gap: 6px;
+
+    .btn-glass:not(.btn-glass--icon) {
+      padding: 0 11px;
+      font-size: 0.78rem;
+      gap: 5px;
+    }
+  }
+}
+
 .match-form-panel {
-  max-width: 920px;
-  margin: 0 auto 24px;
+  max-width: 940px;
+  margin: 0;
   border-top: 4px solid var(--beer-gold) !important;
   background: var(--card-bg) !important;
   position: relative;
   z-index: 10;
   box-shadow: var(--shadow-lg) !important;
+  display: block !important;
+  overflow-y: auto !important;
+  padding: 20px !important;
+
+  @media (max-width: 600px) {
+    padding: 16px 14px !important;
+    padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)) !important;
+  }
 }
 
 .form-header {
@@ -243,6 +328,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
   min-height: 38px;
   background: var(--gold-gradient);
   color: #1f140a;
@@ -507,6 +594,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 8px 12px;
   background: var(--surface-bg);
@@ -518,6 +606,7 @@
     align-items: center;
     gap: 8px;
     font-size: 0.9rem;
+    flex: 1 1 150px;
     min-width: 0;
 
     img {
@@ -527,10 +616,21 @@
       background: #fff;
       border-radius: 6px;
       padding: 2px;
+      flex-shrink: 0;
+    }
+
+    strong {
+      overflow-wrap: anywhere;
     }
   }
 
   .btn-change-team {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
     background: var(--card-bg);
     border: 1px dashed var(--border-color);
     padding: 5px 10px;
@@ -826,13 +926,6 @@
   }
 }
 
-.content-blurred {
-  filter: blur(4px) grayscale(35%);
-  opacity: 0.55;
-  pointer-events: none;
-  user-select: none;
-}
-
 /* ==========================================================================
    LISTA MECZÓW + NOWY BANER
    ========================================================================== */
@@ -1031,8 +1124,29 @@
 }
 
 /* ==========================================================================
-   TABELA SEZONU (PEŁNA WIDOCZNOŚĆ + STICKY KOLUMNA NA MOBILE)
+   TABELA SEZONU (PEŁNA WIDOCZNOŚĆ + KOMPAKTOWA NA MOBILE + PEŁNY EKRAN)
    ========================================================================== */
+.stats-panel .panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.table-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.table-expand-btn {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
 .table-filter-toggle {
   display: flex;
   align-items: center;
@@ -1050,6 +1164,11 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: 10px;
+
+  &--full {
+    flex: 1;
+    overflow: auto;
+  }
 }
 
 .wietek-table {
@@ -1064,6 +1183,52 @@
     th,
     td {
       padding: 10px 5px;
+    }
+  }
+
+  @media (max-width: 768px) {
+    &:not(.wietek-table--full) {
+      min-width: 0;
+      width: 100%;
+
+      .col-secondary {
+        display: none;
+      }
+
+      th:nth-child(1),
+      td:nth-child(1),
+      th:nth-child(2),
+      td:nth-child(2) {
+        position: static;
+        left: auto;
+        width: auto;
+        min-width: 0;
+        box-shadow: none;
+      }
+
+      th,
+      td {
+        padding: 9px 4px;
+        font-size: 0.78rem;
+      }
+
+      th {
+        font-size: 0.65rem;
+      }
+
+      th.highlight,
+      td.highlight-val {
+        padding-right: 4px;
+      }
+
+      td.highlight-val {
+        font-size: 0.88rem;
+      }
+
+      .clickable-player-btn {
+        max-width: 132px;
+        overflow: hidden;
+      }
     }
   }
 
@@ -1183,6 +1348,18 @@
   &.full-screen-modal {
     max-width: 96vw;
     height: 90dvh;
+
+    &.full-screen-table-modal {
+      @media (max-width: 600px) {
+        max-width: 100vw;
+        height: 94dvh;
+      }
+
+      .modal-body {
+        overflow: auto;
+        padding: 12px;
+      }
+    }
 
     .modal-body {
       flex: 1;
@@ -1361,8 +1538,9 @@
       flex-wrap: wrap;
 
       .period-select {
-        border-radius: 8px;
-        padding: 7px 12px;
+        border-radius: 10px;
+        min-height: 36px;
+        padding: 6px 34px 6px 12px;
         font-size: 0.84rem;
         font-weight: 700;
       }
@@ -1431,12 +1609,13 @@
 }
 
 .mode-select-mini {
-  padding: 4px 10px;
-  border-radius: 8px;
+  min-height: 34px;
+  padding: 5px 32px 5px 10px;
+  border-radius: 10px;
   border: 1px solid var(--border-color);
-  background: var(--surface-bg);
+  background-color: var(--card-bg);
   color: var(--text-dark);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -1444,15 +1623,50 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
   border-radius: 50%;
   background: var(--surface-bg);
   border: 1px solid var(--border-color);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  cursor: help;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: var(--beer-gold);
+    color: var(--beer-gold);
+    background: var(--beer-gold-soft);
+  }
+}
+
+.matchmaking-help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.matchmaking-help-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+
+  h4 {
+    margin: 0 0 4px;
+    font-size: 0.92rem;
+    color: var(--heading-color);
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.48;
+    color: var(--text-dark);
+  }
 }
 
 .clickable-player-btn {

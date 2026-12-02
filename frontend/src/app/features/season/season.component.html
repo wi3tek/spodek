@@ -18,7 +18,7 @@
       </div>
     </div>
 
-    <div class="masthead-actions">
+    <div class="masthead-actions season-masthead-actions">
       @if (!isReadOnly() && season()?.liveCode) {
         <button
           type="button"
@@ -33,19 +33,19 @@
       <button
         type="button"
         class="btn-glass"
-        (click)="showRulesPopover.set(!showRulesPopover())"
-        title="Wytyczne i zasady"
-        aria-label="Zasady rozgrywek"
-      >
-        ? Zasady
-      </button>
-      <button
-        type="button"
-        class="btn-glass"
         (click)="showSeasonDetailsModal.set(true)"
         title="Szczegóły i ustawienia sezonu"
       >
         ⚙️ Szczegóły
+      </button>
+      <button
+        type="button"
+        class="btn-glass btn-glass--icon"
+        (click)="showRulesPopover.set(!showRulesPopover())"
+        title="Wytyczne i zasady"
+        aria-label="Zasady rozgrywek"
+      >
+        ?
       </button>
     </div>
   </section>
@@ -60,7 +60,13 @@
   }
 
   @if (showMatchForm()) {
-    <section class="card match-form-panel animate-in">
+    <div class="spoda-modal-overlay">
+      <section
+        class="card match-form-panel spoda-modal-card spoda-modal-card--lg animate-in"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Formularz meczu"
+      >
       <div class="form-header">
         <div class="time-stamp">
           <span class="date">{{ today | date:'dd.MM.yyyy' }}</span>
@@ -142,7 +148,7 @@
               <select
                 class="mode-select-mini"
                 [ngModel]="matchmakingModeOverride() ?? (season()?.matchmakingMode || 'FAIR_MIX')"
-                (ngModelChange)="matchmakingModeOverride.set($event)"
+                (ngModelChange)="setMatchmakingModeOverride($event)"
                 title="Wybierz sposób parowania 2v2 dla tego losowania"
               >
                 <option value="FAIR_MIX">🎲 Sprawiedliwe mieszanie</option>
@@ -150,11 +156,13 @@
                 <option value="ROTATION_ONLY">🔄 Tylko mieszanie (bez ELO)</option>
                 <option value="BALANCED_ELO">⚖️ Równe siły (ELO)</option>
               </select>
-              <span
+              <button
+                type="button"
                 class="help-dot"
-                tabindex="0"
-                title="Domyślnie system na 1. miejscu stawia równy czas gry na boisku i nowe pary/rywali, a bieżące ELO (wygaszane po 400 dniach przerwy) + forma z 5 meczów pomagają tylko delikatnie wyrównać składy."
-              >?</span>
+                (click)="showMatchmakingHelpModal.set(true)"
+                title="Kliknij, aby zobaczyć zasady wszystkich trybów losowania"
+                aria-label="Zasady losowania składów"
+              >?</button>
             </div>
 
             <div style="display: flex; gap: 10px;">
@@ -262,7 +270,7 @@
                   <img [src]="commonService.getTeamCrestUrl(newMatch.homeSide.assetId, newMatch.homeSide.logoUrl)" (error)="commonService.onImageError($event)">
                   <strong>{{ newMatch.homeSide.teamName }}</strong>
                 </div>
-                <div style="display: flex; gap: 6px;">
+                <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
                   @if (permissions().canManageLeague || authService.isAdmin()) {
                     <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" title="Ustaw alias w tej lidze">✏️ Alias</button>
                   }
@@ -413,7 +421,7 @@
                   <img [src]="commonService.getTeamCrestUrl(newMatch.awaySide.assetId, newMatch.awaySide.logoUrl)" (error)="commonService.onImageError($event)">
                   <strong>{{ newMatch.awaySide.teamName }}</strong>
                 </div>
-                <div style="display: flex; gap: 6px;">
+                <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
                   @if (permissions().canManageLeague || authService.isAdmin()) {
                     <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" title="Ustaw alias w tej lidze">✏️ Alias</button>
                   }
@@ -515,21 +523,23 @@
 
       <div class="comments-input-section">
         <h3 class="side-title">🎙️ Relacja meczowa</h3>
-        <div class="live-commentary-wrapper">
-          <span class="live-badge">LIVE</span>
-          <textarea
-            id="commentary-area"
-            class="commentary-textarea"
-            rows="2"
-            [ngModel]="newCommentText()"
-            (ngModelChange)="newCommentText.set($event)"
-            (keydown.enter)="addComment($event)"
-            placeholder="Coś tam sobie skomentuj. Nic się nie dzieje, na na na na....">
-        </textarea>
-          @if (canEdit()) {
+        @if (canComment()) {
+          <div class="live-commentary-wrapper">
+            <span class="live-badge">LIVE</span>
+            <textarea
+              id="commentary-area"
+              class="commentary-textarea"
+              rows="2"
+              [ngModel]="newCommentText()"
+              (ngModelChange)="newCommentText.set($event)"
+              (keydown.enter)="addComment($event)"
+              placeholder="Coś tam sobie skomentuj. Nic się nie dzieje, na na na na....">
+          </textarea>
             <button class="btn-comment-submit" (click)="addComment()">Dodaj</button>
-          }
-        </div>
+          </div>
+        } @else if (isSeasonFinished()) {
+          <p class="spoda-hint" style="margin: 4px 0 8px;">🔒 Sezon został zakończony — dodawanie nowych komentarzy jest zablokowane.</p>
+        }
 
         <div class="comments-list">
           @for (c of newMatch.comments; track $index) {
@@ -541,6 +551,22 @@
           }
         </div>
       </div>
+
+      @if (matchFormError()) {
+        <div class="match-validation-banner" role="alert">
+          <div class="mv-content">
+            <span class="mv-icon" aria-hidden="true">⚠️</span>
+            <div>
+              <strong>Błąd walidacji składu</strong>
+              <p>{{ matchFormError() }}</p>
+            </div>
+          </div>
+          <div class="mv-actions">
+            <a [routerLink]="['/guide']" class="mv-guide-link" (click)="closeForm()">Sprawdź zasady →</a>
+            <button type="button" class="btn-close-mini" (click)="matchFormError.set(null)" aria-label="Zamknij komunikat">✕</button>
+          </div>
+        </div>
+      }
 
       <div class="form-actions">
         <div class="status-toggle-wrapper">
@@ -558,10 +584,11 @@
           <button class="btn-primary btn-sm" [disabled]="!isFormValid()" (click)="saveFullMatch()">Zapisz</button>
         </div>
       </div>
-    </section>
+      </section>
+    </div>
   }
 
-  <div [class.content-blurred]="showMatchForm()">
+  <div>
     <div class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu">
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">🎯 Przegląd</button>
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">⚽ Mecze</button>
@@ -690,130 +717,147 @@
       </section>
       }
 
+      <ng-template #seasonTableTpl let-full="full">
+        <div
+          class="table-scroll-container table-scroll-hint table-sticky-col"
+          [class.table-scroll-container--full]="full"
+        >
+          <table class="wietek-table" [class.wietek-table--full]="full">
+            <thead>
+              <tr>
+                <th>Poz</th>
+                <th (click)="toggleSort('alias')" class="sortable">
+                  Gracz @if (sortKey() === 'alias') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('matchesPlayed')" class="sortable center">
+                  M @if (sortKey() === 'matchesPlayed') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('wins')" class="sortable center col-secondary" title="Wygrane">
+                  W @if (sortKey() === 'wins') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('draws')" class="sortable center col-secondary" title="Remisy">
+                  R @if (sortKey() === 'draws') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('losses')" class="sortable center col-secondary" title="Porażki">
+                  P @if (sortKey() === 'losses') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('goalsScored')" class="sortable center col-secondary">
+                  ⚽ @if (sortKey() === 'goalsScored') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('assists')" class="sortable center col-secondary">
+                  👟 @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                @if (hasAnyOwnGoal()) {
+                  <th (click)="toggleSort('ownGoals')" class="sortable center col-secondary" title="Bramki samobójcze">
+                    SB @if (sortKey() === 'ownGoals') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                  </th>
+                }
+                <th (click)="toggleSort('goalsLost')" class="sortable center col-secondary">
+                  BS @if (sortKey() === 'goalsLost') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('goalDifference')" class="sortable center col-secondary">
+                  +/- @if (sortKey() === 'goalDifference') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('yellowCards')" class="sortable center col-secondary">
+                  🟨 @if (sortKey() === 'yellowCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('redCards')" class="sortable center col-secondary">
+                  🟥 @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('currentElo')" class="sortable center highlight">
+                  RATING @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('points')" class="sortable center">
+                  Pkt @if (sortKey() === 'points') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('winRatio')" class="sortable highlight">
+                  WSP.W @if (sortKey() === 'winRatio') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of sortedTable(); track row.playerId; let i = $index) {
+                <tr class="animate-in">
+                  <td>{{ i + 1 }}</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="clickable-player-btn"
+                      [disabled]="isReadOnly()"
+                      (click)="openPlayerProfile(row.playerId)"
+                      [title]="isReadOnly() ? row.alias : 'Kliknij, aby zobaczyć kartę gracza w lidze'"
+                    >
+                      <app-player-avatar
+                        [alias]="row.alias"
+                        [imageUrl]="row.imageUrl"
+                        fontSize="0.95rem">
+                      </app-player-avatar>
+                    </button>
+                  </td>
+                  <td>{{ row.matchesPlayed }}</td>
+                  <td class="col-secondary" style="color: #22c55e; font-weight: 700;">{{ row.wins }}</td>
+                  <td class="col-secondary" style="color: var(--text-muted);">{{ row.draws }}</td>
+                  <td class="col-secondary" style="color: #ef4444;">{{ row.losses }}</td>
+                  <td class="col-secondary">{{ row.goalsScored }}</td>
+                  <td class="col-secondary">{{ row.assists }}</td>
+                  @if (hasAnyOwnGoal()) {
+                    <td class="col-secondary">{{ row.ownGoals || 0 }}</td>
+                  }
+                  <td class="col-secondary">{{ row.goalsLost }}</td>
+                  <td class="col-secondary" [style.color]="row.goalDifference > 0 ? '#22c55e' : (row.goalDifference < 0 ? '#ef4444' : '#94a3b8')">
+                    {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
+                  </td>
+                  <td class="col-secondary">{{ row.yellowCards }}</td>
+                  <td class="col-secondary">{{ row.redCards }}</td>
+                  <td class="center" style="font-weight: 700;">
+                    <div style="display: flex; flex-direction: column; align-items: center; line-height: 1;">
+                      <span style="color: var(--primary-brown);">{{ (row.currentElo || 1000) | number:'1.0-0' }}</span>
+                      @if (row.eloDifference !== 0) {
+                        <small [style.color]="row.eloDifference > 0 ? '#22c55e' : '#ef4444'" style="font-size: 0.65rem;">
+                          {{ row.eloDifference > 0 ? '+' : '' }}{{ row.eloDifference | number:'1.0-0' }}
+                        </small>
+                      }
+                    </div>
+                  </td>
+                  <td>{{ row.points }}</td>
+                  <td class="highlight-val">{{ row.winRatio | number:'1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </ng-template>
+
       @if (activeTab() === 'all' || activeTab() === 'table') {
       <section class="card stats-panel" [style.grid-column]="activeTab() === 'table' ? '1 / -1' : null">
         <div class="panel-header">
           <h2>📊 Tabela</h2>
-          @if (season()?.minPlayerMatchAmount) {
-            <div class="table-filter-toggle">
-              <span class="filter-label">Tylko sklasyfikowani (min. {{ season()?.minPlayerMatchAmount }} meczów)</span>
+          <div class="table-header-actions">
+            @if (season()?.minPlayerMatchAmount) {
+              <div class="table-filter-toggle">
+                <span class="filter-label">Tylko sklasyfikowani (min. {{ season()?.minPlayerMatchAmount }} meczów)</span>
 
-              <!-- Wykorzystujemy istniejące już style przełącznika 'switch' -->
-              <label class="switch">
-                <input type="checkbox"
-                       [ngModel]="filterByMinMatches()"
-                       (ngModelChange)="onFilterToggleChange($event)">
-                <span class="slider"></span>
-              </label>
-            </div>
-          }
-        </div>
-        <div class="table-scroll-container table-scroll-hint table-sticky-col">
-        <table class="wietek-table">
-          <thead>
-          <tr>
-            <th>Poz</th>
-            <th (click)="toggleSort('alias')" class="sortable">
-              Gracz @if(sortKey() === 'alias'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('matchesPlayed')" class="sortable center">
-              M @if(sortKey() === 'matchesPlayed'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('wins')" class="sortable center" title="Wygrane">
-              W @if(sortKey() === 'wins'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('draws')" class="sortable center" title="Remisy">
-              R @if(sortKey() === 'draws'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('losses')" class="sortable center" title="Porażki">
-              P @if(sortKey() === 'losses'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('goalsScored')" class="sortable center">
-              ⚽ @if(sortKey() === 'goalsScored'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('assists')" class="sortable center">
-              👟 @if(sortKey() === 'assists'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            @if (hasAnyOwnGoal()) {
-              <th (click)="toggleSort('ownGoals')" class="sortable center hide-mobile-col" title="Bramki samobójcze">
-                SB @if(sortKey() === 'ownGoals'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-              </th>
+                <!-- Wykorzystujemy istniejące już style przełącznika 'switch' -->
+                <label class="switch">
+                  <input type="checkbox"
+                         [ngModel]="filterByMinMatches()"
+                         (ngModelChange)="onFilterToggleChange($event)">
+                  <span class="slider"></span>
+                </label>
+              </div>
             }
-            <th (click)="toggleSort('goalsLost')" class="sortable center">
-              BS @if(sortKey() === 'goalsLost'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('goalDifference')" class="sortable center">
-              +/- @if(sortKey() === 'goalDifference'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('yellowCards')" class="sortable center">
-              🟨 @if(sortKey() === 'yellowCards'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('redCards')" class="sortable center">
-              🟥 @if(sortKey() === 'redCards'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('currentElo')" class="sortable center highlight">
-              RATING @if(sortKey() === 'currentElo'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('points')" class="sortable center">
-              Pkt @if(sortKey() === 'points'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-            <th (click)="toggleSort('winRatio')" class="sortable highlight">
-              WSP.W @if(sortKey() === 'winRatio'){ {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-            </th>
-          </tr>
-          </thead>
-          <tbody>
-            @for (row of sortedTable(); track row.playerId; let i = $index) {
-              <tr class="animate-in">
-                <td>{{ i + 1 }}</td>
-                <td>
-                  <button
-                    type="button"
-                    class="clickable-player-btn"
-                    [disabled]="isReadOnly()"
-                    (click)="openPlayerProfile(row.playerId)"
-                    [title]="isReadOnly() ? row.alias : 'Kliknij, aby zobaczyć kartę gracza w lidze'"
-                  >
-                    <app-player-avatar
-                      [alias]="row.alias"
-                      [imageUrl]="row.imageUrl"
-                      fontSize="0.95rem">
-                    </app-player-avatar>
-                  </button>
-                </td>
-                <td>{{ row.matchesPlayed }}</td>
-                <td style="color: #22c55e; font-weight: 700;">{{ row.wins }}</td>
-                <td style="color: var(--text-muted);">{{ row.draws }}</td>
-                <td style="color: #ef4444;">{{ row.losses }}</td>
-
-                <td>{{ row.goalsScored }}</td>
-                <td>{{ row.assists }}</td>
-                @if (hasAnyOwnGoal()) {
-                  <td class="hide-mobile-col">{{ row.ownGoals || 0 }}</td>
-                }
-                <td>{{ row.goalsLost }}</td>
-                <td [style.color]="row.goalDifference > 0 ? '#22c55e' : (row.goalDifference < 0 ? '#ef4444' : '#94a3b8')">
-                  {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
-                </td>
-                <td>{{row.yellowCards}}</td>
-                <td>{{row.redCards}}</td>
-                <td class="center" style="font-weight: 700;">
-                  <div style="display: flex; flex-direction: column; align-items: center; line-height: 1;">
-                    <span style="color: var(--primary-brown);">{{ (row.currentElo || 1000) | number:'1.0-0' }}</span>
-                    @if (row.eloDifference !== 0) {
-                      <small [style.color]="row.eloDifference > 0 ? '#22c55e' : '#ef4444'" style="font-size: 0.65rem;">
-                        {{ row.eloDifference > 0 ? '+' : '' }}{{ row.eloDifference | number:'1.0-0' }}
-                      </small>
-                    }
-                  </div>
-                </td>
-                <td>{{ row.points }}</td>
-                <td class="highlight-val">{{ row.winRatio | number:'1.2-2' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+            <button
+              type="button"
+              class="btn btn--secondary btn--icon table-expand-btn"
+              (click)="showFullTableModal.set(true)"
+              title="Pełna tabela na całym ekranie"
+              aria-label="Otwórz pełną tabelę na całym ekranie"
+            >
+              ⛶
+            </button>
+          </div>
         </div>
+        <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: false }"></ng-container>
       </section>
       @if (tableData().length > 0) {
         <section class="card bump-chart-panel animate-in" style="grid-column: 1 / -1;">
@@ -932,7 +976,7 @@
           </div>
         </div>
 
-        @if ((viewingMatch().comments && viewingMatch().comments.length > 0) || canComment()) {
+        @if ((viewingMatch().comments && viewingMatch().comments.length > 0) || canComment() || isSeasonFinished()) {
           <div class="match-comments-display">
             <h4>🎙️ Komentarz meczowy</h4>
             @if (viewingMatch().comments && viewingMatch().comments.length > 0) {
@@ -942,7 +986,9 @@
                 }
               </ul>
             }
-            @if (canComment()) {
+            @if (isSeasonFinished()) {
+              <p class="spoda-hint" style="margin: 8px 0 0;">🔒 Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.</p>
+            } @else if (canComment()) {
               <div style="display: flex; gap: 8px; margin-top: 10px;">
                 <input
                   type="text"
@@ -963,6 +1009,26 @@
             }
           </div>
         }
+      </div>
+    </div>
+  </div>
+}
+
+@if (showFullTableModal()) {
+  <div class="modal-overlay" (click)="showFullTableModal.set(false)">
+    <div
+      class="modal-content full-screen-modal full-screen-table-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pełna tabela sezonu"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h3>📊 Pełna Tabela — {{ season()?.name || 'Sezon' }}</h3>
+        <button type="button" class="btn-close" (click)="showFullTableModal.set(false)" aria-label="Zamknij">✕</button>
+      </div>
+      <div class="modal-body">
+        <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: true }"></ng-container>
       </div>
     </div>
   </div>
@@ -1061,6 +1127,62 @@
             {{ linkCopied() ? '✓ Skopiowano link' : '🔗 Kopiuj link Live' }}
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+}
+
+@if (showMatchmakingHelpModal()) {
+  <div class="spoda-modal-overlay">
+    <div
+      class="spoda-modal-card animate-in"
+      style="max-width: 640px; width: min(94vw, 640px);"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Zasady losowania składów 2v2"
+    >
+      <div class="spoda-modal-header">
+        <h3>🎲 Zasady losowania składów 2v2</h3>
+        <button type="button" class="btn btn--icon" (click)="showMatchmakingHelpModal.set(false)" aria-label="Zamknij">✕</button>
+      </div>
+      <div class="spoda-modal-body">
+        <div class="matchmaking-help-list">
+          <div class="matchmaking-help-item">
+            <h4>🎲 Sprawiedliwe mieszanie (Zalecany)</h4>
+            <p>
+              Priorytetem jest równa liczba meczów w kolejce, rotacja osób siedzących na ławce oraz
+              unikanie powtarzających się par i rywali (w kolejce i łagodnie w całym sezonie).
+              Dodatkowo bieżące ligowe ELO (wygaszane po dłuższej przerwie — domyślnie 400 dni) oraz
+              świeża forma z ostatnich 5 meczów delikatnie wyrównują siły drużyn.
+            </p>
+          </div>
+          <div class="matchmaking-help-item">
+            <h4>🌱 Nowy start w tym sezonie</h4>
+            <p>
+              Zachowuje sprawiedliwą rotację na ławce i mieszanie składów, ale ignoruje historyczne
+              ELO z dawnych sezonów — w tym sezonie każdy startuje z równym poziomem (1000) z
+              lekką korektą za wyniki bieżącego sezonu.
+            </p>
+          </div>
+          <div class="matchmaking-help-item">
+            <h4>🔄 Tylko rotacja (Bez ELO)</h4>
+            <p>
+              Całkowicie pomija ranking ELO i formę sportową. Liczy się wyłącznie sprawiedliwy czas
+              gry na boisku, rotacja z ławką oraz maksymalne przemieszanie par i przeciwników.
+            </p>
+          </div>
+          <div class="matchmaking-help-item">
+            <h4>⚖️ Równe siły (Priorytet ELO)</h4>
+            <p>
+              Mocniej dąży do zbalansowania średniego ELO obu zespołów w losowanych spotkaniach, przy
+              zachowaniu ochrony przed zbyt długim siedzeniem na ławce lub ciągłym graniem tych
+              samych osób.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="spoda-modal-footer">
+        <button type="button" class="btn btn--primary btn--sm" (click)="showMatchmakingHelpModal.set(false)">Rozumiem</button>
       </div>
     </div>
   </div>

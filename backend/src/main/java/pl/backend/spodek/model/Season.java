@@ -37,6 +37,9 @@ public class Season extends BaseDocument {
     private String logoUrl;
     private String matchmakingMode; // FAIR_MIX (domyślny), SEASON_RESET, ROTATION_ONLY, BALANCED_ELO
 
+    public static final String STATUS_ACTIVE = "ACTIVE";
+    public static final String STATUS_FINISHED = "FINISHED";
+
     public static final String MATCHMAKING_FAIR_MIX = "FAIR_MIX";
     public static final String MATCHMAKING_SEASON_RESET = "SEASON_RESET";
     public static final String MATCHMAKING_ROTATION_ONLY = "ROTATION_ONLY";

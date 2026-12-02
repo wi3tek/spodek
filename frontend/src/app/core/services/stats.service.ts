@@ -133,6 +133,94 @@ export interface StatsResponse {
   leaderboards: Leaderboards;
 }
 
+export interface PlayerRecentMatch {
+  matchId: string;
+  leagueId: string;
+  leagueName: string;
+  seasonId: string;
+  seasonName: string;
+  createdAt: string;
+  playerTeamName: string;
+  opponentTeamName: string;
+  scoredGoals: number;
+  concededGoals: number;
+  result: 'W' | 'D' | 'L';
+  goals: number;
+  assists: number;
+  ownGoals: number;
+  yellowCards: number;
+  redCards: number;
+  eloAfter?: number | null;
+  eloDelta?: number | null;
+}
+
+export interface PlayerSeasonCareerStats {
+  seasonId: string;
+  seasonName: string;
+  status: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals: number;
+  assists: number;
+  ownGoals: number;
+  yellowCards: number;
+  redCards: number;
+  winRatio: number;
+  winPercentage: number;
+  endElo: number;
+}
+
+export interface PlayerLeagueCareerStats {
+  leagueId: string;
+  leagueName: string;
+  currentElo: number;
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals: number;
+  assists: number;
+  ownGoals: number;
+  yellowCards: number;
+  redCards: number;
+  winRatio: number;
+  winPercentage: number;
+  seasons: PlayerSeasonCareerStats[];
+}
+
+export interface PlayerCareerTotals {
+  leaguesCount: number;
+  seasonsCount: number;
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals: number;
+  assists: number;
+  ownGoals: number;
+  yellowCards: number;
+  redCards: number;
+  winRatio: number;
+  winPercentage: number;
+  highestCurrentElo: number;
+}
+
+export interface PlayerCareerStatsResponse {
+  playerId: string;
+  alias: string;
+  name?: string | null;
+  imageUrl?: string | null;
+  ownedByCurrentUser: boolean;
+  totals: PlayerCareerTotals;
+  leagues: PlayerLeagueCareerStats[];
+  recentMatches: PlayerRecentMatch[];
+  funFacts: FunFact[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class StatsService {
   private http = inject(HttpClient);
@@ -157,6 +245,12 @@ export class StatsService {
   getPlayerProfileStats(leagueId: string, playerId: string): Observable<PlayerProfileStatsResponse> {
     return this.http.get<PlayerProfileStatsResponse>(
       `${environment.apiUrl}/stats/${encodeURIComponent(leagueId)}/players/${encodeURIComponent(playerId)}`,
+    );
+  }
+
+  getPlayerCareerStats(playerId: string): Observable<PlayerCareerStatsResponse> {
+    return this.http.get<PlayerCareerStatsResponse>(
+      `${environment.apiUrl}/stats/player/${encodeURIComponent(playerId)}/career`,
     );
   }
 }

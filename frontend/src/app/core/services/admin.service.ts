@@ -1,7 +1,12 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { Player } from '../models/player.model';
+import {
+  MyPlayer,
+  MyPlayersOverview,
+  Player,
+  SelfPlayerUpsertRequest,
+} from '../models/player.model';
 import { Observable, tap } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
@@ -41,6 +46,23 @@ export class AdminService {
 
   deletePlayer(id: string): Observable<void> {
     return this.http.delete<void>(`${this.playersUrl}/${id}`);
+  }
+
+  // --- MOI GRACZE (PROFIL UŻYTKOWNIKA) ---
+  getMyPlayers(): Observable<MyPlayersOverview> {
+    return this.http.get<MyPlayersOverview>(`${this.playersUrl}/me`);
+  }
+
+  createMyPlayer(payload: SelfPlayerUpsertRequest): Observable<MyPlayer> {
+    return this.http.post<MyPlayer>(`${this.playersUrl}/me`, payload);
+  }
+
+  updateMyPlayer(playerId: string, payload: SelfPlayerUpsertRequest): Observable<MyPlayer> {
+    return this.http.put<MyPlayer>(`${this.playersUrl}/me/${encodeURIComponent(playerId)}`, payload);
+  }
+
+  deleteMyPlayer(playerId: string): Observable<void> {
+    return this.http.delete<void>(`${this.playersUrl}/me/${encodeURIComponent(playerId)}`);
   }
 
   // --- DRUŻYNY ---

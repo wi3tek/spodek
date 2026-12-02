@@ -89,9 +89,23 @@ export const routes: Routes = [
     canActivate: [onboardingGuard],
   },
   {
+    path: 'friends',
+    loadComponent: () =>
+      import('./features/friends/friends.component').then((m) => m.FriendsComponent),
+    canActivate: [onboardingGuard],
+  },
+  {
     path: 'profile',
     loadComponent: () =>
       import('./features/auth/profile/profile.component').then((m) => m.ProfileComponent),
+    canActivate: [onboardingGuard],
+  },
+  {
+    path: 'players/:playerId',
+    loadComponent: () =>
+      import('./features/player-stats/player-career-stats.component').then(
+        (m) => m.PlayerCareerStatsComponent,
+      ),
     canActivate: [onboardingGuard],
   },
   {

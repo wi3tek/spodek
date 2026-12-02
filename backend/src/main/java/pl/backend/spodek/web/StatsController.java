@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.StatsDto;
+import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.stats.StatsService;
 
@@ -33,5 +34,13 @@ public class StatsController {
     ) {
         accessService.assertCanViewLeague(leagueId);
         return ResponseEntity.ok(statsService.generatePlayerProfileStats(leagueId, playerId));
+    }
+
+    @GetMapping("/player/{playerId}/career")
+    public ResponseEntity<StatsDto.PlayerCareerStatsResponse> getPlayerCareerStats(
+            @PathVariable String playerId
+    ) {
+        AppUser currentUser = accessService.getCurrentUser();
+        return ResponseEntity.ok(statsService.generatePlayerCareerStats(playerId, currentUser));
     }
 }

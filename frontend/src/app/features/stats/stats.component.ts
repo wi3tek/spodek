@@ -161,7 +161,9 @@ export class StatsComponent implements OnChanges, OnDestroy {
   loadStats() {
     if (!this.leagueId || !this.seasonId) return;
     if (this.isReadOnlyMode && !this.seasonCode) return;
-    this.isLoading.set(true);
+    if (!this.statsData()) {
+      this.isLoading.set(true);
+    }
 
     this.statsService
       .getStats(this.leagueId, this.seasonId, this.isReadOnlyMode, this.scope(), this.seasonCode)

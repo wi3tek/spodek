@@ -139,6 +139,42 @@ public final class RestDtos {
             LocalDateTime updatedAt
     ) {}
 
+    public record SelfPlayerUpsertRequest(
+            @NotBlank @Size(max = 80) String name,
+            @NotBlank @Size(max = 40) String alias,
+            @Size(max = 1024) String imageUrl
+    ) {}
+
+    public record MyPlayerLeagueBadge(
+            String leagueId,
+            String leagueName,
+            long matchesCount,
+            BigDecimal currentElo
+    ) {}
+
+    public record MyPlayerResponse(
+            String id,
+            String name,
+            String alias,
+            String imageUrl,
+            long matchesCount,
+            int wins,
+            int draws,
+            int losses,
+            int goals,
+            int assists,
+            boolean canDelete,
+            List<MyPlayerLeagueBadge> leagues
+    ) {}
+
+    public record MyPlayersOverviewResponse(
+            int maxAllowed,
+            boolean unlimited,
+            boolean canCreateMore,
+            String plan,
+            List<MyPlayerResponse> players
+    ) {}
+
     // ================= TEAMS =================
     public record TeamUpsertRequest(
             Integer assetId,

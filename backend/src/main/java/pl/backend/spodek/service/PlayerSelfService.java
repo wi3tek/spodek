@@ -1,0 +1,233 @@
+package pl.backend.spodek.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import pl.backend.spodek.dto.RestDtos.MyPlayerLeagueBadge;
+import pl.backend.spodek.dto.RestDtos.MyPlayerResponse;
+import pl.backend.spodek.dto.RestDtos.MyPlayersOverviewResponse;
+import pl.backend.spodek.dto.RestDtos.SelfPlayerUpsertRequest;
+import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.Match;
+import pl.backend.spodek.model.Player;
+import pl.backend.spodek.model.PlayerRatingHistory;
+import pl.backend.spodek.repository.LeagueRepository;
+import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
+import pl.backend.spodek.repository.PlayerRepository;
+import pl.backend.spodek.repository.UserRepository;
+import pl.backend.spodek.security.InputSanitizer;
+import pl.backend.spodek.security.LeagueAccessService;
+
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class PlayerSelfService {
+
+    private static final int FREE_MAX_OWN_PLAYERS = 1;
+
+    private final PlayerRepository playerRepository;
+    private final MatchRepository matchRepository;
+    private final LeagueRepository leagueRepository;
+    private final PlayerRatingHistoryRepository ratingHistoryRepository;
+    private final UserRepository userRepository;
+    private final LeagueAccessService accessService;
+    private final AdminService adminService;
+    private final SupportService supportService;
+
+    public MyPlayersOverviewResponse getMyPlayersOverview() {
+        AppUser currentUser = accessService.getCurrentUser();
+        boolean unlimited = accessService.isProOrAdmin(currentUser);
+        int maxAllowed = unlimited ? -1 : FREE_MAX_OWN_PLAYERS;
+
+        List<Player> players = playerRepository.findByUserId(currentUser.getId()).stream()
+                .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
+                .toList();
+
+        Map<String, String> leagueNames = leagueRepository.findAll().stream()
+                .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
+
+        List<MyPlayerResponse> summaries = players.stream()
+                .map(p -> buildSummary(p, leagueNames))
+                .toList();
+
+        boolean canCreateMore = unlimited || players.size() < FREE_MAX_OWN_PLAYERS;
+        return new MyPlayersOverviewResponse(
+                maxAllowed,
+                unlimited,
+                canCreateMore,
+                currentUser.getEffectivePlan(),
+                summaries
+        );
+    }
+
+    @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
+    public MyPlayerResponse createMyPlayer(SelfPlayerUpsertRequest request) {
+        AppUser currentUser = accessService.getCurrentUser();
+        if (!accessService.isProOrAdmin(currentUser)
+                && playerRepository.countByUserId(currentUser.getId()) >= FREE_MAX_OWN_PLAYERS) {
+            throw new IllegalStateException(
+                    "Plan FREE pozwala utworzyć maksymalnie 1 własnego gracza. Przejdź na plan PRO, aby tworzyć kolejnych."
+            );
+        }
+
+        String cleanName = InputSanitizer.trimBounded(request.name(), "Imię gracza", 80, true);
+        String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
+        String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
+
+        adminService.assertAliasUniqueGlobally(cleanAlias, null);
+
+        Player player = new Player();
+        player.setName(cleanName);
+        player.setAlias(cleanAlias);
+        player.syncAliasNormalized();
+        player.setImageUrl(cleanImageUrl);
+        player.setLeagueId(null);
+        player.setUserId(currentUser.getId());
+
+        Player saved = playerRepository.save(player);
+
+        if (AppUser.ROLE_USER.equals(currentUser.getEffectiveRole())) {
+            currentUser.setRole(AppUser.ROLE_PLAYER);
+            currentUser.setOnboardingCompleted(true);
+            userRepository.save(currentUser);
+            supportService.evictUserDetailsCache(currentUser);
+        }
+
+        log.info("🎮 Użytkownik {} utworzył własnego gracza '{}' ({})", currentUser.getEmail(), saved.getAlias(), saved.getId());
+        return buildSummary(saved, Map.of());
+    }
+
+    @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
+    public MyPlayerResponse updateMyPlayer(String playerId, SelfPlayerUpsertRequest request) {
+        AppUser currentUser = accessService.getCurrentUser();
+        Player existing = playerRepository.findById(playerId)
+                .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje"));
+
+        if (!currentUser.getId().equals(existing.getUserId()) && !accessService.isAdmin(currentUser)) {
+            throw new AccessDeniedException("Możesz edytować wyłącznie własnego gracza");
+        }
+
+        String cleanName = InputSanitizer.trimBounded(request.name(), "Imię gracza", 80, true);
+        String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
+        String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
+
+        adminService.assertAliasUniqueGlobally(cleanAlias, existing.getId());
+
+        existing.setName(cleanName);
+        existing.setAlias(cleanAlias);
+        existing.syncAliasNormalized();
+        existing.setImageUrl(cleanImageUrl);
+        existing.setLeagueId(null);
+
+        Player saved = playerRepository.save(existing);
+        Map<String, String> leagueNames = leagueRepository.findAll().stream()
+                .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
+        return buildSummary(saved, leagueNames);
+    }
+
+    public void deleteMyPlayer(String playerId) {
+        AppUser currentUser = accessService.getCurrentUser();
+        Player existing = playerRepository.findById(playerId)
+                .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje"));
+
+        if (!currentUser.getId().equals(existing.getUserId()) && !accessService.isAdmin(currentUser)) {
+            throw new AccessDeniedException("Możesz usunąć wyłącznie własnego gracza");
+        }
+        adminService.deletePlayer(playerId);
+    }
+
+    private MyPlayerResponse buildSummary(Player player, Map<String, String> leagueNames) {
+        List<Match> allMatches = matchRepository.findByPlayerInvolvement(player.getId());
+        long totalMatchesCount = allMatches.size();
+        int wins = 0;
+        int draws = 0;
+        int losses = 0;
+        int goals = 0;
+        int assists = 0;
+
+        Map<String, Long> matchesPerLeague = new LinkedHashMap<>();
+
+        for (Match m : allMatches) {
+            if (m.getLeagueId() != null && !m.getLeagueId().isBlank()) {
+                matchesPerLeague.merge(m.getLeagueId(), 1L, Long::sum);
+            }
+            if (!m.isFinished()) {
+                continue;
+            }
+            MatchSideResult view = extractPlayerSideResult(m, player.getId());
+            if (view == null) {
+                continue;
+            }
+            goals += view.stats().getGoals();
+            assists += view.stats().getAssists();
+            if (view.scored() > view.conceded()) {
+                wins++;
+            } else if (view.scored() == view.conceded()) {
+                draws++;
+            } else {
+                losses++;
+            }
+        }
+
+        List<MyPlayerLeagueBadge> leagueBadges = matchesPerLeague.entrySet().stream()
+                .map(entry -> {
+                    String lId = entry.getKey();
+                    BigDecimal currentElo = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(lId).stream()
+                            .filter(r -> player.getId().equals(r.getPlayerId()))
+                            .reduce((first, second) -> second)
+                            .map(PlayerRatingHistory::getRatingAfter)
+                            .orElse(BigDecimal.valueOf(1000));
+                    return new MyPlayerLeagueBadge(
+                            lId,
+                            leagueNames.getOrDefault(lId, "Liga"),
+                            entry.getValue(),
+                            currentElo
+                    );
+                })
+                .sorted(Comparator.comparingLong(MyPlayerLeagueBadge::matchesCount).reversed())
+                .toList();
+
+        return new MyPlayerResponse(
+                player.getId(),
+                player.getName(),
+                player.getAlias(),
+                player.getImageUrl(),
+                totalMatchesCount,
+                wins,
+                draws,
+                losses,
+                goals,
+                assists,
+                totalMatchesCount == 0,
+                leagueBadges
+        );
+    }
+
+    private MatchSideResult extractPlayerSideResult(Match m, String playerId) {
+        if (m.getHomeSide() != null && m.getHomeSide().getPlayers() != null && m.getAwaySide() != null) {
+            for (Match.PlayerStats ps : m.getHomeSide().getPlayers()) {
+                if (playerId.equals(ps.getPlayerId())) {
+                    return new MatchSideResult(ps, m.getHomeSide().getGoals(), m.getAwaySide().getGoals());
+                }
+            }
+        }
+        if (m.getAwaySide() != null && m.getAwaySide().getPlayers() != null && m.getHomeSide() != null) {
+            for (Match.PlayerStats ps : m.getAwaySide().getPlayers()) {
+                if (playerId.equals(ps.getPlayerId())) {
+                    return new MatchSideResult(ps, m.getAwaySide().getGoals(), m.getHomeSide().getGoals());
+                }
+            }
+        }
+        return null;
+    }
+
+    private record MatchSideResult(Match.PlayerStats stats, int scored, int conceded) {}
+}

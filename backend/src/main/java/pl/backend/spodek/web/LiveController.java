@@ -10,6 +10,7 @@ import pl.backend.spodek.dto.LiveResponse;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.dto.TeamStatsDto;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.service.LiveService;
 import pl.backend.spodek.service.LiveStreamService;
 import pl.backend.spodek.service.SeasonService;
@@ -24,14 +25,16 @@ public class LiveController {
     private final LiveService liveService;
     private final LiveStreamService liveStreamService;
     private final SeasonService seasonService;
+    private final SeasonRepository seasonRepository;
     private final TeamStatsService teamStatsService;
     private final StatsService statsService;
 
     @GetMapping(value = "/stream/{seasonCode}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter streamLiveResults(@PathVariable String seasonCode) {
-        // Weryfikujemy istnienie sezonu o podanym kodzie przed otwarciem strumienia
-        seasonService.getBySeasonCode(seasonCode);
-        return liveStreamService.subscribe(seasonCode);
+    public ResponseEntity<SseEmitter> streamLiveResults(@PathVariable String seasonCode) {
+        if (seasonRepository.findByLiveCode(seasonCode).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(liveStreamService.subscribe(seasonCode));
     }
 
     @GetMapping("/{seasonCode}")

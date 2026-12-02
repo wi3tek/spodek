@@ -6,6 +6,8 @@ import { ThemeService } from '../../../core/services/theme.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { CommonService } from '../../../core/services/common.service';
 import { HeaderService } from '../../../core/services/header.service';
+import { AppNotification, NotificationService } from '../../../core/services/notification.service';
+import { APP_VERSION } from '../../../core/constants/app-version';
 
 @Component({
   selector: 'app-header',
@@ -18,9 +20,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
   public themeService = inject(ThemeService);
   public authService = inject(AuthService);
   public commonService = inject(CommonService);
+  public notificationService = inject(NotificationService);
   private readonly headerService = inject(HeaderService);
   private readonly router = inject(Router);
   private navSub?: Subscription;
+  readonly appVersion = APP_VERSION;
 
   title = computed(() => this.headerService.state().title);
   backLink = computed(() => this.headerService.state().backLink);
@@ -30,6 +34,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   isMobileMenuOpen = signal(false);
   isUserMenuOpen = signal(false);
+  isNotifOpen = signal(false);
   isScrolled = signal(false);
 
   // --- STAN PWA ---
@@ -54,7 +59,11 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
     this.navSub = this.router.events
       .pipe(filter((evt): evt is NavigationStart => evt instanceof NavigationStart))
-      .subscribe(() => this.closeMobileMenu());
+      .subscribe(() => {
+        this.closeMobileMenu();
+        this.isNotifOpen.set(false);
+        this.isUserMenuOpen.set(false);
+      });
   }
 
   ngOnDestroy() {
@@ -73,16 +82,43 @@ export class HeaderComponent implements OnInit, OnDestroy {
     if (this.isUserMenuOpen() && !target?.closest('.header-user-menu')) {
       this.isUserMenuOpen.set(false);
     }
+    if (this.isNotifOpen() && !target?.closest('.notif-menu-wrap')) {
+      this.isNotifOpen.set(false);
+    }
   }
 
   @HostListener('document:keydown.escape')
   onEscape() {
     this.closeMobileMenu();
     this.isUserMenuOpen.set(false);
+    this.isNotifOpen.set(false);
+  }
+
+  toggleNotifMenu(event: Event) {
+    event.stopPropagation();
+    this.isUserMenuOpen.set(false);
+    this.isNotifOpen.update((v) => !v);
+  }
+
+  openNotification(notif: AppNotification) {
+    this.notificationService.dismissToast();
+    this.notificationService.markAsRead(notif.id);
+    this.isNotifOpen.set(false);
+    this.closeMobileMenu();
+    this.router.navigateByUrl(notif.link || '/dashboard');
+  }
+
+  notifIcon(type: string): string {
+    if (type === 'FRIEND_INVITE') return '👋';
+    if (type === 'FRIEND_ACCEPTED') return '🤝';
+    if (type === 'MATCH_ADDED') return '⚽';
+    if (type === 'ACCOUNT_LINKED') return '✅';
+    return '🔔';
   }
 
   toggleUserMenu(event: Event) {
     event.stopPropagation();
+    this.isNotifOpen.set(false);
     this.isUserMenuOpen.update((v) => !v);
   }
 
@@ -117,6 +153,9 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   @HostListener('window:beforeinstallprompt', ['$event'])
   onBeforeInstallPrompt(event: Event) {
+    if (this.isStandalone()) {
+      return;
+    }
     event.preventDefault();
     this.installPrompt.set(event);
   }

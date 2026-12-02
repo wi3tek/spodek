@@ -5,11 +5,17 @@ import { Injectable } from '@angular/core';
 })
 export class CommonService {
   private readonly unsafeUrlChars = /[\s"'()<>\\`]/;
+  private readonly failedImageUrls = new Set<string>();
 
   isSafeImageUrl(url: string | null | undefined): boolean {
     if (!url) return false;
     const trimmed = url.trim();
-    if (!trimmed || trimmed.length > 1024 || this.unsafeUrlChars.test(trimmed)) {
+    if (
+      !trimmed ||
+      trimmed.length > 1024 ||
+      this.unsafeUrlChars.test(trimmed) ||
+      this.failedImageUrls.has(trimmed)
+    ) {
       return false;
     }
     if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
@@ -54,6 +60,10 @@ export class CommonService {
 
   onImageError(event: Event) {
     const img = event.target as HTMLImageElement;
+    const brokenSrc = img.getAttribute('src') || img.src;
+    if (brokenSrc && !brokenSrc.includes('/logo.png')) {
+      this.failedImageUrls.add(brokenSrc.trim());
+    }
     if (!img.src.includes('/logo.png')) {
       img.src = '/logo.png';
     }

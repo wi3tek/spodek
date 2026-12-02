@@ -91,7 +91,9 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
   loadStats() {
     if (!this.leagueId) return;
     if (this.isReadOnlyMode && !this.seasonCode) return;
-    this.isLoading.set(true);
+    if (!this.statsData()) {
+      this.isLoading.set(true);
+    }
 
     this.teamStatsService
       .getStats(this.leagueId, this.seasonId || '', this.isReadOnlyMode, this.seasonCode)

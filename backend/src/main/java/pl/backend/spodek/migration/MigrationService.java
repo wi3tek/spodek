@@ -325,12 +325,13 @@ public class MigrationService {
             if (cleanedAlias.isEmpty()) continue;
 
             // Szukamy w bazie bez względu na wielkość liter
-            Player player = playerRepository.findAll().stream()
-                    .filter(p -> p.getAlias().equalsIgnoreCase(cleanedAlias))
-                    .findFirst()
+            String normalized = Player.normalizeAlias(cleanedAlias);
+            Player player = playerRepository.findByAliasNormalized(normalized)
+                    .or(() -> playerRepository.findByAliasIgnoreCase(cleanedAlias))
                     .orElseGet(() -> {
                         Player p = new Player();
                         p.setAlias(cleanedAlias);
+                        p.syncAliasNormalized();
                         p.setName(cleanedAlias);
                         playerRepository.save(p);
 

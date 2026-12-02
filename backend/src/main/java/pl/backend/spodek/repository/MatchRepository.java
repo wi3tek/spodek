@@ -23,6 +23,12 @@ public interface MatchRepository extends MongoRepository<Match, String> {
     @Query(value = "{ '$or': [ { 'homeSide.players.playerId': ?0 }, { 'awaySide.players.playerId': ?0 } ] }", count = true)
     long countByPlayerInvolvement(String playerId);
 
+    @Query("{ '$or': [ { 'homeSide.players.playerId': ?0 }, { 'awaySide.players.playerId': ?0 } ] }")
+    List<Match> findByPlayerInvolvement(String playerId);
+
+    @Query("{ 'leagueId': ?0, '$or': [ { 'homeSide.players.playerId': ?1 }, { 'awaySide.players.playerId': ?1 } ] }")
+    List<Match> findByLeagueIdAndPlayerInvolvement(String leagueId, String playerId);
+
     List<Match> findByLeagueIdAndFinishedAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(String league, boolean finished, LocalDateTime changeTime);
 
     List<Match> findBySeasonIdAndMatchweek(String s, int matchweek);

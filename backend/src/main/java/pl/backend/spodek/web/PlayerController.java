@@ -4,11 +4,15 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pl.backend.spodek.dto.RestDtos.MyPlayerResponse;
+import pl.backend.spodek.dto.RestDtos.MyPlayersOverviewResponse;
 import pl.backend.spodek.dto.RestDtos.PlayerResponse;
 import pl.backend.spodek.dto.RestDtos.PlayerUpsertRequest;
+import pl.backend.spodek.dto.RestDtos.SelfPlayerUpsertRequest;
 import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.service.AdminService;
+import pl.backend.spodek.service.PlayerSelfService;
 
 import java.util.List;
 
@@ -18,7 +22,32 @@ import java.util.List;
 public class PlayerController {
 
     private final AdminService adminService;
+    private final PlayerSelfService playerSelfService;
     private final RestEntityMapper mapper;
+
+    @GetMapping("/me")
+    public MyPlayersOverviewResponse getMyPlayers() {
+        return playerSelfService.getMyPlayersOverview();
+    }
+
+    @PostMapping("/me")
+    public ResponseEntity<MyPlayerResponse> createMyPlayer(@Valid @RequestBody SelfPlayerUpsertRequest request) {
+        return ResponseEntity.ok(playerSelfService.createMyPlayer(request));
+    }
+
+    @PutMapping("/me/{id}")
+    public ResponseEntity<MyPlayerResponse> updateMyPlayer(
+            @PathVariable String id,
+            @Valid @RequestBody SelfPlayerUpsertRequest request
+    ) {
+        return ResponseEntity.ok(playerSelfService.updateMyPlayer(id, request));
+    }
+
+    @DeleteMapping("/me/{id}")
+    public ResponseEntity<Void> deleteMyPlayer(@PathVariable String id) {
+        playerSelfService.deleteMyPlayer(id);
+        return ResponseEntity.noContent().build();
+    }
 
     @GetMapping
     public List<PlayerResponse> getAll(@RequestParam(required = false) String leagueId) {

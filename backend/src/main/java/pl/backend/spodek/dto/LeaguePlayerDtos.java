@@ -16,7 +16,10 @@ public final class LeaguePlayerDtos {
             String userId,
             boolean global,
             long matchesCount,
-            LocalDateTime lastMatchAt
+            LocalDateTime lastMatchAt,
+            String friendshipStatus,
+            String friendshipId,
+            boolean canInviteFriend
     ) {}
 
     public record PagedResponse<T>(

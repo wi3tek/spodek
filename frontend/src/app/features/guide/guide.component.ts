@@ -3,24 +3,32 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
+import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
+import { APP_VERSION } from '../../core/constants/app-version';
 
 @Component({
   selector: 'app-guide',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, PermissionsMatrixComponent],
   template: `
     <div class="guide-page" [class.no-header]="!authService.isTokenValid()">
       <div class="guide-card">
         <div class="guide-header">
           <div>
-            <h1>📖 Jak korzystać ze ŚPODA•FC</h1>
+            <h1>
+              📖 Jak korzystać ze ŚPODA•FC
+              <span class="guide-version">v{{ appVersion }}</span>
+            </h1>
             <p class="lead">
               Krótki i prosty przewodnik po funkcjach aplikacji — od szybkiego meczu na kanapie po
               własne ligi i statystyki.
             </p>
           </div>
           <a class="btn btn--secondary btn--sm" [routerLink]="authService.isTokenValid() ? '/dashboard' : '/login'">
-            ← Wróć
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+            Wróć
           </a>
         </div>
 
@@ -107,7 +115,51 @@ import { AuthService } from '../../core/services/auth.service';
               graczami (najlepsi partnerzy i rywale) oraz ciekawostki ligowe.
             </p>
           </section>
+
+          <section class="guide-block">
+            <h2>6. Profile Graczy („wolni strzelcy”) i zasada 1 konta w lidze</h2>
+            <ul>
+              <li>
+                <strong>Globalny gracz:</strong> każdy gracz posiada unikalną ksywkę w całym
+                systemie i nie jest przypisany na sztywno do jednej ligi — może zostać wyszukany i
+                zagrać w dowolnej lidze.
+              </li>
+              <li>
+                <strong>Moi gracze (Profil):</strong> w zakładce <strong>👤 Profil</strong>
+                zobaczysz swoich powiązanych graczy, ich krótką historię, pełne statystyki sezon po
+                sezonie oraz możesz użyć avatara wybranego gracza jako avatar konta.
+              </li>
+              <li>
+                <strong>Limit i usuwanie:</strong> w planie <strong>Konto darmowe</strong> możesz
+                utworzyć maksymalnie <strong>1 własnego gracza</strong> (w <strong>Konto PRO</strong>
+                bez limitu oraz dodatkowo tworzenie własnych lig). Gracza można usunąć wyłącznie
+                wtedy, gdy nie ma jeszcze żadnego rozegranego meczu.
+              </li>
+              <li>
+                <strong>Zakaz duplikatu konta w jednej lidze:</strong> jeden użytkownik może
+                występować w danej lidze <strong>tylko jednym swoim graczem</strong>. Dodanie dwóch
+                różnych graczy tego samego użytkownika do tego samego meczu lub do różnych meczów tej
+                samej ligi zostanie zablokowane komunikatem walidacyjnym.
+              </li>
+              <li>
+                <strong>Znajomi i powiadomienia:</strong> możesz zapraszać graczy z lig do znajomych
+                (w zakładce <strong>👥 Znajomi</strong> lub na liście graczy w lidze). Po
+                zaakceptowaniu zaproszenia oboje widzicie swoje profile, a dzwoneczek
+                <strong>🔔</strong> informuje na żywo o zaproszeniach oraz dodaniu nowego meczu z
+                Twoim udziałem.
+              </li>
+            </ul>
+          </section>
         </div>
+
+        <section class="guide-block guide-matrix-block">
+          <h2>🛡️ Macierz uprawnień</h2>
+          <p>
+            Poniżej sprawdzisz dokładnie, jakie operacje może wykonywać każda z ról w systemie — od
+            nowo zarejestrowanego konta po właściciela ligi i administratora.
+          </p>
+          <app-permissions-matrix />
+        </section>
       </div>
     </div>
   `,
@@ -159,6 +211,27 @@ import { AuthService } from '../../core/services/auth.service';
         border-radius: 12px;
         padding: 16px 18px;
       }
+      .guide-matrix-block {
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .guide-matrix-block p {
+        margin: 0;
+      }
+      .guide-version {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        vertical-align: middle;
+        background: var(--surface-bg, #f8fafc);
+        border: 1px solid var(--border-color, #e2e8f0);
+        color: var(--text-muted);
+      }
       h2 {
         margin: 0 0 10px;
         font-size: 1.05rem;
@@ -181,6 +254,7 @@ import { AuthService } from '../../core/services/auth.service';
   ],
 })
 export class GuideComponent implements OnInit {
+  readonly appVersion = APP_VERSION;
   public authService = inject(AuthService);
   private headerService = inject(HeaderService);
 
@@ -188,7 +262,7 @@ export class GuideComponent implements OnInit {
     this.headerService.setState({
       title: 'Instrukcja obsługi',
       backLink: this.authService.isTokenValid() ? '/dashboard' : '/login',
-      backText: '← Wróć',
+      backText: 'Wróć',
       isReadOnly: !this.authService.isTokenValid(),
       isVisible: this.authService.isTokenValid(),
     });

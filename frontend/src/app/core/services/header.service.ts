@@ -94,13 +94,35 @@ export class HeaderService {
         ...this.defaultState,
         title: 'ŚPODA•FC',
         backLink: '/dashboard',
-        backText: '← Ligi',
+        backText: 'Ligi',
         isReadOnly: false,
         isVisible: isAuthenticated,
       };
     }
 
-    if (path.startsWith('/league/') || path.startsWith('/season/')) {
+    if (path.startsWith('/players/')) {
+      return {
+        ...this.defaultState,
+        title: 'Statystyki gracza',
+        backLink: '/profile',
+        backText: 'Profil',
+        isReadOnly: false,
+        isVisible: isAuthenticated,
+      };
+    }
+
+    if (path.startsWith('/league/')) {
+      return {
+        ...this.defaultState,
+        title: 'ŚPODA•FC',
+        backLink: '/dashboard',
+        backText: 'Ligi',
+        isReadOnly: false,
+        isVisible: isAuthenticated,
+      };
+    }
+
+    if (path.startsWith('/season/')) {
       return {
         ...this.defaultState,
         title: 'ŚPODA•FC',

@@ -897,10 +897,10 @@
     align-items: center;
 
     .shape-select {
-      padding: 6px;
+      padding: 6px 34px 6px 10px;
       border: 1px solid var(--beer-gold);
       border-radius: 6px;
-      background: var(--app-bg);
+      background-color: var(--app-bg);
       color: var(--text-dark);
       outline: none;
       font-weight: bold;

@@ -7,9 +7,36 @@ import { Component } from '@angular/core';
     <div class="spoda-loader-container">
       <div class="app-loader">
         <div class="xbox-glow"></div>
-        <div class="xbox-ring"></div>
+        <svg class="xbox-ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+          <defs>
+            <linearGradient id="spodaRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fde68a" />
+              <stop offset="50%" stop-color="#f59e0b" />
+              <stop offset="100%" stop-color="#c1442a" />
+            </linearGradient>
+          </defs>
+          <circle
+            cx="42"
+            cy="42"
+            r="38"
+            fill="none"
+            stroke="rgba(245, 158, 11, 0.16)"
+            stroke-width="3.5"
+          />
+          <circle
+            class="xbox-ring-arc"
+            cx="42"
+            cy="42"
+            r="38"
+            fill="none"
+            stroke="url(#spodaRingGrad)"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-dasharray="155 240"
+          />
+        </svg>
         <div class="logo-core">
-          <img src="/logo.png" alt="Ładowanie..." class="loader-logo" width="44" height="44" />
+          <img src="/logo.png" alt="Ładowanie..." class="loader-logo" width="66" height="66" />
         </div>
       </div>
     </div>
@@ -28,95 +55,79 @@ import { Component } from '@angular/core';
         align-items: center;
         justify-content: center;
         width: 100%;
-        min-height: 110px;
+        min-height: 112px;
         animation: fadeIn 0.18s ease-out;
       }
 
       .app-loader {
         position: relative;
-        width: 82px;
-        height: 82px;
-        display: flex;
-        justify-content: center;
-        align-items: center;
+        width: 84px;
+        height: 84px;
+        flex-shrink: 0;
+        filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.35));
       }
 
       .xbox-glow {
         position: absolute;
-        inset: -8px;
+        inset: -6px;
         border-radius: 50%;
         background: radial-gradient(
           circle,
-          rgba(245, 158, 11, 0.34) 0%,
-          rgba(193, 68, 42, 0.18) 45%,
-          transparent 72%
+          rgba(245, 158, 11, 0.3) 0%,
+          rgba(193, 68, 42, 0.14) 50%,
+          transparent 74%
         );
         animation: glow-pulse 1.6s ease-in-out infinite alternate;
         pointer-events: none;
       }
 
-      .xbox-ring {
+      .xbox-ring-svg {
         position: absolute;
         inset: 0;
-        border-radius: 50%;
-        background: conic-gradient(
-          from 0deg,
-          transparent 0deg 65deg,
-          rgba(245, 158, 11, 0.35) 140deg,
-          #fbbf24 250deg,
-          #c1442a 330deg,
-          #fde68a 360deg
-        );
-        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-        mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-        filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.55));
-        animation: xbox-spin 1.05s linear infinite;
+        width: 84px;
+        height: 84px;
+        display: block;
+        pointer-events: none;
+      }
+
+      .xbox-ring-arc {
+        transform-box: view-box;
+        transform-origin: 42px 42px;
+        animation: xbox-spin 1s linear infinite;
       }
 
       .logo-core {
-        position: relative;
-        width: 62px;
-        height: 62px;
+        position: absolute;
+        inset: 9px;
+        box-sizing: border-box;
         border-radius: 50%;
+        overflow: hidden;
         background: var(--card-bg, #ffffff);
-        border: 1px solid color-mix(in srgb, var(--beer-gold, #f59e0b) 35%, transparent);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
       }
 
       .loader-logo {
-        width: 44px;
-        height: 44px;
-        object-fit: contain;
-        animation: logo-pulse 1.5s ease-in-out infinite alternate;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 50%;
+        transform: scale(1.03);
       }
 
       @keyframes xbox-spin {
-        0% {
+        from {
           transform: rotate(0deg);
         }
-        100% {
+        to {
           transform: rotate(360deg);
-        }
-      }
-
-      @keyframes logo-pulse {
-        0% {
-          transform: scale(0.92);
-          opacity: 0.86;
-        }
-        100% {
-          transform: scale(1.06);
-          opacity: 1;
         }
       }
 
       @keyframes glow-pulse {
         0% {
           transform: scale(0.95);
-          opacity: 0.6;
+          opacity: 0.65;
         }
         100% {
           transform: scale(1.08);

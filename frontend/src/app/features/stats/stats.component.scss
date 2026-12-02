@@ -3,6 +3,8 @@
   border-radius: var(--radius-lg);
   margin-top: 22px;
   background: var(--card-bg);
+  min-width: 0;
+  overflow-x: hidden;
 
   .panel-header {
     display: flex;
@@ -162,9 +164,11 @@
     }
 
     .player-select-dropdown {
-      background-color: var(--card-bg); color: var(--text-dark); border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 8px 16px;
+      background-color: var(--card-bg);
+      color: var(--text-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 8px 36px 8px 14px;
       font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
@@ -453,8 +457,8 @@
       .period-select-dropdown {
         background-color: var(--card-bg, #ffffff);
         border: 1px solid var(--border-color, #e2e8f0);
-        border-radius: 8px;
-        padding: 8px 16px;
+        border-radius: 10px;
+        padding: 8px 36px 8px 14px;
         font-size: 0.9rem;
         font-weight: 700;
         color: var(--text-dark, #1e293b);
@@ -479,6 +483,7 @@
     position: relative;
     height: 350px;
     width: 100%;
+    min-width: 0;
   }
 }
 
@@ -488,11 +493,11 @@
 
   .leaderboards-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
 
     @media (max-width: 1100px) {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     @media (max-width: 600px) {
       grid-template-columns: 1fr;
@@ -504,6 +509,8 @@
     border: 1px solid var(--border-color); /* zamiast #e2e8f0 */
     border-radius: 12px;
     padding: 15px;
+    min-width: 0;
+    overflow: hidden;
 
     .board-title {
       margin: 0 0 15px 0;

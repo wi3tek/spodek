@@ -1,0 +1,430 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HeaderService } from '../../core/services/header.service';
+import { PlayerCareerStatsResponse, StatsService } from '../../core/services/stats.service';
+import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
+import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
+
+@Component({
+  selector: 'app-player-career-stats',
+  standalone: true,
+  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink, PlayerAvatarComponent, SpodaLoaderComponent],
+  template: `
+    <div class="dashboard-container career-page">
+      @if (loading()) {
+        <div class="card center-box">
+          <spoda-loader></spoda-loader>
+        </div>
+      } @else if (error()) {
+        <div class="card center-box">
+          <p class="err-msg">{{ error() }}</p>
+          <a routerLink="/profile" class="btn btn--secondary btn--sm">Powrót do profilu</a>
+        </div>
+      } @else if (career(); as c) {
+        <!-- MASTHEAD GRACZA -->
+        <section class="masthead-card animate-in">
+          <div class="masthead-main">
+            <span class="masthead-eyebrow">📊 KARIERA ZAWODNIKA</span>
+            <div class="career-hero-row">
+              <app-player-avatar [alias]="c.alias" [imageUrl]="c.imageUrl ?? undefined" fontSize="1.35rem"></app-player-avatar>
+              <div>
+                <h1 class="masthead-title">{{ c.alias }}</h1>
+                @if (c.name) {
+                  <p class="masthead-sub">{{ c.name }}</p>
+                }
+              </div>
+            </div>
+            <div class="masthead-pills">
+              <span class="masthead-pill">🏆 Ligi: {{ c.totals.leaguesCount }}</span>
+              <span class="masthead-pill">📅 Sezony: {{ c.totals.seasonsCount }}</span>
+              <span class="masthead-pill masthead-pill--gold">⭐ Max ELO: {{ c.totals.highestCurrentElo | number: '1.0-0' }}</span>
+            </div>
+          </div>
+
+          <div class="masthead-actions">
+            <a routerLink="/profile" class="btn-glass">👤 Profil</a>
+          </div>
+        </section>
+
+        <!-- PODSUMOWANIE CAŁEJ KARIERY -->
+        <section class="card career-totals-card animate-in">
+          <h2>🎯 Statystyki ogólne</h2>
+          <div class="totals-grid tabular-nums">
+            <div class="kpi-tile">
+              <small>Mecze</small>
+              <strong>{{ c.totals.matchesPlayed }}</strong>
+            </div>
+            <div class="kpi-tile">
+              <small>Z / R / P</small>
+              <strong>{{ c.totals.wins }} / {{ c.totals.draws }} / {{ c.totals.losses }}</strong>
+            </div>
+            <div class="kpi-tile">
+              <small>WSP.W (% zw.)</small>
+              <strong>{{ c.totals.winRatio | number: '1.2-2' }} ({{ c.totals.winPercentage }}%)</strong>
+            </div>
+            <div class="kpi-tile">
+              <small>Bramki</small>
+              <strong>{{ c.totals.goals }} ⚽</strong>
+            </div>
+            <div class="kpi-tile">
+              <small>Asysty</small>
+              <strong>{{ c.totals.assists }} 👟</strong>
+            </div>
+            <div class="kpi-tile">
+              <small>Kartki 🟨 / 🟥</small>
+              <strong>{{ c.totals.yellowCards }} / {{ c.totals.redCards }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- CIEKAWOSTKI -->
+        @if (c.funFacts.length > 0) {
+          <section class="card fun-facts-section animate-in">
+            <h2>✨ Ciekawostki i rekordy</h2>
+            <div class="fun-facts-grid">
+              @for (fact of c.funFacts; track fact.title) {
+                <article class="fun-fact-card">
+                  <div class="fact-head">
+                    <span class="fact-icon">{{ fact.icon }}</span>
+                    <h3>{{ fact.title }}</h3>
+                  </div>
+                  <p class="fact-desc">{{ fact.description }}</p>
+                  <div class="fact-items">
+                    @for (item of fact.items; track item.label) {
+                      <div class="fact-row">
+                        <span>{{ item.label }}</span>
+                        <strong>{{ item.value }}</strong>
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+
+        <!-- LIGI ORAZ SEZON PO SEZONIE -->
+        <section class="leagues-breakdown">
+          <h2>🏟️ Statystyki w ligach (sezon po sezonie)</h2>
+          @for (l of c.leagues; track l.leagueId) {
+            <article class="card league-career-card animate-in">
+              <div class="league-card-top">
+                <div>
+                  <h3>
+                    <a [routerLink]="['/league', l.leagueId]" class="league-link">{{ l.leagueName }}</a>
+                  </h3>
+                  <div class="league-summary-pills tabular-nums">
+                    <span class="mini-pill">Mecze: <strong>{{ l.matchesPlayed }}</strong></span>
+                    <span class="mini-pill">Z/R/P: <strong>{{ l.wins }}/{{ l.draws }}/{{ l.losses }}</strong></span>
+                    <span class="mini-pill">⚽ <strong>{{ l.goals }}</strong></span>
+                    <span class="mini-pill">👟 <strong>{{ l.assists }}</strong></span>
+                    <span class="mini-pill mini-pill--gold">ELO: <strong>{{ l.currentElo | number: '1.0-0' }}</strong></span>
+                  </div>
+                </div>
+                <span class="win-badge tabular-nums">{{ l.winRatio | number: '1.2-2' }} ({{ l.winPercentage }}%)</span>
+              </div>
+
+              <div class="table-scroll">
+                <table class="season-breakdown-table tabular-nums">
+                  <thead>
+                    <tr>
+                      <th>Sezon</th>
+                      <th>M</th>
+                      <th>Z / R / P</th>
+                      <th>⚽</th>
+                      <th>👟</th>
+                      <th>🟨 / 🟥</th>
+                      <th>ELO</th>
+                      <th class="right">WSP.W</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (s of l.seasons; track s.seasonId) {
+                      <tr>
+                        <td>
+                          <a [routerLink]="['/season', s.seasonId]" class="season-link">
+                            {{ s.seasonName }}
+                          </a>
+                          <small class="season-meta">
+                            {{ s.status === 'FINISHED' ? 'Zakończony' : 'Aktywny' }}
+                            @if (s.startDate) { • {{ s.startDate | date: 'MM.yyyy' }} }
+                          </small>
+                        </td>
+                        <td>{{ s.matchesPlayed }}</td>
+                        <td>{{ s.wins }} / {{ s.draws }} / {{ s.losses }}</td>
+                        <td>{{ s.goals }}</td>
+                        <td>{{ s.assists }}</td>
+                        <td>{{ s.yellowCards }} / {{ s.redCards }}</td>
+                        <td><strong>{{ s.endElo | number: '1.0-0' }}</strong></td>
+                        <td class="right"><strong>{{ s.winRatio | number: '1.2-2' }}</strong></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          } @empty {
+            <div class="card center-box">
+              <p>Ten gracz nie rozegrał jeszcze żadnych zakończonych meczów w widocznych ligach.</p>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      .career-page {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .center-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 32px;
+        text-align: center;
+      }
+      .err-msg {
+        color: #dc2626;
+        font-weight: 700;
+        margin: 0;
+      }
+      .career-hero-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin: 6px 0 10px;
+      }
+      .masthead-sub {
+        margin: 2px 0 0;
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 0.9rem;
+      }
+      .totals-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .kpi-tile {
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+
+        small {
+          font-size: 0.74rem;
+          color: var(--text-muted);
+          font-weight: 700;
+          text-transform: uppercase;
+        }
+        strong {
+          font-size: 1.12rem;
+          color: var(--heading-color);
+        }
+      }
+      .fun-facts-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .fun-fact-card {
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .fact-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        h3 {
+          margin: 0;
+          font-size: 0.96rem;
+        }
+      }
+      .fact-icon {
+        font-size: 1.25rem;
+      }
+      .fact-desc {
+        margin: 0;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        line-height: 1.35;
+      }
+      .fact-items {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: auto;
+      }
+      .fact-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.84rem;
+        padding-top: 4px;
+        border-top: 1px dashed var(--border-color);
+      }
+      .leagues-breakdown {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+
+        h2 {
+          margin: 0;
+          font-size: 1.15rem;
+        }
+      }
+      .league-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+
+        h3 {
+          margin: 0 0 8px;
+          font-size: 1.08rem;
+        }
+      }
+      .league-link {
+        color: var(--heading-color);
+        text-decoration: none;
+
+        &:hover {
+          color: var(--beer-gold);
+          text-decoration: underline;
+        }
+      }
+      .league-summary-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .mini-pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        font-size: 0.78rem;
+        color: var(--text-muted);
+
+        strong {
+          color: var(--text-dark);
+        }
+
+        &--gold {
+          border-color: var(--beer-gold);
+          background: var(--beer-gold-soft);
+        }
+      }
+      .win-badge {
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: var(--beer-gold-soft);
+        border: 1px solid var(--beer-gold);
+        color: var(--primary-brown);
+        font-size: 0.82rem;
+        font-weight: 800;
+      }
+      .table-scroll {
+        overflow-x: auto;
+      }
+      .season-breakdown-table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 520px;
+
+        th,
+        td {
+          padding: 9px 8px;
+          border-bottom: 1px solid var(--border-color);
+          font-size: 0.86rem;
+          text-align: left;
+          white-space: nowrap;
+        }
+
+        th {
+          font-size: 0.72rem;
+          text-transform: uppercase;
+          color: var(--text-muted);
+          background: var(--surface-bg);
+        }
+
+        .right {
+          text-align: right;
+        }
+      }
+      .season-link {
+        font-weight: 700;
+        color: var(--heading-color);
+        text-decoration: none;
+
+        &:hover {
+          color: var(--beer-gold);
+          text-decoration: underline;
+        }
+      }
+      .season-meta {
+        display: block;
+        font-size: 0.72rem;
+        color: var(--text-muted);
+      }
+    `,
+  ],
+})
+export class PlayerCareerStatsComponent implements OnInit {
+  private route = inject(ActivatedRoute);
+  private statsService = inject(StatsService);
+  private headerService = inject(HeaderService);
+
+  loading = signal(true);
+  error = signal<string | null>(null);
+  career = signal<PlayerCareerStatsResponse | null>(null);
+
+  ngOnInit() {
+    this.headerService.setState({
+      title: 'Statystyki gracza',
+      backLink: '/profile',
+      backText: 'Profil',
+    });
+
+    const playerId = this.route.snapshot.paramMap.get('playerId');
+    if (!playerId) {
+      this.loading.set(false);
+      this.error.set('Nie wskazano identyfikatora gracza.');
+      return;
+    }
+
+    this.statsService.getPlayerCareerStats(playerId).subscribe({
+      next: (res) => {
+        this.career.set(res);
+        this.loading.set(false);
+        this.headerService.setState({
+          title: `Kariera: ${res.alias}`,
+          backLink: '/profile',
+          backText: 'Profil',
+        });
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.error.set(err?.error?.message || 'Nie udało się załadować statystyk gracza.');
+      },
+    });
+  }
+}

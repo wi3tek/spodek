@@ -68,3 +68,12 @@
   font-size: 0.9rem;
   padding: 12px 4px;
 }
+
+.masthead-actions .btn-glass {
+  min-width: 132px;
+
+  @media (max-width: 560px) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}

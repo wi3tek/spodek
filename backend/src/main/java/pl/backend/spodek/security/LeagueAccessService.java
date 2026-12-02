@@ -169,28 +169,57 @@ public class LeagueAccessService {
         if (user == null) {
             return "Gość";
         }
+        List<Player> userPlayers = playerRepository.findByUserId(user.getId());
+        if (userPlayers.isEmpty()) {
+            return user.getName();
+        }
         if (leagueId != null && !leagueId.isBlank()) {
-            String alias = playerRepository.findByLeagueIdAndUserId(leagueId, user.getId())
-                    .map(Player::getAlias)
-                    .filter(a -> a != null && !a.isBlank())
-                    .orElse(null);
-            if (alias != null) {
-                return alias;
+            List<String> ids = userPlayers.stream().map(Player::getId).toList();
+            Query q = new Query(Criteria.where("leagueId").is(leagueId).andOperator(
+                    new Criteria().orOperator(
+                            Criteria.where("homeSide.players.playerId").in(ids),
+                            Criteria.where("awaySide.players.playerId").in(ids)
+                    )
+            ));
+            Match match = mongoTemplate.findOne(q, Match.class);
+            if (match != null) {
+                for (Player p : userPlayers) {
+                    if (isPlayerInMatch(match, p.getId()) && p.getAlias() != null && !p.getAlias().isBlank()) {
+                        return p.getAlias();
+                    }
+                }
             }
         }
-        return user.getName();
+        return userPlayers.stream()
+                .map(Player::getAlias)
+                .filter(a -> a != null && !a.isBlank())
+                .findFirst()
+                .orElse(user.getName());
+    }
+
+    private boolean isPlayerInMatch(Match m, String playerId) {
+        boolean inHome = m.getHomeSide() != null && m.getHomeSide().getPlayers() != null
+                && m.getHomeSide().getPlayers().stream().anyMatch(ps -> playerId.equals(ps.getPlayerId()));
+        if (inHome) return true;
+        return m.getAwaySide() != null && m.getAwaySide().getPlayers() != null
+                && m.getAwaySide().getPlayers().stream().anyMatch(ps -> playerId.equals(ps.getPlayerId()));
     }
 
     public void assertCanCommentInSeason(String seasonId) {
         AppUser user = getCurrentUser();
+        if (!isPlayerOrAdmin(user)) {
+            throw new AccessDeniedException("Tylko zalogowani zweryfikowani gracze mogą komentować mecze");
+        }
         Season season = getSeasonOrThrow(seasonId);
+        if (Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus())) {
+            throw new IllegalStateException("Sezon został zakończony — dodawanie nowych komentarzy jest zablokowane");
+        }
         League league = getLeagueOrThrow(season.getLeagueId());
-        if (canManageLeague(user, league) || season.getEditorUserIdsSafe().contains(user.getId())) {
+        if (canManageLeague(user, league)
+                || season.getEditorUserIdsSafe().contains(user.getId())
+                || canViewLeague(user, league, getMemberLeagueIds(user.getId()), getEditorLeagueIds(user.getId()))) {
             return;
         }
-        if (isPlayerOrAdmin(user) && canViewLeague(user, league, getMemberLeagueIds(user.getId()), getEditorLeagueIds(user.getId()))) {
-            return;
-        }
-        throw new AccessDeniedException("Tylko zweryfikowani gracze z dostępem do ligi mogą komentować mecze");
+        throw new AccessDeniedException("Brak dostępu do komentowania meczów w tej lidze");
     }
 }

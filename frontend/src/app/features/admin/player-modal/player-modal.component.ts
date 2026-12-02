@@ -2,10 +2,8 @@ import { Component, OnInit, inject, input, output, HostListener, signal } from '
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
-import { LeagueService } from '../../../core/services/league.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { Player } from '../../../core/models/player.model';
-import { League } from '../../../core/models/league.model';
 
 @Component({
   selector: 'app-player-modal',
@@ -15,7 +13,6 @@ import { League } from '../../../core/models/league.model';
 })
 export class PlayerModalComponent implements OnInit {
   private readonly adminService = inject(AdminService);
-  private readonly leagueService = inject(LeagueService);
   private readonly toast = inject(ToastService);
 
   player = input<Player | null>(null);
@@ -25,7 +22,6 @@ export class PlayerModalComponent implements OnInit {
   savedOut = output<void>();
 
   isEditMode = false;
-  leagues = signal<League[]>([]);
   errorMsg = signal<string | null>(null);
   formData: Player = { id: '', name: '', alias: '', imageUrl: '', leagueId: null };
 
@@ -35,16 +31,12 @@ export class PlayerModalComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.leagueService.getLeagues().subscribe((list) => {
-      this.leagues.set(list.filter((l) => l.canManage));
-    });
-
     const p = this.player();
     if (p) {
       this.isEditMode = true;
-      this.formData = { ...p };
+      this.formData = { ...p, leagueId: null };
     } else {
-      this.formData.leagueId = this.defaultLeagueId() ?? null;
+      this.formData.leagueId = null;
     }
   }
 
@@ -52,16 +44,11 @@ export class PlayerModalComponent implements OnInit {
     this.closeOut.emit();
   }
 
-  isAliasUnique(alias: string, leagueId?: string | null, excludeId?: string): boolean {
-    const normalizedLeague = leagueId || null;
+  isAliasUnique(alias: string, excludeId?: string): boolean {
+    const normalized = alias.trim().toLowerCase();
     return !this.adminService
       .players()
-      .some(
-        (p) =>
-          p.alias.toLowerCase() === alias.toLowerCase() &&
-          (p.leagueId || null) === normalizedLeague &&
-          p.id !== excludeId,
-      );
+      .some((p) => p.alias.trim().toLowerCase() === normalized && p.id !== excludeId);
   }
 
   save() {
@@ -71,8 +58,8 @@ export class PlayerModalComponent implements OnInit {
       return;
     }
 
-    if (!this.isAliasUnique(this.formData.alias.trim(), this.formData.leagueId, this.formData.id)) {
-      this.errorMsg.set('Gracz o tej ksywce już istnieje w tej lidze.');
+    if (!this.isAliasUnique(this.formData.alias, this.formData.id)) {
+      this.errorMsg.set('Gracz o tej ksywce już istnieje w systemie.');
       return;
     }
 

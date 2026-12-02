@@ -5,9 +5,12 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.SupportDtos;
+import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.SupportThread;
+import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SupportThreadRepository;
 import pl.backend.spodek.repository.UserRepository;
@@ -17,6 +20,8 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,8 +30,10 @@ public class SupportService {
     private final SupportThreadRepository threadRepository;
     private final UserRepository userRepository;
     private final PlayerRepository playerRepository;
+    private final MatchRepository matchRepository;
     private final LeagueAccessService accessService;
     private final CacheManager cacheManager;
+    private final NotificationService notificationService;
 
     public SupportThread createThreadForUser(
             AppUser user,
@@ -186,11 +193,26 @@ public class SupportService {
             throw new IllegalStateException("Ten profil gracza jest już powiązany z innym kontem użytkownika.");
         }
 
-        playerRepository.findByLeagueIdAndUserId(player.getLeagueId(), userId)
-                .filter(existing -> !existing.getId().equals(playerId))
-                .ifPresent(existing -> {
-                    throw new IllegalStateException("Ten użytkownik jest już powiązany z innym graczem w tej lidze (" + existing.getAlias() + ").");
-                });
+        Set<String> candidateLeagueIds = matchRepository.findByPlayerInvolvement(playerId).stream()
+                .map(Match::getLeagueId)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(Collectors.toSet());
+
+        if (!candidateLeagueIds.isEmpty()) {
+            for (Player existing : playerRepository.findByUserId(userId)) {
+                if (existing.getId().equals(playerId)) {
+                    continue;
+                }
+                boolean playsInSameLeague = matchRepository.findByPlayerInvolvement(existing.getId()).stream()
+                        .map(Match::getLeagueId)
+                        .anyMatch(candidateLeagueIds::contains);
+                if (playsInSameLeague) {
+                    throw new IllegalStateException(
+                            "Użytkownik ma już zarejestrowanego gracza: " + existing.getAlias() + " w tej lidze. Sprawdź zasady."
+                    );
+                }
+            }
+        }
 
         player.setUserId(userId);
         Player saved = playerRepository.save(player);
@@ -203,6 +225,16 @@ public class SupportService {
         }
 
         evictPlayersCache();
+        notificationService.createAndPush(
+                userId,
+                AppNotification.TYPE_ACCOUNT_LINKED,
+                "Konto potwierdzone i powiązane",
+                "Twoje konto zostało zweryfikowane, a gracz " + saved.getAlias()
+                        + " został pozytywnie podpięty. Przeloguj się (wyloguj i zaloguj ponownie), aby zobaczyć pełną zmianę oraz swoje ligi.",
+                null,
+                null,
+                "/dashboard"
+        );
         return saved;
     }
 

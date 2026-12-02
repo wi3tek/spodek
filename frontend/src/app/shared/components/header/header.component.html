@@ -4,21 +4,54 @@
 
     <div class="brand">
       @if (backLink() && backText()) {
-        <button class="btn-back-chip" [routerLink]="backLink()" [attr.aria-label]="backText()">
-          <span class="back-arrow">←</span>
+        <button type="button" class="btn-back-chip" [routerLink]="backLink()" [attr.aria-label]="backText()" [title]="backText()">
+          <svg class="back-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
           <span class="back-label">{{ backText()?.replace('← ', '') }}</span>
         </button>
       }
 
-      <div class="brand-identity">
-        <img
-          [src]="commonService.getLogoUrl(logoUrl())"
-          (error)="commonService.onImageError($event)"
-          alt="Logo"
-          class="app-logo"
-        />
-        <h1 class="app-title">{{ title() }}</h1>
-      </div>
+      @if (!isReadOnly() && authService.isTokenValid()) {
+        <a
+          class="brand-identity brand-identity--link"
+          routerLink="/dashboard"
+          title="Przejdź do Centrum ligowego"
+          aria-label="Przejdź do Centrum ligowego"
+        >
+          <img
+            src="/logo.png"
+            (error)="commonService.onImageError($event)"
+            alt="ŚPODA•FC"
+            class="app-logo"
+          />
+          <span class="app-title brand-title">ŚPODA<span class="brand-dot" aria-hidden="true">•</span>FC</span>
+        </a>
+        @if (title() && title() !== 'ŚPODA•FC') {
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <div class="page-heading-wrap">
+            @if (logoUrl() && logoUrl() !== '/logo.png') {
+              <img
+                [src]="commonService.getLogoUrl(logoUrl())"
+                (error)="commonService.onImageError($event)"
+                alt=""
+                class="page-logo"
+              />
+            }
+            <h1 class="app-title page-heading">{{ title() }}</h1>
+          </div>
+        }
+      } @else {
+        <div class="brand-identity">
+          <img
+            [src]="commonService.getLogoUrl(logoUrl())"
+            (error)="commonService.onImageError($event)"
+            alt="Logo"
+            class="app-logo"
+          />
+          <h1 class="app-title">{{ title() }}</h1>
+        </div>
+      }
     </div>
 
     <!-- Desktop Navigation -->
@@ -28,6 +61,10 @@
           <a class="btn-nav" routerLink="/dashboard" routerLinkActive="active">
             <span class="nav-ico">📊</span>
             <span class="nav-text">Ligi</span>
+          </a>
+          <a class="btn-nav" routerLink="/friends" routerLinkActive="active">
+            <span class="nav-ico">👥</span>
+            <span class="nav-text">Znajomi</span>
           </a>
           <a class="btn-nav" routerLink="/messages" routerLinkActive="active">
             <span class="nav-ico">📩</span>
@@ -45,6 +82,27 @@
           }
         </nav>
         <div class="divider"></div>
+      }
+
+      @if (!isReadOnly() && authService.isTokenValid()) {
+        <div class="notif-menu-wrap">
+          <button
+            type="button"
+            class="btn-header-icon notif-bell-btn"
+            (click)="toggleNotifMenu($event)"
+            [attr.aria-expanded]="isNotifOpen()"
+            title="Powiadomienia"
+            aria-label="Powiadomienia"
+          >
+            🔔
+            @if (notificationService.unreadCount() > 0) {
+              <span class="notif-badge">{{ notificationService.unreadCount() > 99 ? '99+' : notificationService.unreadCount() }}</span>
+            }
+          </button>
+          @if (isNotifOpen()) {
+            <ng-container *ngTemplateOutlet="notifDropdownTpl"></ng-container>
+          }
+        </div>
       }
 
       @if (!isStandalone() && (installPrompt() || isIOS())) {
@@ -107,6 +165,7 @@
                 <small>{{ authService.userEmail() }}</small>
               </div>
               <a class="dropdown-item" routerLink="/profile" (click)="closeUserMenu()">👤 Mój profil</a>
+              <a class="dropdown-item" routerLink="/friends" (click)="closeUserMenu()">👥 Znajomi</a>
               <a class="dropdown-item" routerLink="/messages" (click)="closeUserMenu()">📩 Wiadomości</a>
               <a class="dropdown-item" routerLink="/guide" (click)="closeUserMenu()">📖 Instrukcja</a>
               @if (authService.isAdmin()) {
@@ -114,6 +173,7 @@
               }
               <div class="dropdown-sep"></div>
               <button type="button" class="dropdown-item danger" (click)="logout()">🚪 Wyloguj się</button>
+              <div class="dropdown-version">ŚPODA•FC v{{ appVersion }}</div>
             </div>
           }
         </div>
@@ -122,8 +182,29 @@
       }
     </div>
 
-    <!-- Mobile / Tablet Right Bar (wzorowane na FantaSKI: motyw + hamburger bez przycisku wyloguj i dolnego paska) -->
+    <!-- Mobile / Tablet Right Bar (wzorowane na FantaSKI: motyw + dzwoneczek + hamburger) -->
     <div class="mobile-header-actions mobile-only">
+      @if (!isReadOnly() && authService.isTokenValid()) {
+        <div class="notif-menu-wrap">
+          <button
+            type="button"
+            class="btn-header-icon notif-bell-btn"
+            (click)="toggleNotifMenu($event)"
+            [attr.aria-expanded]="isNotifOpen()"
+            title="Powiadomienia"
+            aria-label="Powiadomienia"
+          >
+            🔔
+            @if (notificationService.unreadCount() > 0) {
+              <span class="notif-badge">{{ notificationService.unreadCount() > 99 ? '99+' : notificationService.unreadCount() }}</span>
+            }
+          </button>
+          @if (isNotifOpen()) {
+            <ng-container *ngTemplateOutlet="notifDropdownTpl"></ng-container>
+          }
+        </div>
+      }
+
       <button
         type="button"
         class="btn-header-icon"
@@ -205,6 +286,7 @@
 
       <div class="drawer-section-label">Nawigacja</div>
       <a class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 Centrum ligowe</a>
+      <a class="drawer-link" routerLink="/friends" routerLinkActive="active" (click)="closeMobileMenu()">👥 Znajomi</a>
       <a class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 Wiadomości</a>
       <a class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 Instrukcja</a>
       @if (authService.isAdmin()) {
@@ -229,9 +311,67 @@
       <button type="button" class="drawer-link logout-link" (click)="logout()">
         🚪 {{ isReadOnly() || !authService.isTokenValid() ? 'Wyjdź' : 'Wyloguj się' }}
       </button>
+      <div class="drawer-version">ŚPODA•FC • v{{ appVersion }}</div>
     </div>
   </div>
 </nav>
+
+<!-- WSPÓŁDZIELONY DROPDOWN POWIADOMIEŃ -->
+<ng-template #notifDropdownTpl>
+  <div class="notif-dropdown animate-in" role="dialog" aria-label="Lista powiadomień">
+    <div class="notif-dropdown-head">
+      <strong>🔔 Powiadomienia</strong>
+      @if (notificationService.unreadCount() > 0) {
+        <button type="button" class="notif-mark-all" (click)="notificationService.markAllAsRead()">
+          Oznacz wszystkie
+        </button>
+      }
+    </div>
+    <div class="notif-list">
+      @for (n of notificationService.notifications(); track n.id) {
+        <button
+          type="button"
+          class="notif-item"
+          [class.unread]="!n.read"
+          (click)="openNotification(n)"
+        >
+          <span class="notif-item-ico">{{ notifIcon(n.type) }}</span>
+          <div class="notif-item-body">
+            <div class="notif-item-title">{{ n.title }}</div>
+            <div class="notif-item-msg">{{ n.message }}</div>
+            @if (n.createdAt) {
+              <div class="notif-item-time">{{ n.createdAt | date: 'dd.MM HH:mm' }}</div>
+            }
+          </div>
+          @if (!n.read) {
+            <span class="notif-dot" aria-label="Nieprzeczytane"></span>
+          }
+        </button>
+      } @empty {
+        <div class="notif-empty">Brak powiadomień.</div>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- PŁYWAJĄCY TOAST POWIADOMIENIA SSE -->
+@if (notificationService.activeToast(); as t) {
+  <div class="notif-live-toast animate-in" role="status" (click)="openNotification(t)">
+    <span class="nlt-ico">{{ notifIcon(t.type) }}</span>
+    <div class="nlt-body">
+      <strong>{{ t.title }}</strong>
+      <p>{{ t.message }}</p>
+    </div>
+    <button
+      type="button"
+      class="nlt-close"
+      (click)="$event.stopPropagation(); notificationService.dismissToast()"
+      aria-label="Zamknij powiadomienie"
+    >
+      ✕
+    </button>
+  </div>
+}
 
 <!-- Tablica Sędziowska LED (Sesja) -->
 @if (authService.showSessionWarning()) {

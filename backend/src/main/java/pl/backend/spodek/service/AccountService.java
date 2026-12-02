@@ -11,7 +11,9 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.LoginResponse;
 import pl.backend.spodek.dto.UserProfileDtos;
+import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.Friendship;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
@@ -168,6 +170,14 @@ public class AccountService {
 
         refreshTokenRepository.deleteByUserId(currentUser.getId());
         supportThreadRepository.deleteByUserId(currentUser.getId());
+        mongoTemplate.remove(
+                new Query(new Criteria().orOperator(
+                        Criteria.where("requesterId").is(currentUser.getId()),
+                        Criteria.where("recipientId").is(currentUser.getId())
+                )),
+                Friendship.class
+        );
+        mongoTemplate.remove(new Query(Criteria.where("userId").is(currentUser.getId())), AppNotification.class);
         authService.evictUserCache(currentUser);
         userRepository.delete(currentUser);
         clearDomainCaches();
@@ -189,9 +199,22 @@ public class AccountService {
     ) {
         Map<String, String> aliasByUserId = new LinkedHashMap<>();
 
-        for (Player p : playerRepository.findByLeagueId(leagueId)) {
-            if (p.getUserId() != null && !p.getUserId().isBlank() && !p.getUserId().equals(excludeUserId)) {
-                aliasByUserId.putIfAbsent(p.getUserId(), p.getAlias());
+        List<Match> leagueMatches = mongoTemplate.find(new Query(Criteria.where("leagueId").is(leagueId)), Match.class);
+        Set<String> leaguePlayerIds = new HashSet<>();
+        for (Match m : leagueMatches) {
+            if (m.getHomeSide() != null && m.getHomeSide().getPlayers() != null) {
+                m.getHomeSide().getPlayers().forEach(ps -> leaguePlayerIds.add(ps.getPlayerId()));
+            }
+            if (m.getAwaySide() != null && m.getAwaySide().getPlayers() != null) {
+                m.getAwaySide().getPlayers().forEach(ps -> leaguePlayerIds.add(ps.getPlayerId()));
+            }
+        }
+
+        if (!leaguePlayerIds.isEmpty()) {
+            for (Player p : playerRepository.findAllById(leaguePlayerIds)) {
+                if (p.getUserId() != null && !p.getUserId().isBlank() && !p.getUserId().equals(excludeUserId)) {
+                    aliasByUserId.putIfAbsent(p.getUserId(), p.getAlias());
+                }
             }
         }
 
@@ -239,7 +262,6 @@ public class AccountService {
         matchRepository.deleteByLeagueId(leagueId);
         ratingHistoryRepository.deleteByLeagueId(leagueId);
         seasonRepository.deleteByLeagueId(leagueId);
-        playerRepository.deleteByLeagueId(leagueId);
         leagueTeamAliasRepository.deleteByLeagueId(leagueId);
 
         mongoTemplate.updateMulti(

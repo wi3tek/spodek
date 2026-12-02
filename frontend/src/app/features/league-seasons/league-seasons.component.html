@@ -1,64 +1,60 @@
 <div class="dashboard-container">
 
-  @if (league(); as currentLeague) {
-    <section class="masthead-card animate-in" aria-label="Panel ligi">
-      <div class="masthead-main">
-        <span class="masthead-eyebrow">CENTRUM LIGOWE / LIGA</span>
-        <h1 class="masthead-title">{{ currentLeague.name }}</h1>
-        <div class="masthead-pills">
-          <span class="masthead-pill">
-            {{ currentLeague.visibility === 'PUBLIC' ? '🌍 Liga publiczna' : '🔒 Liga prywatna' }}
-          </span>
-          <span class="masthead-pill">📅 Sezony: {{ seasons().length }}</span>
-          <span class="masthead-pill">👥 Gracze: {{ playersTotalElements() }}</span>
-          @if (currentLeague.shareCode) {
-            <button
-              type="button"
-              class="masthead-pill masthead-pill--code"
-              (click)="copyShareCode()"
-              title="Kliknij, aby skopiować kod ligi"
-            >
-              🔑 {{ currentLeague.shareCode }} 📋
-            </button>
-          }
-        </div>
-      </div>
-
-      <div class="masthead-actions">
-        <button
-          type="button"
-          class="btn-glass"
-          (click)="showRulesTooltip.set(!showRulesTooltip())"
-          title="Wytyczne i zasady ligi"
-          aria-label="Zasady ligi"
-        >
-          ? Zasady
-        </button>
-        <a class="btn-glass" routerLink="/dashboard">← Ligi</a>
-        @if (currentLeague.shareCode) {
-          <button type="button" class="btn-glass" (click)="shareLeague()">
-            🔗 Udostępnij
-          </button>
-        }
-        @if (canManageLeague()) {
+  <section class="masthead-card" aria-label="Panel ligi">
+    <div class="masthead-main">
+      <span class="masthead-eyebrow">CENTRUM LIGOWE / LIGA</span>
+      <h1 class="masthead-title">{{ league()?.name || 'Wczytywanie ligi...' }}</h1>
+      <div class="masthead-pills">
+        <span class="masthead-pill">
+          {{ league()?.visibility === 'PUBLIC' ? '🌍 Liga publiczna' : '🔒 Liga prywatna' }}
+        </span>
+        <span class="masthead-pill">📅 Sezony: {{ seasons().length }}</span>
+        <span class="masthead-pill">👥 Gracze: {{ playersTotalElements() }}</span>
+        @if (league()?.shareCode) {
           <button
             type="button"
-            class="btn-glass btn-glass--accent"
-            (click)="showAddForm.set(!showAddForm())"
+            class="masthead-pill masthead-pill--code"
+            (click)="copyShareCode()"
+            title="Kliknij, aby skopiować kod ligi"
           >
-            {{ showAddForm() ? 'Anuluj' : '+ Nowy Sezon' }}
+            🔑 {{ league()!.shareCode }} 📋
           </button>
         }
       </div>
-    </section>
-    @if (showRulesTooltip()) {
-      <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-        <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
-          📜 <em>„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.”</em>
-        </p>
-        <button type="button" class="btn btn--icon" (click)="showRulesTooltip.set(false)" aria-label="Zamknij">✕</button>
-      </div>
-    }
+    </div>
+
+    <div class="masthead-actions">
+      @if (league()?.shareCode) {
+        <button type="button" class="btn-glass" (click)="shareLeague()" title="Udostępnij link do ligi">
+          🔗 Udostępnij
+        </button>
+      }
+      <button
+        type="button"
+        class="btn-glass"
+        (click)="showPermissionsModal.set(true)"
+        title="Macierz uprawnień w lidze i sezonach"
+      >
+        🛡️ Uprawnienia
+      </button>
+      <button
+        type="button"
+        class="btn-glass btn-glass--icon"
+        (click)="showRulesTooltip.set(!showRulesTooltip())"
+        title="Zasady i wytyczne ligi"
+        aria-label="Zasady i wytyczne ligi"
+      >
+        ?
+      </button>
+    </div>
+  </section>
+  @if (showRulesTooltip()) {
+    <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+      <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
+        📜 <em>„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.”</em>
+      </p>
+      <button type="button" class="btn btn--icon" (click)="showRulesTooltip.set(false)" aria-label="Zamknij">✕</button>
+    </div>
   }
 
   <div class="grid-layout">
@@ -70,89 +66,18 @@
           <p class="panel-subtitle">Kliknij kartę sezonu, aby przejść do meczów, tabeli i statystyk</p>
         </div>
         @if (canManageLeague()) {
-          <button class="btn btn--primary btn--sm" (click)="showAddForm.set(!showAddForm())">
-            {{ showAddForm() ? 'Anuluj' : '+ Nowy Sezon' }}
+          <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
+            + Nowy Sezon
           </button>
         }
       </div>
-
-      @if (canManageLeague() && showAddForm()) {
-        <div class="inline-create-card animate-in">
-          <div class="spoda-form-grid">
-            <div class="spoda-field">
-              <label class="spoda-label" for="newSeasonName">Nazwa sezonu *</label>
-              <input id="newSeasonName" type="text" class="spoda-control"
-                     [ngModel]="newSeasonName()"
-                     (ngModelChange)="newSeasonName.set($event)"
-                     placeholder="np. Wiosna 2027...">
-            </div>
-
-            <div class="spoda-field">
-              <label class="spoda-label" for="newSeasonMode" title="Określa, jak automatycznie dobierać pary 2v2 przy przycisku Zaproponuj">
-                🎲 Tryb dobierania składów (?)
-              </label>
-              <select id="newSeasonMode" class="spoda-control" [ngModel]="newSeasonMatchmakingMode()" (ngModelChange)="newSeasonMatchmakingMode.set($event)">
-                @for (mode of matchmakingModes; track mode.value) {
-                  <option [value]="mode.value" [title]="mode.hint">{{ mode.label }}</option>
-                }
-              </select>
-            </div>
-
-            <div class="spoda-field">
-              <label class="spoda-label" for="newSeasonMinMatches">Min. meczów (do klasyfikacji)</label>
-              <input id="newSeasonMinMatches" type="number" min="0" max="200" class="spoda-control"
-                     [ngModel]="newSeasonMinMatches()"
-                     (ngModelChange)="newSeasonMinMatches.set($event)"
-                     placeholder="np. 10">
-            </div>
-
-            <div class="spoda-field">
-              <label class="spoda-label" for="newSeasonLogo">URL loga sezonu (opcjonalnie)</label>
-              <input id="newSeasonLogo" type="url" class="spoda-control"
-                     [ngModel]="newSeasonLogoUrl()"
-                     (ngModelChange)="newSeasonLogoUrl.set($event)"
-                     placeholder="https://... (zalecane 1:1)">
-            </div>
-
-            <div class="spoda-field spoda-field--full">
-              <label class="spoda-label" for="newSeasonBg">URL tła karty sezonu (opcjonalnie)</label>
-              <input id="newSeasonBg" type="url" class="spoda-control"
-                     [ngModel]="newSeasonImage()"
-                     (ngModelChange)="newSeasonImage.set($event)"
-                     placeholder="https://...">
-            </div>
-
-            <div class="spoda-field spoda-field--full">
-              <label class="custom-toggle">
-                <input type="checkbox"
-                       [ngModel]="newSeasonUniqueTeams()"
-                       (ngModelChange)="newSeasonUniqueTeams.set($event)">
-                <span class="slider"></span>
-                <span class="label-text">Unikalne drużyny (blokuj powtórki klubów w sezonie)</span>
-              </label>
-            </div>
-          </div>
-
-          @if (commonService.isSafeImageUrl(newSeasonLogoUrl())) {
-            <div class="preview-logo-wrapper mt-10">
-              <span class="preview-label">Podgląd loga:</span>
-              <div class="logo-preview-box">
-                <img [src]="newSeasonLogoUrl()" (error)="commonService.onImageError($event)" alt="Podgląd">
-              </div>
-            </div>
-          }
-          <div class="inline-create-actions">
-            <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">Anuluj</button>
-            <button type="button" class="btn btn--primary btn--sm" [disabled]="!newSeasonName().trim()" (click)="saveSeason()">Stwórz sezon</button>
-          </div>
-        </div>
-      }
 
       <div class="league-list">
         @for (season of seasons(); track season.id) {
           <div class="league-item season-item clickable card-clickable"
                [style.background-image]="commonService.getSafeCssBackground(season.image)"
-               [routerLink]="['/season', season.id]">
+               [routerLink]="['/season', season.id]"
+               [state]="{ season: season }">
 
             <div class="league-info">
               <div class="view-group">
@@ -184,15 +109,21 @@
             </div>
           </div>
         } @empty {
-          <div class="empty-box">
-            <span class="empty-icon">📅</span>
-            <p>Brak sezonów w tej lidze. Czas rozpocząć pierwszą edycję!</p>
-            @if (canManageLeague()) {
-              <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
-                + Utwórz pierwszy sezon
-              </button>
-            }
-          </div>
+          @if (isLoadingSeasons()) {
+            <div class="empty-box" style="opacity: 0.7;">
+              <p>Wczytywanie sezonów...</p>
+            </div>
+          } @else {
+            <div class="empty-box">
+              <span class="empty-icon">📅</span>
+              <p>Brak sezonów w tej lidze. Czas rozpocząć pierwszą edycję!</p>
+              @if (canManageLeague()) {
+                <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
+                  + Utwórz pierwszy sezon
+                </button>
+              }
+            </div>
+          }
         }
       </div>
     </section>
@@ -212,15 +143,16 @@
           <div class="league-item player-row" style="padding: 10px 12px;">
             <div class="league-info">
               <div class="player-row-top">
-                <strong>{{ p.alias }}</strong>
+                <a [routerLink]="['/players', p.id]" style="color: inherit; text-decoration: none;">
+                  <strong>{{ p.alias }}</strong>
+                </a>
                 @if (p.name && p.name !== p.alias) {
                   <small class="player-real-name">{{ p.name }}</small>
                 }
-                @if (p.userId) {
-                  <span class="spoda-badge spoda-badge--active">🔗 Połączony</span>
-                }
-                @if (p.global) {
-                  <span class="spoda-badge">🌐 Globalny</span>
+                @if (p.friendshipStatus === 'ACCEPTED') {
+                  <span class="spoda-badge spoda-badge--active">👥 Znajomy</span>
+                } @else if (p.friendshipStatus === 'PENDING_SENT') {
+                  <span class="spoda-badge">⏳ Zaproszono</span>
                 }
               </div>
               <div class="player-row-stats">
@@ -232,15 +164,28 @@
                 </span>
               </div>
             </div>
-            @if (canManageLeague() && p.leagueId === leagueId()) {
-              <div class="league-actions">
+            <div class="league-actions">
+              @if (p.friendshipStatus === 'PENDING_RECEIVED' && p.friendshipId) {
+                <button type="button" class="btn btn--primary btn--sm" (click)="acceptFriendInvite(p)" title="Akceptuj zaproszenie do znajomych">
+                  ✅ Akceptuj
+                </button>
+              } @else if (p.canInviteFriend) {
+                <button type="button" class="btn btn--secondary btn--sm" (click)="sendFriendInvite(p)" title="Wyślij zaproszenie do znajomych">
+                  ➕ Znajomy
+                </button>
+              }
+              @if (canManageLeague() && !p.userId) {
                 <button class="btn btn--icon" (click)="openPlayerModal(p)" title="Edytuj">✏️</button>
-                <button class="btn btn--icon btn--danger" (click)="deleteLeaguePlayer(p)" title="Usuń">🗑️</button>
-              </div>
-            }
+                @if (p.matchesCount === 0) {
+                  <button class="btn btn--icon btn--danger" (click)="deleteLeaguePlayer(p)" title="Usuń">🗑️</button>
+                }
+              }
+            </div>
           </div>
         } @empty {
-          <div class="empty-state">Brak graczy w tej lidze.</div>
+          <div class="empty-state">
+            {{ isLoadingPlayers() ? 'Wczytywanie graczy...' : 'Brak graczy w tej lidze.' }}
+          </div>
         }
       </div>
 
@@ -272,14 +217,89 @@
   </div>
 </div>
 
+@if (canManageLeague() && showAddForm()) {
+  <div class="spoda-modal-overlay">
+    <div
+      class="spoda-modal-card animate-in"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Nowy sezon"
+    >
+      <div class="spoda-modal-header">
+        <h3>📅 Nowy sezon</h3>
+        <button type="button" class="btn btn--icon" (click)="showAddForm.set(false)" aria-label="Zamknij">✕</button>
+      </div>
+
+      <div class="spoda-modal-body">
+        <div class="spoda-form-grid">
+          <div class="spoda-field">
+            <label class="spoda-label" for="newSeasonName">Nazwa sezonu *</label>
+            <input id="newSeasonName" type="text" class="spoda-control"
+                   [ngModel]="newSeasonName()"
+                   (ngModelChange)="newSeasonName.set($event)"
+                   placeholder="np. Wiosna 2027...">
+          </div>
+
+          <div class="spoda-field">
+            <label class="spoda-label" for="newSeasonMinMatches">Min. meczów (do klasyfikacji)</label>
+            <input id="newSeasonMinMatches" type="number" min="0" max="200" class="spoda-control"
+                   [ngModel]="newSeasonMinMatches()"
+                   (ngModelChange)="newSeasonMinMatches.set($event)"
+                   placeholder="np. 10">
+          </div>
+
+          <div class="spoda-field">
+            <label class="spoda-label" for="newSeasonLogo">URL loga sezonu (1:1)</label>
+            <input id="newSeasonLogo" type="url" class="spoda-control"
+                   [ngModel]="newSeasonLogoUrl()"
+                   (ngModelChange)="newSeasonLogoUrl.set($event)"
+                   placeholder="https://...">
+          </div>
+
+          <div class="spoda-field spoda-field--full">
+            <label class="spoda-label" for="newSeasonBg">URL tła karty sezonu (opcjonalnie)</label>
+            <input id="newSeasonBg" type="url" class="spoda-control"
+                   [ngModel]="newSeasonImage()"
+                   (ngModelChange)="newSeasonImage.set($event)"
+                   placeholder="https://...">
+          </div>
+
+          <div class="spoda-field spoda-field--full">
+            <label class="custom-toggle">
+              <input type="checkbox"
+                     [ngModel]="newSeasonUniqueTeams()"
+                     (ngModelChange)="newSeasonUniqueTeams.set($event)">
+              <span class="slider"></span>
+              <span class="label-text">Unikalne drużyny (blokuj powtórki klubów w sezonie)</span>
+            </label>
+          </div>
+        </div>
+
+        @if (commonService.isSafeImageUrl(newSeasonLogoUrl())) {
+          <div class="preview-logo-wrapper">
+            <span class="preview-label">Podgląd loga:</span>
+            <div class="logo-preview-box">
+              <img [src]="newSeasonLogoUrl()" (error)="commonService.onImageError($event)" alt="Podgląd">
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="spoda-modal-footer">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">Anuluj</button>
+        <button type="button" class="btn btn--primary btn--sm" [disabled]="!newSeasonName().trim()" (click)="saveSeason()">Stwórz sezon</button>
+      </div>
+    </div>
+  </div>
+}
+
 @if (editingSeason(); as editSeason) {
-  <div class="spoda-modal-overlay" (click)="cancelEdit()">
+  <div class="spoda-modal-overlay">
     <div
       class="spoda-modal-card animate-in"
       role="dialog"
       aria-modal="true"
       aria-label="Edycja sezonu"
-      (click)="$event.stopPropagation()"
     >
       <div class="spoda-modal-header">
         <h3>⚙️ Edytuj sezon: {{ editSeason.name }}</h3>
@@ -298,15 +318,6 @@
           <div class="spoda-field">
             <label class="spoda-label" for="editSeasonName">Nazwa sezonu *</label>
             <input id="editSeasonName" type="text" class="spoda-control" [(ngModel)]="editSeason.name" [disabled]="editSeason.status === 'FINISHED'">
-          </div>
-
-          <div class="spoda-field">
-            <label class="spoda-label" for="editSeasonMode">🎲 Tryb dobierania składów</label>
-            <select id="editSeasonMode" class="spoda-control" [(ngModel)]="editSeason.matchmakingMode" [disabled]="editSeason.status === 'FINISHED'">
-              @for (mode of matchmakingModes; track mode.value) {
-                <option [value]="mode.value" [title]="mode.hint">{{ mode.label }}</option>
-              }
-            </select>
           </div>
 
           <div class="spoda-field">
@@ -400,4 +411,25 @@
     (closeOut)="closePlayerModal()"
     (savedOut)="onPlayerSaved()"
   ></app-player-modal>
+}
+
+@if (showPermissionsModal()) {
+  <div class="spoda-modal-overlay" (click)="showPermissionsModal.set(false)">
+    <div
+      class="spoda-modal-card spoda-modal-card--wide animate-in"
+      style="max-width: 880px; width: min(94vw, 880px);"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Macierz uprawnień"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3>🛡️ Macierz uprawnień w ŚPODA•FC</h3>
+        <button type="button" class="btn btn--icon" (click)="showPermissionsModal.set(false)" aria-label="Zamknij">✕</button>
+      </div>
+      <div class="spoda-modal-body">
+        <app-permissions-matrix />
+      </div>
+    </div>
+  </div>
 }
