@@ -1,28 +1,28 @@
-<div class="dashboard-container">
+﻿<div class="dashboard-container">
 
   @if (liveError()) {
     <section class="card animate-in" style="text-align: center; padding: 36px 20px; max-width: 520px; margin: 24px auto;">
-      <div style="font-size: 2.5rem; margin-bottom: 10px;">🔍</div>
+      <div style="font-size: 2.5rem; margin-bottom: 10px;">đź”Ť</div>
       <h2 style="margin: 0 0 8px;">{{ i18n.pick('Nie znaleziono sezonu', 'Season not found') }}</h2>
       <p style="color: var(--text-muted); margin: 0 0 18px;">{{ liveError() }}</p>
-      <a class="btn btn--primary" routerLink="/login">← {{ i18n.pick('Wróć do logowania', 'Back to sign in') }}</a>
+      <a class="btn btn--primary" routerLink="/login">â† {{ i18n.pick('WrĂłÄ‡ do logowania', 'Back to sign in') }}</a>
     </section>
   } @else {
 
-  <!-- SEASON MASTHEAD (FantaSKI-inspired clarity w barwach ŚPODA•FC) -->
+  <!-- SEASON MASTHEAD (FantaSKI-inspired clarity w barwach ĹšPODAâ€˘FC) -->
   <section class="masthead-card animate-in" aria-label="Informacje o sezonie">
     <div class="masthead-main">
       <span class="masthead-eyebrow">
-        {{ season()?.status === 'FINISHED' ? i18n.pick('🏆 SEZON ZAKOŃCZONY', '🏆 SEASON FINISHED') : i18n.pick('🟢 SEZON AKTYWNY', '🟢 ACTIVE SEASON') }}
+        {{ season()?.status === 'FINISHED' ? i18n.pick('đźŹ† SEZON ZAKOĹCZONY', 'đźŹ† SEASON FINISHED') : i18n.pick('đźź˘ SEZON AKTYWNY', 'đźź˘ ACTIVE SEASON') }}
       </span>
       <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
       <div class="masthead-pills">
-        <span class="masthead-pill">🗓️ {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
+        <span class="masthead-pill">đź—“ď¸Ź {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
         @if (season()?.startDate) {
-          <span class="masthead-pill">📅 {{ i18n.pick('Start:', 'Start:') }} {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
+          <span class="masthead-pill">đź“… {{ i18n.pick('Start:', 'Start:') }} {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
         }
         @if (season()?.minPlayerMatchAmount) {
-          <span class="masthead-pill masthead-pill--gold">🎯 {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
+          <span class="masthead-pill masthead-pill--gold">đźŽŻ {{ i18n.pick('Min. meczĂłw:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
         }
       </div>
     </div>
@@ -33,19 +33,19 @@
           type="button"
           class="btn-glass"
           (click)="showQrModal.set(true)"
-          [title]="i18n.pick('Udostępnij sezon (kod QR i kod na żywo)', 'Share season (QR & live code)')"
-          aria-label="Udostępnij sezon i kod QR"
+          [title]="i18n.pick('UdostÄ™pnij sezon (kod QR i kod na ĹĽywo)', 'Share season (QR & live code)')"
+          aria-label="UdostÄ™pnij sezon i kod QR"
         >
-          <span aria-hidden="true">📱</span> {{ i18n.pick('Udostępnij', 'Share') }}
+          <span aria-hidden="true">đź“±</span> {{ i18n.pick('UdostÄ™pnij', 'Share') }}
         </button>
       }
       <button
         type="button"
         class="btn-glass"
         (click)="showSeasonDetailsModal.set(true)"
-        [title]="i18n.pick('Szczegóły i ustawienia sezonu', 'Season details & settings')"
+        [title]="i18n.pick('SzczegĂłĹ‚y i ustawienia sezonu', 'Season details & settings')"
       >
-        ⚙️ {{ i18n.pick('Szczegóły', 'Details') }}
+        âš™ď¸Ź {{ i18n.pick('SzczegĂłĹ‚y', 'Details') }}
       </button>
       <button
         type="button"
@@ -62,567 +62,41 @@
   @if (showRulesPopover()) {
     <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
       <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
-        📜 <em>„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.”</em>
+        đź“ś <em>â€žZasady zostaĹ‚y spisane dawno temu w staroĹĽytnych manuskryptoexcelach. Aktualnie sÄ… w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.â€ť</em>
       </p>
-      <button type="button" class="btn btn--icon" (click)="showRulesPopover.set(false)" aria-label="Zamknij">✕</button>
+      <button type="button" class="btn btn--icon" (click)="showRulesPopover.set(false)" aria-label="Zamknij">âś•</button>
     </div>
   }
 
-  @if (showMatchForm()) {
-    <div class="spoda-modal-overlay">
-      <section
-        class="card match-form-panel spoda-modal-card spoda-modal-card--lg animate-in"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Formularz meczu"
-      >
-      <div class="form-header">
-        <div class="time-stamp">
-          <span class="date">{{ today | date:'dd.MM.yyyy' }}</span>
-          <span class="time">{{ today | date:'HH:mm' }}</span>
-        </div>
-        <h2>{{ editingMatch() ? 'Edytuj Mecz' : 'Nowy Mecz' }}</h2>
-        <button class="btn-close" (click)="closeForm()">✕</button>
-      </div>
-      @if (!editingMatch()) {
-        <div class="form-section-squad">
-          <div class="squad-header">
-            <h3>🎮️ Skład (Kolejka {{ activeMatchweek() }})</h3>
-            <div class="week-selector-inline">
-              <label>Zmień kolejkę:</label>
-              <input type="number"
-                     [ngModel]="activeMatchweek()"
-                     (ngModelChange)="onWeekChange($event)"
-                     [min]="minAllowedMatchweek()"
-                     [max]="maxAllowedMatchweek()"
-                     class="week-input-mini">
-            </div>
-          </div>
-
-          <div class="squad-layout">
-
-            @if (isLoadingAttendance()) {
-              <spoda-loader></spoda-loader>
-            } @else {
-              <div class="attendance-grid-mini">
-                @for (p of modalDisplayPlayers(); track p.id) {
-                  <label class="attendance-item-mini"
-                         [class.selected]="presentPlayerIds().includes(p.id)"
-                         [class.absent]="!presentPlayerIds().includes(p.id)">
-
-                    <input type="checkbox"
-                           [checked]="presentPlayerIds().includes(p.id)"
-                           (change)="togglePlayerPresenceAndSave(p.id)">
-
-                    <app-player-avatar
-                      [alias]="p.alias"
-                      [imageUrl]="p.imageUrl"
-                      fontSize="0.85rem">
-                    </app-player-avatar>
-                  </label>
-                } @empty {
-                  <div class="empty-state-mini">Brak graczy. Wyszukaj i dodaj obok!</div>
-                }
-              </div>
-
-              <div class="attendance-search-mini">
-                <input type="text"
-                       class="search-input"
-                       [ngModel]="searchNewPlayerQuery()"
-                       (ngModelChange)="searchNewPlayerQuery.set($event); activeAttendanceIndex.set(-1)"
-                       (keydown)="onAttendanceKeyDown($event)"
-                       (focus)="showAttendanceDropdown.set(true)"
-                       (blur)="hideDropdown('attendance')"
-                       placeholder="🔍 Dodaj z bazy...">
-                @if (showAttendanceDropdown() && attendanceSuggestions().length > 0) {
-                  <div class="suggestions">
-                    @for (s of attendanceSuggestions(); track s.id; let i = $index) {
-                      <div class="s-item"
-                           [class.keyboard-active]="activeAttendanceIndex() === i"
-                           (mouseenter)="activeAttendanceIndex.set(i)"
-                           (click)="addPlayerToAttendanceAndSave(s)">
-                        {{ s.alias }}
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            } </div>
-        </div>
-
-        <div class="form-section-suggestions">
-          <div class="suggestions-header">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <h3>✨ Sugerowane mecze</h3>
-              <select
-                class="mode-select-mini"
-                [ngModel]="matchmakingModeOverride() ?? (season()?.matchmakingMode || 'FAIR_MIX')"
-                (ngModelChange)="setMatchmakingModeOverride($event)"
-                title="Wybierz sposób parowania 2v2 dla tego losowania"
-              >
-                <option value="FAIR_MIX">🎲 Sprawiedliwe mieszanie</option>
-                <option value="SEASON_RESET">🌱 Nowy start (sezonowe ELO)</option>
-                <option value="ROTATION_ONLY">🔄 Tylko mieszanie (bez ELO)</option>
-                <option value="BALANCED_ELO">⚖️ Równe siły (ELO)</option>
-              </select>
-              <button
-                type="button"
-                class="help-dot"
-                (click)="showMatchmakingHelpModal.set(true)"
-                title="Kliknij, aby zobaczyć zasady wszystkich trybów losowania"
-                aria-label="Zasady losowania składów"
-              >?</button>
-            </div>
-
-            <div style="display: flex; gap: 10px;">
-              @if (allSuggestedMatches().length > 3) {
-                <button class="btn-secondary btn-sm" (click)="nextSuggestions()">Pokaż inne 🔄</button>
-              }
-              <button class="btn-magic btn-sm"
-                      (click)="generateSuggestions()"
-                      [disabled]="isSuggesting() || presentPlayerIds().length < 4">
-                {{ isSuggesting() ? 'Myślę...' : 'Zaproponuj' }}
-              </button>
-            </div>
-          </div>
-
-          <div class="suggestions-cards">
-
-            @if (allSuggestedMatches().length === 0) {
-              <div class="suggestion-card placeholder">
-                <div class="s-teams">Kliknij "Zaproponuj", aby algorytm dobrał pary z "Kanapy" ↑<br><small>(Wymagane min. 4 osoby)</small></div>
-              </div>
-            } @else {
-              @for (s of suggestedMatches(); track $index) {
-                <div
-                  class="suggestion-card active-card"
-                  tabindex="0"
-                  role="button"
-                  (click)="applySuggestion(s)"
-                  (keydown.enter)="applySuggestion(s)"
-                >
-
-                  <div class="s-score-badge" [style.background]="s.matchScore <= 0 ? '#22c55e' : 'var(--beer-gold)'">
-                    {{ s.matchScore <= 0 ? '🏆 Perfekcyjny Match' : 'Punkty Karne: ' + (s.matchScore | number:'1.0-0') }}
-                  </div>
-
-                  <div class="s-matchup">
-                    <div class="s-team home">
-                      @for (p of s.homePlayers; track p.playerId) { <span class="s-player"><app-player-avatar
-                        [alias]="p.alias"
-                        [imageUrl]="p.imageUrl"
-                        fontSize="0.85rem">
-                        </app-player-avatar></span> }
-                    </div>
-                    <div class="s-vs">vs</div>
-                    <div class="s-team away">
-                      @for (p of s.awayPlayers; track p.playerId) { <span class="s-player"><app-player-avatar
-                        [alias]="p.alias"
-                        [imageUrl]="p.imageUrl"
-                        fontSize="0.85rem">
-                        </app-player-avatar></span> }
-                    </div>
-                  </div>
-
-                  <div class="s-reason">{{ s.matchReason }}</div>
-                </div>
-              }
-            }
-          </div>
-        </div>
-      }
-      <div class="team-filters-bar">
-        <div class="team-filter-pills" role="group" aria-label="Filtr płci drużyn">
-          <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'ALL'" (click)="teamGenderFilter.set('ALL')">Wszystkie</button>
-          <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'MEN'" (click)="teamGenderFilter.set('MEN')">Męskie</button>
-          <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'WOMEN'" (click)="teamGenderFilter.set('WOMEN')">Kobiece</button>
-        </div>
-        <div class="team-filter-pills" role="group" aria-label="Filtr kategorii drużyn">
-          <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'ALL'" (click)="setTeamCategoryFilter('ALL')">Wszystkie</button>
-          <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'CLUB'" (click)="setTeamCategoryFilter('CLUB')">Kluby</button>
-          <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'NATIONAL'" (click)="setTeamCategoryFilter('NATIONAL')">Reprezentacje</button>
-        </div>
-        @if (availableCountries().length > 0) {
-          <select class="filter-select" [ngModel]="teamCountryFilter()" (ngModelChange)="teamCountryFilter.set($event)" aria-label="Filtr kraju">
-            <option value="ALL">🌍 Wszystkie kraje</option>
-            @for (c of availableCountries(); track c) {
-              <option [value]="c">{{ c }}</option>
-            }
-          </select>
-        }
-      </div>
-
-      <div class="match-form-layout">
-
-        <div class="form-sides-grid">
-
-          <div class="team-column">
-            <h3 class="side-title">Gospodarze</h3>
-
-            @if (!newMatch.homeSide.teamId) {
-              <div class="input-group team-input-row">
-                <input class="search-input" type="text"
-                       [ngModel]="searchHomeTeam()"
-                       (ngModelChange)="searchHomeTeam.set($event); activeHomeTeamIndex.set(-1)"
-                       (keydown)="onTeamKeyDown($event, 'home')"
-                       (focus)="showHomeTeamDropdown.set(true)"
-                       (blur)="hideDropdown('homeTeam')"
-                       placeholder="Szukaj drużyny (min. 2 znaki)...">
-                <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" title="Przeglądaj listę drużyn wg kategorii i kraju">
-                  📋 Lista
-                </button>
-                @if (showHomeTeamDropdown() && (homeTeamSuggestions().length > 0 || (searchHomeTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
-                  <div class="suggestions">
-                    @for (t of homeTeamSuggestions(); track t.id; let i = $index) {
-                      <div class="s-item"
-                           [class.keyboard-active]="activeHomeTeamIndex() === i"
-                           (mouseenter)="activeHomeTeamIndex.set(i)"
-                           (click)="selectTeam('home', t)">
-                        <img [src]="commonService.getTeamCrestUrl(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" width="20">
-                        <span>{{ getTeamDisplayName(t) }}</span>
-                      </div>
-                    }
-                    @if (permissions().canManageLeague || authService.isAdmin()) {
-                      <div class="s-item s-item--add" (mousedown)="openQuickTeamModal('home')">
-                        + Dodaj brakujący klub{{ searchHomeTeam().trim() ? ' "' + searchHomeTeam().trim() + '"' : '' }}
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            } @else {
-              <div class="locked-team">
-                <div class="team-info">
-                  <img [src]="commonService.getTeamCrestUrl(newMatch.homeSide.assetId, newMatch.homeSide.logoUrl)" (error)="commonService.onImageError($event)">
-                  <strong>{{ newMatch.homeSide.teamName }}</strong>
-                </div>
-                <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
-                  @if (permissions().canManageLeague || authService.isAdmin()) {
-                    <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" title="Ustaw alias w tej lidze">✏️ Alias</button>
-                  }
-                  <button type="button" class="btn-change-team" (click)="clearTeam('home')">Zmień</button>
-                </div>
-              </div>
-              @if (editingAliasSide() === 'home') {
-                <div class="alias-inline-box">
-                  <input type="text" [(ngModel)]="editingAliasValue" placeholder="Alias drużyny w tej lidze (puste = domyślny)" maxlength="50">
-                  <button type="button" class="btn btn--primary btn--sm" (click)="saveLeagueTeamAlias('home')">Zapisz</button>
-                  <button type="button" class="btn btn--secondary btn--sm" (click)="editingAliasSide.set(null)">Anuluj</button>
-                </div>
-              }
-            }
-
-            <div class="players-selection">
-              @for (p of newMatch.homeSide.players; track p.playerId) {
-                <div class="player-card-edit">
-                  <div class="player-header">
-                    <app-player-avatar
-                      [alias]="p.alias"
-                      [imageUrl]="p.imageUrl">
-                    </app-player-avatar>
-                    <span class="remove-btn" (click)="removePlayer('home', p.playerId)">✕</span>
-                  </div>
-                  <div class="player-stats-inputs">
-                    <div class="stat-stepper">
-                      <label>⚽</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
-                        <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
-                        <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
-                      </div>
-                    </div>
-
-                    <div class="stat-stepper">
-                      <label>🟨</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="p.yellowCards = Math.max(0, (p.yellowCards || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.yellowCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.yellowCards = Math.min(20, Math.max(0, p.yellowCards || 0))">
-                        <button type="button" (click)="p.yellowCards = Math.min(20, (p.yellowCards || 0) + 1)">+</button>
-                      </div>
-                    </div>
-                    <div class="stat-stepper">
-                      <label>👟</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="p.assists = Math.max(0, (p.assists || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.assists" min="0" max="99" (focus)="selectContent($event)" (blur)="p.assists = Math.min(99, Math.max(0, p.assists || 0))">
-                        <button type="button" (click)="p.assists = Math.min(99, (p.assists || 0) + 1)">+</button>
-                      </div>
-                    </div>
-                    <div class="stat-stepper">
-                      <label>🟥</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="p.redCards = Math.max(0, (p.redCards || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.redCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.redCards = Math.min(20, Math.max(0, p.redCards || 0))">
-                        <button type="button" (click)="p.redCards = Math.min(20, (p.redCards || 0) + 1)">+</button>
-                      </div>
-                    </div>
-                    <div class="stat-stepper" title="Bramki samobójcze (doliczane rywalowi)">
-                      <label>SB</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="changePlayerOwnGoals(p, -1)">-</button>
-                        <input type="number" [ngModel]="p.ownGoals || 0" (ngModelChange)="changePlayerOwnGoals(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                        <button type="button" (click)="changePlayerOwnGoals(p, 1)">+</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              }
-              @if (newMatch.homeSide.players.length < 2) {
-                <div class="input-group">
-                  <input class="search-input" type="text"
-                         [ngModel]="searchHomePlayerQuery()"
-                         (ngModelChange)="searchHomePlayerQuery.set($event); activeHomePlayerIndex.set(-1)"
-                         (keydown)="onPlayerKeyDown($event, 'home')"
-                         (focus)="showHomePlayerDropdown.set(true)"
-                         (blur)="hideDropdown('homePlayer')"
-                         placeholder="+ Dodaj gracza do składu...">
-                  @if (showHomePlayerDropdown() && homePlayerSuggestions().length > 0) {
-                    <div class="suggestions">
-                      @for (p of homePlayerSuggestions(); track p.id; let i = $index) {
-                        <div class="s-item"
-                             [class.keyboard-active]="activeHomePlayerIndex() === i"
-                             (mouseenter)="activeHomePlayerIndex.set(i)"
-                             (click)="addPlayerToSide('home', p); searchHomePlayerQuery.set('')">
-                          {{ p.alias }}
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
-                @if (permissions().canManageLeague || authService.isAdmin()) {
-                  <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 6px;" (click)="showQuickPlayerModal.set(true)">
-                    + Nowy gracz w lidze
-                  </button>
-                }
-              }
-            </div>
-          </div>
-
-          <div class="form-center-meta">
-            <div class="meta-item">
-              <label>Kolejka</label>
-              <span class="week-display">{{ activeMatchweek() }}</span>
-            </div>
-            <div class="meta-item score-item">
-              <div class="score-display">{{ homeGoals }}</div>
-              <span class="separator">:</span>
-              <div class="score-display">{{ awayGoals }}</div>
-            </div>
-          </div>
-
-          <div class="team-column">
-            <h3 class="side-title">Goście</h3>
-
-            @if (!newMatch.awaySide.teamId) {
-              <div class="input-group team-input-row">
-                <input class="search-input" type="text"
-                       [ngModel]="searchAwayTeam()"
-                       (ngModelChange)="searchAwayTeam.set($event); activeAwayTeamIndex.set(-1)"
-                       (keydown)="onTeamKeyDown($event, 'away')"
-                       (focus)="showAwayTeamDropdown.set(true)"
-                       (blur)="hideDropdown('awayTeam')"
-                       placeholder="Szukaj drużyny (min. 2 znaki)...">
-                <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" title="Przeglądaj listę drużyn wg kategorii i kraju">
-                  📋 Lista
-                </button>
-                @if (showAwayTeamDropdown() && (awayTeamSuggestions().length > 0 || (searchAwayTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
-                  <div class="suggestions">
-                    @for (t of awayTeamSuggestions(); track t.id; let i = $index) {
-                      <div class="s-item"
-                           [class.keyboard-active]="activeAwayTeamIndex() === i"
-                           (mouseenter)="activeAwayTeamIndex.set(i)"
-                           (click)="selectTeam('away', t)">
-                        <img [src]="commonService.getTeamCrestUrl(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" width="20">
-                        <span>{{ getTeamDisplayName(t) }}</span>
-                      </div>
-                    }
-                    @if (permissions().canManageLeague || authService.isAdmin()) {
-                      <div class="s-item s-item--add" (mousedown)="openQuickTeamModal('away')">
-                        + Dodaj brakujący klub{{ searchAwayTeam().trim() ? ' "' + searchAwayTeam().trim() + '"' : '' }}
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            } @else {
-              <div class="locked-team">
-                <div class="team-info">
-                  <img [src]="commonService.getTeamCrestUrl(newMatch.awaySide.assetId, newMatch.awaySide.logoUrl)" (error)="commonService.onImageError($event)">
-                  <strong>{{ newMatch.awaySide.teamName }}</strong>
-                </div>
-                <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
-                  @if (permissions().canManageLeague || authService.isAdmin()) {
-                    <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" title="Ustaw alias w tej lidze">✏️ Alias</button>
-                  }
-                  <button type="button" class="btn-change-team" (click)="clearTeam('away')">Zmień</button>
-                </div>
-              </div>
-              @if (editingAliasSide() === 'away') {
-                <div class="alias-inline-box">
-                  <input type="text" [(ngModel)]="editingAliasValue" placeholder="Alias drużyny w tej lidze (puste = domyślny)" maxlength="50">
-                  <button type="button" class="btn btn--primary btn--sm" (click)="saveLeagueTeamAlias('away')">Zapisz</button>
-                  <button type="button" class="btn btn--secondary btn--sm" (click)="editingAliasSide.set(null)">Anuluj</button>
-                </div>
-              }
-            }
-
-            <div class="players-selection">
-              @for (p of newMatch.awaySide.players; track p.playerId) {
-                <div class="player-card-edit">
-                  <div class="player-header">
-                    <app-player-avatar
-                      [alias]="p.alias"
-                      [imageUrl]="p.imageUrl">
-                    </app-player-avatar>
-                    <span class="remove-btn" (click)="removePlayer('away', p.playerId)">✕</span>
-                  </div>
-                  <div class="player-stats-inputs">
-                    <div class="stat-stepper">
-                      <label>⚽</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
-                        <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
-                        <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
-                      </div>
-                    </div>
-
-                    <div class="stat-stepper">
-                      <label>🟨</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="p.yellowCards = Math.max(0, (p.yellowCards || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.yellowCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.yellowCards = Math.min(20, Math.max(0, p.yellowCards || 0))">
-                        <button type="button" (click)="p.yellowCards = Math.min(20, (p.yellowCards || 0) + 1)">+</button>
-                      </div>
-                    </div>
-                    <div class="stat-stepper">
-                      <label>👟</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="p.assists = Math.max(0, (p.assists || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.assists" min="0" max="99" (focus)="selectContent($event)" (blur)="p.assists = Math.min(99, Math.max(0, p.assists || 0))">
-                        <button type="button" (click)="p.assists = Math.min(99, (p.assists || 0) + 1)">+</button>
-                      </div>
-                    </div>
-                    <div class="stat-stepper">
-                      <label>🟥</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="p.redCards = Math.max(0, (p.redCards || 0) - 1)">-</button>
-                        <input type="number" [(ngModel)]="p.redCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.redCards = Math.min(20, Math.max(0, p.redCards || 0))">
-                        <button type="button" (click)="p.redCards = Math.min(20, (p.redCards || 0) + 1)">+</button>
-                      </div>
-                    </div>
-                    <div class="stat-stepper" title="Bramki samobójcze (doliczane rywalowi)">
-                      <label>SB</label>
-                      <div class="stepper-controls">
-                        <button type="button" (click)="changePlayerOwnGoals(p, -1)">-</button>
-                        <input type="number" [ngModel]="p.ownGoals || 0" (ngModelChange)="changePlayerOwnGoals(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                        <button type="button" (click)="changePlayerOwnGoals(p, 1)">+</button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              }
-              @if (newMatch.awaySide.players.length < 2) {
-                <div class="input-group">
-                  <input class="search-input" type="text"
-                         [ngModel]="searchAwayPlayerQuery()"
-                         (ngModelChange)="searchAwayPlayerQuery.set($event); activeAwayPlayerIndex.set(-1)"
-                         (keydown)="onPlayerKeyDown($event, 'away')"
-                         (focus)="showAwayPlayerDropdown.set(true)"
-                         (blur)="hideDropdown('awayPlayer')"
-                         placeholder="+ Dodaj gracza do składu...">
-                  @if (showAwayPlayerDropdown() && awayPlayerSuggestions().length > 0) {
-                    <div class="suggestions">
-                      @for (p of awayPlayerSuggestions(); track p.id; let i = $index) {
-                        <div class="s-item"
-                             [class.keyboard-active]="activeAwayPlayerIndex() === i"
-                             (mouseenter)="activeAwayPlayerIndex.set(i)"
-                             (click)="addPlayerToSide('away', p); searchAwayPlayerQuery.set('')">
-                          {{ p.alias }}
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <div class="comments-input-section">
-        <h3 class="side-title">🎙️ Relacja meczowa</h3>
-        @if (canComment()) {
-          <div class="live-commentary-wrapper">
-            <span class="live-badge">LIVE</span>
-            <textarea
-              id="commentary-area"
-              class="commentary-textarea"
-              rows="2"
-              [ngModel]="newCommentText()"
-              (ngModelChange)="newCommentText.set($event)"
-              (keydown.enter)="addComment($event)"
-              placeholder="Coś tam sobie skomentuj. Nic się nie dzieje, na na na na....">
-          </textarea>
-            <button class="btn-comment-submit" (click)="addComment()">Dodaj</button>
-          </div>
-        } @else if (isSeasonFinished()) {
-          <p class="spoda-hint" style="margin: 4px 0 8px;">🔒 Sezon został zakończony — dodawanie nowych komentarzy jest zablokowane.</p>
-        }
-
-        <div class="comments-list">
-          @for (c of newMatch.comments; track $index) {
-            <div class="comment-pill">
-              <span class="comment-time">{{ today | date:'HH:mm' }}</span>
-              <span class="comment-text">{{ c }}</span>
-              <button class="remove-btn" (click)="removeComment($index)">✕</button>
-            </div>
-          }
-        </div>
-      </div>
-
-      @if (matchFormError()) {
-        <div class="match-validation-banner" role="alert">
-          <div class="mv-content">
-            <span class="mv-icon" aria-hidden="true">⚠️</span>
-            <div>
-              <strong>Błąd walidacji składu</strong>
-              <p>{{ matchFormError() }}</p>
-            </div>
-          </div>
-          <div class="mv-actions">
-            <a [routerLink]="['/guide']" class="mv-guide-link" (click)="closeForm()">Sprawdź zasady →</a>
-            <button type="button" class="btn-close-mini" (click)="matchFormError.set(null)" aria-label="Zamknij komunikat">✕</button>
-          </div>
-        </div>
-      }
-
-      <div class="form-actions">
-        <div class="status-toggle-wrapper">
-          <label class="switch">
-            <input type="checkbox" [(ngModel)]="newMatch.finished">
-            <span class="slider round"></span>
-          </label>
-          <span class="status-label" [class.is-finished]="newMatch.finished">
-            {{ newMatch.finished ? 'Zakończ 🔒' : 'W trakcie ⚽' }}
-          </span>
-        </div>
-
-        <div class="btn-group">
-          <button class="btn-secondary btn-sm" (click)="closeForm()">Anuluj</button>
-          <button class="btn-primary btn-sm" [disabled]="!isFormValid()" (click)="saveFullMatch()">Zapisz</button>
-        </div>
-      </div>
-      </section>
-    </div>
+  @if (showMatchForm() && seasonId()) {
+    <app-season-match-form-modal
+      [season]="season()"
+      [seasonId]="seasonId()!"
+      [matches]="matches()"
+      [allPlayers]="allPlayers()"
+      [allTeams]="allTeams()"
+      [leagueTeamAliases]="leagueTeamAliases()"
+      [permissions]="permissions()"
+      [canComment]="canComment()"
+      [isSeasonFinished]="isSeasonFinished()"
+      [initialMatchweek]="activeMatchweek()"
+      [editingMatch]="editingMatch()"
+      (closeOut)="closeForm()"
+      (matchweekChangeOut)="activeMatchweek.set($event)"
+      (autoSavedOut)="onAutoSavedGoal($event)"
+      (savedOut)="onMatchFormSaved()"
+      (playersUpdatedOut)="allPlayers.set($event)"
+      (teamsUpdatedOut)="allTeams.set($event)"
+      (aliasesUpdatedOut)="onAliasesUpdated($event)">
+    </app-season-match-form-modal>
   }
 
   <div>
     <div class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu">
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">🎯 {{ i18n.pick('Przegląd', 'Overview') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">⚽ {{ i18n.t('season.matches') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">📊 {{ i18n.t('season.standings') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">📈 {{ i18n.t('season.stats') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">đźŽŻ {{ i18n.pick('PrzeglÄ…d', 'Overview') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">âš˝ {{ i18n.t('season.matches') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">đź“Š {{ i18n.t('season.standings') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">đź“ {{ i18n.t('season.stats') }}</button>
     </div>
 
     <div class="grid-layout">
@@ -673,13 +147,13 @@
           </app-team-stats>
         } @placeholder {
           <div class="card" style="padding: 1.5rem; text-align: center; opacity: 0.75;">
-            Ładowanie zaawansowanych statystyk...
+            Ĺadowanie zaawansowanych statystyk...
           </div>
         }
       } @else if (activeTab() === 'stats') {
         <div class="card empty-box">
-          <span class="empty-icon">📊</span>
-          <p>Statystyki są niedostępne — nie załadowano jeszcze sezonu lub brak rozegranych spotkań.</p>
+          <span class="empty-icon">đź“Š</span>
+          <p>Statystyki sÄ… niedostÄ™pne â€” nie zaĹ‚adowano jeszcze sezonu lub brak rozegranych spotkaĹ„.</p>
         </div>
       }
     }
@@ -692,8 +166,8 @@
   <div class="modal-overlay" (click)="closeMatchDetails()">
     <div class="modal-content" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>Szczegóły Meczu (Kolejka {{ viewingMatch()?.matchweek || '-' }})</h3>
-        <button class="btn-close" (click)="closeMatchDetails()">✕</button>
+        <h3>SzczegĂłĹ‚y Meczu (Kolejka {{ viewingMatch()?.matchweek || '-' }})</h3>
+        <button class="btn-close" (click)="closeMatchDetails()">âś•</button>
       </div>
 
       <div class="modal-body">
@@ -722,11 +196,11 @@
               <div class="fs-player-row">
                 <strong>{{ p.alias }}</strong>
                 <div class="stats-badges">
-                  @if (p.goals > 0) { <span class="badge goal" title="Gole">⚽ {{p.goals}}</span> }
-                  @if (p.ownGoals > 0) { <span class="badge red" title="Bramki samobójcze">SB {{p.ownGoals}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" title="Asysty">👟 {{p.assists}}</span> }
-                  @if (p.yellowCards > 0) { <span class="badge yellow" title="Żółte kartki">🟨 {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" title="Czerwone kartki">🟥 {{p.redCards}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" title="Gole">âš˝ {{p.goals}}</span> }
+                  @if (p.ownGoals > 0) { <span class="badge red" title="Bramki samobĂłjcze">SB {{p.ownGoals}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" title="Asysty">đź‘ź {{p.assists}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" title="Ĺ»ĂłĹ‚te kartki">đźź¨ {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" title="Czerwone kartki">đźźĄ {{p.redCards}}</span> }
                 </div>
               </div>
             }
@@ -736,11 +210,11 @@
             @for (p of viewingMatch().awaySide.players; track p.playerId) {
               <div class="fs-player-row">
                 <div class="stats-badges">
-                  @if (p.yellowCards > 0) { <span class="badge yellow" title="Żółte kartki">🟨 {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" title="Czerwone kartki">🟥 {{p.redCards}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" title="Asysty">👟 {{p.assists}}</span> }
-                  @if (p.ownGoals > 0) { <span class="badge red" title="Bramki samobójcze">SB {{p.ownGoals}}</span> }
-                  @if (p.goals > 0) { <span class="badge goal" title="Gole">⚽ {{p.goals}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" title="Ĺ»ĂłĹ‚te kartki">đźź¨ {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" title="Czerwone kartki">đźźĄ {{p.redCards}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" title="Asysty">đź‘ź {{p.assists}}</span> }
+                  @if (p.ownGoals > 0) { <span class="badge red" title="Bramki samobĂłjcze">SB {{p.ownGoals}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" title="Gole">âš˝ {{p.goals}}</span> }
                 </div>
                 <strong>{{ p.alias }}</strong>
               </div>
@@ -750,7 +224,7 @@
 
         @if ((viewingMatch().comments && viewingMatch().comments.length > 0) || canComment() || isSeasonFinished()) {
           <div class="match-comments-display">
-            <h4>🎙️ Komentarz meczowy</h4>
+            <h4>đźŽ™ď¸Ź Komentarz meczowy</h4>
             @if (viewingMatch().comments && viewingMatch().comments.length > 0) {
               <ul>
                 @for (c of viewingMatch().comments; track $index) {
@@ -759,7 +233,7 @@
               </ul>
             }
             @if (isSeasonFinished()) {
-              <p class="spoda-hint" style="margin: 8px 0 0;">🔒 Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.</p>
+              <p class="spoda-hint" style="margin: 8px 0 0;">đź”’ Sezon jest zakoĹ„czony â€” dodawanie nowych komentarzy jest zablokowane.</p>
             } @else if (canComment()) {
               <div style="display: flex; gap: 8px; margin-top: 10px;">
                 <input
@@ -775,7 +249,7 @@
                   [disabled]="!modalCommentText().trim()"
                   (click)="submitModalComment()"
                 >
-                  Wyślij
+                  WyĹ›lij
                 </button>
               </div>
             }
@@ -786,13 +260,13 @@
   </div>
 }
 
-<!-- MODAL SZCZEGÓŁÓW SEZONU -->
+<!-- MODAL SZCZEGĂ“ĹĂ“W SEZONU -->
 @if (showSeasonDetailsModal()) {
   <div class="modal-overlay" (click)="showSeasonDetailsModal.set(false)">
     <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>⚙️ Szczegóły sezonu</h3>
-        <button class="btn-close" (click)="showSeasonDetailsModal.set(false)">✕</button>
+        <h3>âš™ď¸Ź SzczegĂłĹ‚y sezonu</h3>
+        <button class="btn-close" (click)="showSeasonDetailsModal.set(false)">âś•</button>
       </div>
 
       <div class="modal-body season-details-body">
@@ -802,7 +276,7 @@
         </div>
         <div class="detail-row">
           <span class="label">Status:</span>
-          <span class="value">{{ season()?.status === 'FINISHED' ? 'Zakończony' : 'Aktywny' }}</span>
+          <span class="value">{{ season()?.status === 'FINISHED' ? 'ZakoĹ„czony' : 'Aktywny' }}</span>
         </div>
         <div class="detail-row">
           <span class="label">Data startu:</span>
@@ -810,16 +284,16 @@
         </div>
         @if (season()?.endDate) {
           <div class="detail-row">
-            <span class="label">Data zakończenia:</span>
+            <span class="label">Data zakoĹ„czenia:</span>
             <span class="value">{{ season()?.endDate | date:'dd.MM.yyyy' }}</span>
           </div>
         }
         <div class="detail-row">
-          <span class="label">Unikalne drużyny:</span>
-          <span class="value">{{ season()?.uniqueTeams ? 'Włączone ✅' : 'Wyłączone ❌' }}</span>
+          <span class="label">Unikalne druĹĽyny:</span>
+          <span class="value">{{ season()?.uniqueTeams ? 'WĹ‚Ä…czone âś…' : 'WyĹ‚Ä…czone âťŚ' }}</span>
         </div>
         <div class="detail-row">
-          <span class="label">Min. liczba meczów (do tabeli):</span>
+          <span class="label">Min. liczba meczĂłw (do tabeli):</span>
           <span class="value">{{ season()?.minPlayerMatchAmount || 0 }}</span>
         </div>
       </div>
@@ -831,12 +305,12 @@
   <div class="modal-overlay" (click)="showQrModal.set(false)">
     <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>📡 Udostępnij sezon</h3>
-        <button class="btn btn--icon" (click)="showQrModal.set(false)" aria-label="Zamknij">✕</button>
+        <h3>đź“ˇ UdostÄ™pnij sezon</h3>
+        <button class="btn btn--icon" (click)="showQrModal.set(false)" aria-label="Zamknij">âś•</button>
       </div>
       <div class="modal-body" style="display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;">
         <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-          Zeskanuj kod QR albo kliknij w niego, aby skopiować kod sezonu:
+          Zeskanuj kod QR albo kliknij w niego, aby skopiowaÄ‡ kod sezonu:
         </p>
         <div
           class="qr-container"
@@ -844,7 +318,7 @@
           tabindex="0"
           (click)="copyLiveCode()"
           (keydown.enter)="copyLiveCode()"
-          title="Kliknij kod QR, aby skopiować kod sezonu"
+          title="Kliknij kod QR, aby skopiowaÄ‡ kod sezonu"
         >
           <qrcode
             [qrdata]="liveUrl()"
@@ -856,88 +330,15 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
           <button type="button" class="btn btn--secondary btn--sm" (click)="copyLiveCode()">
-            🔑 Kod: {{ season()?.liveCode }} 📋
+            đź”‘ Kod: {{ season()?.liveCode }} đź“‹
           </button>
           <button type="button" class="btn btn--primary btn--sm" (click)="copyLiveLink()">
-            {{ linkCopied() ? '✓ Skopiowano link' : '🔗 Kopiuj link Live' }}
+            {{ linkCopied() ? 'âś“ Skopiowano link' : 'đź”— Kopiuj link Live' }}
           </button>
         </div>
       </div>
     </div>
   </div>
-}
-
-@if (showMatchmakingHelpModal()) {
-  <div class="spoda-modal-overlay">
-    <div
-      class="spoda-modal-card animate-in"
-      style="max-width: 640px; width: min(94vw, 640px);"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Zasady losowania składów 2v2"
-    >
-      <div class="spoda-modal-header">
-        <h3>🎲 Zasady losowania składów 2v2</h3>
-        <button type="button" class="btn btn--icon" (click)="showMatchmakingHelpModal.set(false)" aria-label="Zamknij">✕</button>
-      </div>
-      <div class="spoda-modal-body">
-        <div class="matchmaking-help-list">
-          <div class="matchmaking-help-item">
-            <h4>🎲 Sprawiedliwe mieszanie (Zalecany)</h4>
-            <p>
-              Priorytetem jest równa liczba meczów w kolejce, rotacja osób siedzących na ławce oraz
-              unikanie powtarzających się par i rywali (w kolejce i łagodnie w całym sezonie).
-              Dodatkowo bieżące ligowe ELO (wygaszane po dłuższej przerwie — domyślnie 400 dni) oraz
-              świeża forma z ostatnich 5 meczów delikatnie wyrównują siły drużyn.
-            </p>
-          </div>
-          <div class="matchmaking-help-item">
-            <h4>🌱 Nowy start w tym sezonie</h4>
-            <p>
-              Zachowuje sprawiedliwą rotację na ławce i mieszanie składów, ale ignoruje historyczne
-              ELO z dawnych sezonów — w tym sezonie każdy startuje z równym poziomem (1000) z
-              lekką korektą za wyniki bieżącego sezonu.
-            </p>
-          </div>
-          <div class="matchmaking-help-item">
-            <h4>🔄 Tylko rotacja (Bez ELO)</h4>
-            <p>
-              Całkowicie pomija ranking ELO i formę sportową. Liczy się wyłącznie sprawiedliwy czas
-              gry na boisku, rotacja z ławką oraz maksymalne przemieszanie par i przeciwników.
-            </p>
-          </div>
-          <div class="matchmaking-help-item">
-            <h4>⚖️ Równe siły (Priorytet ELO)</h4>
-            <p>
-              Mocniej dąży do zbalansowania średniego ELO obu zespołów w losowanych spotkaniach, przy
-              zachowaniu ochrony przed zbyt długim siedzeniem na ławce lub ciągłym graniem tych
-              samych osób.
-            </p>
-          </div>
-        </div>
-      </div>
-      <div class="spoda-modal-footer">
-        <button type="button" class="btn btn--primary btn--sm" (click)="showMatchmakingHelpModal.set(false)">Rozumiem</button>
-      </div>
-    </div>
-  </div>
-}
-
-@if (showQuickPlayerModal()) {
-  <app-player-modal
-    [defaultLeagueId]="season()?.leagueId"
-    (closeOut)="showQuickPlayerModal.set(false)"
-    (savedOut)="onQuickPlayerSaved()">
-  </app-player-modal>
-}
-
-@if (quickTeamTargetSide() && season()?.leagueId) {
-  <app-quick-team-modal
-    [leagueId]="season()!.leagueId"
-    [initialName]="quickTeamInitialName()"
-    (closeOut)="quickTeamTargetSide.set(null)"
-    (createdOut)="onQuickTeamCreated($event)">
-  </app-quick-team-modal>
 }
 
 @if (selectedProfilePlayerId() && season()?.leagueId) {
@@ -946,62 +347,4 @@
     [playerId]="selectedProfilePlayerId()!"
     (closeOut)="selectedProfilePlayerId.set(null)">
   </app-player-profile-modal>
-}
-
-@if (teamBrowserSide(); as side) {
-  <div class="spoda-modal-overlay" (click)="teamBrowserSide.set(null)">
-    <div class="spoda-modal team-browser-modal" (click)="$event.stopPropagation()">
-      <div class="spoda-modal-header">
-        <h3>📋 Wybierz drużynę ({{ side === 'home' ? 'Gospodarze' : 'Goście' }})</h3>
-        <button type="button" class="btn-close" (click)="teamBrowserSide.set(null)">✕</button>
-      </div>
-      <div class="spoda-modal-body">
-        <div class="team-filters-bar">
-          <div class="team-filter-pills">
-            <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'ALL'" (click)="teamGenderFilter.set('ALL')">Wszystkie</button>
-            <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'MEN'" (click)="teamGenderFilter.set('MEN')">Męskie</button>
-            <button type="button" class="filter-pill" [class.active]="teamGenderFilter() === 'WOMEN'" (click)="teamGenderFilter.set('WOMEN')">Kobiece</button>
-          </div>
-          <div class="team-filter-pills">
-            <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'ALL'" (click)="setTeamCategoryFilter('ALL')">Wszystkie</button>
-            <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'CLUB'" (click)="setTeamCategoryFilter('CLUB')">Kluby</button>
-            <button type="button" class="filter-pill" [class.active]="teamCategoryFilter() === 'NATIONAL'" (click)="setTeamCategoryFilter('NATIONAL')">Reprezentacje</button>
-          </div>
-          @if (availableCountries().length > 0) {
-            <select class="filter-select" [ngModel]="teamCountryFilter()" (ngModelChange)="teamCountryFilter.set($event)" aria-label="Filtr kraju">
-              <option value="ALL">🌍 Wszystkie kraje</option>
-              @for (c of availableCountries(); track c) {
-                <option [value]="c">{{ c }}</option>
-              }
-            </select>
-          }
-        </div>
-        <input
-          class="search-input"
-          type="text"
-          [ngModel]="teamBrowserQuery()"
-          (ngModelChange)="teamBrowserQuery.set($event)"
-          placeholder="Filtruj nazwę klubu lub kraj..."
-          style="width: 100%;"
-        />
-        @if (browsableTeams().length === 0) {
-          <p class="empty-hint" style="margin-top: 14px; text-align: center;">Brak drużyn spełniających wybrane kryteria.</p>
-        } @else {
-          <div class="team-browser-list">
-            @for (t of browsableTeams(); track t.id) {
-              <button type="button" class="team-browser-item" (click)="pickTeamFromBrowser(t)">
-                <img [src]="commonService.getTeamCrestUrl(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" alt="" />
-                <div class="team-browser-meta">
-                  <strong>{{ getTeamDisplayName(t) }}</strong>
-                  @if (t.country) {
-                    <small>{{ t.country }}</small>
-                  }
-                </div>
-              </button>
-            }
-          </div>
-        }
-      </div>
-    </div>
-  </div>
 }

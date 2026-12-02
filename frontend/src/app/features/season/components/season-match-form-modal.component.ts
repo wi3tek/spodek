@@ -1,0 +1,816 @@
+import {
+  Component,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { MatchService } from '../../../core/services/match.service';
+import { AdminService } from '../../../core/services/admin.service';
+import { MatchweekService } from '../../../core/services/matchweek.service';
+import { MatchmakingService } from '../../../core/services/matchmaking.service';
+import { LeagueService } from '../../../core/services/league.service';
+import { CommonService } from '../../../core/services/common.service';
+import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { I18nService } from '../../../core/services/i18n.service';
+import { SeasonPermissions } from '../../../core/services/season.service';
+import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
+import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
+import { PlayerModalComponent } from '../../admin/player-modal/player-modal.component';
+import { QuickTeamModalComponent } from '../../../shared/components/quick-team-modal/quick-team-modal.component';
+
+@Component({
+  selector: 'app-season-match-form-modal',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    SpodaLoaderComponent,
+    PlayerAvatarComponent,
+    PlayerModalComponent,
+    QuickTeamModalComponent,
+  ],
+  templateUrl: './season-match-form-modal.component.html',
+  styleUrls: ['./season-match-form-modal.component.scss'],
+})
+export class SeasonMatchFormModalComponent implements OnInit {
+  private readonly matchService = inject(MatchService);
+  private readonly adminService = inject(AdminService);
+  private readonly matchweekService = inject(MatchweekService);
+  private readonly matchmakingService = inject(MatchmakingService);
+  private readonly leagueService = inject(LeagueService);
+  public readonly commonService = inject(CommonService);
+  public readonly authService = inject(AuthService);
+  private readonly toast = inject(ToastService);
+  public readonly i18n = inject(I18nService);
+
+  season = input<any | null>(null);
+  seasonId = input.required<string>();
+  matches = input<any[]>([]);
+  allPlayers = input<any[]>([]);
+  allTeams = input<any[]>([]);
+  leagueTeamAliases = input<Record<string, string>>({});
+  permissions = input<SeasonPermissions>({
+    canManageLeague: false,
+    canEditMatches: false,
+    canComment: false,
+  });
+  canComment = input<boolean>(false);
+  isSeasonFinished = input<boolean>(false);
+  initialMatchweek = input<number>(1);
+  editingMatch = input<any | null>(null);
+
+  closeOut = output<void>();
+  matchweekChangeOut = output<number>();
+  savedOut = output<void>();
+  autoSavedOut = output<{ matchId: string; homeGoals: number; awayGoals: number }>();
+  playersUpdatedOut = output<any[]>();
+  teamsUpdatedOut = output<any[]>();
+  aliasesUpdatedOut = output<Record<string, string>>();
+
+  protected readonly Math = Math;
+  today = new Date();
+
+  private matchweekSubject = new Subject<number>();
+
+  activeMatchweek = signal<number>(1);
+  presentPlayerIds = signal<string[]>([]);
+  visibleInModalIds = signal<string[]>([]);
+  isLoadingAttendance = signal(false);
+
+  allSuggestedMatches = signal<any[]>([]);
+  currentSuggestionPage = signal(0);
+  isSuggesting = signal(false);
+
+  matchmakingModeOverride = signal<string | null>(
+    typeof localStorage !== 'undefined' ? localStorage.getItem('spoda_matchmaking_mode') : null,
+  );
+
+  teamGenderFilter = signal<'ALL' | 'MEN' | 'WOMEN'>('ALL');
+  teamCategoryFilter = signal<'ALL' | 'CLUB' | 'NATIONAL'>('ALL');
+  teamCountryFilter = signal<string>('ALL');
+  teamBrowserSide = signal<'home' | 'away' | null>(null);
+  teamBrowserQuery = signal<string>('');
+
+  quickTeamTargetSide = signal<'home' | 'away' | null>(null);
+  quickTeamInitialName = signal<string>('');
+  showQuickPlayerModal = signal(false);
+  showMatchmakingHelpModal = signal(false);
+
+  editingAliasSide = signal<'home' | 'away' | null>(null);
+  editingAliasValue = signal<string>('');
+
+  searchHomeTeam = signal('');
+  searchAwayTeam = signal('');
+  searchHomePlayerQuery = signal('');
+  searchAwayPlayerQuery = signal('');
+  searchNewPlayerQuery = signal('');
+  newCommentText = signal('');
+  matchFormError = signal<string | null>(null);
+  matchStateTrigger = signal(0);
+
+  showHomeTeamDropdown = signal(false);
+  showAwayTeamDropdown = signal(false);
+  showHomePlayerDropdown = signal(false);
+  showAwayPlayerDropdown = signal(false);
+  showAttendanceDropdown = signal(false);
+
+  activeHomeTeamIndex = signal(-1);
+  activeAwayTeamIndex = signal(-1);
+  activeAttendanceIndex = signal(-1);
+  activeHomePlayerIndex = signal(-1);
+  activeAwayPlayerIndex = signal(-1);
+
+  newMatch: any = {
+    matchweek: 1,
+    homeSide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
+    awaySide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
+    finished: false,
+    comments: [],
+  };
+
+  constructor() {
+    this.matchweekSubject.pipe(debounceTime(400), distinctUntilChanged()).subscribe((newWeek) => {
+      this.loadAttendanceForWeek(newWeek);
+    });
+  }
+
+  ngOnInit() {
+    const editing = this.editingMatch();
+    if (editing) {
+      this.newMatch = JSON.parse(JSON.stringify(editing));
+      this.searchHomeTeam.set(editing.homeSide?.teamName || '');
+      this.searchAwayTeam.set(editing.awaySide?.teamName || '');
+      this.activeMatchweek.set(editing.matchweek);
+      this.loadAttendanceForWeek(editing.matchweek);
+      this.matchStateTrigger.update((v) => v + 1);
+    } else {
+      this.activeMatchweek.set(this.initialMatchweek());
+      this.newMatch.matchweek = this.initialMatchweek();
+      this.loadAttendanceForWeek(this.activeMatchweek());
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.showMatchmakingHelpModal()) {
+      this.showMatchmakingHelpModal.set(false);
+    } else if (this.teamBrowserSide()) {
+      this.teamBrowserSide.set(null);
+    } else if (this.quickTeamTargetSide()) {
+      this.quickTeamTargetSide.set(null);
+    } else if (this.showQuickPlayerModal()) {
+      this.showQuickPlayerModal.set(false);
+    } else {
+      this.closeOut.emit();
+    }
+  }
+
+  setMatchmakingModeOverride(mode: string) {
+    this.matchmakingModeOverride.set(mode);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('spoda_matchmaking_mode', mode);
+    }
+  }
+
+  suggestedMatches = computed(() => {
+    const start = this.currentSuggestionPage() * 3;
+    return this.allSuggestedMatches().slice(start, start + 3);
+  });
+
+  playersWithMatchesInWeek = computed(() => {
+    const week = this.activeMatchweek();
+    const lockedIds = new Set<string>();
+    for (const match of this.matches().filter((m) => m.matchweek === week)) {
+      match.homeSide?.players?.forEach((p: any) => lockedIds.add(p.playerId));
+      match.awaySide?.players?.forEach((p: any) => lockedIds.add(p.playerId));
+    }
+    return Array.from(lockedIds);
+  });
+
+  modalDisplayPlayers = computed(() => {
+    const visibleIds = this.visibleInModalIds();
+    const presentIds = this.presentPlayerIds();
+    const lockedIds = this.playersWithMatchesInWeek();
+    return this.allPlayers()
+      .filter((p) => visibleIds.includes(p.id))
+      .sort((a, b) => {
+        const isALocked = lockedIds.includes(a.id);
+        const isBLocked = lockedIds.includes(b.id);
+        const isAPresent = presentIds.includes(a.id);
+        const isBPresent = presentIds.includes(b.id);
+        if (isALocked !== isBLocked) return isALocked ? -1 : 1;
+        if (isAPresent !== isBPresent) return isAPresent ? -1 : 1;
+        return a.alias.localeCompare(b.alias);
+      });
+  });
+
+  attendanceSuggestions = computed(() => {
+    const query = this.searchNewPlayerQuery().toLowerCase();
+    if (query.length < 2) return [];
+    const visibleIds = this.visibleInModalIds();
+    return this.allPlayers()
+      .filter(
+        (p) =>
+          !visibleIds.includes(p.id) &&
+          (p.alias.toLowerCase().includes(query) || (p.name || '').toLowerCase().includes(query)),
+      )
+      .slice(0, 5);
+  });
+
+  homePlayerSuggestions = computed(() => this.filterPlayersForSide(this.searchHomePlayerQuery()));
+  awayPlayerSuggestions = computed(() => this.filterPlayersForSide(this.searchAwayPlayerQuery()));
+
+  private filterPlayersForSide(rawQuery: string) {
+    const query = rawQuery.toLowerCase();
+    this.matchStateTrigger();
+    const selectedIds = this.getSelectedPlayerIds();
+    return this.allPlayers()
+      .filter(
+        (p) =>
+          !selectedIds.includes(p.id) &&
+          (p.alias.toLowerCase().includes(query) || (p.name || '').toLowerCase().includes(query)),
+      )
+      .sort((a, b) => a.alias.localeCompare(b.alias))
+      .slice(0, 10);
+  }
+
+  homeTeamSuggestions = computed(() => {
+    const query = this.searchHomeTeam().trim().toLowerCase();
+    this.matchStateTrigger();
+    if (query.length < 2) return [];
+    return this.filterTeamsForPicker(query, this.newMatch.awaySide.teamId, this.getUsedTeamIdsInMatchweek());
+  });
+
+  awayTeamSuggestions = computed(() => {
+    const query = this.searchAwayTeam().trim().toLowerCase();
+    this.matchStateTrigger();
+    if (query.length < 2) return [];
+    return this.filterTeamsForPicker(query, this.newMatch.homeSide.teamId, this.getUsedTeamIdsInMatchweek());
+  });
+
+  availableCountries = computed(() => {
+    const gender = this.teamGenderFilter();
+    if (this.teamCategoryFilter() === 'NATIONAL') return [];
+    const countries = new Set<string>();
+    for (const t of this.allTeams()) {
+      const typeCode = t.type ?? 0;
+      const isWomen = typeCode === 2 || typeCode === 3;
+      const isNational = typeCode === 1 || typeCode === 3;
+      if (gender === 'MEN' && isWomen) continue;
+      if (gender === 'WOMEN' && !isWomen) continue;
+      if (isNational) continue;
+      if (t.country?.trim()) countries.add(t.country.trim());
+    }
+    return Array.from(countries).sort((a, b) => a.localeCompare(b, 'pl'));
+  });
+
+  browsableTeams = computed(() => {
+    const side = this.teamBrowserSide();
+    if (!side) return [];
+    const query = this.teamBrowserQuery().trim().toLowerCase();
+    const excludedTeamId = side === 'home' ? this.newMatch.awaySide.teamId : this.newMatch.homeSide.teamId;
+    return this.filterTeamsForPicker(query, excludedTeamId, this.getUsedTeamIdsInMatchweek()).sort((a, b) =>
+      this.getTeamDisplayName(a).localeCompare(this.getTeamDisplayName(b), 'pl'),
+    );
+  });
+
+  minAllowedMatchweek = computed(() => {
+    const m = this.matches();
+    return m.length === 0 ? 1 : Math.max(...m.map((match) => match.matchweek));
+  });
+
+  maxAllowedMatchweek = computed(() => {
+    const m = this.matches();
+    return m.length === 0 ? 1 : Math.max(...m.map((match) => match.matchweek)) + 1;
+  });
+
+  get homeOwnScoredGoals(): number {
+    return this.newMatch.homeSide.players.reduce((sum: number, p: any) => sum + (p.goals || 0), 0);
+  }
+  get awayOwnScoredGoals(): number {
+    return this.newMatch.awaySide.players.reduce((sum: number, p: any) => sum + (p.goals || 0), 0);
+  }
+  get homeOwnGoalsAgainstSelf(): number {
+    return this.newMatch.homeSide.players.reduce((sum: number, p: any) => sum + (p.ownGoals || 0), 0);
+  }
+  get awayOwnGoalsAgainstSelf(): number {
+    return this.newMatch.awaySide.players.reduce((sum: number, p: any) => sum + (p.ownGoals || 0), 0);
+  }
+  get homeGoals(): number {
+    return this.homeOwnScoredGoals + this.awayOwnGoalsAgainstSelf;
+  }
+  get awayGoals(): number {
+    return this.awayOwnScoredGoals + this.homeOwnGoalsAgainstSelf;
+  }
+  get homeAssists(): number {
+    return this.newMatch.homeSide.players.reduce((sum: number, p: any) => sum + (p.assists || 0), 0);
+  }
+  get awayAssists(): number {
+    return this.newMatch.awaySide.players.reduce((sum: number, p: any) => sum + (p.assists || 0), 0);
+  }
+
+  setTeamCategoryFilter(cat: 'ALL' | 'CLUB' | 'NATIONAL') {
+    this.teamCategoryFilter.set(cat);
+    if (cat === 'NATIONAL') this.teamCountryFilter.set('ALL');
+  }
+
+  openTeamBrowser(side: 'home' | 'away') {
+    this.teamBrowserQuery.set('');
+    this.teamBrowserSide.set(side);
+  }
+
+  pickTeamFromBrowser(team: any) {
+    const side = this.teamBrowserSide();
+    if (!side) return;
+    this.selectTeam(side, team);
+    this.teamBrowserSide.set(null);
+  }
+
+  private matchesTeamFilters(t: any): boolean {
+    const gender = this.teamGenderFilter();
+    const category = this.teamCategoryFilter();
+    const country = this.teamCountryFilter();
+    const typeCode = t.type ?? 0;
+    const isWomen = typeCode === 2 || typeCode === 3;
+    const isNational = typeCode === 1 || typeCode === 3;
+
+    if (gender === 'MEN' && isWomen) return false;
+    if (gender === 'WOMEN' && !isWomen) return false;
+    if (category === 'CLUB' && isNational) return false;
+    if (category === 'NATIONAL' && !isNational) return false;
+    if (country !== 'ALL' && (t.country || '').trim() !== country) return false;
+    return true;
+  }
+
+  private filterTeamsForPicker(query: string, excludedTeamId: string, usedInWeek: string[]) {
+    const aliases = this.leagueTeamAliases();
+    return this.allTeams().filter((t) => {
+      if (t.id === excludedTeamId || usedInWeek.includes(t.id)) return false;
+      if (!this.matchesTeamFilters(t)) return false;
+      if (!query) return true;
+      const leagueAlias = aliases[t.id] || '';
+      return (
+        leagueAlias.toLowerCase().includes(query) ||
+        (t.teamName || t.name || '').toLowerCase().includes(query) ||
+        (t.namePl || '').toLowerCase().includes(query) ||
+        (t.nameEn || '').toLowerCase().includes(query) ||
+        (t.alias || '').toLowerCase().includes(query) ||
+        (t.country || '').toLowerCase().includes(query)
+      );
+    });
+  }
+
+  getTeamDisplayName(team: any): string {
+    if (!team) return '';
+    return this.i18n.resolveTeamName(team, this.leagueTeamAliases()[team.id]);
+  }
+
+  hideDropdown(type: 'homeTeam' | 'awayTeam' | 'homePlayer' | 'awayPlayer' | 'attendance') {
+    setTimeout(() => {
+      if (type === 'homeTeam') this.showHomeTeamDropdown.set(false);
+      else if (type === 'awayTeam') this.showAwayTeamDropdown.set(false);
+      else if (type === 'homePlayer') this.showHomePlayerDropdown.set(false);
+      else if (type === 'awayPlayer') this.showAwayPlayerDropdown.set(false);
+      else if (type === 'attendance') this.showAttendanceDropdown.set(false);
+    }, 200);
+  }
+
+  onWeekChange(newWeek: number) {
+    const max = this.maxAllowedMatchweek();
+    const min = this.minAllowedMatchweek();
+    let validWeek = newWeek;
+
+    if (newWeek > max) {
+      this.toast.show(`Nie możesz przeskoczyć do kolejki ${newWeek}. Najpierw rozegraj kolejkę ${max - 1}.`, 'error');
+      validWeek = max;
+    } else if (newWeek < min) {
+      this.toast.show(`Kolejka ${newWeek} jest już zamknięta. Zarządzaj obecnością w kolejce ${min} lub ${max}.`, 'error');
+      validWeek = min;
+    } else if (!newWeek) {
+      validWeek = min;
+    }
+
+    this.activeMatchweek.set(validWeek);
+    this.matchweekChangeOut.emit(validWeek);
+    this.isLoadingAttendance.set(true);
+    this.matchweekSubject.next(validWeek);
+  }
+
+  loadAttendanceForWeek(week: number) {
+    this.isLoadingAttendance.set(true);
+    this.matchweekService.getMatchweek(this.seasonId(), week).subscribe({
+      next: (res) => {
+        const backendPresent = res.presentPlayerIds || [];
+        this.presentPlayerIds.set(backendPresent);
+        const matchesInWeek = this.matches().filter((m) => m.matchweek === week);
+        const playedIds = new Set<string>();
+        matchesInWeek.forEach((m) => {
+          m.homeSide?.players?.forEach((p: any) => playedIds.add(p.playerId));
+          m.awaySide?.players?.forEach((p: any) => playedIds.add(p.playerId));
+        });
+        this.visibleInModalIds.set(Array.from(new Set([...backendPresent, ...Array.from(playedIds)])));
+        this.isLoadingAttendance.set(false);
+      },
+      error: () => this.isLoadingAttendance.set(false),
+    });
+  }
+
+  togglePlayerPresenceAndSave(playerId: string) {
+    const current = this.presentPlayerIds();
+    this.presentPlayerIds.set(
+      current.includes(playerId) ? current.filter((id) => id !== playerId) : [...current, playerId],
+    );
+    this.saveAttendanceHidden();
+  }
+
+  addPlayerToAttendanceAndSave(player: any) {
+    if (!this.visibleInModalIds().includes(player.id)) {
+      this.visibleInModalIds.update((v) => [...v, player.id]);
+    }
+    if (!this.presentPlayerIds().includes(player.id)) {
+      this.presentPlayerIds.update((v) => [...v, player.id]);
+    }
+    this.searchNewPlayerQuery.set('');
+    this.saveAttendanceHidden();
+  }
+
+  private saveAttendanceHidden() {
+    this.matchweekService
+      .updateAttendance(this.seasonId(), this.activeMatchweek(), this.presentPlayerIds())
+      .subscribe({
+        next: () => {
+          if (this.presentPlayerIds().length >= 4) this.generateSuggestions();
+          else this.allSuggestedMatches.set([]);
+        },
+      });
+  }
+
+  private findDuplicateUserPlayerAliasInLeague(candidate: any): string | null {
+    const candidateId = candidate?.id;
+    const playerObj =
+      candidate?.userId !== undefined ? candidate : this.allPlayers().find((p) => p.id === candidateId);
+    const userId = playerObj?.userId;
+    if (!userId) return null;
+
+    for (const selectedId of this.getSelectedPlayerIds()) {
+      if (selectedId === candidateId) continue;
+      const other = this.allPlayers().find((p) => p.id === selectedId);
+      if (other?.userId === userId) return other.alias;
+    }
+
+    for (const match of this.matches()) {
+      if (this.editingMatch()?.id === match.id) continue;
+      const sidePlayers = [...(match.homeSide?.players || []), ...(match.awaySide?.players || [])];
+      for (const mp of sidePlayers) {
+        if (mp.playerId === candidateId) continue;
+        const other = this.allPlayers().find((p) => p.id === mp.playerId);
+        if (other?.userId === userId) return other.alias;
+      }
+    }
+    return null;
+  }
+
+  addPlayerToSide(side: 'home' | 'away', player: any) {
+    const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    if (target.players.some((p: any) => p.playerId === player.id) || target.players.length >= 2) return;
+
+    const conflictAlias = this.findDuplicateUserPlayerAliasInLeague(player);
+    if (conflictAlias) {
+      this.matchFormError.set(
+        `Użytkownik ma już zarejestrowanego gracza: ${conflictAlias} w tej lidze. Sprawdź zasady.`,
+      );
+      return;
+    }
+
+    this.matchFormError.set(null);
+    target.players.push({
+      playerId: player.id,
+      alias: player.alias,
+      goals: 0,
+      ownGoals: 0,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+    });
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  removePlayer(side: 'home' | 'away', playerId: string) {
+    const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    target.players = target.players.filter((p: any) => p.playerId !== playerId);
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  selectTeam(side: 'home' | 'away', team: any) {
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    targetSide.teamId = team.id;
+    targetSide.assetId = team.assetId ?? 0;
+    targetSide.logoUrl = team.logoUrl || null;
+    targetSide.teamName = this.getTeamDisplayName(team);
+    side === 'home' ? this.searchHomeTeam.set('') : this.searchAwayTeam.set('');
+    this.editingAliasSide.set(null);
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  clearTeam(side: 'home' | 'away') {
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    targetSide.teamId = '';
+    targetSide.assetId = '';
+    targetSide.logoUrl = null;
+    targetSide.teamName = '';
+    if (this.editingAliasSide() === side) this.editingAliasSide.set(null);
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  openQuickTeamModal(side: 'home' | 'away') {
+    const rawQuery = side === 'home' ? this.searchHomeTeam() : this.searchAwayTeam();
+    this.quickTeamInitialName.set(rawQuery.trim());
+    this.quickTeamTargetSide.set(side);
+  }
+
+  onQuickTeamCreated(created: any) {
+    const side = this.quickTeamTargetSide();
+    this.quickTeamTargetSide.set(null);
+    const nextTeams = [created, ...this.allTeams()];
+    this.teamsUpdatedOut.emit(nextTeams);
+    const leagueId = this.season()?.leagueId;
+    if (leagueId) {
+      this.leagueService.getLeagueTeamAliases(leagueId).subscribe((map) => {
+        this.aliasesUpdatedOut.emit(map || {});
+        if (side) this.selectTeam(side, created);
+      });
+    } else if (side) {
+      this.selectTeam(side, created);
+    }
+  }
+
+  onQuickPlayerSaved() {
+    this.showQuickPlayerModal.set(false);
+    const leagueId = this.season()?.leagueId;
+    if (leagueId) {
+      this.adminService.getPlayers(leagueId).subscribe((p) => {
+        this.playersUpdatedOut.emit(p);
+        this.toast.show('✅ Dodano gracza do ligi');
+      });
+    }
+  }
+
+  startEditLeagueAlias(side: 'home' | 'away') {
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    if (!targetSide?.teamId) return;
+    this.editingAliasSide.set(side);
+    this.editingAliasValue.set(this.leagueTeamAliases()[targetSide.teamId] || '');
+  }
+
+  saveLeagueTeamAlias(side: 'home' | 'away') {
+    const leagueId = this.season()?.leagueId;
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    if (!leagueId || !targetSide?.teamId) return;
+    const cleanAlias = this.editingAliasValue().trim() || null;
+
+    this.leagueService.setLeagueTeamAlias(leagueId, targetSide.teamId, cleanAlias).subscribe({
+      next: (updatedMap) => {
+        this.aliasesUpdatedOut.emit(updatedMap || {});
+        const team = this.allTeams().find((t) => t.id === targetSide.teamId);
+        if (team) targetSide.teamName = this.i18n.resolveTeamName(team, (updatedMap || {})[team.id]);
+        this.editingAliasSide.set(null);
+        this.toast.show(cleanAlias ? `Zapisano alias ligowy: ${cleanAlias}` : 'Przywrócono domyślną nazwę drużyny');
+      },
+      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zapisać aliasu.', 'error'),
+    });
+  }
+
+  getSelectedPlayerIds(): string[] {
+    return [
+      ...this.newMatch.homeSide.players.map((p: any) => p.playerId),
+      ...this.newMatch.awaySide.players.map((p: any) => p.playerId),
+    ];
+  }
+
+  getUsedTeamIdsInMatchweek(): string[] {
+    if (!this.season()?.uniqueTeams) return [];
+    return this.matches()
+      .filter((m) => m.matchweek === this.newMatch.matchweek && m.id !== this.editingMatch()?.id)
+      .flatMap((m) => [m.homeSide.teamId || m.homeSide.assetId, m.awaySide.teamId || m.awaySide.assetId]);
+  }
+
+  isFormValid(): boolean {
+    const m = this.newMatch;
+    return !!(m.homeSide.teamId && m.awaySide.teamId && m.homeSide.players.length > 0 && m.awaySide.players.length > 0);
+  }
+
+  changePlayerGoals(player: any, delta: number | null, directValue?: number) {
+    const raw = delta !== null ? (player.goals || 0) + delta : Number(directValue ?? 0);
+    player.goals = Math.min(99, Math.max(0, Number.isNaN(raw) ? 0 : raw));
+    this.autoSaveGoalIfEditing();
+  }
+
+  changePlayerOwnGoals(player: any, delta: number | null, directValue?: number) {
+    const raw = delta !== null ? (player.ownGoals || 0) + delta : Number(directValue ?? 0);
+    player.ownGoals = Math.min(20, Math.max(0, Number.isNaN(raw) ? 0 : raw));
+    this.autoSaveGoalIfEditing();
+  }
+
+  private autoSaveGoalIfEditing() {
+    const editing = this.editingMatch();
+    if (!editing?.id || this.newMatch.finished || !this.isFormValid()) return;
+    if (this.homeAssists > this.homeOwnScoredGoals || this.awayAssists > this.awayOwnScoredGoals) return;
+
+    this.newMatch.homeSide.goals = this.homeGoals;
+    this.newMatch.awaySide.goals = this.awayGoals;
+    this.newMatch.matchweek = this.activeMatchweek();
+
+    const payload = {
+      ...this.newMatch,
+      seasonId: this.seasonId(),
+      comments: this.newMatch.comments || [],
+    };
+
+    this.matchService.updateMatch(editing.id, payload, true).subscribe({
+      next: (updated) => {
+        const homeGoals = updated.homeSide?.goals ?? this.homeGoals;
+        const awayGoals = updated.awaySide?.goals ?? this.awayGoals;
+        this.autoSavedOut.emit({ matchId: editing.id, homeGoals, awayGoals });
+        this.toast.show(`⚽ Zapisano wynik (${homeGoals}:${awayGoals})`);
+      },
+    });
+  }
+
+  saveFullMatch() {
+    if (!this.isFormValid()) return;
+    this.matchFormError.set(null);
+    if (this.homeAssists > this.homeOwnScoredGoals) {
+      this.matchFormError.set(this.i18n.pick('Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Home: assists cannot exceed own scored goals!'));
+      return;
+    }
+    if (this.awayAssists > this.awayOwnScoredGoals) {
+      this.matchFormError.set(this.i18n.pick('Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Away: assists cannot exceed own scored goals!'));
+      return;
+    }
+
+    this.newMatch.homeSide.goals = this.homeGoals;
+    this.newMatch.awaySide.goals = this.awayGoals;
+    this.newMatch.matchweek = this.activeMatchweek();
+
+    const payload = {
+      ...this.newMatch,
+      seasonId: this.seasonId(),
+      comments: this.newMatch.comments || [],
+    };
+
+    const request = this.editingMatch()
+      ? this.matchService.updateMatch(this.editingMatch().id, payload, true)
+      : this.matchService.createMatch(payload, true);
+
+    request.subscribe({
+      next: () => {
+        this.toast.show(this.i18n.pick('✅ Zapisano mecz', '✅ Match saved'));
+        this.savedOut.emit();
+      },
+      error: (err) => {
+        const message = err?.error?.message || this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');
+        this.matchFormError.set(message);
+        this.toast.show(message, 'error');
+      },
+    });
+  }
+
+  onTeamKeyDown(event: KeyboardEvent, side: 'home' | 'away') {
+    const suggestions = side === 'home' ? this.homeTeamSuggestions() : this.awayTeamSuggestions();
+    const activeIndex = side === 'home' ? this.activeHomeTeamIndex : this.activeAwayTeamIndex;
+    if (suggestions.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      activeIndex.update((i) => (i < suggestions.length - 1 ? i + 1 : i));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeIndex.update((i) => (i > 0 ? i - 1 : 0));
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      if (activeIndex() >= 0 && activeIndex() < suggestions.length) {
+        event.preventDefault();
+        this.selectTeam(side, suggestions[activeIndex()]);
+        activeIndex.set(-1);
+        side === 'home' ? this.showHomeTeamDropdown.set(false) : this.showAwayTeamDropdown.set(false);
+      }
+    }
+  }
+
+  onAttendanceKeyDown(event: KeyboardEvent) {
+    const suggestions = this.attendanceSuggestions();
+    if (suggestions.length === 0) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.activeAttendanceIndex.update((i) => (i < suggestions.length - 1 ? i + 1 : i));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.activeAttendanceIndex.update((i) => (i > 0 ? i - 1 : 0));
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      if (this.activeAttendanceIndex() >= 0 && this.activeAttendanceIndex() < suggestions.length) {
+        event.preventDefault();
+        this.addPlayerToAttendanceAndSave(suggestions[this.activeAttendanceIndex()]);
+        this.activeAttendanceIndex.set(-1);
+        this.searchNewPlayerQuery.set('');
+        this.showAttendanceDropdown.set(false);
+      }
+    }
+  }
+
+  onPlayerKeyDown(event: KeyboardEvent, side: 'home' | 'away') {
+    const suggestions = side === 'home' ? this.homePlayerSuggestions() : this.awayPlayerSuggestions();
+    const activeIndex = side === 'home' ? this.activeHomePlayerIndex : this.activeAwayPlayerIndex;
+    if (suggestions.length === 0) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      activeIndex.update((i) => (i < suggestions.length - 1 ? i + 1 : i));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeIndex.update((i) => (i > 0 ? i - 1 : 0));
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      if (activeIndex() >= 0 && activeIndex() < suggestions.length) {
+        event.preventDefault();
+        this.addPlayerToSide(side, suggestions[activeIndex()]);
+        activeIndex.set(-1);
+        if (side === 'home') {
+          this.searchHomePlayerQuery.set('');
+          this.showHomePlayerDropdown.set(false);
+        } else {
+          this.searchAwayPlayerQuery.set('');
+          this.showAwayPlayerDropdown.set(false);
+        }
+      }
+    }
+  }
+
+  addComment(event?: Event) {
+    if (event) event.preventDefault();
+    const text = this.newCommentText().trim();
+    if (!text) return;
+    if (!this.newMatch.comments) this.newMatch.comments = [];
+    const author = this.permissions().commentAuthorAlias?.trim() || this.authService.userName()?.trim() || '';
+    const formatted = author && !text.startsWith(`${author}: `) ? `${author}: ${text}` : text;
+    this.newMatch.comments.push(formatted);
+    this.newCommentText.set('');
+  }
+
+  removeComment(idx: number) {
+    this.newMatch.comments.splice(idx, 1);
+  }
+
+  generateSuggestions() {
+    this.isSuggesting.set(true);
+    this.matchmakingService
+      .suggestMatches({
+        seasonId: this.seasonId(),
+        matchweek: this.activeMatchweek(),
+        modeOverride: this.matchmakingModeOverride(),
+      })
+      .subscribe({
+        next: (suggestions) => {
+          this.allSuggestedMatches.set(suggestions);
+          this.currentSuggestionPage.set(0);
+          this.isSuggesting.set(false);
+        },
+        error: () => {
+          this.toast.show('Nie udało się wygenerować propozycji.', 'error');
+          this.isSuggesting.set(false);
+        },
+      });
+  }
+
+  nextSuggestions() {
+    const maxPage = Math.floor((this.allSuggestedMatches().length - 1) / 3);
+    if (this.currentSuggestionPage() < maxPage) this.currentSuggestionPage.update((p) => p + 1);
+    else this.currentSuggestionPage.set(0);
+  }
+
+  applySuggestion(suggestion: any) {
+    this.newMatch.homeSide.players = [];
+    this.newMatch.awaySide.players = [];
+    suggestion.homePlayers.forEach((p: any) => this.addPlayerToSide('home', { id: p.playerId, alias: p.alias }));
+    suggestion.awayPlayers.forEach((p: any) => this.addPlayerToSide('away', { id: p.playerId, alias: p.alias }));
+    this.matchStateTrigger.update((v) => v + 1);
+    setTimeout(() => {
+      const formElement = document.querySelector('.match-form-layout');
+      if (formElement) {
+        const offsetPosition = formElement.getBoundingClientRect().top + window.scrollY - 100;
+        window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
+      }
+    }, 60);
+  }
+
+  selectContent(event: FocusEvent) {
+    const input = event.target as HTMLInputElement;
+    if (input) input.select();
+  }
+}
