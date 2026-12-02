@@ -2,27 +2,27 @@
 
   @if (liveError()) {
     <section class="card animate-in" style="text-align: center; padding: 36px 20px; max-width: 520px; margin: 24px auto;">
-      <div style="font-size: 2.5rem; margin-bottom: 10px;">đź”Ť</div>
+      <div style="font-size: 2.5rem; margin-bottom: 10px;">🔍</div>
       <h2 style="margin: 0 0 8px;">{{ i18n.pick('Nie znaleziono sezonu', 'Season not found') }}</h2>
       <p style="color: var(--text-muted); margin: 0 0 18px;">{{ liveError() }}</p>
-      <a class="btn btn--primary" routerLink="/login">â† {{ i18n.pick('WrĂłÄ‡ do logowania', 'Back to sign in') }}</a>
+      <a class="btn btn--primary" routerLink="/login">← {{ i18n.pick('Wróć do logowania', 'Back to sign in') }}</a>
     </section>
   } @else {
 
-  <!-- SEASON MASTHEAD (FantaSKI-inspired clarity w barwach ĹšPODAâ€˘FC) -->
+  <!-- SEASON MASTHEAD (FantaSKI-inspired clarity w barwach ŚPODA•FC) -->
   <section class="masthead-card animate-in" aria-label="Informacje o sezonie">
     <div class="masthead-main">
       <span class="masthead-eyebrow">
-        {{ season()?.status === 'FINISHED' ? i18n.pick('đźŹ† SEZON ZAKOĹCZONY', 'đźŹ† SEASON FINISHED') : i18n.pick('đźź˘ SEZON AKTYWNY', 'đźź˘ ACTIVE SEASON') }}
+        {{ season()?.status === 'FINISHED' ? i18n.pick('🏆 SEZON ZAKOŃCZONY', '🏆 SEASON FINISHED') : i18n.pick('🟢 SEZON AKTYWNY', '🟢 ACTIVE SEASON') }}
       </span>
       <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
       <div class="masthead-pills">
-        <span class="masthead-pill">đź—“ď¸Ź {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
+        <span class="masthead-pill">🗓️ {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
         @if (season()?.startDate) {
-          <span class="masthead-pill">đź“… {{ i18n.pick('Start:', 'Start:') }} {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
+          <span class="masthead-pill">📅 Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
         }
         @if (season()?.minPlayerMatchAmount) {
-          <span class="masthead-pill masthead-pill--gold">đźŽŻ {{ i18n.pick('Min. meczĂłw:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
+          <span class="masthead-pill masthead-pill--gold">🎯 {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
         }
       </div>
     </div>
@@ -33,25 +33,25 @@
           type="button"
           class="btn-glass"
           (click)="showQrModal.set(true)"
-          [title]="i18n.pick('UdostÄ™pnij sezon (kod QR i kod na ĹĽywo)', 'Share season (QR & live code)')"
-          aria-label="UdostÄ™pnij sezon i kod QR"
+          [title]="i18n.pick('Udostępnij sezon (kod QR i kod na żywo)', 'Share season (QR & live code)')"
+          aria-label="Udostępnij sezon i kod QR"
         >
-          <span aria-hidden="true">đź“±</span> {{ i18n.pick('UdostÄ™pnij', 'Share') }}
+          <span aria-hidden="true">📱</span> {{ i18n.pick('Udostępnij', 'Share') }}
         </button>
       }
       <button
         type="button"
         class="btn-glass"
         (click)="showSeasonDetailsModal.set(true)"
-        [title]="i18n.pick('SzczegĂłĹ‚y i ustawienia sezonu', 'Season details & settings')"
+        [title]="i18n.pick('Szczegóły i ustawienia sezonu', 'Season details & settings')"
       >
-        âš™ď¸Ź {{ i18n.pick('SzczegĂłĹ‚y', 'Details') }}
+        ⚙️ {{ i18n.pick('Szczegóły', 'Details') }}
       </button>
       <button
         type="button"
         class="btn-glass btn-glass--icon"
         (click)="showRulesPopover.set(!showRulesPopover())"
-        title="Wytyczne i zasady"
+        [title]="i18n.pick('Wytyczne i zasady', 'Rules & guidelines')"
         aria-label="Zasady rozgrywek"
       >
         ?
@@ -62,9 +62,9 @@
   @if (showRulesPopover()) {
     <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
       <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
-        đź“ś <em>â€žZasady zostaĹ‚y spisane dawno temu w staroĹĽytnych manuskryptoexcelach. Aktualnie sÄ… w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.â€ť</em>
+        📜 <em>{{ i18n.pick('„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.”', '“The rules were written long ago in ancient Excel manuscripts. Currently undergoing paleographic transliteration.”') }}</em>
       </p>
-      <button type="button" class="btn btn--icon" (click)="showRulesPopover.set(false)" aria-label="Zamknij">âś•</button>
+      <button type="button" class="btn btn--icon" (click)="showRulesPopover.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
     </div>
   }
 
@@ -93,10 +93,10 @@
 
   <div>
     <div class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu">
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">đźŽŻ {{ i18n.pick('PrzeglÄ…d', 'Overview') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">âš˝ {{ i18n.t('season.matches') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">đź“Š {{ i18n.t('season.standings') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">đź“ {{ i18n.t('season.stats') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">🎯 {{ i18n.pick('Przegląd', 'Overview') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">⚽ {{ i18n.t('season.matches') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">📊 {{ i18n.t('season.standings') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">📈 {{ i18n.t('season.stats') }}</button>
     </div>
 
     <div class="grid-layout">
@@ -147,13 +147,13 @@
           </app-team-stats>
         } @placeholder {
           <div class="card" style="padding: 1.5rem; text-align: center; opacity: 0.75;">
-            Ĺadowanie zaawansowanych statystyk...
+            {{ i18n.pick('Ładowanie zaawansowanych statystyk...', 'Loading advanced stats...') }}
           </div>
         }
       } @else if (activeTab() === 'stats') {
         <div class="card empty-box">
-          <span class="empty-icon">đź“Š</span>
-          <p>Statystyki sÄ… niedostÄ™pne â€” nie zaĹ‚adowano jeszcze sezonu lub brak rozegranych spotkaĹ„.</p>
+          <span class="empty-icon">📊</span>
+          <p>{{ i18n.pick('Statystyki są niedostępne — nie załadowano jeszcze sezonu lub brak rozegranych spotkań.', 'Stats are unavailable — season is not loaded or no matches played yet.') }}</p>
         </div>
       }
     }
@@ -166,8 +166,8 @@
   <div class="modal-overlay" (click)="closeMatchDetails()">
     <div class="modal-content" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>SzczegĂłĹ‚y Meczu (Kolejka {{ viewingMatch()?.matchweek || '-' }})</h3>
-        <button class="btn-close" (click)="closeMatchDetails()">âś•</button>
+        <h3>{{ i18n.pick('Szczegóły Meczu', 'Match Details') }} ({{ i18n.t('season.matchweek') }} {{ viewingMatch()?.matchweek || '-' }})</h3>
+        <button class="btn-close" (click)="closeMatchDetails()">✕</button>
       </div>
 
       <div class="modal-body">
@@ -196,11 +196,11 @@
               <div class="fs-player-row">
                 <strong>{{ p.alias }}</strong>
                 <div class="stats-badges">
-                  @if (p.goals > 0) { <span class="badge goal" title="Gole">âš˝ {{p.goals}}</span> }
-                  @if (p.ownGoals > 0) { <span class="badge red" title="Bramki samobĂłjcze">SB {{p.ownGoals}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" title="Asysty">đź‘ź {{p.assists}}</span> }
-                  @if (p.yellowCards > 0) { <span class="badge yellow" title="Ĺ»ĂłĹ‚te kartki">đźź¨ {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" title="Czerwone kartki">đźźĄ {{p.redCards}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')">⚽ {{p.goals}}</span> }
+                  @if (p.ownGoals > 0) { <span class="badge red" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">{{ i18n.pick('SB', 'OG') }} {{p.ownGoals}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')">👟 {{p.assists}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">🟨 {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')">🟥 {{p.redCards}}</span> }
                 </div>
               </div>
             }
@@ -210,11 +210,11 @@
             @for (p of viewingMatch().awaySide.players; track p.playerId) {
               <div class="fs-player-row">
                 <div class="stats-badges">
-                  @if (p.yellowCards > 0) { <span class="badge yellow" title="Ĺ»ĂłĹ‚te kartki">đźź¨ {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" title="Czerwone kartki">đźźĄ {{p.redCards}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" title="Asysty">đź‘ź {{p.assists}}</span> }
-                  @if (p.ownGoals > 0) { <span class="badge red" title="Bramki samobĂłjcze">SB {{p.ownGoals}}</span> }
-                  @if (p.goals > 0) { <span class="badge goal" title="Gole">âš˝ {{p.goals}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">🟨 {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')">🟥 {{p.redCards}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')">👟 {{p.assists}}</span> }
+                  @if (p.ownGoals > 0) { <span class="badge red" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">{{ i18n.pick('SB', 'OG') }} {{p.ownGoals}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')">⚽ {{p.goals}}</span> }
                 </div>
                 <strong>{{ p.alias }}</strong>
               </div>
@@ -224,7 +224,7 @@
 
         @if ((viewingMatch().comments && viewingMatch().comments.length > 0) || canComment() || isSeasonFinished()) {
           <div class="match-comments-display">
-            <h4>đźŽ™ď¸Ź Komentarz meczowy</h4>
+            <h4>🎙️ {{ i18n.pick('Komentarz meczowy', 'Match commentary') }}</h4>
             @if (viewingMatch().comments && viewingMatch().comments.length > 0) {
               <ul>
                 @for (c of viewingMatch().comments; track $index) {
@@ -233,7 +233,7 @@
               </ul>
             }
             @if (isSeasonFinished()) {
-              <p class="spoda-hint" style="margin: 8px 0 0;">đź”’ Sezon jest zakoĹ„czony â€” dodawanie nowych komentarzy jest zablokowane.</p>
+              <p class="spoda-hint" style="margin: 8px 0 0;">🔒 {{ i18n.pick('Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}</p>
             } @else if (canComment()) {
               <div style="display: flex; gap: 8px; margin-top: 10px;">
                 <input
@@ -241,7 +241,7 @@
                   [ngModel]="modalCommentText()"
                   (ngModelChange)="modalCommentText.set($event)"
                   (keyup.enter)="submitModalComment()"
-                  placeholder="Dodaj komentarz do meczu..."
+                  [placeholder]="i18n.pick('Dodaj komentarz do meczu...', 'Add match comment...')"
                   style="flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-color);"
                 />
                 <button
@@ -249,7 +249,7 @@
                   [disabled]="!modalCommentText().trim()"
                   (click)="submitModalComment()"
                 >
-                  WyĹ›lij
+                  {{ i18n.pick('Wyślij', 'Send') }}
                 </button>
               </div>
             }
@@ -260,40 +260,40 @@
   </div>
 }
 
-<!-- MODAL SZCZEGĂ“ĹĂ“W SEZONU -->
+<!-- MODAL SZCZEGÓŁÓW SEZONU -->
 @if (showSeasonDetailsModal()) {
   <div class="modal-overlay" (click)="showSeasonDetailsModal.set(false)">
     <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>âš™ď¸Ź SzczegĂłĹ‚y sezonu</h3>
-        <button class="btn-close" (click)="showSeasonDetailsModal.set(false)">âś•</button>
+        <h3>⚙️ {{ i18n.pick('Szczegóły sezonu', 'Season details') }}</h3>
+        <button class="btn-close" (click)="showSeasonDetailsModal.set(false)">✕</button>
       </div>
 
       <div class="modal-body season-details-body">
         <div class="detail-row">
-          <span class="label">Nazwa:</span>
+          <span class="label">{{ i18n.pick('Nazwa:', 'Name:') }}</span>
           <span class="value">{{ season()?.name }}</span>
         </div>
         <div class="detail-row">
-          <span class="label">Status:</span>
-          <span class="value">{{ season()?.status === 'FINISHED' ? 'ZakoĹ„czony' : 'Aktywny' }}</span>
+          <span class="label">{{ i18n.pick('Status:', 'Status:') }}</span>
+          <span class="value">{{ season()?.status === 'FINISHED' ? i18n.pick('Zakończony', 'Finished') : i18n.pick('Aktywny', 'Active') }}</span>
         </div>
         <div class="detail-row">
-          <span class="label">Data startu:</span>
+          <span class="label">{{ i18n.pick('Data startu:', 'Start date:') }}</span>
           <span class="value">{{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
         </div>
         @if (season()?.endDate) {
           <div class="detail-row">
-            <span class="label">Data zakoĹ„czenia:</span>
+            <span class="label">{{ i18n.pick('Data zakończenia:', 'End date:') }}</span>
             <span class="value">{{ season()?.endDate | date:'dd.MM.yyyy' }}</span>
           </div>
         }
         <div class="detail-row">
-          <span class="label">Unikalne druĹĽyny:</span>
-          <span class="value">{{ season()?.uniqueTeams ? 'WĹ‚Ä…czone âś…' : 'WyĹ‚Ä…czone âťŚ' }}</span>
+          <span class="label">{{ i18n.pick('Unikalne drużyny:', 'Unique teams:') }}</span>
+          <span class="value">{{ season()?.uniqueTeams ? i18n.pick('Włączone ✅', 'Enabled ✅') : i18n.pick('Wyłączone ❌', 'Disabled ❌') }}</span>
         </div>
         <div class="detail-row">
-          <span class="label">Min. liczba meczĂłw (do tabeli):</span>
+          <span class="label">{{ i18n.pick('Min. liczba meczów (do tabeli):', 'Min. matches (standings):') }}</span>
           <span class="value">{{ season()?.minPlayerMatchAmount || 0 }}</span>
         </div>
       </div>
@@ -305,12 +305,12 @@
   <div class="modal-overlay" (click)="showQrModal.set(false)">
     <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>đź“ˇ UdostÄ™pnij sezon</h3>
-        <button class="btn btn--icon" (click)="showQrModal.set(false)" aria-label="Zamknij">âś•</button>
+        <h3>📡 {{ i18n.pick('Udostępnij sezon', 'Share season') }}</h3>
+        <button class="btn btn--icon" (click)="showQrModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
       </div>
       <div class="modal-body" style="display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;">
         <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-          Zeskanuj kod QR albo kliknij w niego, aby skopiowaÄ‡ kod sezonu:
+          {{ i18n.pick('Zeskanuj kod QR albo kliknij w niego, aby skopiować kod sezonu:', 'Scan the QR code or click it to copy the season code:') }}
         </p>
         <div
           class="qr-container"
@@ -318,7 +318,7 @@
           tabindex="0"
           (click)="copyLiveCode()"
           (keydown.enter)="copyLiveCode()"
-          title="Kliknij kod QR, aby skopiowaÄ‡ kod sezonu"
+          [title]="i18n.pick('Kliknij kod QR, aby skopiować kod sezonu', 'Click QR code to copy season code')"
         >
           <qrcode
             [qrdata]="liveUrl()"
@@ -330,10 +330,10 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
           <button type="button" class="btn btn--secondary btn--sm" (click)="copyLiveCode()">
-            đź”‘ Kod: {{ season()?.liveCode }} đź“‹
+            🔑 {{ i18n.pick('Kod:', 'Code:') }} {{ season()?.liveCode }} 📋
           </button>
           <button type="button" class="btn btn--primary btn--sm" (click)="copyLiveLink()">
-            {{ linkCopied() ? 'âś“ Skopiowano link' : 'đź”— Kopiuj link Live' }}
+            {{ linkCopied() ? i18n.pick('✓ Skopiowano link', '✓ Link copied') : i18n.pick('🔗 Kopiuj link Live', '🔗 Copy Live link') }}
           </button>
         </div>
       </div>

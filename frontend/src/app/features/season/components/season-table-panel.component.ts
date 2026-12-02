@@ -71,7 +71,7 @@ ensureLineChartRegistered();
               <th (click)="toggleSort('redCards')" class="sortable center col-secondary">
                 🟥 @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('currentElo')" class="sortable center highlight">
+              <th (click)="toggleSort('currentElo')" class="sortable center">
                 RATING @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
               <th (click)="toggleSort('points')" class="sortable center">
@@ -101,7 +101,7 @@ ensureLineChartRegistered();
                     ></app-player-avatar>
                   </button>
                 </td>
-                <td>{{ row.matchesPlayed }}</td>
+                <td class="center">{{ row.matchesPlayed }}</td>
                 <td class="col-secondary" style="color: #22c55e; font-weight: 700;">{{ row.wins }}</td>
                 <td class="col-secondary" style="color: var(--text-muted);">{{ row.draws }}</td>
                 <td class="col-secondary" style="color: #ef4444;">{{ row.losses }}</td>
@@ -132,7 +132,7 @@ ensureLineChartRegistered();
                     }
                   </div>
                 </td>
-                <td>{{ row.points }}</td>
+                <td class="center">{{ row.points }}</td>
                 <td class="highlight-val">{{ row.winRatio | number:'1.2-2' }}</td>
               </tr>
             }
@@ -415,6 +415,10 @@ ensureLineChartRegistered();
             }
           }
 
+          &.center {
+            text-align: center;
+          }
+
           &.highlight {
             text-align: right;
             padding-right: 10px;
@@ -428,6 +432,10 @@ ensureLineChartRegistered();
           color: var(--text-dark);
           white-space: nowrap;
           background: var(--card-bg);
+
+          &.center {
+            text-align: center;
+          }
 
           &.highlight-val {
             text-align: right;
