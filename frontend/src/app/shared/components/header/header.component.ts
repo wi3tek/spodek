@@ -65,7 +65,7 @@ export class HeaderComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscape() {
-    this.isMobileMenuOpen.set(false);
+    this.closeMobileMenu();
     this.isUserMenuOpen.set(false);
   }
 
@@ -79,11 +79,22 @@ export class HeaderComponent implements OnInit {
   }
 
   toggleMobileMenu() {
-    this.isMobileMenuOpen.update((v) => !v);
+    this.isMobileMenuOpen.update((open) => {
+      const next = !open;
+      this.syncBodyScroll(next);
+      return next;
+    });
   }
 
   closeMobileMenu() {
     this.isMobileMenuOpen.set(false);
+    this.syncBodyScroll(false);
+  }
+
+  private syncBodyScroll(locked: boolean) {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = locked ? 'hidden' : '';
+    }
   }
 
   logout() {

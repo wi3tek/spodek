@@ -43,28 +43,37 @@
 
       @if (authService.isPlayer() && showAddForm()) {
         <div class="inline-create-card animate-in">
-          <div class="input-row">
-            <input
-              type="text"
-              class="full-input"
-              [ngModel]="newLeagueName()"
-              (ngModelChange)="newLeagueName.set($event)"
-              placeholder="Nazwa nowej ligi (min. 3 znaki)..."
-            >
-            <select
-              class="full-input"
-              [ngModel]="newLeagueVisibility()"
-              (ngModelChange)="newLeagueVisibility.set($event)"
-            >
-              <option value="PRIVATE">🔒 Prywatna (tylko Ty, edytorzy i przypięci gracze)</option>
-              <option value="PUBLIC">🌍 Publiczna (widoczna dla zalogowanych, można obserwować)</option>
-            </select>
+          <div class="spoda-form-grid">
+            <div class="spoda-field">
+              <label class="spoda-label" for="newLeagueNameInput">Nazwa nowej ligi *</label>
+              <input
+                id="newLeagueNameInput"
+                type="text"
+                class="spoda-control"
+                [ngModel]="newLeagueName()"
+                (ngModelChange)="newLeagueName.set($event)"
+                placeholder="np. Orlikowa Ekipa..."
+              >
+            </div>
+            <div class="spoda-field">
+              <label class="spoda-label" for="newLeagueVisibilitySelect">Widoczność</label>
+              <select
+                id="newLeagueVisibilitySelect"
+                class="spoda-control"
+                [ngModel]="newLeagueVisibility()"
+                (ngModelChange)="newLeagueVisibility.set($event)"
+              >
+                <option value="PRIVATE">🔒 Prywatna (tylko ekipa)</option>
+                <option value="PUBLIC">🌍 Publiczna (widoczna dla zalogowanych)</option>
+              </select>
+            </div>
           </div>
           @if (leagueError()) {
             <div class="inline-error">{{ leagueError() }}</div>
           }
           <div class="inline-create-actions">
-            <button class="btn btn--primary btn--sm" (click)="saveLeague()">Stwórz</button>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">Anuluj</button>
+            <button type="button" class="btn btn--primary btn--sm" (click)="saveLeague()">Stwórz ligę</button>
           </div>
         </div>
       }
@@ -94,21 +103,6 @@
                 @if (!liga.owner) {
                   <span class="spoda-badge">
                     {{ liga.editor ? '✏️ Edytor' : '⚽ Uczestnik' }}
-                  </span>
-                }
-                @if (liga.shareCode) {
-                  <button
-                    type="button"
-                    class="spoda-badge code-badge"
-                    (click)="$event.stopPropagation(); copyShareCode(liga)"
-                    title="Kliknij, aby skopiować kod ligi"
-                  >
-                    🔑 {{ liga.shareCode }}
-                  </button>
-                }
-                @if (liga.lastMatchAt) {
-                  <span class="spoda-badge">
-                    🕒 Ostatni mecz: {{ liga.lastMatchAt | date:'dd.MM.yyyy' }}
                   </span>
                 }
               </div>
@@ -160,28 +154,44 @@
       <div class="panel-header">
         <div class="panel-title-block">
           <h2>⭐ Obserwowane Ligi</h2>
-          <p class="panel-subtitle">Wpisz kod od znajomego albo otwórz śledzone rozgrywki</p>
+          <p class="panel-subtitle">Śledzone rozgrywki lub dołączanie kodem od znajomego</p>
         </div>
-      </div>
-
-      <div class="join-by-code-box">
-        <input
-          type="text"
-          class="full-input"
-          maxlength="12"
-          [ngModel]="joinShareCode()"
-          (ngModelChange)="joinShareCode.set($event)"
-          (keyup.enter)="followByCode()"
-          placeholder="Wpisz kod ligi do śledzenia..."
-        >
         <button
-          class="btn btn--primary btn--sm"
-          [disabled]="joiningByCode() || !joinShareCode().trim()"
-          (click)="followByCode()"
+          type="button"
+          class="btn btn--secondary btn--sm"
+          (click)="showJoinByCode.set(!showJoinByCode())"
         >
-          {{ joiningByCode() ? '...' : '+ Śledź' }}
+          {{ showJoinByCode() ? 'Zamknij' : '🔑 Dołącz kodem' }}
         </button>
       </div>
+
+      @if (showJoinByCode()) {
+        <div class="inline-create-card animate-in">
+          <div class="spoda-field">
+            <label class="spoda-label" for="joinLeagueCodeInput">Kod zaproszenia / śledzenia ligi</label>
+            <div class="join-by-code-box" style="margin-bottom: 0;">
+              <input
+                id="joinLeagueCodeInput"
+                type="text"
+                class="spoda-control full-input"
+                maxlength="12"
+                [ngModel]="joinShareCode()"
+                (ngModelChange)="joinShareCode.set($event)"
+                (keyup.enter)="followByCode()"
+                placeholder="Wpisz 8-znakowy kod ligi..."
+              >
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="joiningByCode() || !joinShareCode().trim()"
+                (click)="followByCode()"
+              >
+                {{ joiningByCode() ? '...' : '+ Śledź' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      }
 
       <div class="league-list" style="margin-bottom: 24px;">
         @for (liga of watchedLeagues(); track liga.id) {
@@ -196,11 +206,6 @@
                 <span class="spoda-badge">
                   {{ liga.visibility === 'PUBLIC' ? '🌍 Publiczna' : '🔒 Udostępniona' }}
                 </span>
-                @if (liga.lastMatchAt) {
-                  <span class="spoda-badge">
-                    🕒 {{ liga.lastMatchAt | date:'dd.MM.yyyy' }}
-                  </span>
-                }
               </div>
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
@@ -233,11 +238,6 @@
           >
             <div class="league-info">
               <strong class="league-name">{{ liga.name }}</strong>
-              @if (liga.lastMatchAt) {
-                <div class="league-meta">
-                  <span class="spoda-badge">🕒 Ostatni mecz: {{ liga.lastMatchAt | date:'dd.MM.yyyy' }}</span>
-                </div>
-              }
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
               <button class="btn btn--secondary btn--sm" (click)="watch(liga)">⭐ Obserwuj</button>

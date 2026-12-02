@@ -1,49 +1,66 @@
-<div class="modal-overlay">
-  <div class="modal-content" style="position: relative; max-width: 500px;" (click)="$event.stopPropagation()">
-
-    <!-- Zamknięcie -->
-    <button class="btn-icon" (click)="close()" title="Zamknij" style="position: absolute; top: 15px; right: 15px; font-size: 16px; background: var(--app-bg); border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-      ✖
-    </button>
-
-    <h3 style="margin-top: 0; padding-right: 30px; color: var(--primary-brown); border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px;">
-      {{ isEditMode ? '✏️ Edytuj gracza' : '✨ Dodaj nowego gracza' }}
-    </h3>
-
-    <div style="display: flex; gap: 20px; align-items: flex-start; margin-bottom: 20px;">
-
-      <!-- Podgląd Avatara -->
-      <div style="width: 80px; height: 80px; flex-shrink: 0; border-radius: 50%; overflow: hidden; border: 2px solid var(--beer-gold); background: var(--app-bg); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05);">
-        @if (formData.imageUrl) {
-          <img [src]="formData.imageUrl" style="width: 100%; height: 100%; object-fit: cover;" alt="Avatar">
-        } @else {
-          <span style="font-size: 32px;">👤</span>
-        }
-      </div>
-
-      <!-- Inputy -->
-      <div style="flex: 1; display: flex; flex-direction: column; gap: 10px;">
-        <input [(ngModel)]="formData.name" class="modal-input" placeholder="Imię (np. Jan Kowalski)">
-        <input [(ngModel)]="formData.alias" class="modal-input" placeholder="Ksywka na boisku">
-        <input [(ngModel)]="formData.imageUrl" class="modal-input" placeholder="URL Avatara (opcjonalnie)">
-        <select [(ngModel)]="formData.leagueId" class="modal-input">
-          <option [ngValue]="null">Globalny / Historyczny</option>
-          @for (l of leagues(); track l.id) {
-            <option [ngValue]="l.id">{{ l.name }}</option>
-          }
-        </select>
-      </div>
-
+<div class="spoda-modal-overlay" (click)="close()">
+  <div
+    class="spoda-modal-card spoda-modal-card--sm animate-in"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Formularz gracza"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="spoda-modal-header">
+      <h3>{{ isEditMode ? '✏️ Edytuj gracza' : '✨ Dodaj nowego gracza' }}</h3>
+      <button type="button" class="btn btn--icon" (click)="close()" aria-label="Zamknij">✕</button>
     </div>
 
-    @if (errorMsg()) {
-      <div class="modal-error-banner">{{ errorMsg() }}</div>
-    }
+    <div class="spoda-modal-body">
+      @if (errorMsg()) {
+        <div class="modal-error-banner" style="margin-bottom: 0;">{{ errorMsg() }}</div>
+      }
 
-    <!-- Stopka -->
-    <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 15px;">
-      <button class="btn btn--secondary" (click)="close()">Anuluj</button>
-      <button class="btn btn--primary" (click)="save()">Zapisz Gracza</button>
+      <div style="display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface-bg); border: 1px solid var(--border-color);">
+        <div style="width: 60px; height: 60px; flex-shrink: 0; border-radius: 50%; overflow: hidden; border: 2px solid var(--beer-gold); background: var(--card-bg); display: flex; align-items: center; justify-content: center;">
+          @if (formData.imageUrl) {
+            <img [src]="formData.imageUrl" style="width: 100%; height: 100%; object-fit: cover;" alt="Avatar">
+          } @else {
+            <span style="font-size: 26px;">👤</span>
+          }
+        </div>
+        <div style="min-width: 0;">
+          <strong style="display: block; font-size: 0.96rem; color: var(--heading-color);">{{ formData.alias || 'Nowy zawodnik' }}</strong>
+          <span class="spoda-hint">{{ formData.name || 'Wpisz dane gracza poniżej' }}</span>
+        </div>
+      </div>
+
+      <div class="spoda-form-grid">
+        <div class="spoda-field">
+          <label class="spoda-label" for="playerAliasInput">Ksywka na boisku *</label>
+          <input id="playerAliasInput" [(ngModel)]="formData.alias" class="spoda-control" placeholder="np. Kowal" maxlength="40">
+        </div>
+
+        <div class="spoda-field">
+          <label class="spoda-label" for="playerNameInput">Imię i nazwisko *</label>
+          <input id="playerNameInput" [(ngModel)]="formData.name" class="spoda-control" placeholder="np. Jan Kowalski" maxlength="80">
+        </div>
+
+        <div class="spoda-field spoda-field--full">
+          <label class="spoda-label" for="playerAvatarInput">URL avatara (opcjonalnie)</label>
+          <input id="playerAvatarInput" type="url" [(ngModel)]="formData.imageUrl" class="spoda-control" placeholder="https://..." maxlength="1024">
+        </div>
+
+        <div class="spoda-field spoda-field--full">
+          <label class="spoda-label" for="playerLeagueSelect">Przypisanie do ligi</label>
+          <select id="playerLeagueSelect" [(ngModel)]="formData.leagueId" class="spoda-control">
+            <option [ngValue]="null">🌐 Globalny / Historyczny</option>
+            @for (l of leagues(); track l.id) {
+              <option [ngValue]="l.id">{{ l.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="spoda-modal-footer">
+      <button type="button" class="btn btn--secondary btn--sm" (click)="close()">Anuluj</button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="save()">💾 Zapisz gracza</button>
     </div>
   </div>
 </div>

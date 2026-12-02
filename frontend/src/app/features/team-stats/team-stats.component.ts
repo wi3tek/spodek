@@ -127,12 +127,13 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
     }
 
     this.map = L.map(mapElement, {
-      zoomControl: false,
-      attributionControl: false,
+      zoomControl: true,
+      attributionControl: true,
     }).setView([52.0693, 19.4803], 6);
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors',
     }).addTo(this.map);
 
     const stats = this.statsData();

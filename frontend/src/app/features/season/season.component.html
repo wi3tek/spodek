@@ -22,19 +22,12 @@
       @if (!isReadOnly() && season()?.liveCode) {
         <button
           type="button"
-          class="btn-glass masthead-pill--code"
-          (click)="copyLiveCode()"
-          title="Kopiuj kod trybu na żywo"
-        >
-          📡 Live: {{ season()?.liveCode }} 📋
-        </button>
-        <button
-          type="button"
           class="btn-glass"
           (click)="showQrModal.set(true)"
-          title="Pokaż kod QR do trybu na żywo"
+          title="Udostępnij sezon (kod QR i kod na żywo)"
+          aria-label="Udostępnij sezon i kod QR"
         >
-          📱 Kod QR
+          <span aria-hidden="true">📱</span> Udostępnij
         </button>
       }
       <button
@@ -1037,14 +1030,21 @@
   <div class="modal-overlay" (click)="showQrModal.set(false)">
     <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
       <div class="modal-header">
-        <h3>📡 Śledzenie na żywo</h3>
+        <h3>📡 Udostępnij sezon</h3>
         <button class="btn btn--icon" (click)="showQrModal.set(false)" aria-label="Zamknij">✕</button>
       </div>
       <div class="modal-body" style="display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;">
         <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
-          Zeskanuj kod QR telefonem znajomego albo podaj kod na ekranie logowania:
+          Zeskanuj kod QR albo kliknij w niego, aby skopiować kod sezonu:
         </p>
-        <div class="qr-container" (click)="copyLiveLink()" title="Kliknij, aby skopiować link">
+        <div
+          class="qr-container"
+          role="button"
+          tabindex="0"
+          (click)="copyLiveCode()"
+          (keydown.enter)="copyLiveCode()"
+          title="Kliknij kod QR, aby skopiować kod sezonu"
+        >
           <qrcode
             [qrdata]="liveUrl()"
             [width]="180"

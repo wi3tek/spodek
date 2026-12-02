@@ -353,12 +353,42 @@
 
 .mobile-header-actions {
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
-.tablet-menu-btn {
+.menu-toggle {
   display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  width: 38px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+
+  span {
+    display: block;
+    width: 100%;
+    height: 2px;
+    background-color: #ffffff;
+    border-radius: 2px;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+
+  &.active span:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+  }
+  &.active span:nth-child(2) {
+    opacity: 0;
+  }
+  &.active span:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+  }
 }
 
 @media (max-width: 1080px) {
@@ -384,19 +414,13 @@
   }
 }
 
-@media (max-width: 768px) {
-  /* Na smartfonach rolę nawigacji przejmuje Bottom Nav Bar — ukrywamy zbędny hamburger */
-  .tablet-menu-btn {
-    display: none !important;
-  }
-}
-
-/* --- SIDE DRAWER (Tablet) --- */
+/* --- SLIDE-IN MOBILE DRAWER (Prawostronny z góry, wzór FantaSKI) --- */
 .mobile-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.52);
-  backdrop-filter: blur(3px);
+  background: rgba(12, 9, 7, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 9998;
 }
 
@@ -404,17 +428,19 @@
   position: fixed;
   top: 0;
   right: 0;
+  bottom: 0;
   height: 100dvh;
-  width: 280px;
-  max-width: 82vw;
+  width: min(320px, 86vw);
   background: var(--card-bg);
   border-left: 1px solid var(--border-color);
-  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.25);
-  z-index: 9999;
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.42);
+  z-index: 10005;
   transform: translateX(100%);
-  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 
   &.open {
     transform: translateX(0);
@@ -424,57 +450,186 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--border-color);
+    padding: 14px 16px;
+    background: var(--header-gradient);
+    border-bottom: 2px solid color-mix(in srgb, var(--beer-gold) 45%, transparent);
 
-    h3 {
-      margin: 0;
-      font-size: 1.05rem;
+    .drawer-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Tourney', 'Montserrat', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #ffffff;
+
+      strong {
+        color: var(--beer-gold);
+      }
     }
 
-    .close-btn {
-      background: var(--surface-bg);
-      border: 1px solid var(--border-color);
+    .drawer-logo-img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2px;
+    }
+
+    .drawer-close-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 8px;
       width: 34px;
       height: 34px;
-      font-size: 1.1rem;
-      color: var(--text-muted);
+      font-size: 1.45rem;
+      line-height: 1;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
   }
 
   .drawer-content {
-    padding: 16px;
+    padding: 14px 16px calc(24px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
     flex: 1;
 
+    .drawer-user-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface-bg);
+      border: 1px solid var(--border-color);
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+
+    .drawer-user-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--beer-gold);
+      flex-shrink: 0;
+    }
+
+    .drawer-user-fallback {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--gold-gradient);
+      color: #1f140a;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .drawer-user-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .drawer-user-name {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--heading-color);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drawer-user-plan {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .user-plan-tag {
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-dark);
+
+      &.pro {
+        background: var(--beer-gold);
+        border-color: transparent;
+        color: #1f140a;
+      }
+
+      &.admin {
+        background: var(--sash-red);
+        border-color: transparent;
+        color: #ffffff;
+      }
+    }
+
+    .drawer-section-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 800;
+      padding: 10px 8px 4px;
+    }
+
     .drawer-link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 44px;
       background: transparent;
       border: none;
       text-align: left;
-      font-size: 0.96rem;
+      text-decoration: none;
+      font-size: 0.94rem;
       font-weight: 700;
       color: var(--text-dark);
-      padding: 11px 12px;
+      padding: 10px 12px;
       border-radius: 10px;
+      box-sizing: border-box;
+
+      &:hover {
+        background: var(--surface-hover);
+      }
 
       &.active {
         background: var(--beer-gold-soft);
         color: var(--heading-color);
       }
 
+      &.drawer-pwa-btn {
+        background: var(--beer-gold-soft);
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, transparent);
+        color: var(--heading-color);
+      }
+
       &.logout-link {
         color: #dc2626;
-        margin-top: auto;
+        background: rgba(220, 38, 38, 0.08);
+        border: 1px solid rgba(220, 38, 38, 0.22);
       }
     }
 
-    .drawer-divider {
-      height: 1px;
-      background: var(--border-color);
-      margin: 8px 0;
+    .drawer-footer-actions {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border-color);
     }
   }
 }
@@ -493,69 +648,6 @@
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
   z-index: 2000;
   border: 1px solid rgba(251, 191, 36, 0.3);
-}
-
-/* --- GLASS BOTTOM NAV BAR (Mobile) --- */
-.mobile-bottom-nav {
-  display: none;
-}
-
-@media (max-width: 768px) {
-  .mobile-bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 1050;
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-    gap: 2px;
-    background: color-mix(in srgb, var(--card-bg) 88%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-top: 1px solid var(--border-color);
-    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.12);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .bottom-nav-item {
-    position: relative;
-    flex: 1;
-    min-height: 48px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    text-decoration: none;
-    color: var(--text-muted);
-    font-weight: 700;
-    font-size: 0.68rem;
-    border-radius: 12px;
-    transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
-
-    .bnav-icon {
-      font-size: 1.18rem;
-      line-height: 1;
-    }
-
-    &.active {
-      color: var(--heading-color);
-      background: var(--beer-gold-soft);
-
-      &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 22%;
-        right: 22%;
-        height: 3px;
-        border-radius: 0 0 4px 4px;
-        background: var(--beer-gold);
-      }
-    }
-  }
 }
 
 /* ==========================================================================

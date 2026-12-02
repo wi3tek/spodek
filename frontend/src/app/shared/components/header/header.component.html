@@ -23,7 +23,7 @@
 
     <!-- Desktop Navigation -->
     <div class="user-actions desktop-only">
-      @if (!isReadOnly()) {
+      @if (!isReadOnly() && authService.isTokenValid()) {
         <nav class="top-nav" aria-label="Nawigacja główna">
           <a class="btn-nav" routerLink="/dashboard" routerLinkActive="active">
             <span class="nav-ico">📊</span>
@@ -70,7 +70,7 @@
         {{ themeService.isDarkMode() ? '☀️' : '🌙' }}
       </button>
 
-      @if (!isReadOnly()) {
+      @if (!isReadOnly() && authService.isTokenValid()) {
         <div class="header-user-menu">
           <button
             type="button"
@@ -122,11 +122,13 @@
       }
     </div>
 
-    <!-- Mobile / Tablet Compact Controls -->
+    <!-- Mobile / Tablet Right Bar (wzorowane na FantaSKI: motyw + hamburger bez przycisku wyloguj i dolnego paska) -->
     <div class="mobile-header-actions mobile-only">
       <button
+        type="button"
         class="btn-header-icon"
         (click)="themeService.toggleTheme()"
+        [title]="themeService.isDarkMode() ? 'Przełącz na jasny motyw' : 'Przełącz na ciemny motyw'"
         [attr.aria-label]="themeService.isDarkMode() ? 'Jasny motyw' : 'Ciemny motyw'"
       >
         {{ themeService.isDarkMode() ? '☀️' : '🌙' }}
@@ -134,7 +136,7 @@
 
       @if (!isStandalone() && (installPrompt() || isIOS())) {
         <div class="pwa-wrap">
-          <button class="btn-header-icon" (click)="installPWA()" aria-label="Zainstaluj aplikację">
+          <button type="button" class="btn-header-icon" (click)="installPWA()" aria-label="Zainstaluj aplikację">
             📱
           </button>
           @if (showIosInstruction()) {
@@ -146,83 +148,90 @@
       }
 
       <button
-        class="btn-header-icon logout-mobile-btn"
-        (click)="logout()"
-        [title]="isReadOnly() ? 'Wyjdź' : 'Wyloguj'"
-        [attr.aria-label]="isReadOnly() ? 'Wyjdź' : 'Wyloguj'"
-      >
-        🚪
-      </button>
-
-      <button
-        class="btn-header-icon tablet-menu-btn"
+        type="button"
+        class="menu-toggle"
+        [class.active]="isMobileMenuOpen()"
         (click)="toggleMobileMenu()"
+        [attr.aria-expanded]="isMobileMenuOpen()"
         aria-label="Otwórz menu"
       >
-        ☰
+        <span></span><span></span><span></span>
       </button>
     </div>
 
   </div>
 </header>
 
-<!-- Drawer (dla tabletów 769-1080px, gdzie nie ma jeszcze Bottom Nav) -->
+<!-- Prawostronny Drawer Mobilny (wzorowany na FantaSKI) -->
 @if (isMobileMenuOpen()) {
   <div class="mobile-overlay" (click)="closeMobileMenu()"></div>
 }
-<div class="side-drawer" [class.open]="isMobileMenuOpen()">
+<nav class="side-drawer" [class.open]="isMobileMenuOpen()" aria-label="Menu mobilne">
   <div class="drawer-header">
-    <h3>Nawigacja</h3>
-    <button class="close-btn" (click)="closeMobileMenu()">✕</button>
+    <div class="drawer-logo">
+      <img src="/logo.png" alt="ŚPODA•FC" class="drawer-logo-img" />
+      <span>ŚPODA•<strong>FC</strong></span>
+    </div>
+    <button type="button" class="drawer-close-btn" (click)="closeMobileMenu()" aria-label="Zamknij menu">&times;</button>
   </div>
+
   <div class="drawer-content">
-    @if (!isReadOnly()) {
-      <button class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 Centrum ligowe</button>
-      <button class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 Wiadomości</button>
-      <button class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 Instrukcja</button>
-      <button class="drawer-link" routerLink="/profile" routerLinkActive="active" (click)="closeMobileMenu()">👤 Mój profil</button>
+    @if (!isReadOnly() && authService.isTokenValid()) {
+      <div class="drawer-user-card">
+        @if (commonService.isSafeImageUrl(authService.userAvatarUrl())) {
+          <img
+            [src]="authService.userAvatarUrl()!"
+            (error)="commonService.onImageError($event)"
+            alt=""
+            class="drawer-user-avatar"
+          />
+        } @else {
+          <span class="drawer-user-fallback">{{ userInitial() }}</span>
+        }
+        <div class="drawer-user-meta">
+          <div class="drawer-user-name">{{ authService.userName() || 'Gracz' }}</div>
+          <div class="drawer-user-plan">
+            Plan:
+            <span
+              class="user-plan-tag"
+              [class.admin]="authService.isAdmin()"
+              [class.pro]="!authService.isAdmin() && authService.isPro()"
+            >
+              {{ authService.isAdmin() ? 'ADMIN' : authService.userPlan() }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-section-label">Nawigacja</div>
+      <a class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 Centrum ligowe</a>
+      <a class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 Wiadomości</a>
+      <a class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 Instrukcja</a>
       @if (authService.isAdmin()) {
-        <button class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ Panel Admina</button>
+        <a class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ Panel Admina</a>
       }
-      <div class="drawer-divider"></div>
+
+      <div class="drawer-section-label">Konto</div>
+      <a class="drawer-link" routerLink="/profile" routerLinkActive="active" (click)="closeMobileMenu()">👤 Mój profil</a>
     }
 
-    <button class="drawer-link" (click)="themeService.toggleTheme(); closeMobileMenu()">
+    <div class="drawer-section-label">Aplikacja</div>
+    <button type="button" class="drawer-link" (click)="themeService.toggleTheme(); closeMobileMenu()">
       {{ themeService.isDarkMode() ? '☀️ Tryb jasny' : '🌙 Tryb ciemny' }}
     </button>
-    <button class="drawer-link logout-link" (click)="logout()">
-      🚪 {{ isReadOnly() ? 'Wyjdź' : 'Wyloguj' }}
-    </button>
-  </div>
-</div>
-
-<!-- Bottom Navigation Bar (Mobile <= 768px) -->
-@if (!isReadOnly()) {
-  <nav class="mobile-bottom-nav" aria-label="Nawigacja mobilna">
-    <a class="bottom-nav-item" routerLink="/dashboard" routerLinkActive="active">
-      <span class="bnav-icon">📊</span>
-      <span class="bnav-label">Ligi</span>
-    </a>
-    <a class="bottom-nav-item" routerLink="/messages" routerLinkActive="active">
-      <span class="bnav-icon">📩</span>
-      <span class="bnav-label">Wiadomości</span>
-    </a>
-    <a class="bottom-nav-item" routerLink="/guide" routerLinkActive="active">
-      <span class="bnav-icon">📖</span>
-      <span class="bnav-label">Instrukcja</span>
-    </a>
-    <a class="bottom-nav-item" routerLink="/profile" routerLinkActive="active">
-      <span class="bnav-icon">👤</span>
-      <span class="bnav-label">Profil</span>
-    </a>
-    @if (authService.isAdmin()) {
-      <a class="bottom-nav-item" routerLink="/admin" routerLinkActive="active">
-        <span class="bnav-icon">⚙️</span>
-        <span class="bnav-label">Admin</span>
-      </a>
+    @if (!isStandalone() && (installPrompt() || isIOS())) {
+      <button type="button" class="drawer-link drawer-pwa-btn" (click)="installPWA(); closeMobileMenu()">
+        📱 Zainstaluj aplikację
+      </button>
     }
-  </nav>
-}
+
+    <div class="drawer-footer-actions">
+      <button type="button" class="drawer-link logout-link" (click)="logout()">
+        🚪 {{ isReadOnly() || !authService.isTokenValid() ? 'Wyjdź' : 'Wyloguj się' }}
+      </button>
+    </div>
+  </div>
+</nav>
 
 <!-- Tablica Sędziowska LED (Sesja) -->
 @if (authService.showSessionWarning()) {

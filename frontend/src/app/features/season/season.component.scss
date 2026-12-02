@@ -239,13 +239,23 @@
 }
 
 .btn-magic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
   background: var(--gold-gradient);
   color: #1f140a;
   border-radius: 10px;
-  padding: 7px 14px;
+  padding: 0 14px;
   font-weight: 800;
   font-size: 0.82rem;
+  box-sizing: border-box;
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
+
+  @media (max-width: 768px) {
+    min-height: 40px;
+  }
 
   &:hover:not(:disabled) {
     filter: brightness(1.06);

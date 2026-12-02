@@ -33,6 +33,7 @@ export class DashboardComponent implements OnInit {
 
   joinShareCode = signal('');
   joiningByCode = signal(false);
+  showJoinByCode = signal(false);
 
   firstName = computed(() => {
     const full = (this.authService.userName() || '').trim();
@@ -55,6 +56,9 @@ export class DashboardComponent implements OnInit {
   onEscape() {
     if (this.showAddForm()) {
       this.showAddForm.set(false);
+    }
+    if (this.showJoinByCode()) {
+      this.showJoinByCode.set(false);
     }
   }
 
@@ -117,6 +121,7 @@ export class DashboardComponent implements OnInit {
       next: (league) => {
         this.joiningByCode.set(false);
         this.joinShareCode.set('');
+        this.showJoinByCode.set(false);
         this.loadLeagues();
         this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
       },
@@ -125,11 +130,6 @@ export class DashboardComponent implements OnInit {
         this.toast.show(err?.error?.message || 'Nie znaleziono ligi o podanym kodzie.', 'error');
       },
     });
-  }
-
-  copyShareCode(league: League) {
-    if (!league.shareCode) return;
-    this.copyTextSafely(league.shareCode, `Skopiowano kod ligi: ${league.shareCode}`);
   }
 
   async shareLeague(league: League) {

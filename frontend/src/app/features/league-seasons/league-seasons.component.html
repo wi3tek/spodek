@@ -78,49 +78,61 @@
 
       @if (canManageLeague() && showAddForm()) {
         <div class="inline-create-card animate-in">
-          <div class="input-row">
-            <input type="text" class="full-input"
-                   [ngModel]="newSeasonName()"
-                   (ngModelChange)="newSeasonName.set($event)"
-                   placeholder="Nazwa nowego sezonu...">
+          <div class="spoda-form-grid">
+            <div class="spoda-field">
+              <label class="spoda-label" for="newSeasonName">Nazwa sezonu *</label>
+              <input id="newSeasonName" type="text" class="spoda-control"
+                     [ngModel]="newSeasonName()"
+                     (ngModelChange)="newSeasonName.set($event)"
+                     placeholder="np. Wiosna 2027...">
+            </div>
 
-            <input type="text" class="full-input"
-                   [ngModel]="newSeasonImage()"
-                   (ngModelChange)="newSeasonImage.set($event)"
-                   placeholder="Adres URL tła sezonu (image)...">
-
-            <input type="text" class="full-input"
-                   [ngModel]="newSeasonLogoUrl()"
-                   (ngModelChange)="newSeasonLogoUrl.set($event)"
-                   placeholder="Adres URL loga sezonu...">
-            <small style="color: #94a3b8; font-size: 0.75rem; margin-top: -8px; margin-bottom: 8px; display: block;">
-              Zalecane logo w proporcjach kwadratu (1:1). Inne proporcje mogą wyświetlać się niepoprawnie.
-            </small>
-
-            <input type="number" class="full-input"
-                   [ngModel]="newSeasonMinMatches()"
-                   (ngModelChange)="newSeasonMinMatches.set($event)"
-                   placeholder="Minimalna liczba meczów...">
-
-            <div class="full-input" style="display: flex; flex-direction: column; gap: 4px; border: none; padding: 0; background: transparent;">
-              <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted);" title="Określa, jak automatycznie dobierać pary 2v2 przy przycisku Zaproponuj">
+            <div class="spoda-field">
+              <label class="spoda-label" for="newSeasonMode" title="Określa, jak automatycznie dobierać pary 2v2 przy przycisku Zaproponuj">
                 🎲 Tryb dobierania składów (?)
               </label>
-              <select class="full-input" [ngModel]="newSeasonMatchmakingMode()" (ngModelChange)="newSeasonMatchmakingMode.set($event)">
+              <select id="newSeasonMode" class="spoda-control" [ngModel]="newSeasonMatchmakingMode()" (ngModelChange)="newSeasonMatchmakingMode.set($event)">
                 @for (mode of matchmakingModes; track mode.value) {
                   <option [value]="mode.value" [title]="mode.hint">{{ mode.label }}</option>
                 }
               </select>
             </div>
 
-            <label class="custom-toggle mt-2">
-              <input type="checkbox"
-                     [ngModel]="newSeasonUniqueTeams()"
-                     (ngModelChange)="newSeasonUniqueTeams.set($event)">
-              <span class="slider"></span>
-              <span class="label-text">Unikalne drużyny</span>
-            </label>
+            <div class="spoda-field">
+              <label class="spoda-label" for="newSeasonMinMatches">Min. meczów (do klasyfikacji)</label>
+              <input id="newSeasonMinMatches" type="number" min="0" max="200" class="spoda-control"
+                     [ngModel]="newSeasonMinMatches()"
+                     (ngModelChange)="newSeasonMinMatches.set($event)"
+                     placeholder="np. 10">
+            </div>
+
+            <div class="spoda-field">
+              <label class="spoda-label" for="newSeasonLogo">URL loga sezonu (opcjonalnie)</label>
+              <input id="newSeasonLogo" type="url" class="spoda-control"
+                     [ngModel]="newSeasonLogoUrl()"
+                     (ngModelChange)="newSeasonLogoUrl.set($event)"
+                     placeholder="https://... (zalecane 1:1)">
+            </div>
+
+            <div class="spoda-field spoda-field--full">
+              <label class="spoda-label" for="newSeasonBg">URL tła karty sezonu (opcjonalnie)</label>
+              <input id="newSeasonBg" type="url" class="spoda-control"
+                     [ngModel]="newSeasonImage()"
+                     (ngModelChange)="newSeasonImage.set($event)"
+                     placeholder="https://...">
+            </div>
+
+            <div class="spoda-field spoda-field--full">
+              <label class="custom-toggle">
+                <input type="checkbox"
+                       [ngModel]="newSeasonUniqueTeams()"
+                       (ngModelChange)="newSeasonUniqueTeams.set($event)">
+                <span class="slider"></span>
+                <span class="label-text">Unikalne drużyny (blokuj powtórki klubów w sezonie)</span>
+              </label>
+            </div>
           </div>
+
           @if (commonService.isSafeImageUrl(newSeasonLogoUrl())) {
             <div class="preview-logo-wrapper mt-10">
               <span class="preview-label">Podgląd loga:</span>
@@ -130,132 +142,44 @@
             </div>
           }
           <div class="inline-create-actions">
-            <button class="btn btn--primary btn--sm" (click)="saveSeason()">Stwórz</button>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">Anuluj</button>
+            <button type="button" class="btn btn--primary btn--sm" [disabled]="!newSeasonName().trim()" (click)="saveSeason()">Stwórz sezon</button>
           </div>
         </div>
       }
 
       <div class="league-list">
         @for (season of seasons(); track season.id) {
-          <div class="league-item season-item"
-               [class.editing]="editingSeasonId() === season.id"
-               [class.clickable]="editingSeasonId() !== season.id"
-               [class.card-clickable]="editingSeasonId() !== season.id"
-               [style.background-image]="editingSeasonId() !== season.id ? commonService.getSafeCssBackground(season.image) : null"
-               [routerLink]="editingSeasonId() !== season.id ? ['/season', season.id] : null">
+          <div class="league-item season-item clickable card-clickable"
+               [style.background-image]="commonService.getSafeCssBackground(season.image)"
+               [routerLink]="['/season', season.id]">
 
             <div class="league-info">
-              @if (editingSeasonId() === season.id) {
+              <div class="view-group">
+                <div class="header-row">
+                  <span class="title">{{ season.name }}</span>
+                  <span class="status" [class.active]="season.status === 'ACTIVE'" (click)="$event.stopPropagation(); toggleStatus(season)">
+                    {{ season.status === 'ACTIVE' ? 'Aktywny' : 'Zakończony' }}
+                  </span>
+                </div>
 
-                <button class="btn-close-edit" (click)="$event.stopPropagation(); cancelEdit()" title="Anuluj edycję">✕</button>
+                <div class="season-details">
+                  <span class="detail-item">📅 Start: {{ season.startDate | date:'dd.MM.yyyy' }}</span>
 
-                <div class="input-row" (click)="$event.stopPropagation()">
-
-                  <div class="readonly-dates">
-                    <span class="readonly-badge">📅 Start: {{ season.startDate | date:'dd.MM.yyyy' }}</span>
-                    @if (season.status === 'ACTIVE' && season.endDate) {
-                      <span class="readonly-badge end">🛑 Koniec: {{ season.endDate | date:'dd.MM.yyyy' }}</span>
-                    }
-                  </div>
-
-                  @if (season.status === 'FINISHED') {
-                    <input type="date"
-                           class="sm-input"
-                           [ngModel]="season.endDate | date:'yyyy-MM-dd'"
-                           (ngModelChange)="updateEndDate(season, $event)"
-                           title="Data zakończenia">
+                  @if (season.status === 'FINISHED' && season.endDate) {
+                    <span class="detail-item end-date">🛑 Koniec: {{ season.endDate | date:'dd.MM.yyyy' }}</span>
                   }
 
-                  <input type="text" class="sm-input" [(ngModel)]="season.name" placeholder="Nazwa sezonu" [disabled]="season.status === 'FINISHED'">
-                  <input type="text" class="sm-input" [(ngModel)]="season.image" placeholder="URL tła sezonu" [disabled]="season.status === 'FINISHED'">
-                  <input type="text" class="sm-input" [(ngModel)]="season.logoUrl" placeholder="URL loga sezonu" [disabled]="season.status === 'FINISHED'">
-                  <input type="number" class="sm-input" [(ngModel)]="season.minPlayerMatchAmount" placeholder="Min. liczba meczów" [disabled]="season.status === 'FINISHED'">
-                  <select class="sm-input" [(ngModel)]="season.matchmakingMode" [disabled]="season.status === 'FINISHED'" title="Tryb dobierania składów 2v2">
-                    @for (mode of matchmakingModes; track mode.value) {
-                      <option [value]="mode.value" [title]="mode.hint">{{ mode.label }}</option>
-                    }
-                  </select>
-
-                  <label class="custom-toggle" [class.disabled]="season.status === 'FINISHED'">
-                    <input type="checkbox" [(ngModel)]="season.uniqueTeams" [disabled]="season.status === 'FINISHED'">
-                    <span class="slider"></span>
-                    <span class="label-text">Unikalne drużyny</span>
-                  </label>
-
-                  @if (editorCandidates().length > 0) {
-                    <div style="margin-top: 8px; padding: 8px; border: 1px dashed #cbd5e1; border-radius: 8px;">
-                      <strong style="font-size: 0.8rem; display: block; margin-bottom: 6px;">✏️ Edytorzy sezonu (mogą dodawać/edytować mecze):</strong>
-                      <div style="display: flex; flex-wrap: wrap; gap: 8px; max-height: 110px; overflow-y: auto;">
-                        @for (u of editorCandidates(); track u.id) {
-                          <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.8rem; cursor: pointer;">
-                            <input
-                              type="checkbox"
-                              [ngModel]="isEditorSelected(season, u.id)"
-                              (ngModelChange)="toggleEditor(season, u.id, $event)"
-                            />
-                            <span>{{ u.name }}</span>
-                          </label>
-                        }
-                      </div>
-                    </div>
+                  @if (season.uniqueTeams) {
+                    <span class="detail-item">🛡️ Unikalne Drużyny</span>
                   }
-
+                  <span class="detail-item">🎯 Min. meczów: {{ season.minPlayerMatchAmount || 0 }}</span>
                 </div>
-                @if (season.logoUrl) {
-                  <div class="logo-preview-side">
-                    <div class="logo-preview-box">
-                      <img [src]="season.logoUrl" alt="Podgląd">
-                    </div>
-                  </div>
-                }
-
-              }@else {
-                <div class="view-group">
-                  <div class="header-row">
-                    <span class="title">{{ season.name }}</span>
-                    <span class="status" [class.active]="season.status === 'ACTIVE'" (click)="$event.stopPropagation(); toggleStatus(season)">
-                      {{ season.status === 'ACTIVE' ? 'Aktywny' : 'Zakończony' }}
-                    </span>
-                  </div>
-
-                  <div class="season-details">
-                    <span class="detail-item">📅 Start: {{ season.startDate | date:'dd.MM.yyyy' }}</span>
-
-                    @if (season.status === 'FINISHED' && season.endDate) {
-                      <span class="detail-item end-date">🛑 Koniec: {{ season.endDate | date:'dd.MM.yyyy' }}</span>
-                    }
-
-                    @if (season.uniqueTeams) {
-                      <span class="detail-item">🛡️ Unikalne Drużyny</span>
-                    }
-                    <span class="detail-item">🎯 Min. meczów: {{ season.minPlayerMatchAmount || 0 }}</span>
-
-                  </div>
-                </div>
-              }
+              </div>
             </div>
             <div class="league-actions">
-              @if (editingSeasonId() === season.id) {
-                <div class="action-buttons-edit">
-                  @if (season.status === 'ACTIVE') {
-                    <button class="btn btn--danger btn--sm" (click)="$event.stopPropagation(); finishSeason(season)" title="Zakończ sezon">🏁 Zakończ</button>
-                  } @else {
-                    <button class="btn btn--secondary btn--sm" (click)="$event.stopPropagation(); restoreSeason(season)" title="Przywróć sezon">🔄 Przywróć</button>
-                  }
-
-                  <button class="btn btn--primary btn--sm"
-                          [disabled]="!hasChanges(season)"
-                          (click)="$event.stopPropagation(); saveEdit(season)">
-                    💾 Zapisz
-                  </button>
-                  <button class="btn btn--danger btn--sm"
-                          (click)="$event.stopPropagation(); deleteSeason(season)"
-                          title="Usuń pusty sezon (bez meczów)">
-                    🗑️ Usuń
-                  </button>
-                </div>
-              } @else if (canManageLeague()) {
-                <button class="btn btn--icon" (click)="$event.stopPropagation(); startEditing(season)" title="Edytuj">✏️</button>
+              @if (canManageLeague()) {
+                <button type="button" class="btn btn--icon" (click)="$event.stopPropagation(); startEditing(season)" title="Edytuj sezon">✏️</button>
               }
             </div>
           </div>
@@ -347,6 +271,127 @@
 
   </div>
 </div>
+
+@if (editingSeason(); as editSeason) {
+  <div class="spoda-modal-overlay" (click)="cancelEdit()">
+    <div
+      class="spoda-modal-card animate-in"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edycja sezonu"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3>⚙️ Edytuj sezon: {{ editSeason.name }}</h3>
+        <button type="button" class="btn btn--icon" (click)="cancelEdit()" aria-label="Zamknij">✕</button>
+      </div>
+
+      <div class="spoda-modal-body">
+        <div class="readonly-dates" style="margin-bottom: 0;">
+          <span class="readonly-badge">📅 Start: {{ editSeason.startDate | date:'dd.MM.yyyy' }}</span>
+          @if (editSeason.endDate) {
+            <span class="readonly-badge end">🛑 Koniec: {{ editSeason.endDate | date:'dd.MM.yyyy' }}</span>
+          }
+        </div>
+
+        <div class="spoda-form-grid">
+          <div class="spoda-field">
+            <label class="spoda-label" for="editSeasonName">Nazwa sezonu *</label>
+            <input id="editSeasonName" type="text" class="spoda-control" [(ngModel)]="editSeason.name" [disabled]="editSeason.status === 'FINISHED'">
+          </div>
+
+          <div class="spoda-field">
+            <label class="spoda-label" for="editSeasonMode">🎲 Tryb dobierania składów</label>
+            <select id="editSeasonMode" class="spoda-control" [(ngModel)]="editSeason.matchmakingMode" [disabled]="editSeason.status === 'FINISHED'">
+              @for (mode of matchmakingModes; track mode.value) {
+                <option [value]="mode.value" [title]="mode.hint">{{ mode.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="spoda-field">
+            <label class="spoda-label" for="editSeasonMinMatches">Min. meczów (do tabeli)</label>
+            <input id="editSeasonMinMatches" type="number" min="0" max="200" class="spoda-control" [(ngModel)]="editSeason.minPlayerMatchAmount" [disabled]="editSeason.status === 'FINISHED'">
+          </div>
+
+          @if (editSeason.status === 'FINISHED') {
+            <div class="spoda-field">
+              <label class="spoda-label" for="editSeasonEndDate">Data zakończenia</label>
+              <input id="editSeasonEndDate" type="date" class="spoda-control" [ngModel]="editSeason.endDate | date:'yyyy-MM-dd'" (ngModelChange)="updateEndDate(editSeason, $event)">
+            </div>
+          } @else {
+            <div class="spoda-field">
+              <label class="spoda-label" for="editSeasonLogo">URL loga sezonu (1:1)</label>
+              <input id="editSeasonLogo" type="url" class="spoda-control" [(ngModel)]="editSeason.logoUrl" placeholder="https://...">
+            </div>
+          }
+
+          @if (editSeason.status === 'FINISHED') {
+            <div class="spoda-field">
+              <label class="spoda-label" for="editSeasonLogoFin">URL loga sezonu (1:1)</label>
+              <input id="editSeasonLogoFin" type="url" class="spoda-control" [(ngModel)]="editSeason.logoUrl" disabled>
+            </div>
+          }
+
+          <div class="spoda-field spoda-field--full">
+            <label class="spoda-label" for="editSeasonBg">URL tła karty sezonu</label>
+            <input id="editSeasonBg" type="url" class="spoda-control" [(ngModel)]="editSeason.image" placeholder="https://..." [disabled]="editSeason.status === 'FINISHED'">
+          </div>
+
+          <div class="spoda-field spoda-field--full">
+            <label class="custom-toggle" [class.disabled]="editSeason.status === 'FINISHED'">
+              <input type="checkbox" [(ngModel)]="editSeason.uniqueTeams" [disabled]="editSeason.status === 'FINISHED'">
+              <span class="slider"></span>
+              <span class="label-text">Unikalne drużyny w sezonie</span>
+            </label>
+          </div>
+        </div>
+
+        @if (commonService.isSafeImageUrl(editSeason.logoUrl)) {
+          <div class="preview-logo-wrapper">
+            <span class="preview-label">Podgląd loga:</span>
+            <div class="logo-preview-box">
+              <img [src]="editSeason.logoUrl" (error)="commonService.onImageError($event)" alt="Podgląd">
+            </div>
+          </div>
+        }
+
+        @if (editorCandidates().length > 0) {
+          <div class="spoda-field">
+            <span class="spoda-label">✏️ Edytorzy sezonu (mogą dodawać i edytować mecze)</span>
+            <div class="spoda-editor-chips">
+              @for (u of editorCandidates(); track u.id) {
+                <label class="spoda-editor-chip">
+                  <input
+                    type="checkbox"
+                    [ngModel]="isEditorSelected(editSeason, u.id)"
+                    (ngModelChange)="toggleEditor(editSeason, u.id, $event)"
+                  />
+                  <span>{{ u.name }}</span>
+                </label>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="spoda-modal-footer" style="justify-content: space-between;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          @if (editSeason.status === 'ACTIVE') {
+            <button type="button" class="btn btn--secondary btn--sm" (click)="finishSeason(editSeason)" title="Oznacz sezon jako zakończony">🏁 Zakończ</button>
+          } @else {
+            <button type="button" class="btn btn--secondary btn--sm" (click)="restoreSeason(editSeason)" title="Przywróć sezon do aktywnych">🔄 Przywróć</button>
+          }
+          <button type="button" class="btn btn--danger btn--sm" (click)="deleteSeason(editSeason)" title="Usuń pusty sezon (bez meczów)">🗑️ Usuń</button>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn--secondary btn--sm" (click)="cancelEdit()">Anuluj</button>
+          <button type="button" class="btn btn--primary btn--sm" [disabled]="!hasChanges(editSeason) || !(editSeason.name || '').trim()" (click)="saveEdit(editSeason)">💾 Zapisz</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
 
 @if (showPlayerModal()) {
   <app-player-modal

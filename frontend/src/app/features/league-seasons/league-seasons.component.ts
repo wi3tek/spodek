@@ -83,6 +83,9 @@ export class LeagueSeasonsComponent implements OnInit {
   ];
 
   editingSeasonId = signal<string | null>(null);
+  editingSeason = computed(
+    () => this.seasons().find((s) => s.id === this.editingSeasonId()) ?? null,
+  );
 
   // Sygnał do przechowywania oryginalnego stanu sezonu (przed edycją)
   originalSeason = signal<Season | null>(null);
