@@ -68,9 +68,7 @@ jobs:
       - name: Kompilacja Backend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'backend' }}
         working-directory: ./backend
-        run: |
-          chmod +x ./mvnw
-          ./mvnw -B test-compile
+        run: mvn -B test-compile
 
       - name: Setup Node.js dla Frontend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'frontend' }}
@@ -145,8 +143,7 @@ jobs:
             </mirrors>
           </settings>
           EOF
-          chmod +x ./mvnw
-          ./mvnw versions:set -DnewVersion=${{ env.NEW_VERSION }} -DgenerateBackupPoms=false
+          mvn versions:set -DnewVersion=${{ env.NEW_VERSION }} -DgenerateBackupPoms=false
 
       - name: Sync wersji -> Frontend (package.json)
         working-directory: ./frontend
