@@ -17,11 +17,12 @@ import { CommonService } from '../../core/services/common.service';
 import { FriendService } from '../../core/services/friend.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
+import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-league-seasons',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, PlayerModalComponent, PermissionsMatrixComponent],
+  imports: [CommonModule, RouterLink, FormsModule, PlayerModalComponent, PermissionsMatrixComponent, SpodaIconComponent],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
 })
@@ -144,12 +145,14 @@ export class LeagueSeasonsComponent implements OnInit {
       if (!aFinished) {
         const byMatch = toMs(b.lastMatchAt) - toMs(a.lastMatchAt);
         if (byMatch !== 0) return byMatch;
+        const byStart = toMs(b.startDate) - toMs(a.startDate);
+        if (byStart !== 0) return byStart;
       } else {
+        const byStart = toMs(b.startDate) - toMs(a.startDate);
+        if (byStart !== 0) return byStart;
         const byEnd = toMs(b.endDate) - toMs(a.endDate);
         if (byEnd !== 0) return byEnd;
       }
-      const byStart = toMs(b.startDate) - toMs(a.startDate);
-      if (byStart !== 0) return byStart;
       return toMs(b.createdAt) - toMs(a.createdAt);
     });
   }
@@ -183,10 +186,13 @@ export class LeagueSeasonsComponent implements OnInit {
     this.loadLeaguePlayers(id, page);
   }
 
+  codeCopied = signal(false);
+  linkCopied = signal(false);
+
   copyShareCode() {
     const code = this.league()?.shareCode;
     if (!code) return;
-    this.copyTextSafely(code, `${this.i18n.pick('Skopiowano kod ligi:', 'Copied league code:')} ${code}`);
+    this.copyTextSafely(code, `${this.i18n.pick('Skopiowano kod ligi:', 'Copied league code:')} ${code}`, 'code');
   }
 
   async shareLeague() {
@@ -211,16 +217,27 @@ export class LeagueSeasonsComponent implements OnInit {
       }
     }
 
-    this.copyTextSafely(shareUrl, this.i18n.pick('Skopiowano link do udostępnienia ligi', 'League share link copied'));
+    this.copyTextSafely(shareUrl, this.i18n.pick('Skopiowano link do udostępnienia ligi', 'League share link copied'), 'link');
   }
 
-  private copyTextSafely(text: string, successMessage: string) {
+  private copyTextSafely(text: string, successMessage: string, target?: 'code' | 'link') {
     if (!navigator.clipboard) {
       this.toast.show(this.i18n.pick('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'Your browser does not support automatic copying.'), 'error');
       return;
     }
     navigator.clipboard.writeText(text).then(
-      () => this.toast.show(successMessage),
+      () => {
+        if (target === 'code') {
+          this.codeCopied.set(true);
+          setTimeout(() => this.codeCopied.set(false), 2000);
+        } else if (target === 'link') {
+          this.linkCopied.set(true);
+          setTimeout(() => this.linkCopied.set(false), 2000);
+        }
+        if (this.commonService.shouldShowCopyToast()) {
+          this.toast.show(successMessage);
+        }
+      },
       () => this.toast.show(this.i18n.pick('Nie udało się skopiować do schowka.', 'Failed to copy to clipboard.'), 'error'),
     );
   }
@@ -229,12 +246,13 @@ export class LeagueSeasonsComponent implements OnInit {
     const id = this.leagueId();
     const name = this.newSeasonName().trim();
     if (!id || !name) return;
+    const unifiedLogo = this.newSeasonLogoUrl().trim();
 
     const newSeason: Partial<Season> = {
       name: name,
       leagueId: id,
-      image: this.newSeasonImage(),
-      logoUrl: this.newSeasonLogoUrl(),
+      image: unifiedLogo,
+      logoUrl: unifiedLogo,
       minPlayerMatchAmount: this.newSeasonMinMatches(),
       uniqueTeams: this.newSeasonUniqueTeams(),
       matchmakingMode: 'FAIR_MIX',
@@ -257,9 +275,14 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   startEditing(season: Season) {
+    const unifiedLogo = (season.logoUrl || season.image || '').trim();
+    season.logoUrl = unifiedLogo;
+    season.image = unifiedLogo;
     this.editingSeasonId.set(season.id!);
     this.originalSeason.set({
       ...season,
+      logoUrl: unifiedLogo,
+      image: unifiedLogo,
       editorUserIds: [...(season.editorUserIds || [])],
     });
     if (!season.editorUserIds) {
@@ -394,7 +417,7 @@ export class LeagueSeasonsComponent implements OnInit {
     if (!player.id) return;
     this.friendService.sendRequest({ targetPlayerId: player.id }).subscribe({
       next: () => {
-        this.toast.show(`👋 ${this.i18n.pick('Wysłano zaproszenie do znajomych', 'Sent friend invite')} (${player.alias})`);
+        this.toast.show(`${this.i18n.pick('Wysłano zaproszenie do znajomych', 'Sent friend invite')} (${player.alias})`);
         if (this.leagueId()) {
           this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
         }
@@ -407,7 +430,7 @@ export class LeagueSeasonsComponent implements OnInit {
     if (!player.friendshipId) return;
     this.friendService.acceptRequest(player.friendshipId).subscribe({
       next: () => {
-        this.toast.show(`🤝 ${player.alias} ${this.i18n.pick('jest teraz w Twoich znajomych', 'is now your friend')}`);
+        this.toast.show(`${player.alias} ${this.i18n.pick('jest teraz w Twoich znajomych', 'is now your friend')}`);
         if (this.leagueId()) {
           this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
         }
@@ -418,9 +441,12 @@ export class LeagueSeasonsComponent implements OnInit {
 
   saveEdit(season: Season) {
     if (!season.id) return;
+    const unifiedLogo = (season.logoUrl || season.image || '').trim();
 
     const payload: Season = {
       ...season,
+      logoUrl: unifiedLogo,
+      image: unifiedLogo,
       uniqueTeams: season.uniqueTeams,
     };
 

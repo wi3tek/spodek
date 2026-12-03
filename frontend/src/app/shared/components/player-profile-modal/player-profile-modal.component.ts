@@ -6,11 +6,12 @@ import { I18nService } from '../../../core/services/i18n.service';
 import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../../core/config/app-stats.config';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
+import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-player-profile-modal',
   standalone: true,
-  imports: [CommonModule, DatePipe, RouterLink, PlayerAvatarComponent, SpodaLoaderComponent],
+  imports: [CommonModule, DatePipe, RouterLink, PlayerAvatarComponent, SpodaLoaderComponent, SpodaIconComponent],
   template: `
     <div class="spoda-modal-overlay" (click)="closeOut.emit()">
       <div
@@ -21,9 +22,9 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
         (click)="$event.stopPropagation()"
       >
         <div class="spoda-modal-header">
-          <h3><span aria-hidden="true">📊</span> {{ i18n.pick('Karta gracza (Liga)', 'Player card (League)') }}</h3>
+          <h3><app-spoda-icon name="chart" [size]="18" /> {{ i18n.pick('Karta gracza (Liga)', 'Player card (League)') }}</h3>
           <button type="button" class="btn btn--icon" (click)="closeOut.emit()" [attr.aria-label]="i18n.t('common.close')">
-            ✕
+            <app-spoda-icon name="x" [size]="16" />
           </button>
         </div>
 
@@ -45,15 +46,15 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
-              <h4 style="margin: 0; font-size: 0.92rem; color: var(--heading-color);">
-                <span aria-hidden="true">🏟️</span> {{ i18n.pick('Statystyki w tej lidze', 'Stats in this league') }}
+              <h4 style="margin: 0; font-size: 0.92rem; color: var(--heading-color); display: inline-flex; align-items: center; gap: 6px;">
+                <app-spoda-icon name="stadium" [size]="16" /> {{ i18n.pick('Statystyki w tej lidze', 'Stats in this league') }}
               </h4>
               <a
                 class="btn btn--secondary btn--sm"
                 [routerLink]="['/players', p.playerId]"
                 (click)="closeOut.emit()"
               >
-                <span aria-hidden="true">📊</span> {{ i18n.pick('Pełne statystyki kariery', 'Full career stats') }}
+                <app-spoda-icon name="chart" [size]="14" /> {{ i18n.pick('Pełne statystyki kariery', 'Full career stats') }}
               </a>
             </div>
 
@@ -77,7 +78,7 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
                     [attr.aria-label]="sinceNoteText()"
                   >ⓘ</button>
                 </small>
-                <strong>{{ p.goals }} <span aria-hidden="true">⚽</span></strong>
+                <strong style="display:inline-flex;align-items:center;gap:4px;">{{ p.goals }} <app-spoda-icon name="football" [size]="15" /></strong>
               </div>
               <div class="kpi-tile">
                 <small class="kpi-label-with-info">
@@ -90,12 +91,12 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
                     [attr.aria-label]="sinceNoteText()"
                   >ⓘ</button>
                 </small>
-                <strong>{{ p.assists }} <span aria-hidden="true">👟</span></strong>
+                <strong style="display:inline-flex;align-items:center;gap:4px;">{{ p.assists }} <app-spoda-icon name="assist" [size]="15" /></strong>
               </div>
               @if (p.hattricks > 0) {
                 <div class="kpi-tile">
                   <small>{{ i18n.pick('Hattricki', 'Hattricks') }}</small>
-                  <strong>{{ p.hattricks }} <span aria-hidden="true">🎩</span></strong>
+                  <strong style="display:inline-flex;align-items:center;gap:4px;">{{ p.hattricks }} <app-spoda-icon name="trophy" [size]="15" /></strong>
                 </div>
               }
               @if (p.ownGoals > 0) {
@@ -105,7 +106,7 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
                 </div>
               }
               <div class="kpi-tile">
-                <small>{{ i18n.pick('Kartki', 'Cards') }} <span aria-hidden="true">🟨 / 🟥</span></small>
+                <small style="display:inline-flex;align-items:center;gap:4px;">{{ i18n.pick('Kartki', 'Cards') }} <app-spoda-icon name="card-yellow" [size]="12" />/<app-spoda-icon name="card-red" [size]="12" /></small>
                 <strong>{{ p.yellowCards }} / {{ p.redCards }}</strong>
               </div>
             </div>
@@ -115,7 +116,7 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
             }
 
             <div class="section-block">
-              <h4><span aria-hidden="true">⏱️</span> {{ i18n.pick('Ostatni raz w lidze', 'Last time in league') }}</h4>
+              <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="clock" [size]="15" /> {{ i18n.pick('Ostatni raz w lidze', 'Last time in league') }}</h4>
               <div class="events-grid tabular-nums">
                 <div class="event-row">
                   <span>{{ i18n.pick('Ostatni mecz', 'Last match') }}</span>
@@ -149,7 +150,7 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
             </div>
 
             <div class="section-block">
-              <h4><span aria-hidden="true">🔥</span> {{ i18n.pick('Serie w tej lidze (bieżąca / rekord)', 'League streaks (current / record)') }}</h4>
+              <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="flame" [size]="15" /> {{ i18n.pick('Serie w tej lidze (bieżąca / rekord)', 'League streaks (current / record)') }}</h4>
               <div class="streaks-grid tabular-nums">
                 <div class="streak-chip">
                   <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>
@@ -184,7 +185,7 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
 
             @if (p.global; as g) {
               <div class="section-block global-divider">
-                <h4><span aria-hidden="true">🌍</span> {{ i18n.pick('Globalnie na Śpodzie (wszystkie widoczne ligi)', 'Global on Śpoda (all visible leagues)') }}</h4>
+                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Globalnie na Śpodzie (wszystkie widoczne ligi)', 'Global on Śpoda (all visible leagues)') }}</h4>
                 <div class="stats-kpis tabular-nums" style="margin-bottom: 12px;">
                   <div class="kpi-tile kpi-tile--global">
                     <small>{{ i18n.pick('Mecze (globalnie)', 'Matches (global)') }}</small>
@@ -196,15 +197,15 @@ import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
                   </div>
                   <div class="kpi-tile kpi-tile--global">
                     <small>{{ i18n.pick('Gole (globalnie)', 'Goals (global)') }}</small>
-                    <strong>{{ g.goals }} <span aria-hidden="true">⚽</span></strong>
+                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.goals }} <app-spoda-icon name="football" [size]="15" /></strong>
                   </div>
                   <div class="kpi-tile kpi-tile--global">
                     <small>{{ i18n.pick('Asysty (globalnie)', 'Assists (global)') }}</small>
-                    <strong>{{ g.assists }} <span aria-hidden="true">👟</span></strong>
+                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.assists }} <app-spoda-icon name="assist" [size]="15" /></strong>
                   </div>
                 </div>
 
-                <h4><span aria-hidden="true">🌐</span> {{ i18n.pick('Serie globalne (bieżąca / rekord)', 'Global streaks (current / record)') }}</h4>
+                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Serie globalne (bieżąca / rekord)', 'Global streaks (current / record)') }}</h4>
                 <div class="streaks-grid tabular-nums">
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>

@@ -26,6 +26,7 @@ import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/sp
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { PlayerModalComponent } from '../../admin/player-modal/player-modal.component';
 import { QuickTeamModalComponent } from '../../../shared/components/quick-team-modal/quick-team-modal.component';
+import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-season-match-form-modal',
@@ -38,6 +39,7 @@ import { QuickTeamModalComponent } from '../../../shared/components/quick-team-m
     PlayerAvatarComponent,
     PlayerModalComponent,
     QuickTeamModalComponent,
+    SpodaIconComponent,
   ],
   templateUrl: './season-match-form-modal.component.html',
   styleUrls: ['./season-match-form-modal.component.scss'],
@@ -71,7 +73,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   closeOut = output<void>();
   matchweekChangeOut = output<number>();
-  savedOut = output<void>();
+  savedOut = output<string | undefined>();
   autoSavedOut = output<{ matchId: string; homeGoals: number; awayGoals: number }>();
   playersUpdatedOut = output<any[]>();
   teamsUpdatedOut = output<any[]>();
@@ -91,11 +93,11 @@ export class SeasonMatchFormModalComponent implements OnInit {
   currentSuggestionPage = signal(0);
   isSuggesting = signal(false);
 
-  readonly matchmakingModes = [
-    { value: 'FAIR_MIX', icon: '🎲', pl: 'Sprawiedliwe mieszanie', en: 'Fair mix' },
-    { value: 'SEASON_RESET', icon: '🌱', pl: 'Nowy start (sezonowe ELO)', en: 'Fresh start (season ELO)' },
-    { value: 'ROTATION_ONLY', icon: '🔄', pl: 'Tylko mieszanie (bez ELO)', en: 'Rotation only (no ELO)' },
-    { value: 'BALANCED_ELO', icon: '⚖️', pl: 'Równe siły (ELO)', en: 'Balanced (ELO)' },
+  readonly matchmakingModes: Array<{ value: string; iconName: SpodaIconName; pl: string; en: string }> = [
+    { value: 'FAIR_MIX', iconName: 'sliders', pl: 'Sprawiedliwe mieszanie', en: 'Fair mix' },
+    { value: 'SEASON_RESET', iconName: 'calendar', pl: 'Nowy start (sezonowe ELO)', en: 'Fresh start (season ELO)' },
+    { value: 'ROTATION_ONLY', iconName: 'refresh', pl: 'Tylko mieszanie (bez ELO)', en: 'Rotation only (no ELO)' },
+    { value: 'BALANCED_ELO', iconName: 'shield', pl: 'Równe siły (ELO)', en: 'Balanced (ELO)' },
   ];
   showModeDropdown = signal(false);
 
@@ -563,7 +565,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
     if (leagueId) {
       this.adminService.getPlayers(leagueId).subscribe((p) => {
         this.playersUpdatedOut.emit(p);
-        this.toast.show('✅ Dodano gracza do ligi');
+        this.toast.show(this.i18n.pick('Dodano gracza do ligi', 'Added player to league'));
       });
     }
   }
@@ -648,7 +650,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
         const homeGoals = updated.homeSide?.goals ?? this.homeGoals;
         const awayGoals = updated.awaySide?.goals ?? this.awayGoals;
         this.autoSavedOut.emit({ matchId: editing.id, homeGoals, awayGoals });
-        this.toast.show(`⚽ Zapisano wynik (${homeGoals}:${awayGoals})`);
+        this.toast.show(this.i18n.pick(`Zapisano wynik (${homeGoals}:${awayGoals})`, `Saved score (${homeGoals}:${awayGoals})`));
       },
     });
   }
@@ -680,9 +682,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
       : this.matchService.createMatch(payload, true);
 
     request.subscribe({
-      next: () => {
-        this.toast.show(`✅ ${this.i18n.pick('Zapisano mecz', 'Match saved')}`);
-        this.savedOut.emit();
+      next: (res: any) => {
+        this.toast.show(this.i18n.pick('Zapisano mecz', 'Match saved'));
+        this.savedOut.emit(res?.id || this.editingMatch()?.id);
       },
       error: (err) => {
         const message = err?.error?.message || this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');

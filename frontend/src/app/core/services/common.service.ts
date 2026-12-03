@@ -55,7 +55,22 @@ export class CommonService {
       return null;
     }
     const safeUrl = url!.trim();
-    return `linear-gradient(color-mix(in srgb, var(--surface-bg) 88%, transparent), color-mix(in srgb, var(--surface-bg) 88%, transparent)), url("${safeUrl}")`;
+    return `linear-gradient(135deg, color-mix(in srgb, var(--card-bg) 78%, transparent) 0%, color-mix(in srgb, var(--card-bg) 62%, transparent) 100%), url("${safeUrl}")`;
+  }
+
+  getMastheadWatermark(url: string | null | undefined): string | null {
+    if (!this.isSafeImageUrl(url)) {
+      return null;
+    }
+    const safeUrl = url!.trim();
+    return `linear-gradient(135deg, rgba(53, 33, 16, 0.86) 0%, rgba(74, 46, 22, 0.76) 100%), url("${safeUrl}")`;
+  }
+
+  shouldShowCopyToast(): boolean {
+    if (typeof window === 'undefined' || !window.matchMedia) {
+      return true;
+    }
+    return !window.matchMedia('(pointer: coarse)').matches;
   }
 
   onImageError(event: Event) {

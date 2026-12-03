@@ -1,14 +1,16 @@
 import { Component, effect, input, signal } from '@angular/core';
+import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-player-avatar',
   standalone: true,
+  imports: [SpodaIconComponent],
   template: `
     <div class="player-avatar-wrapper" [style.font-size]="fontSize()">
       @if (imageUrl() && !imageFailed()) {
         <img [src]="imageUrl()" alt="Avatar gracza" class="avatar-img" (error)="imageFailed.set(true)" />
       } @else {
-        <div class="avatar-placeholder">👤</div>
+        <div class="avatar-placeholder"><app-spoda-icon name="user" [size]="13" /></div>
       }
       <strong class="player-alias">{{ alias() }}</strong>
     </div>

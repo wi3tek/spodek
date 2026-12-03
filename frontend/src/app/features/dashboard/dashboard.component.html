@@ -6,21 +6,21 @@
       @if (todayLabel()) {
         <span class="masthead-eyebrow">{{ todayLabel() }}</span>
       }
-      <h1 class="masthead-title">{{ i18n.pick('Cześć,', 'Hi,') }} {{ firstName() }}! 🙋‍♂️</h1>
+      <h1 class="masthead-title">{{ i18n.pick('Cześć,', 'Hi,') }} {{ firstName() }}!</h1>
       <p class="masthead-sub">{{ i18n.pick('Zarządzaj swoimi ligami, dołączaj kodem i śledź spotkania na żywo.', 'Manage your leagues, join by code, and follow matches live.') }}</p>
       <div class="masthead-pills">
-        <span class="masthead-pill">🏆 {{ i18n.pick('Twoje ligi:', 'Your leagues:') }} {{ myLeagues().length }}</span>
-        <span class="masthead-pill">⭐ {{ i18n.pick('Obserwowane:', 'Followed:') }} {{ watchedLeagues().length }}</span>
+        <span class="masthead-pill"><app-spoda-icon name="stadium" [size]="14" /> {{ i18n.pick('Twoje ligi:', 'Your leagues:') }} {{ myLeagues().length }}</span>
+        <span class="masthead-pill"><app-spoda-icon name="star" [size]="14" /> {{ i18n.pick('Obserwowane:', 'Followed:') }} {{ watchedLeagues().length }}</span>
       </div>
     </div>
 
     <div class="masthead-actions">
       @if (authService.isPlayer()) {
         <button type="button" class="btn-glass btn-glass--accent" (click)="toggleAddForm()">
-          {{ i18n.pick('+ Nowa liga', '+ New league') }}
+          <app-spoda-icon name="plus" [size]="15" /> {{ i18n.pick('Nowa liga', 'New league') }}
         </button>
       }
-      <a class="btn-glass" routerLink="/guide">📖 {{ i18n.t('nav.guide') }}</a>
+      <a class="btn-glass" routerLink="/guide"><app-spoda-icon name="book" [size]="15" /> {{ i18n.t('nav.guide') }}</a>
     </div>
   </section>
 
@@ -28,17 +28,18 @@
     <section class="card leagues-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>{{ i18n.pick('Twoje Ligi', 'Your Leagues') }}</h2>
+          <h2><app-spoda-icon name="stadium" [size]="18" /> {{ i18n.pick('Twoje Ligi', 'Your Leagues') }}</h2>
           <p class="panel-subtitle">{{ i18n.pick('Ligi, którymi zarządzasz lub w których rozgrywasz mecze', 'Leagues you manage or play in') }}</p>
         </div>
       </div>
 
       @if (!authService.isPlayer()) {
         <div class="pending-banner">
+          <app-spoda-icon name="clock" [size]="15" />
           @if (i18n.lang() === 'en') {
-            ⏳ Your account status is <strong>Pending</strong> and is waiting for an Administrator to link your profile. Meanwhile you can browse and follow public leagues, or write in <a routerLink="/messages">Messages</a>.
+            Your account status is <strong>Pending</strong> and is waiting for an Administrator to link your profile. Meanwhile you can browse and follow public leagues, or write in <a routerLink="/messages">Messages</a>.
           } @else {
-            ⏳ Twoje konto ma status <strong>Oczekujący</strong> i czeka na spięcie profilu przez Administratora. W międzyczasie możesz przeglądać i obserwować ligi publiczne, albo napisać w zakładce <a routerLink="/messages">Wiadomości</a>.
+            Twoje konto ma status <strong>Oczekujący</strong> i czeka na spięcie profilu przez Administratora. W międzyczasie możesz przeglądać i obserwować ligi publiczne, albo napisać w zakładce <a routerLink="/messages">Wiadomości</a>.
           }
         </div>
       }
@@ -52,31 +53,25 @@
             tabindex="0"
           >
             <span class="row-emblem row-emblem--league" aria-hidden="true">
-              {{ liga.visibility === 'PUBLIC' ? '🏆' : '🔒' }}
+              <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'stadium' : 'lock'" [size]="18" />
             </span>
             <div class="league-info">
               <div class="league-title-row">
-                <strong class="league-name">{{ liga.name }}</strong>
+                <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
                 <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
                   {{ liga.status === 'ACTIVE' ? i18n.pick('Aktywna', 'Active') : i18n.pick('Zakończona', 'Finished') }}
                 </span>
               </div>
               <div class="league-meta-line">
                 <span class="meta-item">
-                  @if (liga.visibility === 'PUBLIC') {
-                    <span aria-hidden="true">🌍</span> {{ i18n.pick('Publiczna', 'Public') }}
-                  } @else {
-                    <span aria-hidden="true">🔒</span> {{ i18n.pick('Prywatna', 'Private') }}
-                  }
+                  <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="13" />
+                  {{ liga.visibility === 'PUBLIC' ? i18n.pick('Publiczna', 'Public') : i18n.pick('Prywatna', 'Private') }}
                 </span>
                 @if (!liga.owner) {
                   <span class="meta-sep" aria-hidden="true">·</span>
                   <span class="meta-item">
-                    @if (liga.editor) {
-                      <span aria-hidden="true">✏️</span> {{ i18n.pick('Edytor', 'Editor') }}
-                    } @else {
-                      <span aria-hidden="true">⚽</span> {{ i18n.pick('Uczestnik', 'Player') }}
-                    }
+                    <app-spoda-icon [name]="liga.editor ? 'edit' : 'football'" [size]="13" />
+                    {{ liga.editor ? i18n.pick('Edytor', 'Editor') : i18n.pick('Uczestnik', 'Player') }}
                   </span>
                 }
               </div>
@@ -91,8 +86,8 @@
                   [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
                   [attr.aria-label]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
                 >
-                  <span aria-hidden="true">🔗</span>
-                  <span class="action-label">{{ i18n.pick('Udostępnij', 'Share') }}</span>
+                  <app-spoda-icon [name]="copiedLeagueId() === liga.id ? 'check' : 'share'" [size]="14" />
+                  <span class="action-label">{{ copiedLeagueId() === liga.id ? i18n.pick('Skopiowano', 'Copied') : i18n.pick('Udostępnij', 'Share') }}</span>
                 </button>
               }
               @if (liga.canManage) {
@@ -101,25 +96,25 @@
                   (click)="toggleVisibility(liga)"
                   [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Zmień na prywatną', 'Make private') : i18n.pick('Upublicznij', 'Make public')"
                 >
-                  {{ liga.visibility === 'PUBLIC' ? '🔒' : '🌍' }}
+                  <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'lock' : 'globe'" [size]="15" />
                 </button>
                 <button
                   class="btn btn--icon btn--danger"
                   (click)="deleteLeague(liga)"
                   [title]="i18n.pick('Usuń ligę (tylko bez aktywnych sezonów i bez meczów)', 'Delete league (no active seasons or matches)')"
                 >
-                  🗑️
+                  <app-spoda-icon name="trash" [size]="15" />
                 </button>
               }
             </div>
           </div>
         } @empty {
           <div class="empty-box">
-            <span class="empty-icon">🏟️</span>
+            <span class="empty-icon"><app-spoda-icon name="stadium" [size]="28" /></span>
             <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi.', 'You are not in any league yet.') }}</p>
             @if (authService.isPlayer()) {
               <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
-                {{ i18n.pick('+ Utwórz pierwszą ligę', '+ Create your first league') }}
+                <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz pierwszą ligę', 'Create your first league') }}
               </button>
             }
           </div>
@@ -130,7 +125,7 @@
     <section class="card recent-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>⭐ {{ i18n.pick('Obserwowane Ligi', 'Followed Leagues') }}</h2>
+          <h2><app-spoda-icon name="star" [size]="18" /> {{ i18n.pick('Obserwowane Ligi', 'Followed Leagues') }}</h2>
           <p class="panel-subtitle">{{ i18n.pick('Śledzone rozgrywki lub dołączanie kodem od znajomego', 'Followed competitions or joining via a friend’s code') }}</p>
         </div>
         <button
@@ -138,7 +133,7 @@
           class="btn btn--secondary btn--sm"
           (click)="showJoinByCode.set(true)"
         >
-          🔑 {{ i18n.pick('Dołącz kodem', 'Join by code') }}
+          <app-spoda-icon name="key" [size]="14" /> {{ i18n.pick('Dołącz kodem', 'Join by code') }}
         </button>
       </div>
 
@@ -150,34 +145,34 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
-            <span class="row-emblem row-emblem--league" aria-hidden="true">
-              {{ liga.visibility === 'PUBLIC' ? '🏆' : '🔒' }}
+            <span class="row-emblem row-emblem--followed" aria-hidden="true">
+              <app-spoda-icon name="star" [size]="17" />
             </span>
-            <span class="row-emblem row-emblem--followed" aria-hidden="true">⭐</span>
             <div class="league-info">
               <div class="league-title-row">
-                <strong class="league-name">{{ liga.name }}</strong>
+                <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
               </div>
               <div class="league-meta-line">
                 <span class="meta-item">
-                  @if (liga.visibility === 'PUBLIC') {
-                    <span aria-hidden="true">🌍</span> {{ i18n.pick('Publiczna', 'Public') }}
-                  } @else {
-                    <span aria-hidden="true">🔒</span> {{ i18n.pick('Udostępniona', 'Shared') }}
-                  }
+                  <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="13" />
+                  {{ liga.visibility === 'PUBLIC' ? i18n.pick('Publiczna', 'Public') : i18n.pick('Udostępniona', 'Shared') }}
                 </span>
               </div>
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
               @if (liga.shareCode) {
-                <button class="btn btn--icon" (click)="shareLeague(liga)" [title]="i18n.pick('Udostępnij', 'Share')">🔗</button>
+                <button class="btn btn--icon" (click)="shareLeague(liga)" [title]="i18n.pick('Udostępnij', 'Share')">
+                  <app-spoda-icon [name]="copiedLeagueId() === liga.id ? 'check' : 'share'" [size]="15" />
+                </button>
               }
-              <button class="btn btn--icon" (click)="unwatch(liga)" [title]="i18n.pick('Przestań obserwować', 'Unfollow')">✕</button>
+              <button class="btn btn--icon" (click)="unwatch(liga)" [title]="i18n.pick('Przestań obserwować', 'Unfollow')">
+                <app-spoda-icon name="x" [size]="15" />
+              </button>
             </div>
           </div>
         } @empty {
           <div class="empty-box">
-            <span class="empty-icon">⭐</span>
+            <span class="empty-icon"><app-spoda-icon name="star" [size]="26" /></span>
             <p>{{ i18n.pick('Nie obserwujesz jeszcze żadnej ligi.', 'You are not following any leagues yet.') }}</p>
           </div>
         }
@@ -185,7 +180,7 @@
 
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>🌍 {{ i18n.pick('Publiczne Ligi do odkrycia', 'Public Leagues to discover') }}</h2>
+          <h2><app-spoda-icon name="globe" [size]="18" /> {{ i18n.pick('Publiczne Ligi do odkrycia', 'Public Leagues to discover') }}</h2>
           <p class="panel-subtitle">{{ i18n.pick('Otwarte ligi społeczności gotowe do obserwowania', 'Open community leagues ready to follow') }}</p>
         </div>
       </div>
@@ -197,27 +192,28 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
-            <span class="row-emblem row-emblem--league" aria-hidden="true">
-              {{ liga.visibility === 'PUBLIC' ? '🏆' : '🔒' }}
+            <span class="row-emblem row-emblem--public" aria-hidden="true">
+              <app-spoda-icon name="stadium" [size]="17" />
             </span>
-            <span class="row-emblem row-emblem--public" aria-hidden="true">🌍</span>
             <div class="league-info">
               <div class="league-title-row">
-                <strong class="league-name">{{ liga.name }}</strong>
+                <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
               </div>
               <div class="league-meta-line">
                 <span class="meta-item">
-                  <span aria-hidden="true">🌍</span> {{ i18n.pick('Publiczna', 'Public') }}
+                  <app-spoda-icon name="globe" [size]="13" /> {{ i18n.pick('Publiczna', 'Public') }}
                 </span>
               </div>
             </div>
             <div class="league-actions" (click)="$event.stopPropagation()">
-              <button class="btn btn--secondary btn--sm" (click)="watch(liga)">⭐ {{ i18n.pick('Obserwuj', 'Follow') }}</button>
+              <button class="btn btn--secondary btn--sm" (click)="watch(liga)">
+                <app-spoda-icon name="star" [size]="14" /> {{ i18n.pick('Obserwuj', 'Follow') }}
+              </button>
             </div>
           </div>
         } @empty {
           <div class="empty-box">
-            <span class="empty-icon">🌍</span>
+            <span class="empty-icon"><app-spoda-icon name="globe" [size]="26" /></span>
             <p>{{ i18n.pick('Brak innych lig publicznych do odkrycia.', 'No other public leagues to discover.') }}</p>
           </div>
         }
@@ -236,7 +232,7 @@
       >
         <div class="spoda-modal-header">
           <div>
-            <h3 id="createLeagueTitle"><span aria-hidden="true">🏆</span> {{ i18n.pick('Nowa liga', 'New league') }}</h3>
+            <h3 id="createLeagueTitle"><app-spoda-icon name="stadium" [size]="18" /> {{ i18n.pick('Nowa liga', 'New league') }}</h3>
             <p class="spoda-hint" style="margin: 2px 0 0;">{{ i18n.pick('Utwórz przestrzeń dla swojej grupy lub turnieju', 'Create a space for your group or tournament') }}</p>
           </div>
           <button
@@ -245,7 +241,7 @@
             (click)="showAddForm.set(false)"
             [attr.aria-label]="i18n.t('common.close')"
           >
-            ✕
+            <app-spoda-icon name="x" [size]="16" />
           </button>
         </div>
 
@@ -269,7 +265,7 @@
                   (ngModelChange)="newLeagueName.set($event)"
                   [placeholder]="i18n.pick('np. Fifowa Śpoda', 'e.g. Friday League')"
                   minlength="3"
-                  maxlength="60"
+                  maxlength="50"
                   required
                   autofocus
                 />
@@ -300,7 +296,7 @@
               class="btn btn--primary btn--sm"
               [disabled]="newLeagueName().trim().length < 3"
             >
-              <span aria-hidden="true">✨</span> {{ i18n.pick('Utwórz ligę', 'Create league') }}
+              <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz ligę', 'Create league') }}
             </button>
           </div>
         </form>
@@ -319,7 +315,7 @@
       >
         <div class="spoda-modal-header">
           <div>
-            <h3 id="joinLeagueTitle">🔑 {{ i18n.pick('Śledź ligę kodem', 'Follow league by code') }}</h3>
+            <h3 id="joinLeagueTitle"><app-spoda-icon name="key" [size]="18" /> {{ i18n.pick('Śledź ligę kodem', 'Follow league by code') }}</h3>
             <p class="spoda-hint" style="margin: 2px 0 0;">{{ i18n.pick('Wpisz 8-znakowy kod udostępniony przez organizatora', 'Enter the 8-character code shared by the organizer') }}</p>
           </div>
           <button
@@ -328,7 +324,7 @@
             (click)="showJoinByCode.set(false)"
             [attr.aria-label]="i18n.t('common.close')"
           >
-            ✕
+            <app-spoda-icon name="x" [size]="16" />
           </button>
         </div>
 
@@ -364,7 +360,7 @@
               [disabled]="joiningByCode() || !joinShareCode().trim()"
             >
               @if (!joiningByCode()) {
-                <span aria-hidden="true">⭐</span>
+                <app-spoda-icon name="star" [size]="14" />
               }
               {{ joiningByCode() ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Obserwuj ligę', 'Follow league') }}
             </button>

@@ -70,12 +70,14 @@ public class SeasonService {
                     if (!aFinished) {
                         int byMatch = descNullsLast.compare(a.getLastMatchAt(), b.getLastMatchAt());
                         if (byMatch != 0) return byMatch;
+                        int byStart = descNullsLast.compare(a.getStartDate(), b.getStartDate());
+                        if (byStart != 0) return byStart;
                     } else {
+                        int byStart = descNullsLast.compare(a.getStartDate(), b.getStartDate());
+                        if (byStart != 0) return byStart;
                         int byEnd = descNullsLast.compare(a.getEndDate(), b.getEndDate());
                         if (byEnd != 0) return byEnd;
                     }
-                    int byStart = descNullsLast.compare(a.getStartDate(), b.getStartDate());
-                    if (byStart != 0) return byStart;
                     return descNullsLast.compare(a.getCreatedAt(), b.getCreatedAt());
                 })
                 .toList();

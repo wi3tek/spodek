@@ -27,6 +27,10 @@
   -webkit-overflow-scrolling: touch;
 
   .season-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     flex-shrink: 0;
     min-height: 38px;
     padding: 7px 14px;
@@ -63,6 +67,16 @@
       text-overflow: ellipsis;
     }
   }
+}
+
+.live-status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28);
+  flex-shrink: 0;
 }
 
 .qr-container {
@@ -110,37 +124,69 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    min-width: 0;
   }
 
   .fs-home {
     border-right: 1px dashed var(--border-color);
     padding-right: 10px;
-    align-items: flex-start;
+    align-items: stretch;
   }
 
   .fs-away {
     padding-left: 10px;
-    align-items: flex-end;
+    align-items: stretch;
+
+    .fs-player-row {
+      justify-content: flex-end;
+    }
   }
 
   .fs-player-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    font-size: 0.88rem;
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+    font-size: clamp(0.75rem, 2.2vw, 0.85rem);
+
+    strong {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &--og .og-text {
+      color: #dc2626;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   .stats-badges {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
 
     .badge {
-      font-size: 0.72rem;
-      padding: 2px 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.68rem;
+      padding: 2px 5px;
       border-radius: 6px;
       font-weight: 700;
+      white-space: nowrap;
       background: var(--card-bg);
       border: 1px solid var(--border-color);
 

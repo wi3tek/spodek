@@ -18,13 +18,14 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { ensureLineChartRegistered } from '../../../shared/utils/chart-setup';
 import { I18nService } from '../../../core/services/i18n.service';
+import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 
 ensureLineChartRegistered();
 
 @Component({
   selector: 'app-season-table-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, PlayerAvatarComponent],
+  imports: [CommonModule, FormsModule, PlayerAvatarComponent, SpodaIconComponent],
   template: `
     <ng-template #seasonTableTpl let-full="full">
       <div
@@ -50,11 +51,11 @@ ensureLineChartRegistered();
               <th (click)="toggleSort('losses')" class="sortable center col-secondary" [title]="i18n.pick('Porażki', 'Losses')">
                 {{ i18n.pick('P', 'L') }} @if (sortKey() === 'losses') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('goalsScored')" class="sortable center col-secondary">
-                ⚽ @if (sortKey() === 'goalsScored') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+              <th (click)="toggleSort('goalsScored')" class="sortable center col-secondary" [title]="i18n.pick('Gole', 'Goals')">
+                <app-spoda-icon name="football" [size]="13" /> @if (sortKey() === 'goalsScored') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('assists')" class="sortable center col-secondary">
-                👟 @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+              <th (click)="toggleSort('assists')" class="sortable center col-secondary" [title]="i18n.pick('Asysty', 'Assists')">
+                <app-spoda-icon name="assist" [size]="13" /> @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
               @if (hasAnyOwnGoal()) {
                 <th (click)="toggleSort('ownGoals')" class="sortable center col-secondary" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">
@@ -67,11 +68,11 @@ ensureLineChartRegistered();
               <th (click)="toggleSort('goalDifference')" class="sortable center col-secondary">
                 +/- @if (sortKey() === 'goalDifference') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('yellowCards')" class="sortable center col-secondary">
-                🟨 @if (sortKey() === 'yellowCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+              <th (click)="toggleSort('yellowCards')" class="sortable center col-secondary" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">
+                <app-spoda-icon name="card-yellow" [size]="13" /> @if (sortKey() === 'yellowCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('redCards')" class="sortable center col-secondary">
-                🟥 @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+              <th (click)="toggleSort('redCards')" class="sortable center col-secondary" [title]="i18n.pick('Czerwone kartki', 'Red cards')">
+                <app-spoda-icon name="card-red" [size]="13" /> @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
               <th (click)="toggleSort('currentElo')" class="sortable center">
                 RATING @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
@@ -145,7 +146,7 @@ ensureLineChartRegistered();
 
     <section class="card stats-panel">
       <div class="panel-header">
-        <h2>📊 {{ i18n.t('season.standings') }}</h2>
+        <h2><app-spoda-icon name="table" [size]="18" /> {{ i18n.t('season.standings') }}</h2>
         <div class="table-header-actions">
           @if (season()?.minPlayerMatchAmount) {
             <div class="table-filter-toggle">
@@ -169,7 +170,7 @@ ensureLineChartRegistered();
             [title]="i18n.pick('Pełna tabela na całym ekranie', 'Full screen standings table')"
             [attr.aria-label]="i18n.pick('Otwórz pełną tabelę na całym ekranie', 'Open full screen table')"
           >
-            ⛶
+            <app-spoda-icon name="maximize" [size]="16" />
           </button>
         </div>
       </div>
@@ -179,7 +180,7 @@ ensureLineChartRegistered();
     @if (tableData().length > 0) {
       <section class="card bump-chart-panel" style="margin-top: 20px;">
         <div class="chart-header">
-          <h3>📈 {{ i18n.pick('Wyścig w Tabeli', 'Standings Race') }}</h3>
+          <h3><app-spoda-icon name="chart" [size]="18" /> {{ i18n.pick('Wyścig w Tabeli', 'Standings Race') }}</h3>
 
           <div class="chart-controls">
             <select
@@ -191,7 +192,7 @@ ensureLineChartRegistered();
               <option value="matchweek">{{ i18n.pick('Krok: Po każdej Kolejce', 'Step: After each Matchweek') }}</option>
             </select>
             <button type="button" class="btn btn--secondary btn--sm" (click)="toggleFullScreenChart()">
-              🔲 {{ i18n.pick('Pełny ekran', 'Full screen') }}
+              <app-spoda-icon name="maximize" [size]="14" /> {{ i18n.pick('Pełny ekran', 'Full screen') }}
             </button>
           </div>
         </div>
@@ -214,26 +215,26 @@ ensureLineChartRegistered();
           (click)="$event.stopPropagation()"
         >
           <div class="spoda-modal-header">
-            <h3><span aria-hidden="true">📊</span> {{ i18n.pick('Pełna Tabela', 'Full Standings') }} — {{ season()?.name || i18n.pick('Sezon', 'Season') }}</h3>
+            <h3><app-spoda-icon name="table" [size]="18" /> {{ i18n.pick('Pełna Tabela', 'Full Standings') }} — {{ season()?.name || i18n.pick('Sezon', 'Season') }}</h3>
             <button
               type="button"
               class="btn btn--icon"
               (click)="closeFullTableModal()"
               [attr.aria-label]="i18n.t('common.close')"
             >
-              ✕
+              <app-spoda-icon name="x" [size]="16" />
             </button>
           </div>
           <div class="spoda-modal-body spoda-modal-body--scroll">
             @if (showRotateHint()) {
               <div class="rotate-hint-banner" role="status">
-                <span><span aria-hidden="true">↻</span> {{ i18n.pick('Odwróć ekran poziomo, aby zobaczyć pełną tabelę', 'Rotate your screen horizontally to view the full table') }}</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="rotate" [size]="15" /> {{ i18n.pick('Obróć telefon poziomo, aby zobaczyć pełną tabelę', 'Rotate your phone horizontally to view the full table') }}</span>
                 <button
                   type="button"
                   class="rotate-hint-close"
                   (click)="showRotateHint.set(false)"
                   [attr.aria-label]="i18n.t('common.close')"
-                >✕</button>
+                ><app-spoda-icon name="x" [size]="14" /></button>
               </div>
             }
             <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: true }"></ng-container>
@@ -252,21 +253,21 @@ ensureLineChartRegistered();
           (click)="$event.stopPropagation()"
         >
           <div class="spoda-modal-header">
-            <h3><span aria-hidden="true">📈</span> {{ i18n.pick('Wyścig w Tabeli (Wszyscy gracze)', 'Standings Race (All players)') }}</h3>
+            <h3><app-spoda-icon name="chart" [size]="18" /> {{ i18n.pick('Wyścig w Tabeli (Wszyscy gracze)', 'Standings Race (All players)') }}</h3>
             <button type="button" class="btn btn--icon" (click)="toggleFullScreenChart()" [attr.aria-label]="i18n.t('common.close')">
-              ✕
+              <app-spoda-icon name="x" [size]="16" />
             </button>
           </div>
           <div class="spoda-modal-body spoda-modal-body--fill">
             @if (showRotateHint()) {
               <div class="rotate-hint-banner" role="status">
-                <span><span aria-hidden="true">↻</span> {{ i18n.pick('Odwróć ekran poziomo, aby zobaczyć pełny wykres', 'Rotate your screen horizontally to view the full chart') }}</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="rotate" [size]="15" /> {{ i18n.pick('Obróć telefon poziomo, aby zobaczyć pełny wykres', 'Rotate your phone horizontally to view the full chart') }}</span>
                 <button
                   type="button"
                   class="rotate-hint-close"
                   (click)="showRotateHint.set(false)"
                   [attr.aria-label]="i18n.t('common.close')"
-                >✕</button>
+                ><app-spoda-icon name="x" [size]="14" /></button>
               </div>
             }
             <div class="chart-wrapper-fullscreen">
@@ -798,53 +799,18 @@ export class SeasonTablePanelComponent implements OnDestroy {
     return isTouch && window.innerHeight > window.innerWidth;
   }
 
-  private async enterLandscapeIfPortraitTouch(overlayEl?: HTMLElement) {
-    if (!this.isPortraitTouchDevice()) return;
-
-    let locked = false;
-    try {
-      if (overlayEl?.requestFullscreen && !document.fullscreenElement) {
-        await overlayEl.requestFullscreen();
-        this.isNativeFullscreenActive = Boolean(document.fullscreenElement);
-      }
-      const orientation = window.screen?.orientation as
-        | (ScreenOrientation & { lock?: (o: string) => Promise<void> })
-        | undefined;
-      if (orientation?.lock) {
-        await orientation.lock('landscape');
-        locked = true;
-      }
-    } catch {
-      locked = false;
-    }
-
-    if (!locked && window.innerHeight > window.innerWidth) {
+  private enterLandscapeIfPortraitTouch(_overlayEl?: HTMLElement) {
+    if (this.isPortraitTouchDevice()) {
       this.showRotateHint.set(true);
     }
   }
 
   private unlockScreenOrientation() {
-    try {
-      const orientation = window.screen?.orientation as
-        | (ScreenOrientation & { unlock?: () => void })
-        | undefined;
-      orientation?.unlock?.();
-    } catch {
-      // Ignorujemy brak wsparcia unlock() na części przeglądarek mobilnych.
-    }
+    // Brak natywnego requestFullscreen()/lock() — pełny ekran realizuje responsywny modal CSS.
   }
 
   private exitLandscapeFullscreen() {
-    this.unlockScreenOrientation();
-    if (typeof document !== 'undefined' && document.fullscreenElement) {
-      this.exitingNativeFullscreen = true;
-      this.isNativeFullscreenActive = false;
-      void document.exitFullscreen().catch(() => {
-        this.exitingNativeFullscreen = false;
-      });
-    } else {
-      this.isNativeFullscreenActive = false;
-    }
+    this.isNativeFullscreenActive = false;
   }
 
   updateBumpChart(animate = true) {

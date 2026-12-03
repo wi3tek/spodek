@@ -476,20 +476,30 @@
   .season-title-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 6px 8px;
     min-width: 0;
     flex: 1;
+
+    .spoda-badge {
+      flex-shrink: 0;
+    }
   }
 
   .season-card-title {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     font-size: 0.98rem;
     font-weight: 800;
     color: var(--heading-color);
     text-transform: uppercase;
     letter-spacing: 0.01em;
     line-height: 1.25;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .season-status-badge {

@@ -173,6 +173,8 @@ export interface PlayerRecentMatch {
   redCards: number;
   eloAfter?: number | null;
   eloDelta?: number | null;
+  teammateAliases?: string[];
+  opponentAliases?: string[];
 }
 
 export interface PlayerSeasonCareerStats {

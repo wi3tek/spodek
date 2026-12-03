@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { I18nService } from '../../../core/services/i18n.service';
+import { SpodaIconComponent, SpodaIconName } from '../spoda-icon/spoda-icon.component';
 
 interface PermissionRow {
   action: string;
@@ -21,7 +22,7 @@ interface PlanLimitRow {
 @Component({
   selector: 'app-permissions-matrix',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SpodaIconComponent],
   template: `
     <div class="matrix-wrap">
       <div class="matrix-scroll">
@@ -45,11 +46,11 @@ interface PlanLimitRow {
                     <small class="action-hint">{{ row.hint }}</small>
                   }
                 </td>
-                <td><span [class]="cellClass(row.pending)">{{ row.pending }}</span></td>
-                <td><span [class]="cellClass(row.player)">{{ row.player }}</span></td>
-                <td><span [class]="cellClass(row.editor)">{{ row.editor }}</span></td>
-                <td><span [class]="cellClass(row.owner)">{{ row.owner }}</span></td>
-                <td><span [class]="cellClass(row.admin)">{{ row.admin }}</span></td>
+                <td><span [class]="cellClass(row.pending)"><app-spoda-icon [name]="cellIcon(row.pending)" [size]="12" /> {{ cellLabel(row.pending) }}</span></td>
+                <td><span [class]="cellClass(row.player)"><app-spoda-icon [name]="cellIcon(row.player)" [size]="12" /> {{ cellLabel(row.player) }}</span></td>
+                <td><span [class]="cellClass(row.editor)"><app-spoda-icon [name]="cellIcon(row.editor)" [size]="12" /> {{ cellLabel(row.editor) }}</span></td>
+                <td><span [class]="cellClass(row.owner)"><app-spoda-icon [name]="cellIcon(row.owner)" [size]="12" /> {{ cellLabel(row.owner) }}</span></td>
+                <td><span [class]="cellClass(row.admin)"><app-spoda-icon [name]="cellIcon(row.admin)" [size]="12" /> {{ cellLabel(row.admin) }}</span></td>
               </tr>
             }
           </tbody>
@@ -57,7 +58,7 @@ interface PlanLimitRow {
       </div>
 
       <div class="plans-box">
-        <h4>💳 {{ i18n.pick('Plany konta: Konto FREE vs Konto PRO', 'Account plans: FREE Account vs PRO Account') }}</h4>
+        <h4><app-spoda-icon name="sliders" [size]="15" /> {{ i18n.pick('Plany konta: Konto FREE vs Konto PRO', 'Account plans: FREE Account vs PRO Account') }}</h4>
         <div class="matrix-scroll">
           <table class="matrix-table matrix-table--plans" aria-label="Porównanie planów konta">
             <thead>
@@ -71,8 +72,8 @@ interface PlanLimitRow {
               @for (plan of displayPlanRows(); track plan.feature) {
                 <tr>
                   <td class="action-cell"><strong>{{ plan.feature }}</strong></td>
-                  <td><span [class]="cellClass(plan.free)">{{ plan.free }}</span></td>
-                  <td><span [class]="cellClass(plan.pro)">{{ plan.pro }}</span></td>
+                  <td><span [class]="cellClass(plan.free)"><app-spoda-icon [name]="cellIcon(plan.free)" [size]="12" /> {{ cellLabel(plan.free) }}</span></td>
+                  <td><span [class]="cellClass(plan.pro)"><app-spoda-icon [name]="cellIcon(plan.pro)" [size]="12" /> {{ cellLabel(plan.pro) }}</span></td>
                 </tr>
               }
             </tbody>
@@ -82,11 +83,11 @@ interface PlanLimitRow {
 
       <p class="matrix-legend">
         @if (i18n.lang() === 'en') {
-          <strong>ℹ️ Tip:</strong> A new account starts as <strong>Pending</strong>.
+          <strong><app-spoda-icon name="info" [size]="14" /> Tip:</strong> A new account starts as <strong>Pending</strong>.
           Once verified by an Administrator and linked to a player profile, the role automatically changes to
           <strong>Player</strong> and that player's leagues appear in <em>Your Leagues</em>.
         } @else {
-          <strong>ℹ️ Wskazówka:</strong> Nowe konto zaczyna jako <strong>Oczekujący</strong>.
+          <strong><app-spoda-icon name="info" [size]="14" /> Wskazówka:</strong> Nowe konto zaczyna jako <strong>Oczekujący</strong>.
           Po weryfikacji przez Administratora i podpięciu profilu gracza rola zmienia się automatycznie na
           <strong>Gracz</strong>, a ligi tego gracza pojawiają się w <em>Twoich ligach</em>.
         }
@@ -191,7 +192,9 @@ interface PlanLimitRow {
       }
 
       .perm-pill {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
         padding: 3px 8px;
         border-radius: 999px;
         font-size: 0.76rem;
@@ -443,5 +446,15 @@ export class PermissionsMatrixComponent {
     if (value.startsWith('✅')) return 'perm-pill perm-pill--yes';
     if (value.startsWith('⚠️')) return 'perm-pill perm-pill--cond';
     return 'perm-pill perm-pill--no';
+  }
+
+  cellIcon(value: string): SpodaIconName {
+    if (value.startsWith('✅')) return 'check';
+    if (value.startsWith('⚠️')) return 'alert';
+    return 'x';
+  }
+
+  cellLabel(value: string): string {
+    return value.replace(/^[✅❌⚠️]\s*/u, '');
   }
 }

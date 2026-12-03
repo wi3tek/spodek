@@ -8,13 +8,15 @@ import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
+import { CommonService } from '../../core/services/common.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PENDING_LEAGUE_SHARE_KEY } from '../league-share/league-share.component';
+import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, SpodaIconComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -23,6 +25,7 @@ export class DashboardComponent implements OnInit {
   private headerService = inject(HeaderService);
   private toast = inject(ToastService);
   private confirmDialog = inject(ConfirmDialogService);
+  public commonService = inject(CommonService);
   public authService = inject(AuthService);
   public i18n = inject(I18nService);
 
@@ -36,6 +39,7 @@ export class DashboardComponent implements OnInit {
   joinShareCode = signal('');
   joiningByCode = signal(false);
   showJoinByCode = signal(false);
+  copiedLeagueId = signal<string | null>(null);
 
   firstName = computed(() => {
     const full = (this.authService.userName() || '').trim();
@@ -156,16 +160,30 @@ export class DashboardComponent implements OnInit {
       }
     }
 
-    this.copyTextSafely(shareUrl, this.i18n.pick('Skopiowano link do udostępnienia ligi', 'League share link copied'));
+    this.copyTextSafely(
+      shareUrl,
+      this.i18n.pick('Skopiowano link do udostępnienia ligi', 'League share link copied'),
+      league.id,
+    );
   }
 
-  private copyTextSafely(text: string, successMessage: string) {
+  private copyTextSafely(text: string, successMessage: string, copiedId?: string) {
     if (!navigator.clipboard) {
       this.toast.show(this.i18n.pick('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'Your browser does not support automatic copying.'), 'error');
       return;
     }
     navigator.clipboard.writeText(text).then(
-      () => this.toast.show(successMessage),
+      () => {
+        if (copiedId) {
+          this.copiedLeagueId.set(copiedId);
+          setTimeout(() => {
+            if (this.copiedLeagueId() === copiedId) this.copiedLeagueId.set(null);
+          }, 2000);
+        }
+        if (this.commonService.shouldShowCopyToast()) {
+          this.toast.show(successMessage);
+        }
+      },
       () => this.toast.show(this.i18n.pick('Nie udało się skopiować do schowka.', 'Failed to copy to clipboard.'), 'error'),
     );
   }

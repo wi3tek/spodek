@@ -10,11 +10,12 @@ import { AppNotification, NotificationService } from '../../../core/services/not
 import { PushNotificationService } from '../../../core/services/push-notification.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { APP_VERSION } from '../../../core/constants/app-version';
+import { SpodaIconComponent, SpodaIconName } from '../spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive],
+  imports: [CommonModule, RouterLink, RouterLinkActive, SpodaIconComponent],
   templateUrl: './header.component.html',
   styleUrls: ['./header.component.scss'],
 })
@@ -142,13 +143,13 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.router.navigateByUrl(target);
   }
 
-  notifIcon(type: string): string {
-    if (type === 'FRIEND_INVITE') return '👋';
-    if (type === 'FRIEND_ACCEPTED') return '🤝';
-    if (type === 'MATCH_ADDED') return '⚽';
-    if (type === 'ACCOUNT_LINKED') return '✅';
-    if (type === 'MILESTONE') return '🏆';
-    return '🔔';
+  notifIconName(type: string): SpodaIconName {
+    if (type === 'FRIEND_INVITE') return 'user-plus';
+    if (type === 'FRIEND_ACCEPTED') return 'handshake';
+    if (type === 'MATCH_ADDED') return 'football';
+    if (type === 'ACCOUNT_LINKED') return 'check';
+    if (type === 'MILESTONE') return 'trophy';
+    return 'bell';
   }
 
   toggleUserMenu(event: Event) {

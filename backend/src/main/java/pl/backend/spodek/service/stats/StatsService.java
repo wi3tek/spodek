@@ -500,6 +500,12 @@ public class StatsService {
                     : null;
 
             String result = mv.scored() > mv.conceded() ? "W" : (mv.scored() == mv.conceded() ? "D" : "L");
+            List<String> teammateAliases = mv.teammateIds().stream()
+                    .map(id -> Optional.ofNullable(playersMap.get(id)).map(Player::getAlias).orElse("Gracz"))
+                    .toList();
+            List<String> opponentAliases = mv.opponentIds().stream()
+                    .map(id -> Optional.ofNullable(playersMap.get(id)).map(Player::getAlias).orElse("Gracz"))
+                    .toList();
             recentMatches.add(new StatsDto.PlayerRecentMatchDto(
                     m.getId(),
                     lId,
@@ -518,7 +524,9 @@ public class StatsService {
                     mv.stats().getYellowCards(),
                     mv.stats().getRedCards(),
                     eloAfter,
-                    eloDelta
+                    eloDelta,
+                    teammateAliases,
+                    opponentAliases
             ));
         }
 
@@ -701,23 +709,42 @@ public class StatsService {
         if (m.getHomeSide() != null && m.getHomeSide().getPlayers() != null && m.getAwaySide() != null) {
             for (Match.PlayerStats ps : m.getHomeSide().getPlayers()) {
                 if (playerId.equals(ps.getPlayerId())) {
-                    return new PlayerMatchView(ps, m.getHomeSide().getGoals(), m.getAwaySide().getGoals(),
-                            m.getHomeSide().getTeamId(), m.getAwaySide().getTeamId());
+                    return buildPlayerMatchView(ps, m.getHomeSide(), m.getAwaySide(), playerId);
                 }
             }
         }
         if (m.getAwaySide() != null && m.getAwaySide().getPlayers() != null && m.getHomeSide() != null) {
             for (Match.PlayerStats ps : m.getAwaySide().getPlayers()) {
                 if (playerId.equals(ps.getPlayerId())) {
-                    return new PlayerMatchView(ps, m.getAwaySide().getGoals(), m.getHomeSide().getGoals(),
-                            m.getAwaySide().getTeamId(), m.getHomeSide().getTeamId());
+                    return buildPlayerMatchView(ps, m.getAwaySide(), m.getHomeSide(), playerId);
                 }
             }
         }
         return null;
     }
 
-    private record PlayerMatchView(Match.PlayerStats stats, int scored, int conceded, String playerTeamId, String opponentTeamId) {}
+    private PlayerMatchView buildPlayerMatchView(Match.PlayerStats ps, Match.MatchSide playerSide, Match.MatchSide opponentSide, String playerId) {
+        List<String> teammates = playerSide.getPlayers() == null ? List.of() : playerSide.getPlayers().stream()
+                .map(Match.PlayerStats::getPlayerId)
+                .filter(id -> id != null && !id.equals(playerId))
+                .toList();
+        List<String> opponents = opponentSide.getPlayers() == null ? List.of() : opponentSide.getPlayers().stream()
+                .map(Match.PlayerStats::getPlayerId)
+                .filter(Objects::nonNull)
+                .toList();
+        return new PlayerMatchView(ps, playerSide.getGoals(), opponentSide.getGoals(),
+                playerSide.getTeamId(), opponentSide.getTeamId(), teammates, opponents);
+    }
+
+    private record PlayerMatchView(
+            Match.PlayerStats stats,
+            int scored,
+            int conceded,
+            String playerTeamId,
+            String opponentTeamId,
+            List<String> teammateIds,
+            List<String> opponentIds
+    ) {}
 
     private StatsDto.Response buildScopeStats(List<Match> matches, Map<String, Player> playersMap,
                                               Map<String, Team> teamsMap, Map<String, String> leagueAliases,

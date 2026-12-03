@@ -12,7 +12,7 @@
           <span class="time">{{ today | date:'HH:mm' }}</span>
         </div>
         <h2>{{ editingMatch() ? i18n.pick('Edytuj Mecz', 'Edit Match') : i18n.pick('Nowy Mecz', 'New Match') }}</h2>
-        <button type="button" class="btn btn--icon" (click)="closeOut.emit()" [attr.aria-label]="i18n.t('common.close')">✕</button>
+        <button type="button" class="btn btn--icon" (click)="closeOut.emit()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
       </div>
 
       <!-- STICKY SCOREBOARD + ZAKŁADKI NA MAŁYM EKRANIE (<=600px) -->
@@ -32,7 +32,7 @@
                   alt=""
                 />
               } @else {
-                <span>🛡️</span>
+                <app-spoda-icon name="shield" [size]="17" />
               }
             </div>
             <strong class="ms-team-name">{{ newMatch.homeSide.teamName || i18n.pick('Gospodarze', 'Home') }}</strong>
@@ -47,7 +47,7 @@
               <span class="ms-digit">{{ awayGoals }}</span>
             </div>
             <span class="ms-status-pill" [class.finished]="newMatch.finished">
-              {{ newMatch.finished ? '🔒' : '⚽' }}
+              <app-spoda-icon [name]="newMatch.finished ? 'lock' : 'football'" [size]="11" />
               {{ newMatch.finished ? i18n.pick('Koniec', 'FT') : i18n.pick('Live', 'Live') }}
             </span>
           </div>
@@ -66,7 +66,7 @@
                   alt=""
                 />
               } @else {
-                <span>🛡️</span>
+                <app-spoda-icon name="shield" [size]="17" />
               }
             </div>
             <strong class="ms-team-name">{{ newMatch.awaySide.teamName || i18n.pick('Goście', 'Away') }}</strong>
@@ -137,7 +137,7 @@
         <div class="squad-setup-wrap" [class.mobile-hidden]="activeMobileTab() !== 'squad'">
           <div class="form-section-squad">
             <div class="squad-header">
-              <h3>🎮️ {{ i18n.pick('Skład', 'Squad') }} ({{ i18n.t('season.matchweek') }} {{ activeMatchweek() }})</h3>
+              <h3 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="users" [size]="16" /> {{ i18n.pick('Skład', 'Squad') }} ({{ i18n.t('season.matchweek') }} {{ activeMatchweek() }})</h3>
               <div class="week-selector-inline">
                 <label>{{ i18n.pick('Zmień kolejkę:', 'Change matchweek:') }}</label>
                 <input type="number"
@@ -180,7 +180,7 @@
                          (keydown)="onAttendanceKeyDown($event)"
                          (focus)="showAttendanceDropdown.set(true)"
                          (blur)="hideDropdown('attendance')"
-                         [placeholder]="'🔍 ' + i18n.pick('Dodaj z bazy...', 'Add from database...')">
+                         [placeholder]="i18n.pick('Szukaj i dodaj z bazy...', 'Search and add from database...')">
                   @if (showAttendanceDropdown() && attendanceSuggestions().length > 0) {
                     <div class="suggestions">
                       @for (s of attendanceSuggestions(); track s.id; let i = $index) {
@@ -201,7 +201,7 @@
           <div class="form-section-suggestions animate-in">
             <div class="suggestions-header">
               <div class="suggestions-title">
-                <h3>✨ {{ i18n.pick('Sugerowane mecze', 'Suggested matches') }}</h3>
+                <h3 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="sliders" [size]="16" /> {{ i18n.pick('Sugerowane mecze', 'Suggested matches') }}</h3>
               </div>
 
               <div class="suggestions-mode">
@@ -214,7 +214,7 @@
                     [title]="i18n.pick('Wybierz sposób parowania 2v2 dla tego losowania', 'Choose 2v2 pairing mode')"
                     (click)="showModeDropdown.set(!showModeDropdown())"
                   >
-                    <span class="mode-icon" aria-hidden="true">{{ currentMatchmakingModeOption().icon }}</span>
+                    <span class="mode-icon" aria-hidden="true"><app-spoda-icon [name]="currentMatchmakingModeOption().iconName" [size]="14" /></span>
                     <span class="mode-text">{{ i18n.pick(currentMatchmakingModeOption().pl, currentMatchmakingModeOption().en) }}</span>
                     <svg class="mode-chevron" [class.open]="showModeDropdown()" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="m6 9 6 6 6-6"/>
@@ -232,10 +232,10 @@
                           [attr.aria-selected]="opt.value === currentMatchmakingMode()"
                           (click)="setMatchmakingModeOverride(opt.value)"
                         >
-                          <span class="mode-icon" aria-hidden="true">{{ opt.icon }}</span>
+                          <span class="mode-icon" aria-hidden="true"><app-spoda-icon [name]="opt.iconName" [size]="14" /></span>
                           <span class="mode-option-label">{{ i18n.pick(opt.pl, opt.en) }}</span>
                           @if (opt.value === currentMatchmakingMode()) {
-                            <span class="mode-check" aria-hidden="true">✓</span>
+                            <span class="mode-check" aria-hidden="true"><app-spoda-icon name="check" [size]="13" /></span>
                           }
                         </button>
                       }
@@ -253,7 +253,7 @@
 
               <div class="suggestions-actions">
                 @if (allSuggestedMatches().length > 3) {
-                  <button type="button" class="btn-secondary btn-sm" (click)="nextSuggestions()">{{ i18n.pick('Inne', 'Others') }} <span aria-hidden="true">🔄</span></button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="nextSuggestions()">{{ i18n.pick('Inne', 'Others') }} <app-spoda-icon name="refresh" [size]="13" /></button>
                 }
                 <button type="button" class="btn-magic btn-sm"
                         (click)="generateSuggestions()"
@@ -279,7 +279,7 @@
                   >
                     <div class="s-score-badge" [style.background]="s.matchScore <= 0 ? '#22c55e' : 'var(--beer-gold)'">
                       @if (s.matchScore <= 0) {
-                        <span aria-hidden="true">🏆</span> {{ i18n.pick('Perfekcyjny Match', 'Perfect Match') }}
+                        <app-spoda-icon name="trophy" [size]="12" /> {{ i18n.pick('Perfekcyjny Match', 'Perfect Match') }}
                       } @else {
                         {{ i18n.pick('Punkty Karne: ', 'Penalty: ') + (s.matchScore | number:'1.0-0') }}
                       }
@@ -328,7 +328,7 @@
                      (blur)="hideDropdown('homeTeam')"
                      [placeholder]="i18n.pick('Szukaj drużyny (min. 2 znaki)...', 'Search team (min. 2 chars)...')">
               <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" [title]="i18n.pick('Przeglądaj listę drużyn', 'Browse team list')">
-                📋 {{ i18n.pick('Lista', 'List') }}
+                <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Lista', 'List') }}
               </button>
               @if (showHomeTeamDropdown() && (homeTeamSuggestions().length > 0 || (searchHomeTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
                 <div class="suggestions">
@@ -357,7 +357,7 @@
               </div>
               <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
                 @if (permissions().canManageLeague || authService.isAdmin()) {
-                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')">✏️ Alias</button>
+                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
                 }
                 <button type="button" class="btn-change-team" (click)="clearTeam('home')">{{ i18n.pick('Zmień', 'Change') }}</button>
               </div>
@@ -376,11 +376,11 @@
               <div class="player-card-edit">
                 <div class="player-header">
                   <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
-                  <span class="remove-btn" (click)="removePlayer('home', p.playerId)">✕</span>
+                  <span class="remove-btn" (click)="removePlayer('home', p.playerId)"><app-spoda-icon name="x" [size]="14" /></span>
                 </div>
                 <div class="player-stats-inputs">
                   <div class="stat-stepper stat-stepper--primary">
-                    <label>⚽ {{ i18n.pick('Gole', 'Goals') }}</label>
+                    <label><app-spoda-icon name="football" [size]="11" /> {{ i18n.pick('Gole', 'Goals') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
                       <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
@@ -388,7 +388,7 @@
                     </div>
                   </div>
                   <div class="stat-stepper stat-stepper--primary">
-                    <label>👟 {{ i18n.pick('Asysty', 'Assists') }}</label>
+                    <label><app-spoda-icon name="assist" [size]="11" /> {{ i18n.pick('Asysty', 'Assists') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="p.assists = Math.max(0, (p.assists || 0) - 1)">-</button>
                       <input type="number" [(ngModel)]="p.assists" min="0" max="99" (focus)="selectContent($event)" (blur)="p.assists = Math.min(99, Math.max(0, p.assists || 0))">
@@ -396,7 +396,7 @@
                     </div>
                   </div>
                   <div class="stat-stepper stat-stepper--secondary">
-                    <label>🟨 {{ i18n.pick('Żółta', 'Yellow') }}</label>
+                    <label><app-spoda-icon name="card-yellow" [size]="11" /> {{ i18n.pick('Żółta', 'Yellow') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="p.yellowCards = Math.max(0, (p.yellowCards || 0) - 1)">-</button>
                       <input type="number" [(ngModel)]="p.yellowCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.yellowCards = Math.min(20, Math.max(0, p.yellowCards || 0))">
@@ -404,7 +404,7 @@
                     </div>
                   </div>
                   <div class="stat-stepper stat-stepper--secondary">
-                    <label>🟥 {{ i18n.pick('Czerw.', 'Red') }}</label>
+                    <label><app-spoda-icon name="card-red" [size]="11" /> {{ i18n.pick('Czerw.', 'Red') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="p.redCards = Math.max(0, (p.redCards || 0) - 1)">-</button>
                       <input type="number" [(ngModel)]="p.redCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.redCards = Math.min(20, Math.max(0, p.redCards || 0))">
@@ -479,7 +479,7 @@
                      (blur)="hideDropdown('awayTeam')"
                      [placeholder]="i18n.pick('Szukaj drużyny (min. 2 znaki)...', 'Search team (min. 2 chars)...')">
               <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" [title]="i18n.pick('Przeglądaj listę drużyn', 'Browse team list')">
-                📋 {{ i18n.pick('Lista', 'List') }}
+                <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Lista', 'List') }}
               </button>
               @if (showAwayTeamDropdown() && (awayTeamSuggestions().length > 0 || (searchAwayTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
                 <div class="suggestions">
@@ -508,7 +508,7 @@
               </div>
               <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
                 @if (permissions().canManageLeague || authService.isAdmin()) {
-                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')">✏️ Alias</button>
+                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
                 }
                 <button type="button" class="btn-change-team" (click)="clearTeam('away')">{{ i18n.pick('Zmień', 'Change') }}</button>
               </div>
@@ -527,11 +527,11 @@
               <div class="player-card-edit">
                 <div class="player-header">
                   <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
-                  <span class="remove-btn" (click)="removePlayer('away', p.playerId)">✕</span>
+                  <span class="remove-btn" (click)="removePlayer('away', p.playerId)"><app-spoda-icon name="x" [size]="14" /></span>
                 </div>
                 <div class="player-stats-inputs">
                   <div class="stat-stepper stat-stepper--primary">
-                    <label>⚽ {{ i18n.pick('Gole', 'Goals') }}</label>
+                    <label><app-spoda-icon name="football" [size]="11" /> {{ i18n.pick('Gole', 'Goals') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
                       <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
@@ -539,7 +539,7 @@
                     </div>
                   </div>
                   <div class="stat-stepper stat-stepper--primary">
-                    <label>👟 {{ i18n.pick('Asysty', 'Assists') }}</label>
+                    <label><app-spoda-icon name="assist" [size]="11" /> {{ i18n.pick('Asysty', 'Assists') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="p.assists = Math.max(0, (p.assists || 0) - 1)">-</button>
                       <input type="number" [(ngModel)]="p.assists" min="0" max="99" (focus)="selectContent($event)" (blur)="p.assists = Math.min(99, Math.max(0, p.assists || 0))">
@@ -547,7 +547,7 @@
                     </div>
                   </div>
                   <div class="stat-stepper stat-stepper--secondary">
-                    <label>🟨 {{ i18n.pick('Żółta', 'Yellow') }}</label>
+                    <label><app-spoda-icon name="card-yellow" [size]="11" /> {{ i18n.pick('Żółta', 'Yellow') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="p.yellowCards = Math.max(0, (p.yellowCards || 0) - 1)">-</button>
                       <input type="number" [(ngModel)]="p.yellowCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.yellowCards = Math.min(20, Math.max(0, p.yellowCards || 0))">
@@ -555,7 +555,7 @@
                     </div>
                   </div>
                   <div class="stat-stepper stat-stepper--secondary">
-                    <label>🟥 {{ i18n.pick('Czerw.', 'Red') }}</label>
+                    <label><app-spoda-icon name="card-red" [size]="11" /> {{ i18n.pick('Czerw.', 'Red') }}</label>
                     <div class="stepper-controls">
                       <button type="button" (click)="p.redCards = Math.max(0, (p.redCards || 0) - 1)">-</button>
                       <input type="number" [(ngModel)]="p.redCards" min="0" max="20" (focus)="selectContent($event)" (blur)="p.redCards = Math.min(20, Math.max(0, p.redCards || 0))">
@@ -631,7 +631,7 @@
           </button>
         </div>
       } @else if (isSeasonFinished()) {
-        <p class="spoda-hint" style="margin: 4px 0 8px;">🔒 {{ i18n.pick('Sezon został zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}</p>
+        <p class="spoda-hint" style="margin: 4px 0 8px; display: flex; align-items: center; gap: 6px;"><app-spoda-icon name="lock" [size]="13" /> {{ i18n.pick('Sezon został zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}</p>
       }
 
       <div class="comments-list">
@@ -639,7 +639,7 @@
           <div class="comment-pill">
             <span class="comment-time">{{ today | date:'HH:mm' }}</span>
             <span class="comment-text">{{ c }}</span>
-            <button class="remove-btn" (click)="removeComment($index)">✕</button>
+            <button class="remove-btn" (click)="removeComment($index)"><app-spoda-icon name="x" [size]="14" /></button>
           </div>
         }
       </div>
@@ -648,7 +648,7 @@
     @if (matchFormError()) {
       <div class="match-validation-banner" role="alert">
         <div class="mv-content">
-          <span class="mv-icon" aria-hidden="true">⚠️</span>
+          <span class="mv-icon" aria-hidden="true"><app-spoda-icon name="alert" [size]="18" /></span>
           <div>
             <strong>{{ i18n.pick('Błąd walidacji składu', 'Squad validation error') }}</strong>
             <p>{{ matchFormError() }}</p>
@@ -656,7 +656,7 @@
         </div>
         <div class="mv-actions">
           <a [routerLink]="['/guide']" class="mv-guide-link" (click)="closeOut.emit()">{{ i18n.pick('Sprawdź zasady →', 'Check rules →') }}</a>
-          <button type="button" class="btn-close-mini" (click)="matchFormError.set(null)" [attr.aria-label]="i18n.t('common.close')">✕</button>
+          <button type="button" class="btn-close-mini" (click)="matchFormError.set(null)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="13" /></button>
         </div>
       </div>
     }
@@ -670,7 +670,7 @@
           [class.active]="!newMatch.finished"
           (click)="newMatch.finished = false"
         >
-          <span aria-hidden="true">⚽</span> {{ i18n.pick('Na żywo', 'Live') }}
+          <app-spoda-icon name="football" [size]="13" /> {{ i18n.pick('Na żywo', 'Live') }}
         </button>
         <button
           type="button"
@@ -678,7 +678,7 @@
           [class.active]="newMatch.finished"
           (click)="newMatch.finished = true"
         >
-          <span aria-hidden="true">🔒</span> {{ i18n.pick('Zakończony', 'Finished') }}
+          <app-spoda-icon name="lock" [size]="13" /> {{ i18n.pick('Zakończony', 'Finished') }}
         </button>
       </div>
 
@@ -700,25 +700,25 @@
       aria-label="Zasady losowania składów 2v2"
     >
       <div class="spoda-modal-header">
-        <h3>🎲 {{ i18n.pick('Zasady losowania składów 2v2', '2v2 Matchmaking Rules') }}</h3>
-        <button type="button" class="btn btn--icon" (click)="showMatchmakingHelpModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
+        <h3><app-spoda-icon name="sliders" [size]="18" /> {{ i18n.pick('Zasady losowania składów 2v2', '2v2 Matchmaking Rules') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="showMatchmakingHelpModal.set(false)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
       </div>
       <div class="spoda-modal-body">
         <div class="matchmaking-help-list">
           <div class="matchmaking-help-item">
-            <h4>🎲 {{ i18n.pick('Sprawiedliwe mieszanie (Zalecany)', 'Fair Mix (Recommended)') }}</h4>
+            <h4><app-spoda-icon name="sliders" [size]="15" /> {{ i18n.pick('Sprawiedliwe mieszanie (Zalecany)', 'Fair Mix (Recommended)') }}</h4>
             <p>{{ i18n.pick('Priorytetem jest równa liczba meczów w kolejce, rotacja osób na ławce, unikanie powtarzających się par oraz delikatne wyrównanie sił wg ELO i formy.', 'Prioritizes equal match count, bench rotation, avoiding repeated pairs, and balancing strength via ELO and recent form.') }}</p>
           </div>
           <div class="matchmaking-help-item">
-            <h4>🌱 {{ i18n.pick('Nowy start w tym sezonie', 'Fresh Season Start') }}</h4>
+            <h4><app-spoda-icon name="calendar" [size]="15" /> {{ i18n.pick('Nowy start w tym sezonie', 'Fresh Season Start') }}</h4>
             <p>{{ i18n.pick('Zachowuje rotację i mieszanie składów, ale ignoruje historyczne ELO z poprzednich sezonów.', 'Keeps bench rotation and mixing, ignoring historical ELO from previous seasons.') }}</p>
           </div>
           <div class="matchmaking-help-item">
-            <h4>🔄 {{ i18n.pick('Tylko rotacja (Bez ELO)', 'Rotation Only (No ELO)') }}</h4>
+            <h4><app-spoda-icon name="refresh" [size]="15" /> {{ i18n.pick('Tylko rotacja (Bez ELO)', 'Rotation Only (No ELO)') }}</h4>
             <p>{{ i18n.pick('Pomija ELO i formę — liczy się wyłącznie sprawiedliwy czas gry oraz mieszanie par i przeciwników.', 'Ignores ELO and form — focuses purely on fair playtime and partner/opponent mixing.') }}</p>
           </div>
           <div class="matchmaking-help-item">
-            <h4>⚖️ {{ i18n.pick('Równe siły (Priorytet ELO)', 'Balanced Teams (ELO Priority)') }}</h4>
+            <h4><app-spoda-icon name="shield" [size]="15" /> {{ i18n.pick('Równe siły (Priorytet ELO)', 'Balanced Teams (ELO Priority)') }}</h4>
             <p>{{ i18n.pick('Mocniej wyrównuje średnie ELO obu zespołów przy zachowaniu ochrony ławki.', 'Strongly balances average team ELO while protecting bench rotation.') }}</p>
           </div>
         </div>
@@ -757,8 +757,8 @@
       (click)="$event.stopPropagation()"
     >
       <div class="spoda-modal-header">
-        <h3><span aria-hidden="true">📋</span> {{ i18n.pick('Wybierz drużynę', 'Choose team') }} ({{ side === 'home' ? i18n.pick('Gospodarze', 'Home') : i18n.pick('Goście', 'Away') }})</h3>
-        <button type="button" class="btn btn--icon" (click)="teamBrowserSide.set(null)" [attr.aria-label]="i18n.t('common.close')">✕</button>
+        <h3><app-spoda-icon name="shield" [size]="18" /> {{ i18n.pick('Wybierz drużynę', 'Choose team') }} ({{ side === 'home' ? i18n.pick('Gospodarze', 'Home') : i18n.pick('Goście', 'Away') }})</h3>
+        <button type="button" class="btn btn--icon" (click)="teamBrowserSide.set(null)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
       </div>
       <div class="spoda-modal-body">
         <input

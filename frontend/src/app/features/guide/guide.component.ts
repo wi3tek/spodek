@@ -5,19 +5,20 @@ import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
+import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 import { APP_VERSION } from '../../core/constants/app-version';
 
 @Component({
   selector: 'app-guide',
   standalone: true,
-  imports: [CommonModule, RouterLink, PermissionsMatrixComponent],
+  imports: [CommonModule, RouterLink, PermissionsMatrixComponent, SpodaIconComponent],
   template: `
     <div class="guide-page" [class.no-header]="!authService.isTokenValid()">
       <div class="guide-card">
         <div class="guide-header">
           <div>
             <h1>
-              📖 {{ i18n.pick('Jak korzystać ze ŚPODA•FC', 'How to use ŚPODA•FC') }}
+              <app-spoda-icon name="book" [size]="22" /> {{ i18n.pick('Jak korzystać ze ŚPODA•FC', 'How to use ŚPODA•FC') }}
               <span class="guide-version">v{{ appVersion }}</span>
             </h1>
             <p class="lead">
@@ -54,7 +55,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
                   <strong>Player</strong> role and can follow leagues or play in friends' leagues.
                 </li>
                 <li>
-                  <strong>Picked the wrong option?</strong> Open <strong>📩 Messages</strong> in the
+                  <strong>Picked the wrong option?</strong> Open <strong><app-spoda-icon name="mail" [size]="14" /> Messages</strong> in the
                   menu and send a short request to an Administrator.
                 </li>
               </ul>
@@ -89,7 +90,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
               <p>
                 Every league can be <strong>Private</strong> (visible only to the owner, editors, and
                 participating players) or <strong>Public</strong>. Public leagues appear on every
-                signed-in user's Dashboard — click <strong>⭐ Follow</strong> to keep them handy (and
+                signed-in user's Dashboard — click <strong><app-spoda-icon name="star" [size]="14" /> Follow</strong> to keep them handy (and
                 unfollow anytime).
               </p>
             </section>
@@ -132,7 +133,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
                   league.
                 </li>
                 <li>
-                  <strong>My players (Profile):</strong> in the <strong>👤 My Profile</strong> tab you
+                  <strong>My players (Profile):</strong> in the <strong><app-spoda-icon name="user" [size]="14" /> My Profile</strong> tab you
                   can see your linked players, short history, full season-by-season stats, and use any
                   player's avatar as your account avatar.
                 </li>
@@ -149,8 +150,8 @@ import { APP_VERSION } from '../../core/constants/app-version';
                 </li>
                 <li>
                   <strong>Friends, milestones &amp; notifications:</strong> invite players from leagues
-                  as friends (in <strong>👥 Friends</strong> or the league player list). Once accepted,
-                  you can view each other's profiles, and the bell <strong>🔔</strong> (plus optional Push
+                  as friends (in <strong><app-spoda-icon name="users" [size]="14" /> Friends</strong> or the league player list). Once accepted,
+                  you can view each other's profiles, and the bell <app-spoda-icon name="bell" [size]="14" /> (plus optional Push
                   notifications) alerts you live about invites, new matches, and league milestones.
                 </li>
               </ul>
@@ -175,7 +176,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
                   <strong>Gracz</strong> i możesz obserwować ligi lub grać w ligach znajomych.
                 </li>
                 <li>
-                  <strong>Pomyliłeś wybór?</strong> W menu otwórz <strong>📩 Wiadomości</strong> i
+                  <strong>Pomyliłeś wybór?</strong> W menu otwórz <strong><app-spoda-icon name="mail" [size]="14" /> Wiadomości</strong> i
                   napisz krótką prośbę do Administratora.
                 </li>
               </ul>
@@ -211,7 +212,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
                 Każda liga może być <strong>Prywatna</strong> (widoczna tylko dla właściciela,
                 edytorów oraz przypisanych graczy) albo <strong>Publiczna</strong>. Ligi publiczne
                 pojawiają się na Dashboardzie każdego zalogowanego użytkownika — możesz kliknąć
-                <strong>⭐ Obserwuj</strong>, żeby mieć je pod ręką (i w każdej chwili odobserwować).
+                <strong><app-spoda-icon name="star" [size]="14" /> Obserwuj</strong>, żeby mieć je pod ręką (i w każdej chwili odobserwować).
               </p>
             </section>
 
@@ -253,7 +254,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
                   zagrać w dowolnej lidze.
                 </li>
                 <li>
-                  <strong>Moi gracze (Profil):</strong> w zakładce <strong>👤 Profil</strong>
+                  <strong>Moi gracze (Profil):</strong> w zakładce <strong><app-spoda-icon name="user" [size]="14" /> Profil</strong>
                   zobaczysz swoich powiązanych graczy, ich krótką historię, pełne statystyki sezon po
                   sezonie oraz możesz użyć avatara wybranego gracza jako avatar konta.
                 </li>
@@ -271,9 +272,9 @@ import { APP_VERSION } from '../../core/constants/app-version';
                 </li>
                 <li>
                   <strong>Znajomi, kamienie milowe i powiadomienia:</strong> możesz zapraszać graczy z
-                  lig do znajomych (w zakładce <strong>👥 Znajomi</strong> lub na liście graczy w lidze).
+                  lig do znajomych (w zakładce <strong><app-spoda-icon name="users" [size]="14" /> Znajomi</strong> lub na liście graczy w lidze).
                   Po zaakceptowaniu zaproszenia oboje widzicie swoje profile, a dzwoneczek
-                  <strong>🔔</strong> (oraz opcjonalne powiadomienia Push) informuje na żywo o
+                  <app-spoda-icon name="bell" [size]="14" /> (oraz opcjonalne powiadomienia Push) informuje na żywo o
                   zaproszeniach, nowych meczach oraz ligowych kamieniach milowych.
                 </li>
               </ul>
@@ -282,7 +283,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
         }
 
         <section class="guide-block guide-matrix-block">
-          <h2>🛡️ {{ i18n.pick('Macierz uprawnień', 'Permissions Matrix') }}</h2>
+          <h2><app-spoda-icon name="shield" [size]="18" /> {{ i18n.pick('Macierz uprawnień', 'Permissions Matrix') }}</h2>
           <p>
             {{ i18n.pick(
               'Poniżej sprawdzisz dokładnie, jakie operacje może wykonywać każda z ról w systemie — od konta oczekującego po właściciela ligi i administratora.',
@@ -325,6 +326,10 @@ import { APP_VERSION } from '../../core/constants/app-version';
         margin: 0 0 6px;
         font-size: 1.45rem;
         color: var(--heading-color);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
       }
       .lead {
         margin: 0;
@@ -347,6 +352,48 @@ import { APP_VERSION } from '../../core/constants/app-version';
         display: flex;
         flex-direction: column;
         gap: 12px;
+
+        h2 {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+        }
+      }
+      @media (max-width: 600px) {
+        .guide-page {
+          padding: calc(var(--header-height) + 12px) 10px 76px;
+        }
+        .guide-card {
+          padding: 14px;
+          border-radius: var(--radius-md, 14px);
+        }
+        .guide-header {
+          padding-bottom: 12px;
+          margin-bottom: 14px;
+        }
+        .guide-grid {
+          grid-template-columns: minmax(0, 1fr);
+          margin: 0 -14px;
+          gap: 6px;
+          padding: 6px 0;
+          background: var(--surface-bg, #f8fafc);
+          border-top: 1px solid var(--border-color, #e2e8f0);
+          border-bottom: 1px solid var(--border-color, #e2e8f0);
+        }
+        .guide-block {
+          background: var(--card-bg, #ffffff);
+          border: none;
+          border-top: 1px solid var(--border-color, #e2e8f0);
+          border-bottom: 1px solid var(--border-color, #e2e8f0);
+          border-radius: 0;
+          padding: 14px;
+        }
+        .guide-matrix-block {
+          background: transparent;
+          border: none;
+          margin-top: 14px;
+          padding: 0;
+        }
       }
       .guide-matrix-block p {
         margin: 0;

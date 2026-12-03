@@ -137,7 +137,9 @@ public class StatsDto {
             int yellowCards,
             int redCards,
             BigDecimal eloAfter,
-            BigDecimal eloDelta
+            BigDecimal eloDelta,
+            List<String> teammateAliases,
+            List<String> opponentAliases
     ) {}
 
     public record PlayerSeasonCareerStats(

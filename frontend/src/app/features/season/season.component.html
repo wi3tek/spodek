@@ -2,7 +2,7 @@
 
   @if (liveError()) {
     <section class="card animate-in" style="text-align: center; padding: 36px 20px; max-width: 520px; margin: 24px auto;">
-      <div style="font-size: 2.5rem; margin-bottom: 10px;">🔍</div>
+      <div style="margin-bottom: 10px; color: var(--beer-gold);"><app-spoda-icon name="search" [size]="40" /></div>
       <h2 style="margin: 0 0 8px;">{{ i18n.pick('Nie znaleziono sezonu', 'Season not found') }}</h2>
       <p style="color: var(--text-muted); margin: 0 0 18px;">
         {{
@@ -16,23 +16,27 @@
   } @else {
 
   <!-- SEASON MASTHEAD (FantaSKI-inspired clarity w barwach ŚPODA•FC) -->
-  <section class="masthead-card animate-in" aria-label="Informacje o sezonie">
+  <section
+    class="masthead-card animate-in"
+    [style.background-image]="commonService.getMastheadWatermark(season()?.logoUrl || season()?.image)"
+    aria-label="Informacje o sezonie"
+  >
     <div class="masthead-main">
       <span class="masthead-eyebrow">
         @if (season()?.status === 'FINISHED') {
-          <span aria-hidden="true">🏆</span> {{ i18n.pick('SEZON ZAKOŃCZONY', 'SEASON FINISHED') }}
+          <app-spoda-icon name="trophy" [size]="13" /> {{ i18n.pick('SEZON ZAKOŃCZONY', 'SEASON FINISHED') }}
         } @else {
-          <span aria-hidden="true">🟢</span> {{ i18n.pick('SEZON AKTYWNY', 'ACTIVE SEASON') }}
+          <span class="live-status-dot" aria-hidden="true"></span> {{ i18n.pick('SEZON AKTYWNY', 'ACTIVE SEASON') }}
         }
       </span>
       <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
       <div class="masthead-pills">
-        <span class="masthead-pill">🗓️ {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
+        <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
         @if (season()?.startDate) {
-          <span class="masthead-pill">📅 Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
+          <span class="masthead-pill"><app-spoda-icon name="clock" [size]="14" /> Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
         }
         @if (season()?.minPlayerMatchAmount) {
-          <span class="masthead-pill masthead-pill--gold">🎯 {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
+          <span class="masthead-pill masthead-pill--gold"><app-spoda-icon name="target" [size]="14" /> {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
         }
       </div>
     </div>
@@ -46,7 +50,7 @@
           [title]="i18n.pick('Udostępnij sezon (kod QR i kod na żywo)', 'Share season (QR & live code)')"
           aria-label="Udostępnij sezon i kod QR"
         >
-          <span aria-hidden="true">📱</span> {{ i18n.pick('Udostępnij', 'Share') }}
+          <app-spoda-icon name="share" [size]="15" /> {{ i18n.pick('Udostępnij', 'Share') }}
         </button>
       }
       <button
@@ -55,7 +59,7 @@
         (click)="showSeasonDetailsModal.set(true)"
         [title]="i18n.pick('Szczegóły i ustawienia sezonu', 'Season details & settings')"
       >
-        ⚙️ {{ i18n.pick('Szczegóły', 'Details') }}
+        <app-spoda-icon name="settings" [size]="15" /> {{ i18n.pick('Szczegóły', 'Details') }}
       </button>
       <button
         type="button"
@@ -71,10 +75,10 @@
 
   @if (showRulesPopover()) {
     <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-      <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
-        📜 <em>{{ i18n.pick('„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji.”', '“The rules were written long ago in ancient Excel manuscripts. Currently undergoing paleographic transliteration.”') }}</em>
+      <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark); display: flex; align-items: center; gap: 8px;">
+        <app-spoda-icon name="book" [size]="16" /> <em>{{ i18n.pick('„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji.”', '“The rules were written long ago in ancient Excel manuscripts. Currently undergoing paleographic transliteration.”') }}</em>
       </p>
-      <button type="button" class="btn btn--icon" (click)="showRulesPopover.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
+      <button type="button" class="btn btn--icon" (click)="showRulesPopover.set(false)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="15" /></button>
     </div>
   }
 
@@ -94,7 +98,7 @@
       (closeOut)="closeForm()"
       (matchweekChangeOut)="activeMatchweek.set($event)"
       (autoSavedOut)="onAutoSavedGoal($event)"
-      (savedOut)="onMatchFormSaved()"
+      (savedOut)="onMatchFormSaved($event)"
       (playersUpdatedOut)="allPlayers.set($event)"
       (teamsUpdatedOut)="allTeams.set($event)"
       (aliasesUpdatedOut)="onAliasesUpdated($event)">
@@ -103,10 +107,10 @@
 
   <div>
     <div class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu">
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')">🎯 {{ i18n.pick('Przegląd', 'Overview') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')">⚽ {{ i18n.t('season.matches') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')">📊 {{ i18n.t('season.standings') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')">📈 {{ i18n.t('season.stats') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')"><app-spoda-icon name="sliders" [size]="14" /> {{ i18n.pick('Przegląd', 'Overview') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')"><app-spoda-icon name="football" [size]="14" /> {{ i18n.t('season.matches') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')"><app-spoda-icon name="table" [size]="14" /> {{ i18n.t('season.standings') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')"><app-spoda-icon name="chart" [size]="14" /> {{ i18n.t('season.stats') }}</button>
     </div>
 
     <div class="grid-layout">
@@ -162,7 +166,7 @@
         }
       } @else if (activeTab() === 'stats') {
         <div class="card empty-box">
-          <span class="empty-icon">📊</span>
+          <span class="empty-icon"><app-spoda-icon name="chart" [size]="28" /></span>
           <p>{{ i18n.pick('Statystyki są niedostępne — nie załadowano jeszcze sezonu lub brak rozegranych spotkań.', 'Stats are unavailable — season is not loaded or no matches played yet.') }}</p>
         </div>
       }
@@ -183,7 +187,7 @@
     >
       <div class="spoda-modal-header">
         <h3>{{ i18n.pick('Szczegóły Meczu', 'Match Details') }} ({{ i18n.t('season.matchweek') }} {{ viewingMatch()?.matchweek || '-' }})</h3>
-        <button type="button" class="btn btn--icon" (click)="closeMatchDetails()" [attr.aria-label]="i18n.t('common.close')">✕</button>
+        <button type="button" class="btn btn--icon" (click)="closeMatchDetails()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
       </div>
 
       <div class="spoda-modal-body">
@@ -199,7 +203,7 @@
             [homeGoals]="viewingMatch().homeSide.goals"
             [awayGoals]="viewingMatch().awaySide.goals"
             [matchDate]="viewingMatch().createdAt"
-            [seasonLogoUrl]="season()?.logoUrl"
+            [seasonLogoUrl]="season()?.logoUrl || season()?.image"
             [isFinished]="viewingMatch().finished"
             [homeDetails]="getFullTeamDetails(viewingMatch().homeSide.teamId, viewingMatch().homeSide.teamName)"
             [awayDetails]="getFullTeamDetails(viewingMatch().awaySide.teamId, viewingMatch().awaySide.teamName)"
@@ -210,15 +214,21 @@
           <div class="fs-side fs-home">
             @for (p of viewingMatch().homeSide.players; track p.playerId) {
               <div class="fs-player-row">
-                <strong>{{ p.alias }}</strong>
+                <strong [title]="p.alias">{{ p.alias }}</strong>
                 <div class="stats-badges">
-                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')">⚽ {{p.goals}}</span> }
-                  @if (p.ownGoals > 0) { <span class="badge red" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">{{ i18n.pick('SB', 'OG') }} {{p.ownGoals}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')">👟 {{p.assists}}</span> }
-                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">🟨 {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')">🟥 {{p.redCards}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="11" /> {{p.goals}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="11" /> {{p.assists}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')"><app-spoda-icon name="card-yellow" [size]="11" /> {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')"><app-spoda-icon name="card-red" [size]="11" /> {{p.redCards}}</span> }
                 </div>
               </div>
+            }
+            @for (og of viewingMatch().awaySide.players; track og.playerId) {
+              @if (og.ownGoals > 0) {
+                <div class="fs-player-row fs-player-row--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
+                  <span class="og-text"><app-spoda-icon name="football" [size]="12" /> {{ og.alias }} ({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
+                </div>
+              }
             }
           </div>
 
@@ -226,14 +236,20 @@
             @for (p of viewingMatch().awaySide.players; track p.playerId) {
               <div class="fs-player-row">
                 <div class="stats-badges">
-                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">🟨 {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')">🟥 {{p.redCards}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')">👟 {{p.assists}}</span> }
-                  @if (p.ownGoals > 0) { <span class="badge red" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">{{ i18n.pick('SB', 'OG') }} {{p.ownGoals}}</span> }
-                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')">⚽ {{p.goals}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')"><app-spoda-icon name="card-yellow" [size]="11" /> {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')"><app-spoda-icon name="card-red" [size]="11" /> {{p.redCards}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="11" /> {{p.assists}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="11" /> {{p.goals}}</span> }
                 </div>
-                <strong>{{ p.alias }}</strong>
+                <strong [title]="p.alias">{{ p.alias }}</strong>
               </div>
+            }
+            @for (og of viewingMatch().homeSide.players; track og.playerId) {
+              @if (og.ownGoals > 0) {
+                <div class="fs-player-row fs-player-row--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
+                  <span class="og-text"><app-spoda-icon name="football" [size]="12" /> {{ og.alias }} ({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
+                </div>
+              }
             }
           </div>
         </div>
@@ -256,7 +272,7 @@
               </ul>
             }
             @if (isSeasonFinished()) {
-              <p class="spoda-hint" style="margin: 8px 0 0;">🔒 {{ i18n.pick('Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}</p>
+              <p class="spoda-hint" style="margin: 8px 0 0; display: flex; align-items: center; gap: 6px;"><app-spoda-icon name="lock" [size]="13" /> {{ i18n.pick('Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}</p>
             } @else if (canComment()) {
               <div style="display: flex; gap: 8px; margin-top: 10px;">
                 <input
@@ -294,8 +310,8 @@
       (click)="$event.stopPropagation()"
     >
       <div class="spoda-modal-header">
-        <h3><span aria-hidden="true">⚙️</span> {{ i18n.pick('Szczegóły sezonu', 'Season details') }}</h3>
-        <button type="button" class="btn btn--icon" (click)="showSeasonDetailsModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
+        <h3><app-spoda-icon name="settings" [size]="18" /> {{ i18n.pick('Szczegóły sezonu', 'Season details') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="showSeasonDetailsModal.set(false)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
       </div>
 
       <div class="spoda-modal-body season-details-body">
@@ -319,11 +335,11 @@
         }
         <div class="detail-row">
           <span class="label">{{ i18n.pick('Unikalne drużyny:', 'Unique teams:') }}</span>
-          <span class="value">
+          <span class="value" style="display:inline-flex;align-items:center;gap:5px;justify-content:flex-end;">
             @if (season()?.uniqueTeams) {
-              {{ i18n.pick('Włączone', 'Enabled') }} <span aria-hidden="true">✅</span>
+              {{ i18n.pick('Włączone', 'Enabled') }} <app-spoda-icon name="check" [size]="14" />
             } @else {
-              {{ i18n.pick('Wyłączone', 'Disabled') }} <span aria-hidden="true">❌</span>
+              {{ i18n.pick('Wyłączone', 'Disabled') }} <app-spoda-icon name="x" [size]="14" />
             }
           </span>
         </div>
@@ -346,8 +362,8 @@
       (click)="$event.stopPropagation()"
     >
       <div class="spoda-modal-header">
-        <h3><span aria-hidden="true">📡</span> {{ i18n.pick('Udostępnij sezon', 'Share season') }}</h3>
-        <button type="button" class="btn btn--icon" (click)="showQrModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
+        <h3><app-spoda-icon name="share" [size]="18" /> {{ i18n.pick('Udostępnij sezon', 'Share season') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="showQrModal.set(false)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
       </div>
       <div class="spoda-modal-body" style="align-items: center; text-align: center;">
         <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
@@ -371,14 +387,11 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
           <button type="button" class="btn btn--secondary btn--sm" (click)="copyLiveCode()">
-            🔑 {{ i18n.pick('Kod:', 'Code:') }} {{ season()?.liveCode }} 📋
+            <app-spoda-icon name="key" [size]="14" /> {{ i18n.pick('Kod:', 'Code:') }} {{ season()?.liveCode }} <app-spoda-icon [name]="codeCopied() ? 'check' : 'copy'" [size]="14" />
           </button>
           <button type="button" class="btn btn--primary btn--sm" (click)="copyLiveLink()">
-            @if (linkCopied()) {
-              ✓ {{ i18n.pick('Skopiowano link', 'Link copied') }}
-            } @else {
-              <span aria-hidden="true">🔗</span> {{ i18n.pick('Kopiuj link Live', 'Copy Live link') }}
-            }
+            <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="14" />
+            {{ linkCopied() ? i18n.pick('Skopiowano link', 'Link copied') : i18n.pick('Kopiuj link Live', 'Copy Live link') }}
           </button>
         </div>
       </div>

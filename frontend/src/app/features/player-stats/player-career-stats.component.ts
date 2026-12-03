@@ -285,10 +285,12 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
         background: var(--surface-bg);
         border: 1px solid var(--border-color);
         border-radius: 12px;
-        padding: 12px;
+        padding: 12px 10px;
         display: flex;
         flex-direction: column;
         gap: 4px;
+        min-width: 0;
+        overflow: hidden;
 
         small {
           font-size: 0.74rem;
@@ -297,8 +299,9 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
           text-transform: uppercase;
         }
         strong {
-          font-size: 1.12rem;
+          font-size: clamp(0.9rem, 2.5vw, 1.12rem);
           color: var(--heading-color);
+          overflow-wrap: anywhere;
         }
       }
       .fun-facts-grid {

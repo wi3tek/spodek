@@ -33,6 +33,7 @@ import { MatchBannerComponent } from '../../shared/components/match-banner/match
 import { SeasonMatchesPanelComponent } from './components/season-matches-panel.component';
 import { SeasonTablePanelComponent } from './components/season-table-panel.component';
 import { SeasonMatchFormModalComponent } from './components/season-match-form-modal.component';
+import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-season',
@@ -49,6 +50,7 @@ import { SeasonMatchFormModalComponent } from './components/season-match-form-mo
     SeasonMatchesPanelComponent,
     SeasonTablePanelComponent,
     SeasonMatchFormModalComponent,
+    SpodaIconComponent,
   ],
   templateUrl: './season.component.html',
   styleUrls: ['./season.component.scss'],
@@ -249,12 +251,23 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
   }
 
-  private refreshMatchesAndTableSilently(seasonId: string) {
+  private refreshMatchesAndTableSilently(seasonId: string, scrollMatchId?: string | null) {
     this.matchService.getMatchesBySeason(seasonId, true).subscribe((m) => {
       const sorted = m.sort(
         (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       );
       this.matches.set(sorted);
+      if (scrollMatchId !== undefined) {
+        const targetId = scrollMatchId || sorted[0]?.id;
+        if (targetId) {
+          setTimeout(() => {
+            const el = document.querySelector(`[data-match-id="${targetId}"]`);
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 90);
+        }
+      }
     });
     this.seasonService.getSeasonTable(seasonId, true).subscribe({
       next: (table) => this.tableData.set(table),
@@ -266,10 +279,14 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.activeTab.set(tab);
   }
 
+  codeCopied = signal(false);
+
   copyLiveLink() {
     navigator.clipboard.writeText(this.liveUrl()).then(() => {
       this.linkCopied.set(true);
-      this.toast.show(`📋 ${this.i18n.pick('Skopiowano link do śledzenia na żywo', 'Live tracking link copied')}`);
+      if (this.commonService.shouldShowCopyToast()) {
+        this.toast.show(this.i18n.pick('Skopiowano link do śledzenia na żywo', 'Live tracking link copied'));
+      }
       setTimeout(() => this.linkCopied.set(false), 2000);
     });
   }
@@ -278,7 +295,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const code = this.season()?.liveCode;
     if (!code) return;
     navigator.clipboard.writeText(code).then(() => {
-      this.toast.show(`📋 ${this.i18n.pick('Skopiowano kod:', 'Copied code:')} ${code}`);
+      this.codeCopied.set(true);
+      if (this.commonService.shouldShowCopyToast()) {
+        this.toast.show(`${this.i18n.pick('Skopiowano kod:', 'Copied code:')} ${code}`);
+      }
+      setTimeout(() => this.codeCopied.set(false), 2000);
     });
   }
 
@@ -319,10 +340,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.editingMatch.set(null);
   }
 
-  onMatchFormSaved() {
+  onMatchFormSaved(savedMatchId?: string) {
     this.closeForm();
     if (this.seasonId()) {
-      this.refreshMatchesAndTableSilently(this.seasonId()!);
+      this.refreshMatchesAndTableSilently(this.seasonId()!, savedMatchId ?? null);
     }
     this.statsRefreshTrigger.update((v) => v + 1);
   }

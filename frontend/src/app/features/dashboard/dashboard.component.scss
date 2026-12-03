@@ -13,11 +13,15 @@
 }
 
 .league-name {
-  display: inline-block;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   font-size: 0.98rem;
   font-weight: 800;
   color: var(--heading-color);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .watched-league-list {

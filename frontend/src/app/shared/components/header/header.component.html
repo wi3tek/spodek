@@ -25,7 +25,7 @@
             alt="ŚPODA•FC"
             class="app-logo"
           />
-          <span class="app-title brand-title">ŚPODA<span class="brand-dot" aria-hidden="true">•</span>FC</span>
+          <span class="app-title brand-title">ŚPODA<span class="brand-dot" aria-hidden="true">•</span><span class="brand-fc">FC</span></span>
         </a>
         @if (title() && title() !== 'ŚPODA•FC') {
           <span class="brand-sep" aria-hidden="true">/</span>
@@ -59,24 +59,24 @@
       @if (!isReadOnly() && authService.isTokenValid()) {
         <nav class="top-nav" aria-label="Nawigacja główna">
           <a class="btn-nav" routerLink="/dashboard" routerLinkActive="active">
-            <span class="nav-ico">📊</span>
+            <app-spoda-icon class="nav-ico" name="stadium" [size]="15" />
             <span class="nav-text">{{ i18n.t('nav.leagues') }}</span>
           </a>
           <a class="btn-nav" routerLink="/friends" routerLinkActive="active">
-            <span class="nav-ico">👥</span>
+            <app-spoda-icon class="nav-ico" name="users" [size]="15" />
             <span class="nav-text">{{ i18n.t('nav.friends') }}</span>
           </a>
           <a class="btn-nav" routerLink="/messages" routerLinkActive="active">
-            <span class="nav-ico">📩</span>
+            <app-spoda-icon class="nav-ico" name="mail" [size]="15" />
             <span class="nav-text">{{ i18n.t('nav.messages') }}</span>
           </a>
           <a class="btn-nav" routerLink="/guide" routerLinkActive="active">
-            <span class="nav-ico">📖</span>
+            <app-spoda-icon class="nav-ico" name="book" [size]="15" />
             <span class="nav-text">{{ i18n.t('nav.guide') }}</span>
           </a>
           @if (authService.isAdmin()) {
             <a class="btn-nav" routerLink="/admin" routerLinkActive="active">
-              <span class="nav-ico">⚙️</span>
+              <app-spoda-icon class="nav-ico" name="settings" [size]="15" />
               <span class="nav-text">{{ i18n.t('nav.admin') }}</span>
             </a>
           }
@@ -94,7 +94,7 @@
             title="Powiadomienia"
             aria-label="Powiadomienia"
           >
-            🔔
+            <app-spoda-icon name="bell" [size]="18" />
             @if (notificationService.unreadCount() > 0) {
               <span class="notif-badge">{{ notificationService.unreadCount() > 99 ? '99+' : notificationService.unreadCount() }}</span>
             }
@@ -108,12 +108,12 @@
       @if (!isStandalone() && (installPrompt() || isIOS())) {
         <div class="pwa-wrap">
           <button class="btn-header-pill" (click)="installPWA()" [title]="i18n.pick('Zainstaluj jako aplikację', 'Install as app')">
-            <span>📱</span>
+            <app-spoda-icon name="smartphone" [size]="15" />
             <span class="pill-label">{{ i18n.t('nav.install') }}</span>
           </button>
           @if (showIosInstruction()) {
             <div class="ios-instruction-tooltip">
-              Na iOS: Kliknij „Udostępnij” ⍗ na dole ekranu i wybierz „Do ekranu początkowego” ➕.
+              Na iOS: Kliknij „Udostępnij” na dole ekranu i wybierz „Do ekranu początkowego”.
             </div>
           }
         </div>
@@ -135,7 +135,7 @@
         [title]="themeService.isDarkMode() ? i18n.t('theme.toLight') : i18n.t('theme.toDark')"
         [attr.aria-label]="themeService.isDarkMode() ? i18n.t('theme.toLight') : i18n.t('theme.toDark')"
       >
-        {{ themeService.isDarkMode() ? '☀️' : '🌙' }}
+        <app-spoda-icon [name]="themeService.isDarkMode() ? 'sun' : 'moon'" [size]="18" />
       </button>
 
       @if (!isReadOnly() && authService.isTokenValid()) {
@@ -167,15 +167,27 @@
                 <strong>{{ authService.userName() }}</strong>
                 <small>{{ authService.userEmail() }}</small>
               </div>
-              <a class="dropdown-item" routerLink="/profile" (click)="closeUserMenu()">👤 {{ i18n.t('nav.profile') }}</a>
-              <a class="dropdown-item" routerLink="/friends" (click)="closeUserMenu()">👥 {{ i18n.t('nav.friends') }}</a>
-              <a class="dropdown-item" routerLink="/messages" (click)="closeUserMenu()">📩 {{ i18n.t('nav.messages') }}</a>
-              <a class="dropdown-item" routerLink="/guide" (click)="closeUserMenu()">📖 {{ i18n.t('nav.guide') }}</a>
+              <a class="dropdown-item" routerLink="/profile" (click)="closeUserMenu()">
+                <app-spoda-icon name="user" [size]="15" /> {{ i18n.t('nav.profile') }}
+              </a>
+              <a class="dropdown-item" routerLink="/friends" (click)="closeUserMenu()">
+                <app-spoda-icon name="users" [size]="15" /> {{ i18n.t('nav.friends') }}
+              </a>
+              <a class="dropdown-item" routerLink="/messages" (click)="closeUserMenu()">
+                <app-spoda-icon name="mail" [size]="15" /> {{ i18n.t('nav.messages') }}
+              </a>
+              <a class="dropdown-item" routerLink="/guide" (click)="closeUserMenu()">
+                <app-spoda-icon name="book" [size]="15" /> {{ i18n.t('nav.guide') }}
+              </a>
               @if (authService.isAdmin()) {
-                <a class="dropdown-item" routerLink="/admin" (click)="closeUserMenu()">⚙️ {{ i18n.t('nav.adminPanel') }}</a>
+                <a class="dropdown-item" routerLink="/admin" (click)="closeUserMenu()">
+                  <app-spoda-icon name="settings" [size]="15" /> {{ i18n.t('nav.adminPanel') }}
+                </a>
               }
               <div class="dropdown-sep"></div>
-              <button type="button" class="dropdown-item danger" (click)="logout()">🚪 {{ i18n.t('nav.logout') }}</button>
+              <button type="button" class="dropdown-item danger" (click)="logout()">
+                <app-spoda-icon name="logout" [size]="15" /> {{ i18n.t('nav.logout') }}
+              </button>
               <div class="dropdown-version">ŚPODA•FC v{{ appVersion }}</div>
             </div>
           }
@@ -197,7 +209,7 @@
             [title]="i18n.t('nav.notifications')"
             [attr.aria-label]="i18n.t('nav.notifications')"
           >
-            🔔
+            <app-spoda-icon name="bell" [size]="18" />
             @if (notificationService.unreadCount() > 0) {
               <span class="notif-badge">{{ notificationService.unreadCount() > 99 ? '99+' : notificationService.unreadCount() }}</span>
             }
@@ -211,11 +223,11 @@
       @if (!isStandalone() && (installPrompt() || isIOS())) {
         <div class="pwa-wrap">
           <button type="button" class="btn-header-icon" (click)="installPWA()" [attr.aria-label]="i18n.pick('Zainstaluj aplikację', 'Install app')">
-            📱
+            <app-spoda-icon name="smartphone" [size]="18" />
           </button>
           @if (showIosInstruction()) {
             <div class="ios-instruction-tooltip">
-              {{ i18n.pick('Na iOS: Kliknij „Udostępnij” ⍗ na dole ekranu i wybierz „Do ekranu początkowego” ➕.', 'On iOS: Tap "Share" ⍗ at the bottom and choose "Add to Home Screen" ➕.') }}
+              {{ i18n.pick('Na iOS: Kliknij „Udostępnij” na dole ekranu i wybierz „Do ekranu początkowego”.', 'On iOS: Tap "Share" at the bottom and choose "Add to Home Screen".') }}
             </div>
           }
         </div>
@@ -268,16 +280,28 @@
       </div>
 
       <div class="drawer-section-label">{{ i18n.t('nav.navigation') }}</div>
-      <a class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">📊 {{ i18n.t('nav.leaguesHub') }}</a>
-      <a class="drawer-link" routerLink="/friends" routerLinkActive="active" (click)="closeMobileMenu()">👥 {{ i18n.t('nav.friends') }}</a>
-      <a class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">📩 {{ i18n.t('nav.messages') }}</a>
-      <a class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">📖 {{ i18n.t('nav.guide') }}</a>
+      <a class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">
+        <app-spoda-icon name="stadium" [size]="17" /> {{ i18n.t('nav.leaguesHub') }}
+      </a>
+      <a class="drawer-link" routerLink="/friends" routerLinkActive="active" (click)="closeMobileMenu()">
+        <app-spoda-icon name="users" [size]="17" /> {{ i18n.t('nav.friends') }}
+      </a>
+      <a class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">
+        <app-spoda-icon name="mail" [size]="17" /> {{ i18n.t('nav.messages') }}
+      </a>
+      <a class="drawer-link" routerLink="/guide" routerLinkActive="active" (click)="closeMobileMenu()">
+        <app-spoda-icon name="book" [size]="17" /> {{ i18n.t('nav.guide') }}
+      </a>
       @if (authService.isAdmin()) {
-        <a class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">⚙️ {{ i18n.t('nav.adminPanel') }}</a>
+        <a class="drawer-link" routerLink="/admin" routerLinkActive="active" (click)="closeMobileMenu()">
+          <app-spoda-icon name="settings" [size]="17" /> {{ i18n.t('nav.adminPanel') }}
+        </a>
       }
 
       <div class="drawer-section-label">{{ i18n.t('nav.account') }}</div>
-      <a class="drawer-link" routerLink="/profile" routerLinkActive="active" (click)="closeMobileMenu()">👤 {{ i18n.t('nav.profile') }}</a>
+      <a class="drawer-link" routerLink="/profile" routerLinkActive="active" (click)="closeMobileMenu()">
+        <app-spoda-icon name="user" [size]="17" /> {{ i18n.t('nav.profile') }}
+      </a>
     }
 
     <div class="drawer-section-label">{{ i18n.t('nav.app') }}</div>
@@ -312,31 +336,31 @@
     </div>
     <button type="button" class="drawer-link" (click)="themeService.toggleTheme(); closeMobileMenu()">
       @if (themeService.isDarkMode()) {
-        <span aria-hidden="true">☀️</span> {{ i18n.t('theme.toLight') }}
+        <app-spoda-icon name="sun" [size]="17" /> {{ i18n.t('theme.toLight') }}
       } @else {
-        <span aria-hidden="true">🌙</span> {{ i18n.t('theme.toDark') }}
+        <app-spoda-icon name="moon" [size]="17" /> {{ i18n.t('theme.toDark') }}
       }
     </button>
     @if (!isStandalone() && (installPrompt() || isIOS())) {
       <button type="button" class="drawer-link drawer-pwa-btn" (click)="installPWA(); closeMobileMenu()">
-        <span aria-hidden="true">📱</span> {{ i18n.pick('Zainstaluj aplikację', 'Install app') }}
+        <app-spoda-icon name="smartphone" [size]="17" /> {{ i18n.pick('Zainstaluj aplikację', 'Install app') }}
       </button>
     }
     @if (!isReadOnly() && authService.isTokenValid() && pushService.isSupported() && pushService.isServerConfigured()) {
       @if (pushService.isSubscribed()) {
         <button type="button" class="drawer-link" (click)="pushService.disablePush(); closeMobileMenu()">
-          <span aria-hidden="true">🔕</span> {{ i18n.pick('Wyłącz powiadomienia Push', 'Disable Push notifications') }}
+          <app-spoda-icon name="bell-off" [size]="17" /> {{ i18n.pick('Wyłącz powiadomienia Push', 'Disable Push notifications') }}
         </button>
       } @else {
         <button type="button" class="drawer-link drawer-pwa-btn" (click)="pushService.enablePush(); closeMobileMenu()">
-          <span aria-hidden="true">📲</span> {{ i18n.pick('Włącz powiadomienia Push', 'Enable Push notifications') }}
+          <app-spoda-icon name="bell" [size]="17" /> {{ i18n.pick('Włącz powiadomienia Push', 'Enable Push notifications') }}
         </button>
       }
     }
 
     <div class="drawer-footer-actions">
       <button type="button" class="drawer-link logout-link" (click)="logout()">
-        <span aria-hidden="true">🚪</span> {{ isReadOnly() || !authService.isTokenValid() ? i18n.t('nav.exit') : i18n.t('nav.logout') }}
+        <app-spoda-icon name="logout" [size]="17" /> {{ isReadOnly() || !authService.isTokenValid() ? i18n.t('nav.exit') : i18n.t('nav.logout') }}
       </button>
       <div class="drawer-version">ŚPODA•FC • v{{ appVersion }}</div>
     </div>
@@ -347,15 +371,15 @@
 <ng-template #notifDropdownTpl>
   <div class="notif-dropdown animate-in" role="dialog" [attr.aria-label]="i18n.t('nav.notifications')">
     <div class="notif-dropdown-head">
-      <strong><span aria-hidden="true">🔔</span> {{ i18n.t('nav.notifications') }}</strong>
+      <strong style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="bell" [size]="15" /> {{ i18n.t('nav.notifications') }}</strong>
       <div style="display: flex; align-items: center; gap: 8px;">
         @if (pushService.canPrompt()) {
           <button type="button" class="notif-mark-all" (click)="pushService.enablePush()" [title]="i18n.pick('Otrzymuj powiadomienia także przy zamkniętej aplikacji', 'Receive notifications even when app is closed')">
-            <span aria-hidden="true">📲</span> {{ i18n.pick('Włącz Push', 'Enable Push') }}
+            <app-spoda-icon name="bell" [size]="13" /> {{ i18n.pick('Włącz Push', 'Enable Push') }}
           </button>
         } @else if (pushService.isSubscribed()) {
           <button type="button" class="notif-mark-all" (click)="pushService.disablePush()" [title]="i18n.pick('Wyłącz powiadomienia Push na tym urządzeniu', 'Disable Push notifications on this device')">
-            <span aria-hidden="true">🔕</span> {{ i18n.pick('Push wł.', 'Push on') }}
+            <app-spoda-icon name="bell-off" [size]="13" /> {{ i18n.pick('Push wł.', 'Push on') }}
           </button>
         }
         @if (notificationService.unreadCount() > 0) {
@@ -384,7 +408,7 @@
           (click)="openNotification(n)"
           (keydown.enter)="openNotification(n)"
         >
-          <span class="notif-item-ico">{{ notifIcon(n.type) }}</span>
+          <span class="notif-item-ico"><app-spoda-icon [name]="notifIconName(n.type)" [size]="16" /></span>
           <div class="notif-item-body">
             <div class="notif-item-title">
               {{ n.title }}
@@ -404,7 +428,7 @@
             [title]="i18n.pick('Usuń powiadomienie', 'Delete notification')"
             [attr.aria-label]="i18n.pick('Usuń powiadomienie', 'Delete notification')"
           >
-            ✕
+            <app-spoda-icon name="x" [size]="14" />
           </button>
         </div>
       } @empty {
@@ -417,7 +441,7 @@
 <!-- PŁYWAJĄCY TOAST POWIADOMIENIA SSE -->
 @if (notificationService.activeToast(); as t) {
   <div class="notif-live-toast animate-in" role="status" (click)="openNotification(t)">
-    <span class="nlt-ico">{{ notifIcon(t.type) }}</span>
+    <span class="nlt-ico"><app-spoda-icon [name]="notifIconName(t.type)" [size]="18" /></span>
     <div class="nlt-body">
       <strong>{{ t.title }}</strong>
       <p>{{ t.message }}</p>
@@ -428,7 +452,7 @@
       (click)="$event.stopPropagation(); notificationService.dismissToast()"
       aria-label="Zamknij powiadomienie"
     >
-      ✕
+      <app-spoda-icon name="x" [size]="14" />
     </button>
   </div>
 }

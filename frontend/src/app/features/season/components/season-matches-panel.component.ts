@@ -2,36 +2,36 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { MatchBannerComponent } from '../../../shared/components/match-banner/match-banner.component';
 import { I18nService } from '../../../core/services/i18n.service';
+import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-season-matches-panel',
   standalone: true,
-  imports: [CommonModule, MatchBannerComponent],
+  imports: [CommonModule, MatchBannerComponent, SpodaIconComponent],
   template: `
     <section class="card matches-panel">
       <div class="panel-header matches-header">
-        <div class="panel-title-block">
+        <div class="matches-header-top">
           <h2>
-            ⚽ {{ i18n.t('season.matches') }}
+            <app-spoda-icon name="football" [size]="18" />
+            <span>{{ i18n.t('season.matches') }}</span>
             <span class="active-week-badge" [title]="i18n.pick('Zmienisz ją w formularzu dodawania meczu', 'Change it in the match form')">
               {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}
             </span>
           </h2>
-          <p class="panel-subtitle">{{ i18n.pick('Kliknij ikonę oka na karcie meczu, aby zobaczyć szczegóły i komentarze', 'Click the eye icon on a match card to view details and commentary') }}</p>
-        </div>
 
-        @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED') {
-          <div class="header-actions">
-            <button type="button" class="btn btn--primary btn--sm" (click)="addMatchOut.emit()">
-              {{ i18n.t('season.addMatch') }}
+          @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED') {
+            <button type="button" class="btn btn--primary btn--sm btn-add-match-inline" (click)="addMatchOut.emit()">
+              <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj', 'Add') }}
             </button>
-          </div>
-        }
+          }
+        </div>
+        <p class="panel-subtitle">{{ i18n.pick('Kliknij ikonę oka na karcie meczu, aby zobaczyć szczegóły i komentarze', 'Click the eye icon on a match card to view details and commentary') }}</p>
       </div>
 
       <div class="match-list">
         @for (m of paginatedMatches(); track m.id) {
-          <div class="match-element animate-in" [class.finished]="m.finished">
+          <div class="match-element animate-in" [attr.data-match-id]="m.id" [class.finished]="m.finished">
             <div class="match-header-row">
               <div class="match-meta-left">
                 <span class="match-week-label">{{ i18n.t('season.matchweek') }} {{ m.matchweek }}</span>
@@ -50,13 +50,13 @@ import { I18nService } from '../../../core/services/i18n.service';
               </div>
 
               <div class="header-right-actions">
-                <button type="button" class="btn btn--icon" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')" [attr.aria-label]="i18n.pick('Szczegóły meczu', 'Match details')">👁️</button>
+                <button type="button" class="btn btn--icon" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')" [attr.aria-label]="i18n.pick('Szczegóły meczu', 'Match details')"><app-spoda-icon name="eye" [size]="15" /></button>
                 @if (m.finished) {
                   @if (canEdit() && season()?.status !== 'FINISHED') {
-                    <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')">🗑️</button>
+                    <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
                   }
                 } @else if (canEdit() && season()?.status !== 'FINISHED') {
-                  <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz', 'Edit match')" [attr.aria-label]="i18n.pick('Edytuj mecz', 'Edit match')">✏️</button>
+                  <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz', 'Edit match')" [attr.aria-label]="i18n.pick('Edytuj mecz', 'Edit match')"><app-spoda-icon name="edit" [size]="15" /></button>
                 }
               </div>
             </div>
@@ -72,7 +72,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                 [homeGoals]="m.homeSide.goals"
                 [awayGoals]="m.awaySide.goals"
                 [matchDate]="m.createdAt"
-                [seasonLogoUrl]="season()?.logoUrl"
+                [seasonLogoUrl]="season()?.logoUrl || season()?.image"
                 [isFinished]="m.finished"
                 [compact]="true"
                 [homeDetails]="getFullTeamDetails(m.homeSide.teamId, m.homeSide.teamName)"
@@ -94,30 +94,44 @@ import { I18nService } from '../../../core/services/i18n.service';
                   <div class="player-entry">
                     <span class="player-alias">{{ p.alias }}</span>
                     <span class="player-stats-mini">
-                      @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
-                      @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
-                      @if (p.ownGoals > 0) { <small class="og-tag" [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
+                      @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="11" />{{ p.goals }}</small> }
+                      @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="11" />{{ p.assists }}</small> }
                     </span>
                   </div>
+                }
+                @for (og of m.awaySide.players; track og.playerId) {
+                  @if (og.ownGoals > 0) {
+                    <div class="player-entry player-entry--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
+                      <app-spoda-icon name="football" [size]="11" />
+                      <span class="player-alias">{{ og.alias }} ({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
+                    </div>
+                  }
                 }
               </div>
               <div class="players-col away-players">
                 @for (p of m.awaySide.players; track p.playerId) {
                   <div class="player-entry">
                     <span class="player-stats-mini">
-                      @if (p.ownGoals > 0) { <small class="og-tag" [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
-                      @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
-                      @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
+                      @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="11" />{{ p.assists }}</small> }
+                      @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="11" />{{ p.goals }}</small> }
                     </span>
                     <span class="player-alias">{{ p.alias }}</span>
                   </div>
+                }
+                @for (og of m.homeSide.players; track og.playerId) {
+                  @if (og.ownGoals > 0) {
+                    <div class="player-entry player-entry--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
+                      <app-spoda-icon name="football" [size]="11" />
+                      <span class="player-alias">{{ og.alias }} ({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
+                    </div>
+                  }
                 }
               </div>
             </div>
           </div>
         } @empty {
           <div class="empty-box">
-            <span class="empty-icon">⚽</span>
+            <span class="empty-icon"><app-spoda-icon name="football" [size]="28" /></span>
             <p>{{ i18n.pick('Brak rozegranych meczów w tym sezonie.', 'No matches played in this season yet.') }}</p>
           </div>
         }
@@ -134,11 +148,31 @@ import { I18nService } from '../../../core/services/i18n.service';
   `,
   styles: [
     `
-      .matches-header h2 {
+      .matches-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+      }
+
+      .matches-header-top {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 10px;
-        flex-wrap: wrap;
+        width: 100%;
+
+        h2 {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          min-width: 0;
+          margin: 0;
+        }
+      }
+
+      .btn-add-match-inline {
+        flex-shrink: 0;
       }
 
       .active-week-badge {
@@ -329,13 +363,23 @@ import { I18nService } from '../../../core/services/i18n.service';
           gap: 4px;
 
           small {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
             font-size: 0.72rem;
             color: var(--beer-gold);
             font-weight: 800;
           }
+        }
 
-          .og-tag {
+        .player-entry--og {
+          color: #dc2626;
+          flex-wrap: nowrap;
+          gap: 4px;
+
+          .player-alias {
             color: #dc2626;
+            font-weight: 800;
           }
         }
       }

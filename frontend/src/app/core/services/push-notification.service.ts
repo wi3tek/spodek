@@ -103,7 +103,7 @@ export class PushNotificationService {
         ),
       );
       this.isSubscribed.set(true);
-      this.toast.show(`🔔 ${this.i18n.pick('Powiadomienia Push zostały włączone!', 'Push notifications enabled!')}`);
+      this.toast.show(this.i18n.pick('Powiadomienia Push zostały włączone!', 'Push notifications enabled!'));
     } catch {
       this.toast.show(this.i18n.pick('Brak zgody na powiadomienia Push lub urządzenie ich nie obsługuje.', 'Push permission denied or unsupported on this device.'), 'error');
     }
@@ -124,7 +124,7 @@ export class PushNotificationService {
       }
       await this.swPush.unsubscribe();
       this.isSubscribed.set(false);
-      this.toast.show(`🔕 ${this.i18n.pick('Wyłączono powiadomienia Push na tym urządzeniu.', 'Push notifications disabled on this device.')}`);
+      this.toast.show(this.i18n.pick('Wyłączono powiadomienia Push na tym urządzeniu.', 'Push notifications disabled on this device.'));
     } catch {
       this.toast.show(this.i18n.pick('Nie udało się wyłączyć powiadomień Push.', 'Failed to disable Push notifications.'), 'error');
     }

@@ -374,6 +374,19 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                       </span>
                       <div class="rm-main">
                         <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
+                        @if ((m.teammateAliases?.length || 0) > 0 || (m.opponentAliases?.length || 0) > 0) {
+                          <small class="rm-lineup">
+                            @if ((m.teammateAliases?.length || 0) > 0) {
+                              <span>{{ i18n.pick('z:', 'w/') }} {{ m.teammateAliases!.join(', ') }}</span>
+                            }
+                            @if ((m.teammateAliases?.length || 0) > 0 && (m.opponentAliases?.length || 0) > 0) {
+                              <span class="rm-sep" aria-hidden="true">·</span>
+                            }
+                            @if ((m.opponentAliases?.length || 0) > 0) {
+                              <span>{{ i18n.pick('vs', 'vs') }} {{ m.opponentAliases!.join(', ') }}</span>
+                            }
+                          </small>
+                        }
                         <small>
                           {{ m.leagueName }} • {{ m.seasonName }} • {{ m.createdAt | date: 'dd.MM.yyyy HH:mm' }}
                         </small>
@@ -779,25 +792,30 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
       }
       .history-summary-row {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
         gap: 8px;
 
         div {
-          padding: 8px;
+          padding: 8px 6px;
           border-radius: 10px;
           background: var(--surface-bg);
           border: 1px solid var(--border-color);
           display: flex;
           flex-direction: column;
           text-align: center;
+          min-width: 0;
+          overflow: hidden;
           span {
             font-size: 0.72rem;
             color: var(--text-muted);
             font-weight: 700;
           }
           strong {
-            font-size: 1rem;
+            font-size: clamp(0.8rem, 2.4vw, 0.96rem);
             color: var(--heading-color);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
           }
         }
       }
@@ -839,10 +857,23 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
         strong {
           font-size: 0.86rem;
           color: var(--text-dark);
+          overflow-wrap: anywhere;
         }
         small {
           font-size: 0.75rem;
           color: var(--text-muted);
+          overflow-wrap: anywhere;
+        }
+        .rm-lineup {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px;
+          font-weight: 600;
+          color: var(--heading-color);
+        }
+        .rm-sep {
+          opacity: 0.5;
         }
       }
       .rm-stats {
