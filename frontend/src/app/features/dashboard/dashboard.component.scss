@@ -13,10 +13,20 @@
 }
 
 .league-name {
-  display: block;
-  font-size: 1.05rem;
-  color: var(--text-dark);
+  display: inline-block;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--heading-color);
   overflow-wrap: anywhere;
+}
+
+.watched-league-list {
+  margin-bottom: 20px;
+
+  @media (max-width: 600px) {
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border-color);
+  }
 }
 
 .code-badge {

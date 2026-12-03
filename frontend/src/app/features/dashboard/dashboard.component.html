@@ -52,12 +52,14 @@
             tabindex="0"
           >
             <div class="league-info">
-              <strong class="league-name">{{ liga.name }}</strong>
-              <div class="league-meta">
+              <div class="league-title-row">
+                <strong class="league-name">{{ liga.name }}</strong>
                 <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
                   {{ liga.status === 'ACTIVE' ? i18n.pick('Aktywna', 'Active') : i18n.pick('Zakończona', 'Finished') }}
                 </span>
-                <span class="spoda-badge">
+              </div>
+              <div class="league-meta-line">
+                <span class="meta-item">
                   @if (liga.visibility === 'PUBLIC') {
                     <span aria-hidden="true">🌍</span> {{ i18n.pick('Publiczna', 'Public') }}
                   } @else {
@@ -65,7 +67,8 @@
                   }
                 </span>
                 @if (!liga.owner) {
-                  <span class="spoda-badge">
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span class="meta-item">
                     @if (liga.editor) {
                       <span aria-hidden="true">✏️</span> {{ i18n.pick('Edytor', 'Editor') }}
                     } @else {
@@ -79,11 +82,14 @@
             <div class="league-actions" (click)="$event.stopPropagation()">
               @if (liga.shareCode) {
                 <button
-                  class="btn btn--secondary btn--sm"
+                  type="button"
+                  class="btn btn--secondary btn--sm btn-share-league"
                   (click)="shareLeague(liga)"
                   [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
+                  [attr.aria-label]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
                 >
-                  🔗 {{ i18n.pick('Udostępnij', 'Share') }}
+                  <span aria-hidden="true">🔗</span>
+                  <span class="action-label">{{ i18n.pick('Udostępnij', 'Share') }}</span>
                 </button>
               }
               @if (liga.canManage) {
@@ -133,7 +139,7 @@
         </button>
       </div>
 
-      <div class="league-list" style="margin-bottom: 24px;">
+      <div class="league-list watched-league-list">
         @for (liga of watchedLeagues(); track liga.id) {
           <div
             class="league-item card-clickable"
@@ -142,9 +148,11 @@
             tabindex="0"
           >
             <div class="league-info">
-              <strong class="league-name">{{ liga.name }}</strong>
-              <div class="league-meta">
-                <span class="spoda-badge">
+              <div class="league-title-row">
+                <strong class="league-name">{{ liga.name }}</strong>
+              </div>
+              <div class="league-meta-line">
+                <span class="meta-item">
                   @if (liga.visibility === 'PUBLIC') {
                     <span aria-hidden="true">🌍</span> {{ i18n.pick('Publiczna', 'Public') }}
                   } @else {
@@ -183,9 +191,11 @@
             tabindex="0"
           >
             <div class="league-info">
-              <strong class="league-name">{{ liga.name }}</strong>
-              <div class="league-meta">
-                <span class="spoda-badge">
+              <div class="league-title-row">
+                <strong class="league-name">{{ liga.name }}</strong>
+              </div>
+              <div class="league-meta-line">
+                <span class="meta-item">
                   <span aria-hidden="true">🌍</span> {{ i18n.pick('Publiczna', 'Public') }}
                 </span>
               </div>

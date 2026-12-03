@@ -87,8 +87,8 @@
               <div class="season-title-row">
                 <strong class="season-card-title">{{ season.name }}</strong>
                 <span
-                  class="status"
-                  [class.active]="season.status === 'ACTIVE'"
+                  class="spoda-badge season-status-badge"
+                  [class.spoda-badge--active]="season.status === 'ACTIVE'"
                   (click)="$event.stopPropagation(); toggleStatus(season)"
                 >
                   {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
@@ -109,19 +109,21 @@
             </div>
 
             <div class="season-details">
-              <span class="detail-item">
+              <span class="meta-item">
                 <span aria-hidden="true">📅</span>
                 {{ season.startDate | date:'dd.MM.yyyy' }}
                 @if (season.status === 'FINISHED' && season.endDate) {
                   – {{ season.endDate | date:'dd.MM.yyyy' }}
                 }
               </span>
-              <span class="detail-item">
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span class="meta-item">
                 <span aria-hidden="true">🎯</span>
                 {{ i18n.pick('Min.', 'Min.') }} {{ season.minPlayerMatchAmount || 0 }}
               </span>
               @if (season.uniqueTeams) {
-                <span class="detail-item detail-item--accent">
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span class="meta-item meta-item--accent">
                   <span aria-hidden="true">🛡️</span>
                   {{ i18n.pick('Unikalne', 'Unique teams') }}
                 </span>
@@ -203,10 +205,11 @@
                   }
                 </div>
                 <div class="player-row-stats">
-                  <span class="player-stat-chip tabular-nums" [title]="i18n.pick('Liczba meczów w lidze', 'Matches in league')">
+                  <span class="meta-item tabular-nums" [title]="i18n.pick('Liczba meczów w lidze', 'Matches in league')">
                     <span aria-hidden="true">⚽</span> {{ p.matchesCount }}
                   </span>
-                  <span class="player-stat-chip tabular-nums">
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span class="meta-item tabular-nums">
                     <span aria-hidden="true">🕒</span> {{ p.lastMatchAt ? (p.lastMatchAt | date:'dd.MM.yyyy') : i18n.pick('Brak meczów', 'No matches') }}
                   </span>
                 </div>
