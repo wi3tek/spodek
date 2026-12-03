@@ -8,6 +8,7 @@ export interface Season {
   status: 'ACTIVE' | 'FINISHED' | string;
   startDate: string;
   endDate: string;
+  lastMatchAt?: string | null;
   leagueSeasonCount: number;
   liveCode?: string | null;
   editorUserIds?: string[];

@@ -47,6 +47,40 @@ public class SeasonService {
     private static final String ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private final SecureRandom secureRandom = new SecureRandom();
 
+    public List<Season> getSeasonsByLeague(String leagueId) {
+        accessService.assertCanViewLeague(leagueId);
+        List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
+
+        for (Season s : seasons) {
+            if (!Season.STATUS_FINISHED.equalsIgnoreCase(s.getStatus()) && s.getLastMatchAt() == null) {
+                matchRepository.findFirstBySeasonIdOrderByUpdatedAtDescCreatedAtDesc(s.getId())
+                        .map(m -> m.getUpdatedAt() != null ? m.getUpdatedAt() : m.getCreatedAt())
+                        .ifPresent(s::setLastMatchAt);
+            }
+        }
+
+        Comparator<LocalDateTime> descNullsLast = Comparator.nullsLast(Comparator.reverseOrder());
+        return seasons.stream()
+                .sorted((a, b) -> {
+                    boolean aFinished = Season.STATUS_FINISHED.equalsIgnoreCase(a.getStatus());
+                    boolean bFinished = Season.STATUS_FINISHED.equalsIgnoreCase(b.getStatus());
+                    if (aFinished != bFinished) {
+                        return Boolean.compare(aFinished, bFinished);
+                    }
+                    if (!aFinished) {
+                        int byMatch = descNullsLast.compare(a.getLastMatchAt(), b.getLastMatchAt());
+                        if (byMatch != 0) return byMatch;
+                    } else {
+                        int byEnd = descNullsLast.compare(a.getEndDate(), b.getEndDate());
+                        if (byEnd != 0) return byEnd;
+                    }
+                    int byStart = descNullsLast.compare(a.getStartDate(), b.getStartDate());
+                    if (byStart != 0) return byStart;
+                    return descNullsLast.compare(a.getCreatedAt(), b.getCreatedAt());
+                })
+                .toList();
+    }
+
     public Season createSeason(Season season) {
         accessService.assertCanManageLeague(season.getLeagueId());
         AppUser user = accessService.getCurrentUser();

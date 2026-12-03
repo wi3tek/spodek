@@ -16,7 +16,11 @@ public interface MatchRepository extends MongoRepository<Match, String> {
 
     Optional<Match> findFirstBySeasonIdOrderByCreatedAtDesc(String seasonId);
 
+    Optional<Match> findFirstBySeasonIdOrderByUpdatedAtDescCreatedAtDesc(String seasonId);
+
     Optional<Match> findFirstByLeagueIdOrderByCreatedAtDesc(String leagueId);
+
+    Optional<Match> findFirstByLeagueIdOrderByUpdatedAtDescCreatedAtDesc(String leagueId);
 
     List<Match> findBySeasonIdAndFinished(String seasonId, boolean finished);
 

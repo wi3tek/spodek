@@ -24,6 +24,7 @@ public interface RestEntityMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "liveCode", ignore = true)
     @Mapping(target = "startDate", ignore = true)
+    @Mapping(target = "lastMatchAt", ignore = true)
     @Mapping(target = "leagueSeasonCount", ignore = true)
     Season toSeason(SeasonUpsertRequest request);
 

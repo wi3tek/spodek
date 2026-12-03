@@ -28,6 +28,7 @@ public class Season extends BaseDocument {
 
     private LocalDateTime startDate;
     private LocalDateTime endDate;
+    private LocalDateTime lastMatchAt;
 
     private String image; // dawniej IMAGE (URL / nazwa pliku)
     private boolean uniqueTeams;

@@ -88,17 +88,25 @@
   }
 
   @media (max-width: 600px) {
-    background: transparent;
+    background: var(--card-bg);
     border: none;
+    border-top: 1px solid var(--border-color);
     border-bottom: 1px solid var(--border-color);
     border-radius: 0;
-    padding: 12px 14px;
+    padding: 13px 14px;
+
+    &:first-child {
+      border-top: none;
+    }
 
     &:last-child {
       border-bottom: none;
     }
 
-    &:hover,
+    &:hover {
+      background: var(--card-bg);
+    }
+
     &:active {
       background: var(--surface-bg);
     }

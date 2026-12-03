@@ -62,7 +62,8 @@ public final class RestDtos {
             String matchmakingMode,
             Set<String> editorUserIds,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            LocalDateTime lastMatchAt
     ) {}
 
     // ================= MATCHES =================

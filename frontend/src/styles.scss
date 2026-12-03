@@ -1014,12 +1014,15 @@ button {
 
   .card .league-list,
   .card .league-players-list {
-    gap: 0;
+    gap: 6px;
+    padding: 6px 0;
     margin: 0 -14px;
+    background: var(--surface-bg);
     border-top: 1px solid var(--border-color);
 
     &:last-child {
       margin-bottom: -14px;
+      border-radius: 0 0 var(--radius-md) var(--radius-md);
     }
   }
 
@@ -1031,13 +1034,18 @@ button {
 
   .card .league-item,
   .card .league-player-row {
-    background: transparent;
+    background: var(--card-bg);
     border: none;
+    border-top: 1px solid var(--border-color);
     border-bottom: 1px solid var(--border-color);
     border-radius: 0;
-    padding: 12px 14px;
+    padding: 13px 14px;
     min-height: 0;
     box-shadow: none;
+
+    &:first-child {
+      border-top: none;
+    }
 
     &:last-child {
       border-bottom: none;
@@ -1046,7 +1054,7 @@ button {
     &:hover {
       transform: none;
       box-shadow: none;
-      background: var(--surface-bg);
+      background: var(--card-bg);
     }
 
     &:active {

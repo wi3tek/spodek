@@ -18,6 +18,7 @@ import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
+import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
 import java.time.LocalDateTime;
@@ -30,6 +31,7 @@ public class MatchService {
 
     private final MatchRepository matchRepository;
     private final LeagueRepository leagueRepository;
+    private final SeasonRepository seasonRepository;
     private final AdminService adminService;
     private final PlayerRepository playerRepository;
     private final RatingHistoryService ratingHistoryService;
@@ -52,7 +54,9 @@ public class MatchService {
         match.setComments(formatCommentsWithAuthor(match.getComments(), null, leagueId));
         Match savedMatch = matchRepository.save(match);
 
-        updateLeagueLastMatchAt(leagueId, savedMatch.getCreatedAt() != null ? savedMatch.getCreatedAt() : LocalDateTime.now());
+        LocalDateTime activityAt = resolveMatchActivityAt(savedMatch);
+        updateLeagueLastMatchAt(leagueId, activityAt);
+        updateSeasonLastMatchAt(savedMatch.getSeasonId(), activityAt);
 
         if (savedMatch.isFinished()) {
             ratingHistoryService.applyMatchRating(savedMatch);
@@ -285,6 +289,10 @@ public class MatchService {
         existingMatch.setFinished(matchDetails.isFinished());
         Match updatedMatch = matchRepository.save(existingMatch);
 
+        LocalDateTime activityAt = resolveMatchActivityAt(updatedMatch);
+        updateLeagueLastMatchAt(updatedMatch.getLeagueId(), activityAt);
+        updateSeasonLastMatchAt(updatedMatch.getSeasonId(), activityAt);
+
         if (updatedMatch.isFinished()) {
             ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
             notifyLeagueMilestonesIfReached(updatedMatch, updatedMatch.getLeagueId());
@@ -447,10 +455,17 @@ public class MatchService {
                     .ifPresent(matchweekRepository::delete);
         }
 
-        LocalDateTime latestRemaining = matchRepository.findFirstByLeagueIdOrderByCreatedAtDesc(leagueId)
-                .map(Match::getCreatedAt)
+        LocalDateTime latestLeagueRemaining = matchRepository
+                .findFirstByLeagueIdOrderByUpdatedAtDescCreatedAtDesc(leagueId)
+                .map(this::resolveMatchActivityAt)
                 .orElse(null);
-        updateLeagueLastMatchAt(leagueId, latestRemaining);
+        updateLeagueLastMatchAt(leagueId, latestLeagueRemaining);
+
+        LocalDateTime latestSeasonRemaining = matchRepository
+                .findFirstBySeasonIdOrderByUpdatedAtDescCreatedAtDesc(seasonId)
+                .map(this::resolveMatchActivityAt)
+                .orElse(null);
+        updateSeasonLastMatchAt(seasonId, latestSeasonRemaining);
 
         if (existingMatch.isFinished()) {
             log.info("🗑️ Usunięto zakończony mecz {}. Uruchamiam przeliczanie wsteczne ELO.", matchId);
@@ -460,11 +475,26 @@ public class MatchService {
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
     }
 
+    private LocalDateTime resolveMatchActivityAt(Match match) {
+        if (match == null) return LocalDateTime.now();
+        if (match.getUpdatedAt() != null) return match.getUpdatedAt();
+        if (match.getCreatedAt() != null) return match.getCreatedAt();
+        return LocalDateTime.now();
+    }
+
     private void updateLeagueLastMatchAt(String leagueId, LocalDateTime lastMatchAt) {
         if (leagueId == null || leagueId.isBlank()) return;
         leagueRepository.findById(leagueId).ifPresent(league -> {
             league.setLastMatchAt(lastMatchAt);
             leagueRepository.save(league);
+        });
+    }
+
+    private void updateSeasonLastMatchAt(String seasonId, LocalDateTime lastMatchAt) {
+        if (seasonId == null || seasonId.isBlank()) return;
+        seasonRepository.findById(seasonId).ifPresent(season -> {
+            season.setLastMatchAt(lastMatchAt);
+            seasonRepository.save(season);
         });
     }
 

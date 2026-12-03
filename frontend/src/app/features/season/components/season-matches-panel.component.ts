@@ -159,8 +159,11 @@ import { I18nService } from '../../../core/services/i18n.service';
         gap: 10px;
 
         @media (max-width: 600px) {
-          gap: 0;
+          gap: 8px;
+          padding: 8px 0;
           margin: -14px -14px -14px;
+          background: var(--surface-bg);
+          border-radius: 0 0 var(--radius-md) var(--radius-md);
         }
       }
 
@@ -179,15 +182,20 @@ import { I18nService } from '../../../core/services/i18n.service';
         }
 
         @media (max-width: 600px) {
-          background: transparent;
+          background: var(--card-bg);
           border: none;
+          border-top: 1px solid var(--border-color);
           border-bottom: 1px solid var(--border-color);
           border-radius: 0;
-          padding: 12px 14px;
+          padding: 14px;
           box-shadow: inset 3px 0 0 var(--beer-gold);
 
           &.finished {
             box-shadow: none;
+          }
+
+          &:first-child {
+            border-top: none;
           }
 
           &:last-child {

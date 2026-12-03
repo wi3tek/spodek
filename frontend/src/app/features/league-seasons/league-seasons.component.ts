@@ -126,13 +126,31 @@ export class LeagueSeasonsComponent implements OnInit {
 
     this.seasonService.getSeasonsByLeague(id).subscribe({
       next: (s) => {
-        const sortedSeasons = s.sort((a, b) => {
-          return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
-        });
-        this.seasons.set(sortedSeasons);
+        this.seasons.set(this.sortSeasons(s));
         this.isLoadingSeasons.set(false);
       },
       error: () => this.isLoadingSeasons.set(false),
+    });
+  }
+
+  private sortSeasons(list: Season[]): Season[] {
+    const toMs = (iso?: string | null) => (iso ? new Date(iso).getTime() : 0);
+    return [...list].sort((a, b) => {
+      const aFinished = a.status === 'FINISHED';
+      const bFinished = b.status === 'FINISHED';
+      if (aFinished !== bFinished) {
+        return aFinished ? 1 : -1;
+      }
+      if (!aFinished) {
+        const byMatch = toMs(b.lastMatchAt) - toMs(a.lastMatchAt);
+        if (byMatch !== 0) return byMatch;
+      } else {
+        const byEnd = toMs(b.endDate) - toMs(a.endDate);
+        if (byEnd !== 0) return byEnd;
+      }
+      const byStart = toMs(b.startDate) - toMs(a.startDate);
+      if (byStart !== 0) return byStart;
+      return toMs(b.createdAt) - toMs(a.createdAt);
     });
   }
 

@@ -1,17 +1,17 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { CommonService } from '../../core/services/common.service';
 import { HeaderService } from '../../core/services/header.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PlayerCareerStatsResponse, StatsService } from '../../core/services/stats.service';
 import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.config';
-import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
 
 @Component({
   selector: 'app-player-career-stats',
   standalone: true,
-  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink, PlayerAvatarComponent, SpodaLoaderComponent],
+  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink, SpodaLoaderComponent],
   template: `
     <div class="dashboard-container career-page">
       @if (loading()) {
@@ -29,9 +29,23 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
           <div class="masthead-main">
             <span class="masthead-eyebrow">📊 {{ i18n.pick('KARIERA ZAWODNIKA', 'PLAYER CAREER') }}</span>
             <div class="career-hero-row">
-              <app-player-avatar [alias]="c.alias" [imageUrl]="c.imageUrl ?? undefined" fontSize="1.35rem"></app-player-avatar>
-              <div>
+              @if (commonService.isSafeImageUrl(c.imageUrl)) {
+                <img
+                  [src]="c.imageUrl!"
+                  (error)="commonService.onImageError($event)"
+                  [alt]="c.alias"
+                  class="career-hero-avatar"
+                />
+              } @else {
+                <span class="career-hero-avatar-fallback" aria-hidden="true">
+                  {{ (c.alias.trim().charAt(0) || 'P').toUpperCase() }}
+                </span>
+              }
+              <div class="career-identity">
                 <h1 class="masthead-title">{{ c.alias }}</h1>
+                @if (c.name?.trim() && c.name!.trim() !== c.alias.trim()) {
+                  <span class="career-real-name">{{ c.name }}</span>
+                }
               </div>
             </div>
             <div class="masthead-pills">
@@ -217,9 +231,44 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
       .career-hero-row {
         display: flex;
         align-items: center;
-        gap: 14px;
-        flex-wrap: wrap;
-        margin: 6px 0 10px;
+        gap: 12px;
+        margin: 4px 0 8px;
+      }
+      .career-hero-avatar,
+      .career-hero-avatar-fallback {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        border: 2px solid color-mix(in srgb, var(--beer-gold) 65%, transparent);
+        box-sizing: border-box;
+      }
+      .career-hero-avatar {
+        object-fit: cover;
+        background: rgba(255, 255, 255, 0.12);
+      }
+      .career-hero-avatar-fallback {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fde68a;
+        font-family: 'Montserrat', sans-serif;
+        font-size: 1.25rem;
+        font-weight: 900;
+      }
+      .career-identity {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .career-real-name {
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: rgba(255, 255, 255, 0.56);
+        line-height: 1.2;
+        overflow-wrap: anywhere;
       }
       .masthead-sub {
         margin: 2px 0 0;
@@ -454,6 +503,7 @@ export class PlayerCareerStatsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private statsService = inject(StatsService);
   private headerService = inject(HeaderService);
+  public commonService = inject(CommonService);
   public i18n = inject(I18nService);
 
   readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;

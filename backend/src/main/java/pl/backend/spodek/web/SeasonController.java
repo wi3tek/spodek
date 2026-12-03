@@ -12,7 +12,6 @@ import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Season;
-import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.SeasonService;
@@ -25,7 +24,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SeasonController {
 
-    private final SeasonRepository seasonRepository;
     private final SeasonService seasonService;
     private final LeagueAccessService accessService;
     private final UserRepository userRepository;
@@ -33,9 +31,7 @@ public class SeasonController {
 
     @GetMapping("/league/{leagueId}")
     public List<SeasonResponse> getSeasonsByLeague(@PathVariable String leagueId) {
-        accessService.assertCanViewLeague(leagueId);
-        return seasonRepository.findByLeagueId(leagueId).stream()
-                .sorted(Comparator.comparing(Season::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+        return seasonService.getSeasonsByLeague(leagueId).stream()
                 .map(mapper::toSeasonResponse)
                 .toList();
     }
