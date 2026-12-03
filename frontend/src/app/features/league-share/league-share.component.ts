@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { SharedLeaguePreview } from '../../core/models/league.model';
 
 export const PENDING_LEAGUE_SHARE_KEY = 'spoda_pending_league_share_code';
@@ -17,37 +18,37 @@ const SHARE_CODE_REGEX = /^[A-Z0-9]{6,12}$/;
     <div class="share-wrapper">
       <div class="card share-card">
         @if (loading()) {
-          <p class="share-status">⏳ Wczytywanie udostępnionej ligi...</p>
+          <p class="share-status"><span aria-hidden="true">⏳</span> {{ i18n.pick('Wczytywanie udostępnionej ligi...', 'Loading shared league...') }}</p>
         } @else if (error()) {
-          <h2>Nie znaleziono ligi</h2>
+          <h2>{{ i18n.pick('Nie znaleziono ligi', 'League not found') }}</h2>
           <p class="share-error">{{ error() }}</p>
-          <a routerLink="/dashboard" class="btn btn--primary">Przejdź do Centrum ligowego</a>
+          <a routerLink="/dashboard" class="btn btn--primary">{{ i18n.pick('Przejdź do Centrum ligowego', 'Go to League Hub') }}</a>
         } @else if (preview(); as league) {
           <span class="spoda-badge">
-            {{
-              league.visibility === 'PUBLIC'
-                ? '🌍 Liga publiczna'
-                : '🔒 Liga prywatna (zaproszenie)'
-            }}
+            @if (league.visibility === 'PUBLIC') {
+              <span aria-hidden="true">🌍</span> {{ i18n.pick('Liga publiczna', 'Public league') }}
+            } @else {
+              <span aria-hidden="true">🔒</span> {{ i18n.pick('Liga prywatna (zaproszenie)', 'Private league (invite)') }}
+            }
           </span>
           <h2 class="share-title">{{ league.name }}</h2>
           @if (league.description) {
             <p class="share-desc">{{ league.description }}</p>
           }
           <div class="share-code-box">
-            Kod ligi: <strong>{{ league.shareCode }}</strong>
+            {{ i18n.pick('Kod ligi:', 'League code:') }} <strong>{{ league.shareCode }}</strong>
           </div>
 
           @if (authService.isTokenValid()) {
             <button class="btn btn--primary" (click)="followNow(league.shareCode)">
-              ⭐ Obserwuj i otwórz ligę
+              <span aria-hidden="true">⭐</span> {{ i18n.pick('Obserwuj i otwórz ligę', 'Follow & open league') }}
             </button>
           } @else {
             <p class="share-hint">
-              Zaloguj się, aby dodać tę ligę do obserwowanych w swoim Centrum ligowym.
+              {{ i18n.pick('Zaloguj się, aby dodać tę ligę do obserwowanych w swoim Centrum ligowym.', 'Sign in to add this league to followed leagues in your League Hub.') }}
             </p>
             <button class="btn btn--primary" (click)="loginToFollow(league.shareCode)">
-              Zaloguj się i obserwuj
+              {{ i18n.pick('Zaloguj się i obserwuj', 'Sign in & follow') }}
             </button>
           }
         }
@@ -100,6 +101,7 @@ export class LeagueShareComponent implements OnInit {
   private leagueService = inject(LeagueService);
   private toast = inject(ToastService);
   public authService = inject(AuthService);
+  public i18n = inject(I18nService);
 
   loading = signal(true);
   error = signal<string | null>(null);
@@ -109,7 +111,7 @@ export class LeagueShareComponent implements OnInit {
     const code = this.route.snapshot.paramMap.get('code')?.trim().toUpperCase();
     if (!code || !SHARE_CODE_REGEX.test(code)) {
       this.loading.set(false);
-      this.error.set('Nieprawidłowy format kodu udostępniania w linku.');
+      this.error.set(this.i18n.pick('Nieprawidłowy format kodu udostępniania w linku.', 'Invalid share code format in link.'));
       return;
     }
 
@@ -124,7 +126,7 @@ export class LeagueShareComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(err?.error?.message || 'Link jest nieprawidłowy lub liga została usunięta.');
+        this.error.set(err?.error?.message || this.i18n.pick('Link jest nieprawidłowy lub liga została usunięta.', 'Link is invalid or league has been deleted.'));
         this.loading.set(false);
       },
     });
@@ -138,12 +140,12 @@ export class LeagueShareComponent implements OnInit {
         if (typeof localStorage !== 'undefined') {
           localStorage.removeItem(PENDING_LEAGUE_SHARE_KEY);
         }
-        this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
+        this.toast.show(this.i18n.pick(`Dodano ligę "${league.name}" do obserwowanych`, `Added "${league.name}" to followed leagues`));
         this.router.navigate(['/league', league.id]);
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set(err?.error?.message || 'Nie udało się dołączyć do obserwowania ligi.');
+        this.error.set(err?.error?.message || this.i18n.pick('Nie udało się dołączyć do obserwowania ligi.', 'Failed to follow league.'));
       },
     });
   }

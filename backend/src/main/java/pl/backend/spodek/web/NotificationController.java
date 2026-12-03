@@ -50,6 +50,20 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteNotification(@PathVariable String id) {
+        AppUser user = accessService.getCurrentUser();
+        notificationService.deleteNotification(user.getId(), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> deleteAllNotifications() {
+        AppUser user = accessService.getCurrentUser();
+        notificationService.deleteAll(user.getId());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/push-config")
     public PushConfigResponse getPushConfig() {
         return new PushConfigResponse(webPushService.isEnabled(), webPushService.getPublicKey());

@@ -8,6 +8,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import java.util.NoSuchElementException;
 
@@ -57,6 +58,11 @@ public class GlobalExceptionHandler {
     public ErrorResponse handleAccessDenied(AccessDeniedException ex) {
         log.debug("Access denied: {}", ex.getMessage());
         return new ErrorResponse("Brak uprawnień do wykonania tej operacji");
+    }
+
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException ex) {
+        log.debug("Client disconnected during async/SSE request: {}", ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

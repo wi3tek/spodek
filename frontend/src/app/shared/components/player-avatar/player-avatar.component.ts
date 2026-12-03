@@ -1,12 +1,12 @@
-import { Component, input } from '@angular/core';
+import { Component, effect, input, signal } from '@angular/core';
 
 @Component({
   selector: 'app-player-avatar',
   standalone: true,
   template: `
     <div class="player-avatar-wrapper" [style.font-size]="fontSize()">
-      @if (imageUrl()) {
-        <img [src]="imageUrl()" alt="Avatar gracza" class="avatar-img" />
+      @if (imageUrl() && !imageFailed()) {
+        <img [src]="imageUrl()" alt="Avatar gracza" class="avatar-img" (error)="imageFailed.set(true)" />
       } @else {
         <div class="avatar-placeholder">👤</div>
       }
@@ -72,4 +72,13 @@ export class PlayerAvatarComponent {
 
   // Opcjonalny rozmiar fontu (domyślnie 'inherit' dziedziczy z rodzica)
   fontSize = input<string>('inherit');
+
+  imageFailed = signal(false);
+
+  constructor() {
+    effect(() => {
+      this.imageUrl();
+      this.imageFailed.set(false);
+    });
+  }
 }

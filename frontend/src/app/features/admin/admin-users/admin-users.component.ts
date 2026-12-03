@@ -351,12 +351,14 @@ import { League } from '../../../core/models/league.model';
         color: var(--text-muted);
       }
       .search-input {
-        padding: 8px 12px;
-        border-radius: 8px;
-        background: var(--surface-bg);
+        height: 38px;
+        padding: 0 14px;
+        border-radius: 10px;
+        background-color: var(--card-bg);
         color: var(--text-dark);
         border: 1px solid var(--border-color);
         min-width: 240px;
+        font-size: 0.88rem;
       }
       .thread-card {
         border: 1px solid var(--border-color);

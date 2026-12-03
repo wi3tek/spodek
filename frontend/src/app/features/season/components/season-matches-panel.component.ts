@@ -92,7 +92,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                     <span class="player-stats-mini">
                       @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
                       @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
-                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('SB', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
+                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
                     </span>
                   </div>
                 }
@@ -101,7 +101,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                 @for (p of m.awaySide.players; track p.playerId) {
                   <div class="player-entry">
                     <span class="player-stats-mini">
-                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('SB', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
+                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
                       @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
                       @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
                     </span>

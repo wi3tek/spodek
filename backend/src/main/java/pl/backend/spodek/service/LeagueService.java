@@ -166,6 +166,10 @@ public class LeagueService {
     }
 
     public PagedResponse<LeaguePlayerEntry> getLeaguePlayers(String leagueId, int page, int size) {
+        return getLeaguePlayers(leagueId, page, size, "LAST_MATCH");
+    }
+
+    public PagedResponse<LeaguePlayerEntry> getLeaguePlayers(String leagueId, int page, int size, String sort) {
         AppUser user = accessService.getCurrentUser();
         League league = accessService.assertCanViewLeague(user, leagueId);
         boolean canManage = accessService.canManageLeague(user, league);
@@ -224,9 +228,15 @@ public class LeagueService {
                             isOtherAccount && friendshipStatus == null
                     );
                 })
-                .sorted(Comparator
-                        .comparing(LeaguePlayerEntry::lastMatchAt, Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing(e -> e.alias() != null ? e.alias().toLowerCase() : ""))
+                .sorted("MATCHES_COUNT".equalsIgnoreCase(sort)
+                        ? Comparator
+                                .comparingLong(LeaguePlayerEntry::matchesCount).reversed()
+                                .thenComparing(LeaguePlayerEntry::lastMatchAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                                .thenComparing(e -> e.alias() != null ? e.alias().toLowerCase() : "")
+                        : Comparator
+                                .comparing(LeaguePlayerEntry::lastMatchAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                                .thenComparing(Comparator.comparingLong(LeaguePlayerEntry::matchesCount).reversed())
+                                .thenComparing(e -> e.alias() != null ? e.alias().toLowerCase() : ""))
                 .toList();
 
         long totalElements = allEntries.size();

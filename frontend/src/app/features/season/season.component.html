@@ -4,7 +4,13 @@
     <section class="card animate-in" style="text-align: center; padding: 36px 20px; max-width: 520px; margin: 24px auto;">
       <div style="font-size: 2.5rem; margin-bottom: 10px;">🔍</div>
       <h2 style="margin: 0 0 8px;">{{ i18n.pick('Nie znaleziono sezonu', 'Season not found') }}</h2>
-      <p style="color: var(--text-muted); margin: 0 0 18px;">{{ liveError() }}</p>
+      <p style="color: var(--text-muted); margin: 0 0 18px;">
+        {{
+          liveError() === 'NOT_FOUND'
+            ? i18n.pick('Nie znaleziono sezonu o podanym kodzie lub kod wygasł.', 'No season found for the given code or the code has expired.')
+            : liveError()
+        }}
+      </p>
       <a class="btn btn--primary" routerLink="/login">← {{ i18n.pick('Wróć do logowania', 'Back to sign in') }}</a>
     </section>
   } @else {
@@ -66,7 +72,7 @@
   @if (showRulesPopover()) {
     <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
       <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
-        📜 <em>{{ i18n.pick('„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.”', '“The rules were written long ago in ancient Excel manuscripts. Currently undergoing paleographic transliteration.”') }}</em>
+        📜 <em>{{ i18n.pick('„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji.”', '“The rules were written long ago in ancient Excel manuscripts. Currently undergoing paleographic transliteration.”') }}</em>
       </p>
       <button type="button" class="btn btn--icon" (click)="showRulesPopover.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
     </div>
@@ -136,7 +142,7 @@
 
     @if (activeTab() === 'all' || activeTab() === 'stats') {
       @if (season()?.leagueId) {
-        @defer (on viewport) {
+        @defer (on idle) {
           <app-stats
             [leagueId]="season()?.leagueId"
             [seasonId]="seasonId()"
@@ -167,14 +173,20 @@
 </div>
 
 @if (viewingMatch()) {
-  <div class="modal-overlay" (click)="closeMatchDetails()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
+  <div class="spoda-modal-overlay" (click)="closeMatchDetails()">
+    <div
+      class="spoda-modal-card animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Szczegóły Meczu', 'Match Details')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
         <h3>{{ i18n.pick('Szczegóły Meczu', 'Match Details') }} ({{ i18n.t('season.matchweek') }} {{ viewingMatch()?.matchweek || '-' }})</h3>
-        <button class="btn-close" (click)="closeMatchDetails()">✕</button>
+        <button type="button" class="btn btn--icon" (click)="closeMatchDetails()" [attr.aria-label]="i18n.t('common.close')">✕</button>
       </div>
 
-      <div class="modal-body">
+      <div class="spoda-modal-body">
 
         <div class="scoreboard-container modal-banner-wrap">
           <app-match-banner
@@ -273,14 +285,20 @@
 
 <!-- MODAL SZCZEGÓŁÓW SEZONU -->
 @if (showSeasonDetailsModal()) {
-  <div class="modal-overlay" (click)="showSeasonDetailsModal.set(false)">
-    <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>⚙️ {{ i18n.pick('Szczegóły sezonu', 'Season details') }}</h3>
-        <button class="btn-close" (click)="showSeasonDetailsModal.set(false)">✕</button>
+  <div class="spoda-modal-overlay" (click)="showSeasonDetailsModal.set(false)">
+    <div
+      class="spoda-modal-card spoda-modal-card--sm animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Szczegóły sezonu', 'Season details')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3><span aria-hidden="true">⚙️</span> {{ i18n.pick('Szczegóły sezonu', 'Season details') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="showSeasonDetailsModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
       </div>
 
-      <div class="modal-body season-details-body">
+      <div class="spoda-modal-body season-details-body">
         <div class="detail-row">
           <span class="label">{{ i18n.pick('Nazwa:', 'Name:') }}</span>
           <span class="value">{{ season()?.name }}</span>
@@ -319,13 +337,19 @@
 }
 
 @if (showQrModal()) {
-  <div class="modal-overlay" (click)="showQrModal.set(false)">
-    <div class="modal-content modal-sm" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>📡 {{ i18n.pick('Udostępnij sezon', 'Share season') }}</h3>
-        <button class="btn btn--icon" (click)="showQrModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
+  <div class="spoda-modal-overlay" (click)="showQrModal.set(false)">
+    <div
+      class="spoda-modal-card spoda-modal-card--sm animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Udostępnij sezon', 'Share season')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3><span aria-hidden="true">📡</span> {{ i18n.pick('Udostępnij sezon', 'Share season') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="showQrModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
       </div>
-      <div class="modal-body" style="display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;">
+      <div class="spoda-modal-body" style="align-items: center; text-align: center;">
         <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
           {{ i18n.pick('Zeskanuj kod QR albo kliknij w niego, aby skopiować kod sezonu:', 'Scan the QR code or click it to copy the season code:') }}
         </p>

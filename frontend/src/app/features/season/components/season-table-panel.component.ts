@@ -203,16 +203,16 @@ ensureLineChartRegistered();
     }
 
     @if (showFullTableModal()) {
-      <div class="modal-overlay" (click)="showFullTableModal.set(false)">
+      <div class="spoda-modal-overlay" (click)="showFullTableModal.set(false)">
         <div
-          class="modal-content full-screen-modal full-screen-table-modal"
+          class="spoda-modal-card spoda-modal-card--full spoda-modal-card--table animate-in"
           role="dialog"
           aria-modal="true"
           [attr.aria-label]="i18n.pick('Pełna tabela sezonu', 'Full season standings')"
           (click)="$event.stopPropagation()"
         >
-          <div class="modal-header">
-            <h3>📊 {{ i18n.pick('Pełna Tabela', 'Full Standings') }} — {{ season()?.name || i18n.pick('Sezon', 'Season') }}</h3>
+          <div class="spoda-modal-header">
+            <h3><span aria-hidden="true">📊</span> {{ i18n.pick('Pełna Tabela', 'Full Standings') }} — {{ season()?.name || i18n.pick('Sezon', 'Season') }}</h3>
             <button
               type="button"
               class="btn btn--icon"
@@ -222,7 +222,7 @@ ensureLineChartRegistered();
               ✕
             </button>
           </div>
-          <div class="modal-body">
+          <div class="spoda-modal-body spoda-modal-body--scroll">
             <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: true }"></ng-container>
           </div>
         </div>
@@ -230,15 +230,21 @@ ensureLineChartRegistered();
     }
 
     @if (isChartFullScreen()) {
-      <div class="modal-overlay" (click)="toggleFullScreenChart()">
-        <div class="modal-content full-screen-modal" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h3>📈 {{ i18n.pick('Wyścig w Tabeli (Wszyscy gracze)', 'Standings Race (All players)') }}</h3>
+      <div class="spoda-modal-overlay" (click)="toggleFullScreenChart()">
+        <div
+          class="spoda-modal-card spoda-modal-card--full animate-in"
+          role="dialog"
+          aria-modal="true"
+          [attr.aria-label]="i18n.pick('Wyścig w Tabeli', 'Standings Race')"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="spoda-modal-header">
+            <h3><span aria-hidden="true">📈</span> {{ i18n.pick('Wyścig w Tabeli (Wszyscy gracze)', 'Standings Race (All players)') }}</h3>
             <button type="button" class="btn btn--icon" (click)="toggleFullScreenChart()" [attr.aria-label]="i18n.t('common.close')">
               ✕
             </button>
           </div>
-          <div class="modal-body">
+          <div class="spoda-modal-body spoda-modal-body--fill">
             <div class="chart-wrapper-fullscreen">
               <canvas #bumpChartModalCanvas></canvas>
             </div>
@@ -660,7 +666,11 @@ export class SeasonTablePanelComponent {
   }
 
   toggleFullScreenChart() {
-    this.isChartFullScreen.set(!this.isChartFullScreen());
+    const next = !this.isChartFullScreen();
+    this.isChartFullScreen.set(next);
+    if (!next) {
+      setTimeout(() => this.updateBumpChart(false), 0);
+    }
   }
 
   updateBumpChart(animate = true) {

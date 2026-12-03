@@ -101,6 +101,28 @@ export class NotificationService implements OnDestroy {
     });
   }
 
+  deleteNotification(id: string) {
+    const target = this.notifications().find((n) => n.id === id);
+    this.notifications.update((list) => list.filter((n) => n.id !== id));
+    if (target && !target.read) {
+      this.unreadCount.update((c) => Math.max(0, c - 1));
+    }
+
+    this.http.delete<void>(`${environment.apiUrl}/notifications/${encodeURIComponent(id)}`).subscribe({
+      error: () => this.fetchNotifications(),
+    });
+  }
+
+  deleteAllNotifications() {
+    if (this.notifications().length === 0) return;
+    this.notifications.set([]);
+    this.unreadCount.set(0);
+
+    this.http.delete<void>(`${environment.apiUrl}/notifications`).subscribe({
+      error: () => this.fetchNotifications(),
+    });
+  }
+
   dismissToast() {
     this.activeToast.set(null);
     if (this.toastTimer) {

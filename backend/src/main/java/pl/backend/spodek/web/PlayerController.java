@@ -51,9 +51,7 @@ public class PlayerController {
 
     @GetMapping
     public List<PlayerResponse> getAll(@RequestParam(required = false) String leagueId) {
-        return adminService.getPlayersForScope(leagueId).stream()
-                .map(mapper::toPlayerResponse)
-                .toList();
+        return adminService.getScopedPlayerResponses(leagueId, mapper);
     }
 
     @PostMapping

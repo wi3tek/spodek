@@ -90,7 +90,7 @@ export class DashboardComponent implements OnInit {
       }
       this.leagueService.followLeagueByCode(pendingCode).subscribe({
         next: (league) => {
-          this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
+          this.toast.show(this.i18n.pick(`Dodano ligę "${league.name}" do obserwowanych`, `Added "${league.name}" to followed leagues`));
           this.loadLeagues();
         },
         error: () => this.loadLeagues(),
@@ -110,7 +110,7 @@ export class DashboardComponent implements OnInit {
       },
       error: () => {
         this.isLoading.set(false);
-        this.toast.show('Nie udało się pobrać listy lig.', 'error');
+        this.toast.show(this.i18n.pick('Nie udało się pobrać listy lig.', 'Failed to load leagues list.'), 'error');
       },
     });
   }
@@ -126,11 +126,11 @@ export class DashboardComponent implements OnInit {
         this.joinShareCode.set('');
         this.showJoinByCode.set(false);
         this.loadLeagues();
-        this.toast.show(`Dodano ligę "${league.name}" do obserwowanych`);
+        this.toast.show(this.i18n.pick(`Dodano ligę "${league.name}" do obserwowanych`, `Added "${league.name}" to followed leagues`));
       },
       error: (err) => {
         this.joiningByCode.set(false);
-        this.toast.show(err?.error?.message || 'Nie znaleziono ligi o podanym kodzie.', 'error');
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie znaleziono ligi o podanym kodzie.', 'No league found for the given code.'), 'error');
       },
     });
   }
@@ -138,7 +138,10 @@ export class DashboardComponent implements OnInit {
   async shareLeague(league: League) {
     if (!league.shareCode) return;
     const shareUrl = `${window.location.origin}/league/share/${league.shareCode}`;
-    const shareText = `Śledź ligę "${league.name}" w Spoda (kod: ${league.shareCode})`;
+    const shareText = this.i18n.pick(
+      `Śledź ligę "${league.name}" w Spoda (kod: ${league.shareCode})`,
+      `Follow league "${league.name}" in Spoda (code: ${league.shareCode})`,
+    );
 
     if (navigator.share) {
       try {
@@ -153,17 +156,17 @@ export class DashboardComponent implements OnInit {
       }
     }
 
-    this.copyTextSafely(shareUrl, 'Skopiowano link do udostępnienia ligi');
+    this.copyTextSafely(shareUrl, this.i18n.pick('Skopiowano link do udostępnienia ligi', 'League share link copied'));
   }
 
   private copyTextSafely(text: string, successMessage: string) {
     if (!navigator.clipboard) {
-      this.toast.show('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'error');
+      this.toast.show(this.i18n.pick('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'Your browser does not support automatic copying.'), 'error');
       return;
     }
     navigator.clipboard.writeText(text).then(
       () => this.toast.show(successMessage),
-      () => this.toast.show('Nie udało się skopiować do schowka.', 'error'),
+      () => this.toast.show(this.i18n.pick('Nie udało się skopiować do schowka.', 'Failed to copy to clipboard.'), 'error'),
     );
   }
 
@@ -174,11 +177,13 @@ export class DashboardComponent implements OnInit {
       next: () => {
         this.loadLeagues();
         this.toast.show(
-          next === 'PUBLIC' ? 'Liga ustawiona jako publiczna' : 'Liga ustawiona jako prywatna',
+          next === 'PUBLIC'
+            ? this.i18n.pick('Liga ustawiona jako publiczna', 'League set to public')
+            : this.i18n.pick('Liga ustawiona jako prywatna', 'League set to private'),
         );
       },
       error: (err) =>
-        this.toast.show(err?.error?.message || 'Nie udało się zmienić widoczności ligi.', 'error'),
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zmienić widoczności ligi.', 'Failed to update league visibility.'), 'error'),
     });
   }
 
@@ -190,7 +195,7 @@ export class DashboardComponent implements OnInit {
         this.loadLeagues();
       },
       error: (err) =>
-        this.toast.show(err?.error?.message || 'Nie udało się zaobserwować ligi.', 'error'),
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zaobserwować ligi.', 'Failed to follow league.'), 'error'),
     });
   }
 
@@ -202,25 +207,28 @@ export class DashboardComponent implements OnInit {
         this.loadLeagues();
       },
       error: (err) =>
-        this.toast.show(err?.error?.message || 'Nie udało się przestać obserwować ligi.', 'error'),
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się przestać obserwować ligi.', 'Failed to unfollow league.'), 'error'),
     });
   }
 
   async deleteLeague(league: League) {
     if (!league.id) return;
     const ok = await this.confirmDialog.confirm({
-      title: 'Usuwanie ligi',
-      message: `Czy na pewno chcesz usunąć ligę "${league.name}"? Operacja możliwa tylko bez aktywnych sezonów i meczów.`,
-      confirmText: 'Usuń ligę',
+      title: this.i18n.pick('Usuwanie ligi', 'Delete league'),
+      message: this.i18n.pick(
+        `Czy na pewno chcesz usunąć ligę "${league.name}"? Operacja możliwa tylko bez aktywnych sezonów i meczów.`,
+        `Are you sure you want to delete "${league.name}"? Only allowed with no active seasons or matches.`,
+      ),
+      confirmText: this.i18n.pick('Usuń ligę', 'Delete league'),
       variant: 'danger',
     });
     if (!ok) return;
     this.leagueService.deleteLeague(league.id).subscribe({
       next: () => {
         this.loadLeagues();
-        this.toast.show('Usunięto ligę');
+        this.toast.show(this.i18n.pick('Usunięto ligę', 'League deleted'));
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie można usunąć tej ligi.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć tej ligi.', 'Cannot delete this league.'), 'error'),
     });
   }
 
@@ -232,7 +240,7 @@ export class DashboardComponent implements OnInit {
   saveLeague() {
     const name = this.newLeagueName().trim();
     if (name.length < 3) {
-      this.leagueError.set('Nazwa ligi musi mieć co najmniej 3 znaki.');
+      this.leagueError.set(this.i18n.pick('Nazwa ligi musi mieć co najmniej 3 znaki.', 'League name must be at least 3 characters.'));
       return;
     }
 
@@ -248,9 +256,9 @@ export class DashboardComponent implements OnInit {
           this.newLeagueVisibility.set('PRIVATE');
           this.showAddForm.set(false);
           this.loadLeagues();
-          this.toast.show('Utworzono nową ligę');
+          this.toast.show(this.i18n.pick('Utworzono nową ligę', 'New league created'));
         },
-        error: (err) => this.leagueError.set(err?.error?.message || 'Nie udało się utworzyć ligi.'),
+        error: (err) => this.leagueError.set(err?.error?.message || this.i18n.pick('Nie udało się utworzyć ligi.', 'Failed to create league.')),
       });
   }
 }

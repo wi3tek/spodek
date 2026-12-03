@@ -77,6 +77,26 @@ export interface StreakMetric {
   best: number;
 }
 
+export interface GlobalProfileStats {
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals: number;
+  ownGoals: number;
+  assists: number;
+  yellowCards: number;
+  redCards: number;
+  hattricks: number;
+  winStreak: StreakMetric;
+  unbeatenStreak: StreakMetric;
+  drawStreak: StreakMetric;
+  lossStreak: StreakMetric;
+  cleanSheetStreak: StreakMetric;
+  scoringStreak: StreakMetric;
+  braceStreak: StreakMetric;
+}
+
 export interface PlayerProfileStatsResponse {
   playerId: string;
   leagueId: string;
@@ -107,6 +127,7 @@ export interface PlayerProfileStatsResponse {
   cleanSheetStreak: StreakMetric;
   scoringStreak: StreakMetric;
   braceStreak: StreakMetric;
+  global?: GlobalProfileStats | null;
 }
 
 export interface PlayerRelations {

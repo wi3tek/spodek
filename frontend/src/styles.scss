@@ -72,7 +72,7 @@ body.theme-dark {
   }
 
   .card,
-  .modal-content,
+  .spoda-modal-card,
   .panel-block,
   .welcome-card,
   .guide-card,
@@ -459,10 +459,14 @@ app-header {
 /* ==========================================================================
    INPUTY I FORMULARZE
    ========================================================================== */
-input, select, textarea, .edit-input, .search-input {
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not(.inline-edit-input):not(.page-input):not(.score-input)),
+:where(select, textarea, .edit-input, .search-input) {
   background-color: var(--surface-bg);
   color: var(--text-dark);
   border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-sizing: border-box;
+  font-size: 0.9rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 
   &:focus {
@@ -472,9 +476,33 @@ input, select, textarea, .edit-input, .search-input {
   }
 }
 
+:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not(.inline-edit-input):not(.page-input):not(.score-input)) {
+  min-height: 38px;
+  padding: 7px 12px;
+}
+
+:where(textarea) {
+  padding: 9px 12px;
+}
+
+:where(.search-input) {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 14px;
+  background-color: var(--card-bg);
+  font-size: 0.88rem;
+  font-weight: 500;
+
+  @media (max-width: 768px) {
+    height: 40px;
+    min-height: 40px;
+  }
+}
+
 select {
-  appearance: none;
-  -webkit-appearance: none;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
   color-scheme: light;
   background-color: var(--card-bg);
   color: var(--text-dark);
@@ -491,6 +519,14 @@ select {
   background-position: right 11px center;
   background-size: 15px 15px;
   box-shadow: 0 1px 2px rgba(24, 16, 10, 0.04);
+
+  &::picker-icon {
+    display: none !important;
+  }
+
+  &::-ms-expand {
+    display: none;
+  }
 
   &:hover:not(:disabled) {
     border-color: color-mix(in srgb, var(--beer-gold) 65%, var(--border-color));
@@ -620,113 +656,16 @@ button {
   }
 }
 
-.modal-content.modal-sm {
-  max-width: 440px;
-}
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(12, 9, 7, 0.65);
-  backdrop-filter: blur(5px);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 9999;
-  padding: 16px;
-  -webkit-overflow-scrolling: touch;
-
-  @media (max-width: 600px) {
-    align-items: flex-end;
-    padding: 0;
-  }
-}
-
-.modal-content {
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  width: 100%;
-  max-width: 620px;
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--shadow-lg);
-  max-height: calc(100dvh - 32px);
-  overflow: hidden;
-
-  @media (max-width: 600px) {
-    border-radius: 18px 18px 0 0;
-    max-height: 92dvh;
-  }
-
-  &.full-screen-modal {
-    max-width: 96vw;
-    height: 90dvh;
-
-    &.full-screen-table-modal {
-      @media (max-width: 600px) {
-        max-width: 100vw;
-        height: 94dvh;
-      }
-
-      .modal-body {
-        overflow: auto;
-        padding: 12px;
-      }
-    }
-
-    .modal-body {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      padding: 12px;
-    }
-
-    .chart-wrapper-fullscreen {
-      flex: 1;
-      width: 100%;
-      min-height: 360px;
-      position: relative;
-
-      @media (max-width: 600px) {
-        min-width: 720px;
-      }
-    }
-  }
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border-color);
-  background: var(--surface-bg);
-
-  h3 {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-
-  .btn-close {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    background: var(--card-bg);
-    border: 1px solid var(--border-color);
-    color: var(--text-muted);
-    font-size: 1.1rem;
-
-    &:hover {
-      color: #dc2626;
-    }
-  }
-}
-
-.modal-body {
-  padding: 18px;
-  overflow-y: auto;
+/* Stare klasy modal-content/modal-overlay zastąpione przez .spoda-modal-* */
+.chart-wrapper-fullscreen {
   flex: 1;
+  width: 100%;
+  min-height: 360px;
+  position: relative;
+
+  @media (max-width: 600px) {
+    min-width: 720px;
+  }
 }
 
 .btn {
@@ -1106,8 +1045,24 @@ select.spoda-control {
     max-width: 480px;
   }
 
+  &--wide {
+    max-width: 860px;
+  }
+
   &--lg {
     max-width: 940px;
+  }
+
+  &--full {
+    max-width: 96vw;
+    height: 90dvh;
+
+    &.spoda-modal-card--table {
+      @media (max-width: 600px) {
+        max-width: 100vw;
+        height: 94dvh;
+      }
+    }
   }
 
   @media (max-width: 600px) {
@@ -1115,6 +1070,19 @@ select.spoda-control {
     max-height: 92dvh;
     border-radius: 18px 18px 0 0;
   }
+}
+
+.spoda-modal-body--scroll {
+  overflow: auto;
+  padding: 12px;
+  display: block;
+}
+
+.spoda-modal-body--fill {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .spoda-modal-header {

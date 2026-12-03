@@ -28,6 +28,16 @@ export class AdminPlayersComponent {
   // Stan Modala
   isModalOpen = signal(false);
   editingPlayer = signal<Player | null>(null);
+  failedAvatarIds = signal<Set<string>>(new Set());
+
+  markAvatarFailed(playerId?: string) {
+    if (!playerId) return;
+    this.failedAvatarIds.update((prev) => {
+      const next = new Set(prev);
+      next.add(playerId);
+      return next;
+    });
+  }
 
   filteredPlayers = computed(() => {
     const term = this.playerSearchTerm().toLowerCase();

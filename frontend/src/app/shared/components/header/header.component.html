@@ -16,8 +16,8 @@
         <a
           class="brand-identity brand-identity--link"
           routerLink="/dashboard"
-          title="Przejdź do Centrum ligowego"
-          aria-label="Przejdź do Centrum ligowego"
+          [title]="i18n.pick('Przejdź do Centrum ligowego', 'Go to League Hub')"
+          [attr.aria-label]="i18n.pick('Przejdź do Centrum ligowego', 'Go to League Hub')"
         >
           <img
             src="/logo.png"
@@ -217,12 +217,12 @@
 
       @if (!isStandalone() && (installPrompt() || isIOS())) {
         <div class="pwa-wrap">
-          <button type="button" class="btn-header-icon" (click)="installPWA()" aria-label="Zainstaluj aplikację">
+          <button type="button" class="btn-header-icon" (click)="installPWA()" [attr.aria-label]="i18n.pick('Zainstaluj aplikację', 'Install app')">
             📱
           </button>
           @if (showIosInstruction()) {
             <div class="ios-instruction-tooltip">
-              Na iOS: Kliknij „Udostępnij” ⍗ na dole ekranu i wybierz „Do ekranu początkowego” ➕.
+              {{ i18n.pick('Na iOS: Kliknij „Udostępnij” ⍗ na dole ekranu i wybierz „Do ekranu początkowego” ➕.', 'On iOS: Tap "Share" ⍗ at the bottom and choose "Add to Home Screen" ➕.') }}
             </div>
           }
         </div>
@@ -234,7 +234,7 @@
         [class.active]="isMobileMenuOpen()"
         (click)="toggleMobileMenu()"
         [attr.aria-expanded]="isMobileMenuOpen()"
-        aria-label="Otwórz menu"
+        [attr.aria-label]="i18n.pick('Otwórz menu', 'Open menu')"
       >
         <span></span><span></span><span></span>
       </button>
@@ -247,13 +247,13 @@
 @if (isMobileMenuOpen()) {
   <div class="mobile-overlay" (click)="closeMobileMenu()"></div>
 }
-<nav class="side-drawer" [class.open]="isMobileMenuOpen()" aria-label="Menu mobilne">
+<nav class="side-drawer" [class.open]="isMobileMenuOpen()" [attr.aria-label]="i18n.pick('Menu mobilne', 'Mobile menu')">
   <div class="drawer-header">
     <div class="drawer-logo">
       <img src="/logo.png" alt="ŚPODA•FC" class="drawer-logo-img" />
       <span>ŚPODA•<strong>FC</strong></span>
     </div>
-    <button type="button" class="drawer-close-btn" (click)="closeMobileMenu()" aria-label="Zamknij menu">&times;</button>
+    <button type="button" class="drawer-close-btn" (click)="closeMobileMenu()" [attr.aria-label]="i18n.pick('Zamknij menu', 'Close menu')">&times;</button>
   </div>
 
   <div class="drawer-content">
@@ -380,28 +380,50 @@
             {{ i18n.pick('Oznacz wszystkie', 'Mark all read') }}
           </button>
         }
+        @if (notificationService.notifications().length > 0) {
+          <button
+            type="button"
+            class="notif-clear-all"
+            (click)="notificationService.deleteAllNotifications()"
+          >
+            {{ i18n.pick('Usuń wszystkie', 'Clear all') }}
+          </button>
+        }
       </div>
     </div>
     <div class="notif-list">
       @for (n of notificationService.notifications(); track n.id) {
-        <button
-          type="button"
+        <div
+          role="button"
+          tabindex="0"
           class="notif-item"
           [class.unread]="!n.read"
           (click)="openNotification(n)"
+          (keydown.enter)="openNotification(n)"
         >
           <span class="notif-item-ico">{{ notifIcon(n.type) }}</span>
           <div class="notif-item-body">
-            <div class="notif-item-title">{{ n.title }}</div>
+            <div class="notif-item-title">
+              {{ n.title }}
+              @if (!n.read) {
+                <span class="notif-dot" [attr.aria-label]="i18n.pick('Nieprzeczytane', 'Unread')"></span>
+              }
+            </div>
             <div class="notif-item-msg">{{ n.message }}</div>
             @if (n.createdAt) {
               <div class="notif-item-time">{{ n.createdAt | date: 'dd.MM HH:mm' }}</div>
             }
           </div>
-          @if (!n.read) {
-            <span class="notif-dot" aria-label="Nieprzeczytane"></span>
-          }
-        </button>
+          <button
+            type="button"
+            class="notif-delete-btn"
+            (click)="$event.stopPropagation(); notificationService.deleteNotification(n.id)"
+            [title]="i18n.pick('Usuń powiadomienie', 'Delete notification')"
+            [attr.aria-label]="i18n.pick('Usuń powiadomienie', 'Delete notification')"
+          >
+            ✕
+          </button>
+        </div>
       } @empty {
         <div class="notif-empty">{{ i18n.pick('Brak powiadomień.', 'No notifications.') }}</div>
       }

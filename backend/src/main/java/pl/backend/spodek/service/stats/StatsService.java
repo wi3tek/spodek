@@ -66,8 +66,12 @@ public class StatsService {
         return buildScopeStats(targetMatches, playersMap, teamsMap, leagueAliases, ratingHistory, activePlayerIds);
     }
 
-    @Cacheable(value = "playerProfileStats", key = "#leagueId + '-' + #playerId")
     public StatsDto.PlayerProfileStatsResponse generatePlayerProfileStats(String leagueId, String playerId) {
+        return generatePlayerProfileStats(leagueId, playerId, null);
+    }
+
+    @Cacheable(value = "playerProfileStats", key = "#leagueId + '-' + #playerId + '-' + (#currentUser != null ? #currentUser.id : 'anon')")
+    public StatsDto.PlayerProfileStatsResponse generatePlayerProfileStats(String leagueId, String playerId, AppUser currentUser) {
         Player player = adminService.getPlayersMap().get(playerId);
         if (player == null) {
             throw new NoSuchElementException("Gracz nie istnieje: " + playerId);
@@ -84,6 +88,74 @@ public class StatsService {
                 .map(PlayerRatingHistory::getRatingAfter)
                 .orElse(BigDecimal.valueOf(1000));
 
+        MatchMetricsSummary leagueSummary = computeMatchMetricsSummary(leagueMatches, playerId);
+
+        Map<String, League> visibleLeaguesMap = resolveVisibleLeaguesMap(currentUser);
+        List<Match> globalMatches = matchRepository.findByPlayerInvolvement(playerId).stream()
+                .filter(Match::isFinished)
+                .filter(m -> m.getLeagueId() != null
+                        && (leagueId.equals(m.getLeagueId()) || visibleLeaguesMap.containsKey(m.getLeagueId())))
+                .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        MatchMetricsSummary globalSummary = globalMatches.isEmpty()
+                ? leagueSummary
+                : computeMatchMetricsSummary(globalMatches, playerId);
+
+        StatsDto.GlobalProfileStats globalStats = new StatsDto.GlobalProfileStats(
+                globalSummary.matchesPlayed(),
+                globalSummary.wins(),
+                globalSummary.draws(),
+                globalSummary.losses(),
+                globalSummary.goals(),
+                globalSummary.ownGoals(),
+                globalSummary.assists(),
+                globalSummary.yellowCards(),
+                globalSummary.redCards(),
+                globalSummary.hattricks(),
+                globalSummary.winStreak(),
+                globalSummary.unbeatenStreak(),
+                globalSummary.drawStreak(),
+                globalSummary.lossStreak(),
+                globalSummary.cleanSheetStreak(),
+                globalSummary.scoringStreak(),
+                globalSummary.braceStreak()
+        );
+
+        return new StatsDto.PlayerProfileStatsResponse(
+                player.getId(),
+                leagueId,
+                player.getAlias(),
+                player.getImageUrl(),
+                leagueSummary.matchesPlayed(),
+                leagueSummary.wins(),
+                leagueSummary.draws(),
+                leagueSummary.losses(),
+                leagueSummary.goals(),
+                leagueSummary.ownGoals(),
+                leagueSummary.assists(),
+                leagueSummary.yellowCards(),
+                leagueSummary.redCards(),
+                leagueSummary.hattricks(),
+                currentElo,
+                leagueSummary.lastMatchAt(),
+                leagueSummary.lastWinAt(),
+                leagueSummary.lastDrawAt(),
+                leagueSummary.lastLossAt(),
+                leagueSummary.lastGoalAt(),
+                leagueSummary.lastAssistAt(),
+                leagueSummary.lastHattrickAt(),
+                leagueSummary.winStreak(),
+                leagueSummary.unbeatenStreak(),
+                leagueSummary.drawStreak(),
+                leagueSummary.lossStreak(),
+                leagueSummary.cleanSheetStreak(),
+                leagueSummary.scoringStreak(),
+                leagueSummary.braceStreak(),
+                globalStats
+        );
+    }
+
+    private MatchMetricsSummary computeMatchMetricsSummary(List<Match> sortedMatches, String playerId) {
         int matchesPlayed = 0, wins = 0, draws = 0, losses = 0;
         int goals = 0, ownGoals = 0, assists = 0, yellowCards = 0, redCards = 0, hattricks = 0;
 
@@ -98,7 +170,7 @@ public class StatsService {
         int curGoal = 0, bestGoal = 0;
         int curBrace = 0, bestBrace = 0;
 
-        for (Match m : leagueMatches) {
+        for (Match m : sortedMatches) {
             PlayerMatchView matchView = findPlayerInMatch(m, playerId);
             if (matchView == null) {
                 continue;
@@ -170,29 +242,9 @@ public class StatsService {
             }
         }
 
-        return new StatsDto.PlayerProfileStatsResponse(
-                player.getId(),
-                leagueId,
-                player.getAlias(),
-                player.getImageUrl(),
-                matchesPlayed,
-                wins,
-                draws,
-                losses,
-                goals,
-                ownGoals,
-                assists,
-                yellowCards,
-                redCards,
-                hattricks,
-                currentElo,
-                lastMatchAt,
-                lastWinAt,
-                lastDrawAt,
-                lastLossAt,
-                lastGoalAt,
-                lastAssistAt,
-                lastHattrickAt,
+        return new MatchMetricsSummary(
+                matchesPlayed, wins, draws, losses, goals, ownGoals, assists, yellowCards, redCards, hattricks,
+                lastMatchAt, lastWinAt, lastDrawAt, lastLossAt, lastGoalAt, lastAssistAt, lastHattrickAt,
                 new StatsDto.StreakMetric(curWin, bestWin),
                 new StatsDto.StreakMetric(curUnbeaten, bestUnbeaten),
                 new StatsDto.StreakMetric(curDraw, bestDraw),
@@ -202,6 +254,50 @@ public class StatsService {
                 new StatsDto.StreakMetric(curBrace, bestBrace)
         );
     }
+
+    private Map<String, League> resolveVisibleLeaguesMap(AppUser currentUser) {
+        boolean isAdmin = currentUser != null && accessService.isAdmin(currentUser);
+        Set<String> memberLeagueIds = currentUser != null ? accessService.getMemberLeagueIds(currentUser.getId()) : Set.of();
+        Set<String> editorLeagueIds = currentUser != null ? accessService.getEditorLeagueIds(currentUser.getId()) : Set.of();
+
+        Map<String, League> visibleLeaguesMap = new LinkedHashMap<>();
+        for (League l : leagueRepository.findAll()) {
+            boolean visible = currentUser != null
+                    ? (isAdmin || accessService.canViewLeague(currentUser, l, memberLeagueIds, editorLeagueIds))
+                    : League.VISIBILITY_PUBLIC.equalsIgnoreCase(l.getEffectiveVisibility());
+            if (visible) {
+                visibleLeaguesMap.put(l.getId(), l);
+            }
+        }
+        return visibleLeaguesMap;
+    }
+
+    private record MatchMetricsSummary(
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int goals,
+            int ownGoals,
+            int assists,
+            int yellowCards,
+            int redCards,
+            int hattricks,
+            LocalDateTime lastMatchAt,
+            LocalDateTime lastWinAt,
+            LocalDateTime lastDrawAt,
+            LocalDateTime lastLossAt,
+            LocalDateTime lastGoalAt,
+            LocalDateTime lastAssistAt,
+            LocalDateTime lastHattrickAt,
+            StatsDto.StreakMetric winStreak,
+            StatsDto.StreakMetric unbeatenStreak,
+            StatsDto.StreakMetric drawStreak,
+            StatsDto.StreakMetric lossStreak,
+            StatsDto.StreakMetric cleanSheetStreak,
+            StatsDto.StreakMetric scoringStreak,
+            StatsDto.StreakMetric braceStreak
+    ) {}
 
     public StatsDto.PlayerCareerStatsResponse generatePlayerCareerStats(String playerId, AppUser currentUser) {
         Map<String, Player> playersMap = adminService.getPlayersMap();
@@ -213,15 +309,7 @@ public class StatsService {
         boolean ownedByCurrentUser = currentUser != null && currentUser.getId().equals(player.getUserId());
         boolean isAdmin = accessService.isAdmin(currentUser);
 
-        Set<String> memberLeagueIds = currentUser != null ? accessService.getMemberLeagueIds(currentUser.getId()) : Set.of();
-        Set<String> editorLeagueIds = currentUser != null ? accessService.getEditorLeagueIds(currentUser.getId()) : Set.of();
-
-        Map<String, League> visibleLeaguesMap = new LinkedHashMap<>();
-        for (League l : leagueRepository.findAll()) {
-            if (isAdmin || accessService.canViewLeague(currentUser, l, memberLeagueIds, editorLeagueIds)) {
-                visibleLeaguesMap.put(l.getId(), l);
-            }
-        }
+        Map<String, League> visibleLeaguesMap = resolveVisibleLeaguesMap(currentUser);
 
         List<Match> finishedMatches = matchRepository.findByPlayerInvolvement(playerId).stream()
                 .filter(Match::isFinished)
@@ -533,8 +621,8 @@ public class StatsService {
                     "Rekordowe passy bez porażki i zwycięstw z rzędu.",
                     "🔥",
                     List.of(
-                            new FunFact.FunFactItem("Wygrane z rzędu", bestWinStreak + " m."),
-                            new FunFact.FunFactItem("Bez porażki", bestUnbeatenStreak + " m.")
+                            new FunFact.FunFactItem("Wygrane z rzędu", String.valueOf(bestWinStreak)),
+                            new FunFact.FunFactItem("Bez porażki", String.valueOf(bestUnbeatenStreak))
                     )
             ));
         }
@@ -655,16 +743,28 @@ public class StatsService {
             processMatchForFormAndStats(m, m.getAwaySide(), m.getHomeSide(), formMap, goalsMap, assistsMap, yellowCardsMap, redCardsMap, clubPerformanceMap, playerTotalTracker);
         }
 
-        // Formy & ELO (jak dotychczas, bez zmian w samej iteracji)
-        List<StatsDto.PlayerForm> forms = // ... (ten fragment zostaje dokładnie jak miałeś)
-                // PONIŻEJ TYLKO ŻEBY SIĘ KOMPILOWAŁO W PRZYKŁADZIE, zostaw to co miałeś w tej sekcji:
+        Set<String> targetMatchIds = matches.stream()
+                .map(Match::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        // Formy & ELO (max/min ELO liczone w zakresie analizowanego okresu)
+        List<StatsDto.PlayerForm> forms =
                 playersMap.values().stream().filter(p -> activePlayerIds.contains(p.getId())).map(p -> {
                     List<String> rawForm = formMap.getOrDefault(p.getId(), List.of());
                     List<String> last5 = rawForm.stream().limit(5).collect(Collectors.toList()); Collections.reverse(last5);
                     List<PlayerRatingHistory> playerHistory = ratingHistory.stream().filter(rh -> rh.getPlayerId().equals(p.getId())).toList();
+                    List<PlayerRatingHistory> scopedHistory = targetMatchIds.isEmpty()
+                            ? playerHistory
+                            : playerHistory.stream()
+                                    .filter(rh -> rh.getMatchId() == null || targetMatchIds.contains(rh.getMatchId()))
+                                    .toList();
+                    if (scopedHistory.isEmpty()) {
+                        scopedHistory = playerHistory;
+                    }
                     BigDecimal currentElo = playerHistory.isEmpty() ? BigDecimal.valueOf(1000) : playerHistory.get(playerHistory.size() - 1).getRatingAfter();
-                    PlayerRatingHistory maxPoint = playerHistory.stream().max(Comparator.comparing(PlayerRatingHistory::getRatingAfter).thenComparing(PlayerRatingHistory::getCreatedAt, Comparator.reverseOrder())).orElse(null);
-                    PlayerRatingHistory minPoint = playerHistory.stream().min(Comparator.comparing(PlayerRatingHistory::getRatingAfter).thenComparing(PlayerRatingHistory::getCreatedAt)).orElse(null);
+                    PlayerRatingHistory maxPoint = scopedHistory.stream().max(Comparator.comparing(PlayerRatingHistory::getRatingAfter).thenComparing(PlayerRatingHistory::getCreatedAt, Comparator.reverseOrder())).orElse(null);
+                    PlayerRatingHistory minPoint = scopedHistory.stream().min(Comparator.comparing(PlayerRatingHistory::getRatingAfter).thenComparing(PlayerRatingHistory::getCreatedAt)).orElse(null);
                     return new StatsDto.PlayerForm(p.getId(), p.getAlias(), last5, currentElo, maxPoint != null ? maxPoint.getRatingAfter() : BigDecimal.valueOf(1000), maxPoint != null ? maxPoint.getCreatedAt() : null, minPoint != null ? minPoint.getRatingAfter() : BigDecimal.valueOf(1000), minPoint != null ? minPoint.getCreatedAt() : null);
                 }).filter(f -> !f.lastMatches().isEmpty()).toList();
 

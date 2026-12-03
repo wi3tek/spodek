@@ -1,7 +1,7 @@
 <div class="dashboard-container">
 
   <!-- Welcome Masthead (FantaSKI-inspired lightness in ŚPODA•FC palette) -->
-  <section class="masthead-card animate-in" aria-label="Powitanie i skróty">
+  <section class="masthead-card animate-in" [attr.aria-label]="i18n.pick('Powitanie i skróty', 'Welcome and shortcuts')">
     <div class="masthead-main">
       @if (todayLabel()) {
         <span class="masthead-eyebrow">{{ todayLabel() }}</span>

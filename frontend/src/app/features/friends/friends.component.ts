@@ -253,7 +253,7 @@ import { I18nService } from '../../core/services/i18n.service';
                   }
                   <div class="ft-info">
                     <strong>{{ out.userName }}</strong>
-                    <small>Oczekuje na akceptację</small>
+                    <small>{{ i18n.pick('Oczekuje na akceptację', 'Pending acceptance') }}</small>
                   </div>
                 </div>
                 <div class="ft-actions">
@@ -263,7 +263,7 @@ import { I18nService } from '../../core/services/i18n.service';
                     [disabled]="busyId() === out.friendshipId"
                     (click)="decline(out)"
                   >
-                    Anuluj zaproszenie
+                    {{ i18n.pick('Anuluj zaproszenie', 'Cancel invite') }}
                   </button>
                 </div>
               </article>
@@ -477,13 +477,13 @@ export class FriendsComponent implements OnInit {
     this.friendService.sendRequest({ targetUserId: candidate.userId }).subscribe({
       next: () => {
         this.busyId.set(null);
-        this.toast.show(`👋 Wysłano zaproszenie do ${candidate.userName}`);
+        this.toast.show(`👋 ${this.i18n.pick('Wysłano zaproszenie do', 'Sent friend invite to')} ${candidate.userName}`);
         this.searchResults.update((list) => list.filter((x) => x.userId !== candidate.userId));
         this.loadOverview();
       },
       error: (err) => {
         this.busyId.set(null);
-        this.toast.show(err?.error?.message || 'Nie udało się wysłać zaproszenia.', 'error');
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się wysłać zaproszenia.', 'Failed to send invite.'), 'error');
       },
     });
   }
@@ -493,12 +493,12 @@ export class FriendsComponent implements OnInit {
     this.friendService.acceptRequest(req.friendshipId).subscribe({
       next: () => {
         this.busyId.set(null);
-        this.toast.show(`🤝 ${req.userName} jest teraz w Twoich znajomych`);
+        this.toast.show(`🤝 ${req.userName} ${this.i18n.pick('jest teraz w Twoich znajomych', 'is now your friend')}`);
         this.loadOverview();
       },
       error: (err) => {
         this.busyId.set(null);
-        this.toast.show(err?.error?.message || 'Nie udało się zaakceptować zaproszenia.', 'error');
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zaakceptować zaproszenia.', 'Failed to accept invite.'), 'error');
       },
     });
   }
@@ -508,21 +508,21 @@ export class FriendsComponent implements OnInit {
     this.friendService.removeOrDecline(req.friendshipId).subscribe({
       next: () => {
         this.busyId.set(null);
-        this.toast.show('Zaproszenie zostało zamknięte', 'info');
+        this.toast.show(this.i18n.pick('Zaproszenie zostało zamknięte', 'Invite declined'), 'info');
         this.loadOverview();
       },
       error: (err) => {
         this.busyId.set(null);
-        this.toast.show(err?.error?.message || 'Błąd operacji.', 'error');
+        this.toast.show(err?.error?.message || this.i18n.pick('Błąd operacji.', 'Operation failed.'), 'error');
       },
     });
   }
 
   async removeFriend(friend: FriendUserSummary) {
     const ok = await this.confirmDialog.confirm({
-      title: 'Usuwanie ze znajomych',
-      message: `Czy na pewno chcesz usunąć ${friend.userName} z listy znajomych?`,
-      confirmText: 'Usuń',
+      title: this.i18n.pick('Usuwanie ze znajomych', 'Remove friend'),
+      message: this.i18n.pick(`Czy na pewno chcesz usunąć ${friend.userName} z listy znajomych?`, `Are you sure you want to remove ${friend.userName} from friends?`),
+      confirmText: this.i18n.t('common.delete'),
       variant: 'danger',
     });
     if (!ok) return;
@@ -531,12 +531,12 @@ export class FriendsComponent implements OnInit {
     this.friendService.removeOrDecline(friend.friendshipId).subscribe({
       next: () => {
         this.busyId.set(null);
-        this.toast.show(`Usunięto ${friend.userName} ze znajomych`, 'info');
+        this.toast.show(this.i18n.pick(`Usunięto ${friend.userName} ze znajomych`, `Removed ${friend.userName} from friends`), 'info');
         this.loadOverview();
       },
       error: (err) => {
         this.busyId.set(null);
-        this.toast.show(err?.error?.message || 'Nie udało się usunąć znajomego.', 'error');
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się usunąć znajomego.', 'Failed to remove friend.'), 'error');
       },
     });
   }

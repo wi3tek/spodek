@@ -95,9 +95,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     typeof localStorage !== 'undefined' ? localStorage.getItem('spoda_matchmaking_mode') : null,
   );
 
-  teamGenderFilter = signal<'ALL' | 'MEN' | 'WOMEN'>('ALL');
-  teamCategoryFilter = signal<'ALL' | 'CLUB' | 'NATIONAL'>('ALL');
-  teamCountryFilter = signal<string>('ALL');
   teamBrowserSide = signal<'home' | 'away' | null>(null);
   teamBrowserQuery = signal<string>('');
 
@@ -105,6 +102,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   quickTeamInitialName = signal<string>('');
   showQuickPlayerModal = signal(false);
   showMatchmakingHelpModal = signal(false);
+  activeMobileTab = signal<'squad' | 'home' | 'away' | 'comments'>('squad');
 
   editingAliasSide = signal<'home' | 'away' | null>(null);
   editingAliasValue = signal<string>('');
@@ -151,11 +149,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.searchHomeTeam.set(editing.homeSide?.teamName || '');
       this.searchAwayTeam.set(editing.awaySide?.teamName || '');
       this.activeMatchweek.set(editing.matchweek);
+      this.activeMobileTab.set('home');
       this.loadAttendanceForWeek(editing.matchweek);
       this.matchStateTrigger.update((v) => v + 1);
     } else {
       this.activeMatchweek.set(this.initialMatchweek());
       this.newMatch.matchweek = this.initialMatchweek();
+      this.activeMobileTab.set('squad');
       this.loadAttendanceForWeek(this.activeMatchweek());
     }
   }
@@ -258,22 +258,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     return this.filterTeamsForPicker(query, this.newMatch.homeSide.teamId, this.getUsedTeamIdsInMatchweek());
   });
 
-  availableCountries = computed(() => {
-    const gender = this.teamGenderFilter();
-    if (this.teamCategoryFilter() === 'NATIONAL') return [];
-    const countries = new Set<string>();
-    for (const t of this.allTeams()) {
-      const typeCode = t.type ?? 0;
-      const isWomen = typeCode === 2 || typeCode === 3;
-      const isNational = typeCode === 1 || typeCode === 3;
-      if (gender === 'MEN' && isWomen) continue;
-      if (gender === 'WOMEN' && !isWomen) continue;
-      if (isNational) continue;
-      if (t.country?.trim()) countries.add(t.country.trim());
-    }
-    return Array.from(countries).sort((a, b) => a.localeCompare(b, 'pl'));
-  });
-
   browsableTeams = computed(() => {
     const side = this.teamBrowserSide();
     if (!side) return [];
@@ -319,11 +303,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     return this.newMatch.awaySide.players.reduce((sum: number, p: any) => sum + (p.assists || 0), 0);
   }
 
-  setTeamCategoryFilter(cat: 'ALL' | 'CLUB' | 'NATIONAL') {
-    this.teamCategoryFilter.set(cat);
-    if (cat === 'NATIONAL') this.teamCountryFilter.set('ALL');
-  }
-
   openTeamBrowser(side: 'home' | 'away') {
     this.teamBrowserQuery.set('');
     this.teamBrowserSide.set(side);
@@ -336,27 +315,10 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.teamBrowserSide.set(null);
   }
 
-  private matchesTeamFilters(t: any): boolean {
-    const gender = this.teamGenderFilter();
-    const category = this.teamCategoryFilter();
-    const country = this.teamCountryFilter();
-    const typeCode = t.type ?? 0;
-    const isWomen = typeCode === 2 || typeCode === 3;
-    const isNational = typeCode === 1 || typeCode === 3;
-
-    if (gender === 'MEN' && isWomen) return false;
-    if (gender === 'WOMEN' && !isWomen) return false;
-    if (category === 'CLUB' && isNational) return false;
-    if (category === 'NATIONAL' && !isNational) return false;
-    if (country !== 'ALL' && (t.country || '').trim() !== country) return false;
-    return true;
-  }
-
   private filterTeamsForPicker(query: string, excludedTeamId: string, usedInWeek: string[]) {
     const aliases = this.leagueTeamAliases();
     return this.allTeams().filter((t) => {
       if (t.id === excludedTeamId || usedInWeek.includes(t.id)) return false;
-      if (!this.matchesTeamFilters(t)) return false;
       if (!query) return true;
       const leagueAlias = aliases[t.id] || '';
       return (
@@ -391,10 +353,22 @@ export class SeasonMatchFormModalComponent implements OnInit {
     let validWeek = newWeek;
 
     if (newWeek > max) {
-      this.toast.show(`Nie możesz przeskoczyć do kolejki ${newWeek}. Najpierw rozegraj kolejkę ${max - 1}.`, 'error');
+      this.toast.show(
+        this.i18n.pick(
+          `Nie możesz przeskoczyć do kolejki ${newWeek}. Najpierw rozegraj kolejkę ${max - 1}.`,
+          `Cannot jump to matchweek ${newWeek}. Finish matchweek ${max - 1} first.`,
+        ),
+        'error',
+      );
       validWeek = max;
     } else if (newWeek < min) {
-      this.toast.show(`Kolejka ${newWeek} jest już zamknięta. Zarządzaj obecnością w kolejce ${min} lub ${max}.`, 'error');
+      this.toast.show(
+        this.i18n.pick(
+          `Kolejka ${newWeek} jest już zamknięta. Zarządzaj obecnością w kolejce ${min} lub ${max}.`,
+          `Matchweek ${newWeek} is already locked. Manage attendance in matchweek ${min} or ${max}.`,
+        ),
+        'error',
+      );
       validWeek = min;
     } else if (!newWeek) {
       validWeek = min;
@@ -487,7 +461,10 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const conflictAlias = this.findDuplicateUserPlayerAliasInLeague(player);
     if (conflictAlias) {
       this.matchFormError.set(
-        `Użytkownik ma już zarejestrowanego gracza: ${conflictAlias} w tej lidze. Sprawdź zasady.`,
+        this.i18n.pick(
+          `Użytkownik ma już zarejestrowanego gracza: ${conflictAlias} w tej lidze. Sprawdź zasady.`,
+          `This user already has a registered player (${conflictAlias}) in this league. Check rules.`,
+        ),
       );
       return;
     }
@@ -584,9 +561,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
         const team = this.allTeams().find((t) => t.id === targetSide.teamId);
         if (team) targetSide.teamName = this.i18n.resolveTeamName(team, (updatedMap || {})[team.id]);
         this.editingAliasSide.set(null);
-        this.toast.show(cleanAlias ? `Zapisano alias ligowy: ${cleanAlias}` : 'Przywrócono domyślną nazwę drużyny');
+        this.toast.show(
+          cleanAlias
+            ? `${this.i18n.pick('Zapisano alias ligowy:', 'Saved league alias:')} ${cleanAlias}`
+            : this.i18n.pick('Przywrócono domyślną nazwę drużyny', 'Restored default team name'),
+        );
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zapisać aliasu.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zapisać aliasu.', 'Failed to save alias.'), 'error'),
     });
   }
 
@@ -782,7 +763,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
           this.isSuggesting.set(false);
         },
         error: () => {
-          this.toast.show('Nie udało się wygenerować propozycji.', 'error');
+          this.toast.show(this.i18n.pick('Nie udało się wygenerować propozycji.', 'Failed to generate suggestions.'), 'error');
           this.isSuggesting.set(false);
         },
       });
@@ -799,14 +780,21 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.newMatch.awaySide.players = [];
     suggestion.homePlayers.forEach((p: any) => this.addPlayerToSide('home', { id: p.playerId, alias: p.alias }));
     suggestion.awayPlayers.forEach((p: any) => this.addPlayerToSide('away', { id: p.playerId, alias: p.alias }));
+    this.activeMobileTab.set('home');
     this.matchStateTrigger.update((v) => v + 1);
     setTimeout(() => {
-      const formElement = document.querySelector('.match-form-layout');
-      if (formElement) {
-        const offsetPosition = formElement.getBoundingClientRect().top + window.scrollY - 100;
-        window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
+      const scrollContainer = document.querySelector('.match-modal-scroll-body');
+      if (scrollContainer) {
+        scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
       }
-    }, 60);
+    }, 40);
+  }
+
+  formatSidePlayersPreview(players: any[]): string {
+    if (!players || players.length === 0) {
+      return this.i18n.pick('Brak składu', 'No squad');
+    }
+    return players.map((p) => p.alias).join(' & ');
   }
 
   selectContent(event: FocusEvent) {

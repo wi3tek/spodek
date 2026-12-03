@@ -55,7 +55,7 @@
   @if (showRulesTooltip()) {
     <div class="card rules-note-banner animate-in" style="margin-bottom: 16px; border-left: 4px solid var(--beer-gold); padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
       <p style="margin: 0; font-size: 0.9rem; color: var(--text-dark);">
-        📜 <em>{{ i18n.pick('„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji oraz kodykologicznej egzegezy.”', '“The rules were written long ago in ancient Excel manuscripts. Currently undergoing paleographic transliteration.”') }}</em>
+        📜 <em>{{ i18n.pick('„Zasady zostały spisane dawno temu w starożytnych manuskryptoexcelach. Aktualnie są w fazie paleograficznej transliteracji.”', '“The rules were written long ago in ancient Excel manuscripts. Currently undergoing paleographic transliteration.”') }}</em>
       </p>
       <button type="button" class="btn btn--icon" (click)="showRulesTooltip.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
     </div>
@@ -154,34 +154,65 @@
           <h2><span aria-hidden="true">👥</span> {{ i18n.pick('Gracze w tej lidze', 'League players') }} ({{ playersTotalElements() }})</h2>
           <p class="panel-subtitle">{{ i18n.pick('Aktywność i powiązane konta w ramach tej ligi', 'Activity and linked accounts within this league') }}</p>
         </div>
-        @if (canManageLeague()) {
-          <button class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">+ {{ i18n.pick('Dodaj gracza', 'Add player') }}</button>
-        }
+        <div class="players-header-controls">
+          <div class="sort-pills" role="group" [attr.aria-label]="i18n.pick('Sortowanie graczy', 'Player sorting')">
+            <button
+              type="button"
+              class="sort-pill"
+              [class.active]="playersSort() === 'LAST_MATCH'"
+              (click)="setPlayersSort('LAST_MATCH')"
+              [title]="i18n.pick('Sortuj po dacie ostatniego meczu', 'Sort by last match date')"
+            >
+              <span aria-hidden="true">🕒</span> {{ i18n.pick('Ostatni mecz', 'Last match') }}
+            </button>
+            <button
+              type="button"
+              class="sort-pill"
+              [class.active]="playersSort() === 'MATCHES_COUNT'"
+              (click)="setPlayersSort('MATCHES_COUNT')"
+              [title]="i18n.pick('Sortuj po najwyższej liczbie meczów w lidze', 'Sort by highest matches played')"
+            >
+              <span aria-hidden="true">⚽</span> {{ i18n.pick('Najwięcej meczów', 'Most matches') }}
+            </button>
+          </div>
+          @if (canManageLeague()) {
+            <button class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">+ {{ i18n.pick('Dodaj gracza', 'Add player') }}</button>
+          }
+        </div>
       </div>
-      <div class="league-list">
+      <div class="league-players-list">
         @for (p of leaguePlayers(); track p.id) {
-          <div class="league-item player-row" style="padding: 10px 12px;">
-            <div class="league-info">
-              <div class="player-row-top">
-                <a [routerLink]="['/players', p.id]" style="color: inherit; text-decoration: none;">
-                  <strong>{{ p.alias }}</strong>
-                </a>
-                @if (p.friendshipStatus === 'ACCEPTED') {
-                  <span class="spoda-badge spoda-badge--active"><span aria-hidden="true">👥</span> {{ i18n.pick('Znajomy', 'Friend') }}</span>
-                } @else if (p.friendshipStatus === 'PENDING_SENT') {
-                  <span class="spoda-badge"><span aria-hidden="true">⏳</span> {{ i18n.pick('Zaproszono', 'Invited') }}</span>
+          <div class="league-player-row">
+            <div class="player-row-left">
+              <a [routerLink]="['/players', p.id]" class="player-row-avatar-link" [attr.aria-label]="p.alias">
+                @if (commonService.isSafeImageUrl(p.imageUrl)) {
+                  <img [src]="p.imageUrl!" (error)="commonService.onImageError($event)" [alt]="p.alias" class="player-row-avatar" />
+                } @else {
+                  <span class="player-row-avatar-fallback">{{ p.alias.charAt(0).toUpperCase() }}</span>
                 }
-              </div>
-              <div class="player-row-stats">
-                <span class="detail-item">
-                  <span aria-hidden="true">⚽</span> {{ p.matchesCount }} {{ formatMatchesLabel(p.matchesCount) }}
-                </span>
-                <span class="detail-item">
-                  <span aria-hidden="true">🕒</span> {{ p.lastMatchAt ? (i18n.pick('Ostatni:', 'Last:') + ' ' + (p.lastMatchAt | date:'dd.MM.yyyy')) : i18n.pick('Brak meczów', 'No matches') }}
-                </span>
+              </a>
+              <div class="player-row-info">
+                <div class="player-row-top">
+                  <a [routerLink]="['/players', p.id]" class="player-row-name">
+                    <strong>{{ p.alias }}</strong>
+                  </a>
+                  @if (p.friendshipStatus === 'ACCEPTED') {
+                    <span class="spoda-badge spoda-badge--active"><span aria-hidden="true">👥</span> {{ i18n.pick('Znajomy', 'Friend') }}</span>
+                  } @else if (p.friendshipStatus === 'PENDING_SENT') {
+                    <span class="spoda-badge"><span aria-hidden="true">⏳</span> {{ i18n.pick('Zaproszono', 'Invited') }}</span>
+                  }
+                </div>
+                <div class="player-row-stats">
+                  <span class="player-stat-chip tabular-nums" [title]="i18n.pick('Liczba meczów w lidze', 'Matches in league')">
+                    <span aria-hidden="true">⚽</span> {{ p.matchesCount }}
+                  </span>
+                  <span class="player-stat-chip tabular-nums">
+                    <span aria-hidden="true">🕒</span> {{ p.lastMatchAt ? (p.lastMatchAt | date:'dd.MM.yyyy') : i18n.pick('Brak meczów', 'No matches') }}
+                  </span>
+                </div>
               </div>
             </div>
-            <div class="league-actions">
+            <div class="player-row-actions">
               @if (p.friendshipStatus === 'PENDING_RECEIVED' && p.friendshipId) {
                 <button type="button" class="btn btn--primary btn--sm" (click)="acceptFriendInvite(p)" [title]="i18n.pick('Akceptuj zaproszenie do znajomych', 'Accept friend invite')">
                   <span aria-hidden="true">✅</span> {{ i18n.pick('Akceptuj', 'Accept') }}

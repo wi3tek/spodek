@@ -66,6 +66,26 @@ public class StatsDto {
 
     public record StreakMetric(int current, int best) {}
 
+    public record GlobalProfileStats(
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int goals,
+            int ownGoals,
+            int assists,
+            int yellowCards,
+            int redCards,
+            int hattricks,
+            StreakMetric winStreak,
+            StreakMetric unbeatenStreak,
+            StreakMetric drawStreak,
+            StreakMetric lossStreak,
+            StreakMetric cleanSheetStreak,
+            StreakMetric scoringStreak,
+            StreakMetric braceStreak
+    ) {}
+
     public record PlayerProfileStatsResponse(
             String playerId,
             String leagueId,
@@ -95,7 +115,8 @@ public class StatsDto {
             StreakMetric lossStreak,
             StreakMetric cleanSheetStreak,
             StreakMetric scoringStreak,
-            StreakMetric braceStreak
+            StreakMetric braceStreak,
+            GlobalProfileStats global
     ) {}
 
     public record PlayerRecentMatchDto(

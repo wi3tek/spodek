@@ -47,6 +47,7 @@ export class LeagueSeasonsComponent implements OnInit {
   playersPage = signal<number>(0);
   playersTotalElements = signal<number>(0);
   playersTotalPages = signal<number>(0);
+  playersSort = signal<'LAST_MATCH' | 'MATCHES_COUNT'>('LAST_MATCH');
 
   editorCandidates = signal<EditorCandidate[]>([]);
   canManageLeague = computed(() => Boolean(this.league()?.canManage));
@@ -137,7 +138,7 @@ export class LeagueSeasonsComponent implements OnInit {
 
   loadLeaguePlayers(id: string, page: number) {
     this.isLoadingPlayers.set(this.leaguePlayers().length === 0);
-    this.leagueService.getLeaguePlayers(id, page, this.playersPageSize).subscribe({
+    this.leagueService.getLeaguePlayers(id, page, this.playersPageSize, this.playersSort()).subscribe({
       next: (res) => {
         this.leaguePlayers.set(res.content);
         this.playersPage.set(res.page);
@@ -149,36 +150,35 @@ export class LeagueSeasonsComponent implements OnInit {
     });
   }
 
+  setPlayersSort(sort: 'LAST_MATCH' | 'MATCHES_COUNT') {
+    if (this.playersSort() === sort) return;
+    this.playersSort.set(sort);
+    const id = this.leagueId();
+    if (id) {
+      this.loadLeaguePlayers(id, 0);
+    }
+  }
+
   goToPlayersPage(page: number) {
     const id = this.leagueId();
     if (!id || page < 0 || page >= this.playersTotalPages()) return;
     this.loadLeaguePlayers(id, page);
   }
 
-  formatMatchesLabel(count: number): string {
-    if (this.i18n.lang() === 'en') {
-      return count === 1 ? 'match' : 'matches';
-    }
-    if (count === 1) return 'mecz';
-    const mod10 = count % 10;
-    const mod100 = count % 100;
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-      return 'mecze';
-    }
-    return 'meczów';
-  }
-
   copyShareCode() {
     const code = this.league()?.shareCode;
     if (!code) return;
-    this.copyTextSafely(code, `Skopiowano kod ligi: ${code}`);
+    this.copyTextSafely(code, `${this.i18n.pick('Skopiowano kod ligi:', 'Copied league code:')} ${code}`);
   }
 
   async shareLeague() {
     const current = this.league();
     if (!current?.shareCode) return;
     const shareUrl = `${window.location.origin}/league/share/${current.shareCode}`;
-    const shareText = `Śledź ligę "${current.name}" w Spoda (kod: ${current.shareCode})`;
+    const shareText = this.i18n.pick(
+      `Śledź ligę "${current.name}" w Spoda (kod: ${current.shareCode})`,
+      `Follow league "${current.name}" in Spoda (code: ${current.shareCode})`,
+    );
 
     if (navigator.share) {
       try {
@@ -193,17 +193,17 @@ export class LeagueSeasonsComponent implements OnInit {
       }
     }
 
-    this.copyTextSafely(shareUrl, 'Skopiowano link do udostępnienia ligi');
+    this.copyTextSafely(shareUrl, this.i18n.pick('Skopiowano link do udostępnienia ligi', 'League share link copied'));
   }
 
   private copyTextSafely(text: string, successMessage: string) {
     if (!navigator.clipboard) {
-      this.toast.show('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'error');
+      this.toast.show(this.i18n.pick('Twoja przeglądarka nie obsługuje automatycznego kopiowania.', 'Your browser does not support automatic copying.'), 'error');
       return;
     }
     navigator.clipboard.writeText(text).then(
       () => this.toast.show(successMessage),
-      () => this.toast.show('Nie udało się skopiować do schowka.', 'error'),
+      () => this.toast.show(this.i18n.pick('Nie udało się skopiować do schowka.', 'Failed to copy to clipboard.'), 'error'),
     );
   }
 
@@ -231,10 +231,10 @@ export class LeagueSeasonsComponent implements OnInit {
         this.newSeasonUniqueTeams.set(true);
         this.newSeasonLogoUrl.set('');
         this.showAddForm.set(false);
-        this.toast.show('Utworzono nowy sezon');
+        this.toast.show(this.i18n.pick('Utworzono nowy sezon', 'New season created'));
         this.loadData(id);
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się utworzyć sezonu.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się utworzyć sezonu.', 'Failed to create season.'), 'error'),
     });
   }
 
@@ -304,9 +304,12 @@ export class LeagueSeasonsComponent implements OnInit {
   async deleteSeason(season: Season) {
     if (!season.id) return;
     const ok = await this.confirmDialog.confirm({
-      title: 'Usuwanie sezonu',
-      message: `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
-      confirmText: 'Usuń sezon',
+      title: this.i18n.pick('Usuwanie sezonu', 'Delete season'),
+      message: this.i18n.pick(
+        `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
+        `Are you sure you want to delete season "${season.name}"? (Only allowed when no matches were played).`,
+      ),
+      confirmText: this.i18n.pick('Usuń sezon', 'Delete season'),
       variant: 'danger',
     });
     if (!ok) return;
@@ -314,10 +317,10 @@ export class LeagueSeasonsComponent implements OnInit {
       next: () => {
         this.editingSeasonId.set(null);
         this.originalSeason.set(null);
-        this.toast.show('Usunięto sezon');
+        this.toast.show(this.i18n.pick('Usunięto sezon', 'Season deleted'));
         if (this.leagueId()) this.loadData(this.leagueId()!);
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie można usunąć sezonu.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.'), 'error'),
     });
   }
 
@@ -352,20 +355,20 @@ export class LeagueSeasonsComponent implements OnInit {
   async deleteLeaguePlayer(player: LeaguePlayerEntry) {
     if (!player.id) return;
     const ok = await this.confirmDialog.confirm({
-      title: 'Usuwanie gracza z ligi',
-      message: `Czy na pewno chcesz usunąć gracza "${player.alias}"?`,
-      confirmText: 'Usuń',
+      title: this.i18n.pick('Usuwanie gracza z ligi', 'Remove player from league'),
+      message: this.i18n.pick(`Czy na pewno chcesz usunąć gracza "${player.alias}"?`, `Are you sure you want to delete player "${player.alias}"?`),
+      confirmText: this.i18n.t('common.delete'),
       variant: 'danger',
     });
     if (!ok) return;
     this.adminService.deletePlayer(player.id).subscribe({
       next: () => {
-        this.toast.show(`Usunięto gracza ${player.alias}`);
+        this.toast.show(`${this.i18n.pick('Usunięto gracza', 'Deleted player')} ${player.alias}`);
         if (this.leagueId()) {
           this.loadLeaguePlayers(this.leagueId()!, 0);
         }
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie można usunąć gracza.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć gracza.', 'Cannot delete player.'), 'error'),
     });
   }
 
@@ -373,12 +376,12 @@ export class LeagueSeasonsComponent implements OnInit {
     if (!player.id) return;
     this.friendService.sendRequest({ targetPlayerId: player.id }).subscribe({
       next: () => {
-        this.toast.show(`👋 Wysłano zaproszenie do znajomych (${player.alias})`);
+        this.toast.show(`👋 ${this.i18n.pick('Wysłano zaproszenie do znajomych', 'Sent friend invite')} (${player.alias})`);
         if (this.leagueId()) {
           this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
         }
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się wysłać zaproszenia.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się wysłać zaproszenia.', 'Failed to send invite.'), 'error'),
     });
   }
 
@@ -386,12 +389,12 @@ export class LeagueSeasonsComponent implements OnInit {
     if (!player.friendshipId) return;
     this.friendService.acceptRequest(player.friendshipId).subscribe({
       next: () => {
-        this.toast.show(`🤝 ${player.alias} jest teraz w Twoich znajomych`);
+        this.toast.show(`🤝 ${player.alias} ${this.i18n.pick('jest teraz w Twoich znajomych', 'is now your friend')}`);
         if (this.leagueId()) {
           this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
         }
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zaakceptować zaproszenia.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zaakceptować zaproszenia.', 'Failed to accept invite.'), 'error'),
     });
   }
 
@@ -407,11 +410,11 @@ export class LeagueSeasonsComponent implements OnInit {
       next: () => {
         this.editingSeasonId.set(null);
         this.originalSeason.set(null);
-        this.toast.show('Zapisano ustawienia sezonu');
+        this.toast.show(this.i18n.pick('Zapisano ustawienia sezonu', 'Season settings saved'));
 
         if (this.leagueId()) this.loadData(this.leagueId()!);
       },
-      error: (err) => this.toast.show(err?.error?.message || 'Nie udało się zapisać zmian sezonu.', 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zapisać zmian sezonu.', 'Failed to save season changes.'), 'error'),
     });
   }
 

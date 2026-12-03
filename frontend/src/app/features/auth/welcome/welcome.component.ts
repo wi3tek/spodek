@@ -83,10 +83,11 @@ import { I18nService } from '../../../core/services/i18n.service';
               }
             </p>
             <p class="muted">
-              {{ i18n.pick(
-                'Pomyliłeś się? Bez obaw — w każdej chwili napiszesz do Administratora ze swojej skrzynki 📩 w menu.',
-                'Made a mistake? No worries — you can message an Administrator anytime from 📩 Messages in the menu.'
-              ) }}
+              @if (i18n.lang() === 'en') {
+                Made a mistake? No worries — you can message an Administrator anytime from <span aria-hidden="true">📩</span> Messages in the menu.
+              } @else {
+                Pomyliłeś się? Bez obaw — w każdej chwili napiszesz do Administratora ze swojej skrzynki <span aria-hidden="true">📩</span> w menu.
+              }
             </p>
           </div>
         }
@@ -272,7 +273,7 @@ export class WelcomeComponent implements OnInit {
   errorMsg = signal<string | null>(null);
 
   ngOnInit() {
-    this.headerService.setState({ title: 'Pierwsze kroki', isVisible: true, isReadOnly: true });
+    this.headerService.setState({ title: this.i18n.pick('Pierwsze kroki', 'Getting started'), isVisible: true, isReadOnly: true });
     if (this.authService.onboardingCompleted()) {
       this.router.navigate(['/dashboard']);
     }
@@ -280,7 +281,7 @@ export class WelcomeComponent implements OnInit {
 
   submit() {
     if (this.playedBefore() && !this.requestedPlayerAlias().trim()) {
-      this.errorMsg.set('Podaj swoją ksywkę lub imię z boiska, żeby Admin wiedział kogo podpiąć.');
+      this.errorMsg.set(this.i18n.pick('Podaj swoją ksywkę lub imię z boiska, żeby Admin wiedział kogo podpiąć.', 'Enter your nickname or name so the Admin knows which profile to link.'));
       return;
     }
 
@@ -296,7 +297,7 @@ export class WelcomeComponent implements OnInit {
         next: () => this.isSubmitting.set(false),
         error: (err) => {
           this.isSubmitting.set(false);
-          this.errorMsg.set(err?.error?.message || 'Nie udało się zapisać ustawień startowych.');
+          this.errorMsg.set(err?.error?.message || this.i18n.pick('Nie udało się zapisać ustawień startowych.', 'Failed to save onboarding settings.'));
         },
       });
   }

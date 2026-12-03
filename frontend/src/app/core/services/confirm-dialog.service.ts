@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { I18nService } from './i18n.service';
 
 export interface ConfirmDialogOptions {
   title: string;
@@ -14,6 +15,7 @@ interface PendingConfirm extends ConfirmDialogOptions {
 
 @Injectable({ providedIn: 'root' })
 export class ConfirmDialogService {
+  private readonly i18n = inject(I18nService);
   readonly current = signal<PendingConfirm | null>(null);
 
   confirm(options: ConfirmDialogOptions): Promise<boolean> {
@@ -24,8 +26,8 @@ export class ConfirmDialogService {
 
     return new Promise<boolean>((resolve) => {
       this.current.set({
-        confirmText: 'Potwierdź',
-        cancelText: 'Anuluj',
+        confirmText: this.i18n.pick('Potwierdź', 'Confirm'),
+        cancelText: this.i18n.t('common.cancel'),
         variant: 'primary',
         ...options,
         resolve,

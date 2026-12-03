@@ -1,7 +1,12 @@
-<div class="modal-overlay">
-  <div class="modal-content modern-team-modal" (click)="$event.stopPropagation()">
+<div class="spoda-modal-overlay" (click)="close()">
+  <div
+    class="spoda-modal-card modern-team-modal animate-in"
+    role="dialog"
+    aria-modal="true"
+    (click)="$event.stopPropagation()"
+  >
 
-    <button class="btn-icon close-btn" (click)="close()" title="Zamknij">✖</button>
+    <button type="button" class="btn btn--icon close-btn" (click)="close()" title="Zamknij">✕</button>
 
     <!-- WIZYTÓWKA (Sticky na górze) -->
     <div class="modal-sticky-header">
@@ -254,9 +259,9 @@
     </div>
 
     <!-- STOPKA AKCJI -->
-    <div class="modal-footer">
-      <button class="btn-secondary" (click)="close()">Anuluj</button>
-      <button class="btn-primary" (click)="save()">{{ isEditMode() ? 'Zapisz Zmiany' : 'Stwórz Drużynę' }}</button>
+    <div class="spoda-modal-footer">
+      <button type="button" class="btn btn--secondary btn--sm" (click)="close()">Anuluj</button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="save()">{{ isEditMode() ? 'Zapisz Zmiany' : 'Stwórz Drużynę' }}</button>
     </div>
 
   </div>

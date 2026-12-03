@@ -149,6 +149,44 @@ class StatsServiceTest {
         assertEquals(expectedGoals, response.leaderboards().topScorers().getFirst().value());
     }
 
+    @Test
+    @DisplayName("generatePlayerProfileStats oddziela statystyki i serie tej ligi od globalnych")
+    void shouldSeparateLeagueAndGlobalStatsAndStreaks() {
+        Player p1 = new Player();
+        p1.setId("p1");
+        p1.setAlias("Tomek");
+
+        pl.backend.spodek.model.League pub1 = pl.backend.spodek.model.League.builder().id("l1").visibility("PUBLIC").build();
+        pl.backend.spodek.model.League pub2 = pl.backend.spodek.model.League.builder().id("l2").visibility("PUBLIC").build();
+        pl.backend.spodek.model.League priv3 = pl.backend.spodek.model.League.builder().id("l3").visibility("PRIVATE").build();
+
+        Match mL1 = finishedMatch("m1", LocalDateTime.of(2026, 12, 1, 18, 0),
+                2, 0, stats("p1", 2, 1, 0), stats("p2", 0, 0, 0));
+        Match mL2 = finishedMatch("m2", LocalDateTime.of(2026, 12, 2, 18, 0),
+                3, 1, stats("p1", 1, 0, 0), stats("p2", 1, 0, 0));
+        mL2.setLeagueId("l2");
+        Match mL3Hidden = finishedMatch("m3", LocalDateTime.of(2026, 12, 3, 18, 0),
+                5, 0, stats("p1", 4, 0, 0), stats("p2", 0, 0, 0));
+        mL3Hidden.setLeagueId("l3");
+
+        when(adminService.getPlayersMap()).thenReturn(Map.of("p1", p1));
+        when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(mL1));
+        when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of());
+        when(leagueRepository.findAll()).thenReturn(List.of(pub1, pub2, priv3));
+        when(matchRepository.findByPlayerInvolvement("p1")).thenReturn(List.of(mL1, mL2, mL3Hidden));
+
+        StatsDto.PlayerProfileStatsResponse res = statsService.generatePlayerProfileStats("l1", "p1");
+
+        assertEquals(1, res.matchesPlayed());
+        assertEquals(2, res.goals());
+        assertEquals(1, res.winStreak().best());
+
+        assertNotNull(res.global());
+        assertEquals(2, res.global().matchesPlayed());
+        assertEquals(3, res.global().goals());
+        assertEquals(2, res.global().winStreak().best());
+    }
+
     private Match.PlayerStats stats(String playerId, int goals, int assists, int ownGoals) {
         Match.PlayerStats ps = new Match.PlayerStats();
         ps.setPlayerId(playerId);

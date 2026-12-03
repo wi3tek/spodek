@@ -39,8 +39,9 @@ export class LeagueService {
     leagueId: string,
     page = 0,
     size = 10,
+    sort: 'LAST_MATCH' | 'MATCHES_COUNT' = 'LAST_MATCH',
   ): Observable<PagedResponse<LeaguePlayerEntry>> {
-    const params = new HttpParams().set('page', page).set('size', size);
+    const params = new HttpParams().set('page', page).set('size', size).set('sort', sort);
     return this.http.get<PagedResponse<LeaguePlayerEntry>>(`${this.apiUrl}/${leagueId}/players`, {
       params,
     });

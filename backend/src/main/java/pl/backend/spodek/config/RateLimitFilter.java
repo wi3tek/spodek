@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -55,7 +56,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (path.startsWith("/api/public/leagues/share/") && isRateLimited(publicCounters, "share:" + clientIp, 25)) {
+        if ((path.startsWith("/api/public/leagues/share/") || path.startsWith("/api/leagues/share/"))
+                && isRateLimited(publicCounters, "share:" + clientIp, 25)) {
             writeTooManyRequests(response);
             return;
         }
@@ -110,18 +112,32 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     public static String extractClientIp(HttpServletRequest request) {
         String remote = request.getRemoteAddr() != null ? request.getRemoteAddr().trim() : "unknown";
-        String cfIp = request.getHeader("CF-Connecting-IP");
-        if (cfIp != null && !cfIp.isBlank() && isPlausibleIpLiteral(cfIp.trim())) {
-            return remote + "|" + cfIp.trim();
-        }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            String firstHop = forwarded.split(",")[0].trim();
-            if (isPlausibleIpLiteral(firstHop)) {
-                return remote + "|" + firstHop;
+        if (isTrustedProxy(remote)) {
+            String cfIp = request.getHeader("CF-Connecting-IP");
+            if (cfIp != null && !cfIp.isBlank() && isPlausibleIpLiteral(cfIp.trim())) {
+                return remote + "|" + cfIp.trim();
+            }
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                String firstHop = forwarded.split(",")[0].trim();
+                if (isPlausibleIpLiteral(firstHop)) {
+                    return remote + "|" + firstHop;
+                }
             }
         }
         return remote;
+    }
+
+    private static boolean isTrustedProxy(String remote) {
+        if (remote == null || remote.isBlank() || !isPlausibleIpLiteral(remote)) {
+            return false;
+        }
+        try {
+            InetAddress addr = InetAddress.getByName(remote);
+            return addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isLinkLocalAddress();
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     private static boolean isPlausibleIpLiteral(String candidate) {

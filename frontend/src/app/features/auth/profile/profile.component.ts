@@ -34,7 +34,9 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
               }
             </div>
             <div class="account-badges">
-              <span class="spoda-badge spoda-badge--active">{{ authService.userRole() }}</span>
+              <span class="spoda-badge spoda-badge--active">
+                {{ authService.userRole() === 'ROLE_ADMIN' ? i18n.pick('Administrator', 'Administrator') : i18n.pick('Użytkownik', 'User') }}
+              </span>
               <span class="spoda-badge spoda-badge--warn">Plan: {{ authService.userPlan() }}</span>
               <small class="email-hint">{{ authService.userEmail() }}</small>
             </div>
@@ -114,10 +116,12 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
               }
             </div>
 
-            @if (myPlayersOverview()?.canCreateMore) {
-              <button type="button" class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">
-                {{ i18n.pick('+ Utwórz gracza', '+ Create player') }}
-              </button>
+            @if (myPlayersOverview(); as ov) {
+              @if (ov.canCreateMore && ov.players.length > 0) {
+                <button type="button" class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">
+                  {{ i18n.pick('+ Utwórz gracza', '+ Create player') }}
+                </button>
+              }
             }
           </div>
 
@@ -181,14 +185,14 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                         class="btn btn--secondary btn--sm"
                         [routerLink]="['/players', p.id]"
                       >
-                        📊 Pełne statystyki
+                        <span aria-hidden="true">📊</span> {{ i18n.pick('Pełne statystyki', 'Full stats') }}
                       </a>
                       <button
                         type="button"
                         class="btn btn--secondary btn--sm"
                         (click)="openPlayerModal(p)"
                       >
-                        ✏️ Edytuj
+                        <span aria-hidden="true">✏️</span> {{ i18n.t('common.edit') }}
                       </button>
                       @if (p.imageUrl) {
                         <button
@@ -196,7 +200,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                           class="btn btn--secondary btn--sm"
                           (click)="applyPlayerAvatarAndSave(p)"
                         >
-                          🖼️ Użyj avatara
+                          <span aria-hidden="true">🖼️</span> {{ i18n.pick('Użyj avatara', 'Use avatar') }}
                         </button>
                       }
                       @if (p.canDelete) {
@@ -205,7 +209,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                           class="btn btn--danger btn--sm"
                           (click)="deleteOwnPlayer(p)"
                         >
-                          🗑️ Usuń
+                          <span aria-hidden="true">🗑️</span> {{ i18n.t('common.delete') }}
                         </button>
                       }
                     </div>
@@ -217,13 +221,17 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
         </section>
 
         <section class="card danger-card">
-          <h2>⚠️ Strefa bezpieczeństwa</h2>
+          <h2><span aria-hidden="true">⚠️</span> {{ i18n.pick('Strefa bezpieczeństwa', 'Danger zone') }}</h2>
           <p class="danger-desc">
-            Usunięcie konta jest nieodwracalne. Twoje powiązane profile <strong>Player</strong> zostaną odpięte i pozostaną w historii jako profile bez konta (mecze i ELO nie zostaną skasowane).
+            @if (i18n.lang() === 'en') {
+              Deleting your account is irreversible. Your linked <strong>Player</strong> profiles will be unlinked and preserved in history without an account (matches and ELO will not be deleted).
+            } @else {
+              Usunięcie konta jest nieodwracalne. Twoje powiązane profile <strong>Player</strong> zostaną odpięte i pozostaną w historii jako profile bez konta (mecze i ELO nie zostaną skasowane).
+            }
           </p>
 
           <button class="btn btn--danger" (click)="openDeleteModal()">
-            🗑️ Usuń moje konto
+            <span aria-hidden="true">🗑️</span> {{ i18n.pick('Usuń moje konto', 'Delete my account') }}
           </button>
         </section>
       </div>
@@ -236,11 +244,17 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
           class="spoda-modal-card spoda-modal-card--sm animate-in"
           role="dialog"
           aria-modal="true"
-          aria-label="Formularz własnego gracza"
+          [attr.aria-label]="i18n.pick('Formularz własnego gracza', 'My player form')"
         >
           <div class="spoda-modal-header">
-            <h3>{{ editingOwnPlayer() ? '✏️ Edytuj mojego gracza' : '✨ Utwórz mojego gracza' }}</h3>
-            <button type="button" class="btn btn--icon" (click)="closePlayerModal()" aria-label="Zamknij">✕</button>
+            <h3>
+              @if (editingOwnPlayer()) {
+                <span aria-hidden="true">✏️</span> {{ i18n.pick('Edytuj mojego gracza', 'Edit my player') }}
+              } @else {
+                <span aria-hidden="true">✨</span> {{ i18n.pick('Utwórz mojego gracza', 'Create my player') }}
+              }
+            </h3>
+            <button type="button" class="btn btn--icon" (click)="closePlayerModal()" [attr.aria-label]="i18n.t('common.close')">✕</button>
           </div>
 
           <form (ngSubmit)="saveOwnPlayer()">
@@ -251,7 +265,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
 
               <div class="spoda-form-grid">
                 <div class="spoda-field">
-                  <label class="spoda-label" for="ownPlayerAlias">Unikalna ksywka *</label>
+                  <label class="spoda-label" for="ownPlayerAlias">{{ i18n.pick('Unikalna ksywka *', 'Unique nickname *') }}</label>
                   <input
                     id="ownPlayerAlias"
                     type="text"
@@ -259,7 +273,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                     name="ownPlayerAlias"
                     [ngModel]="playerFormAlias()"
                     (ngModelChange)="playerFormAlias.set($event)"
-                    placeholder="np. Maciek"
+                    [placeholder]="i18n.pick('np. Maciek', 'e.g. Mike')"
                     maxlength="40"
                     required
                     autofocus
@@ -267,7 +281,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                 </div>
 
                 <div class="spoda-field">
-                  <label class="spoda-label" for="ownPlayerName">Imię / Opis *</label>
+                  <label class="spoda-label" for="ownPlayerName">{{ i18n.pick('Imię / Opis *', 'Name / Description *') }}</label>
                   <input
                     id="ownPlayerName"
                     type="text"
@@ -275,14 +289,14 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                     name="ownPlayerName"
                     [ngModel]="playerFormName()"
                     (ngModelChange)="playerFormName.set($event)"
-                    placeholder="np. Maciej Kowalski"
+                    [placeholder]="i18n.pick('np. Maciej Kowalski', 'e.g. Mike Smith')"
                     maxlength="80"
                     required
                   />
                 </div>
 
                 <div class="spoda-field spoda-field--full">
-                  <label class="spoda-label" for="ownPlayerAvatar">URL avatara (opcjonalnie)</label>
+                  <label class="spoda-label" for="ownPlayerAvatar">{{ i18n.pick('URL avatara (opcjonalnie)', 'Avatar URL (optional)') }}</label>
                   <input
                     id="ownPlayerAvatar"
                     type="url"
@@ -298,13 +312,16 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
             </div>
 
             <div class="spoda-modal-footer">
-              <button type="button" class="btn btn--secondary btn--sm" (click)="closePlayerModal()">Anuluj</button>
+              <button type="button" class="btn btn--secondary btn--sm" (click)="closePlayerModal()">{{ i18n.t('common.cancel') }}</button>
               <button
                 type="submit"
                 class="btn btn--primary btn--sm"
                 [disabled]="savingOwnPlayer() || !playerFormAlias().trim() || !playerFormName().trim()"
               >
-                {{ savingOwnPlayer() ? 'Zapisywanie...' : '💾 Zapisz gracza' }}
+                @if (!savingOwnPlayer()) {
+                  <span aria-hidden="true">💾</span>
+                }
+                {{ savingOwnPlayer() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zapisz gracza', 'Save player') }}
               </button>
             </div>
           </form>
@@ -319,30 +336,30 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
           class="spoda-modal-card animate-in"
           role="dialog"
           aria-modal="true"
-          aria-label="Krótka historia gracza"
+          [attr.aria-label]="i18n.pick('Krótka historia gracza', 'Player short history')"
           (click)="$event.stopPropagation()"
         >
           <div class="spoda-modal-header">
-            <h3>📜 Krótka historia: {{ hp.alias }}</h3>
-            <button type="button" class="btn btn--icon" (click)="closeHistoryModal()" aria-label="Zamknij">✕</button>
+            <h3><span aria-hidden="true">📜</span> {{ i18n.pick('Krótka historia:', 'Short history:') }} {{ hp.alias }}</h3>
+            <button type="button" class="btn btn--icon" (click)="closeHistoryModal()" [attr.aria-label]="i18n.t('common.close')">✕</button>
           </div>
 
           <div class="spoda-modal-body">
             @if (loadingHistory()) {
-              <p class="muted-text">Ładowanie ostatnich meczów...</p>
+              <p class="muted-text">{{ i18n.pick('Ładowanie ostatnich meczów...', 'Loading recent matches...') }}</p>
             } @else if (historyError()) {
               <div class="err-box">{{ historyError() }}</div>
             } @else if (historyCareer(); as hc) {
               <div class="history-summary-row tabular-nums">
-                <div><span>Ligi</span><strong>{{ hc.totals.leaguesCount }}</strong></div>
-                <div><span>Sezony</span><strong>{{ hc.totals.seasonsCount }}</strong></div>
-                <div><span>Mecze</span><strong>{{ hc.totals.matchesPlayed }}</strong></div>
-                <div><span>Z/R/P</span><strong>{{ hc.totals.wins }}/{{ hc.totals.draws }}/{{ hc.totals.losses }}</strong></div>
+                <div><span>{{ i18n.t('nav.leagues') }}</span><strong>{{ hc.totals.leaguesCount }}</strong></div>
+                <div><span>{{ i18n.pick('Sezony', 'Seasons') }}</span><strong>{{ hc.totals.seasonsCount }}</strong></div>
+                <div><span>{{ i18n.t('season.matches') }}</span><strong>{{ hc.totals.matchesPlayed }}</strong></div>
+                <div><span>{{ i18n.pick('Z/R/P', 'W/D/L') }}</span><strong>{{ hc.totals.wins }}/{{ hc.totals.draws }}/{{ hc.totals.losses }}</strong></div>
                 <div><span>⚽ / 👟</span><strong>{{ hc.totals.goals }} / {{ hc.totals.assists }}</strong></div>
               </div>
 
               @if (hc.recentMatches.length === 0) {
-                <p class="muted-text">Ten gracz nie rozegrał jeszcze żadnych zakończonych meczów.</p>
+                <p class="muted-text">{{ i18n.pick('Ten gracz nie rozegrał jeszcze żadnych zakończonych meczów.', 'This player has not played any finished matches yet.') }}</p>
               } @else {
                 <div class="recent-matches-list">
                   @for (m of hc.recentMatches; track m.matchId) {
@@ -353,7 +370,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                         [class.res-d]="m.result === 'D'"
                         [class.res-l]="m.result === 'L'"
                       >
-                        {{ m.result === 'W' ? 'Z' : m.result === 'D' ? 'R' : 'P' }}
+                        {{ m.result === 'W' ? i18n.pick('Z', 'W') : m.result === 'D' ? i18n.pick('R', 'D') : i18n.pick('P', 'L') }}
                       </span>
                       <div class="rm-main">
                         <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
@@ -378,13 +395,13 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
           </div>
 
           <div class="spoda-modal-footer">
-            <button type="button" class="btn btn--secondary btn--sm" (click)="closeHistoryModal()">Zamknij</button>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="closeHistoryModal()">{{ i18n.t('common.close') }}</button>
             <a
               class="btn btn--primary btn--sm"
               [routerLink]="['/players', hp.id]"
               (click)="closeHistoryModal()"
             >
-              📊 Pełne statystyki w ligach
+              <span aria-hidden="true">📊</span> {{ i18n.pick('Pełne statystyki w ligach', 'Full league stats') }}
             </a>
           </div>
         </div>
@@ -392,26 +409,32 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
     }
 
     @if (showDeleteModal()) {
-      <div class="modal-overlay">
-        <div class="modal-content delete-modal">
-          <div class="modal-header">
-            <h3>🗑️ Usuwanie konta</h3>
-            <button class="btn btn--icon" (click)="showDeleteModal.set(false)">✕</button>
+      <div class="spoda-modal-overlay" (click)="showDeleteModal.set(false)">
+        <div
+          class="spoda-modal-card spoda-modal-card--sm animate-in"
+          role="dialog"
+          aria-modal="true"
+          [attr.aria-label]="i18n.pick('Usuwanie konta', 'Account deletion')"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="spoda-modal-header">
+            <h3><span aria-hidden="true">🗑️</span> {{ i18n.pick('Usuwanie konta', 'Account deletion') }}</h3>
+            <button type="button" class="btn btn--icon" (click)="showDeleteModal.set(false)" [attr.aria-label]="i18n.t('common.close')">✕</button>
           </div>
 
-          <div class="modal-body">
+          <div class="spoda-modal-body">
             @if (loadingPreview()) {
-              <p>Sprawdzanie Twoich lig i powiązań...</p>
+              <p>{{ i18n.pick('Sprawdzanie Twoich lig i powiązań...', 'Checking your leagues and links...') }}</p>
             } @else if (preview()) {
               <div class="summary-box">
-                <div>• Powiązane profile gracza do odpięcia: <strong>{{ preview()!.linkedPlayersCount }}</strong></div>
-                <div>• Puste własne ligi (zostaną usunięte automatycznie): <strong>{{ preview()!.emptyOwnedLeaguesCount }}</strong></div>
-                <div>• Własne ligi z rozegranymi meczami: <strong>{{ preview()!.leaguesWithMatches.length }}</strong></div>
+                <div>• {{ i18n.pick('Powiązane profile gracza do odpięcia:', 'Linked player profiles to unlink:') }} <strong>{{ preview()!.linkedPlayersCount }}</strong></div>
+                <div>• {{ i18n.pick('Puste własne ligi (zostaną usunięte automatycznie):', 'Empty owned leagues (deleted automatically):') }} <strong>{{ preview()!.emptyOwnedLeaguesCount }}</strong></div>
+                <div>• {{ i18n.pick('Własne ligi z rozegranymi meczami:', 'Owned leagues with played matches:') }} <strong>{{ preview()!.leaguesWithMatches.length }}</strong></div>
               </div>
 
               @if (preview()!.leaguesWithMatches.length > 0) {
                 <div class="leagues-choice-box">
-                  <h4>Co zrobić z Twoimi ligami zawierającymi rozegrane mecze?</h4>
+                  <h4>{{ i18n.pick('Co zrobić z Twoimi ligami zawierającymi rozegrane mecze?', 'What should happen to your leagues containing played matches?') }}</h4>
 
                   <label class="radio-option">
                     <input
@@ -423,10 +446,10 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                       [disabled]="!canTransferAll()"
                     />
                     <div>
-                      <strong>Przekaż własność wybranemu graczowi</strong>
-                      <small>Wybrany gracz przejmie zarządzanie ligą, a Twój profil gracza zostanie odpięty z zachowaniem ksywki i meczów.</small>
+                      <strong>{{ i18n.pick('Przekaż własność wybranemu graczowi', 'Transfer ownership to another player') }}</strong>
+                      <small>{{ i18n.pick('Wybrany gracz przejmie zarządzanie ligą, a Twój profil gracza zostanie odpięty z zachowaniem ksywki i meczów.', 'Selected player becomes league owner, and your profile is unlinked while keeping nickname and match history.') }}</small>
                       @if (!canTransferAll()) {
-                        <small class="warn-txt">Brak innego gracza z kontem w co najmniej jednej z Twoich lig.</small>
+                        <small class="warn-txt">{{ i18n.pick('Brak innego gracza z kontem w co najmniej jednej z Twoich lig.', 'No other registered player in at least one of your leagues.') }}</small>
                       }
                     </div>
                   </label>
@@ -440,7 +463,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                             [ngModel]="transferTargets()[l.leagueId] || ''"
                             (ngModelChange)="setTransferTarget(l.leagueId, $event)"
                           >
-                            <option value="">-- Wybierz nowego właściciela --</option>
+                            <option value="">{{ i18n.pick('-- Wybierz nowego właściciela --', '-- Select new owner --') }}</option>
                             @for (c of l.transferCandidates; track c.userId) {
                               <option [value]="c.userId">{{ c.userName }} ({{ c.alias }})</option>
                             }
@@ -459,8 +482,8 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                       (ngModelChange)="leagueAction.set($event)"
                     />
                     <div>
-                      <strong>Zostaw ligi jako publiczne do wglądu</strong>
-                      <small>Ligi zostaną zarchiwizowane jako PUBLIC (opieka Admina), bez utraty historii przez kolegów.</small>
+                      <strong>{{ i18n.pick('Zostaw ligi jako publiczne do wglądu', 'Keep leagues as public archive') }}</strong>
+                      <small>{{ i18n.pick('Ligi zostaną zarchiwizowane jako PUBLIC (opieka Admina), bez utraty historii przez kolegów.', 'Leagues stay archived as PUBLIC under Admin care so friends keep match history.') }}</small>
                     </div>
                   </label>
 
@@ -473,40 +496,43 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
                       (ngModelChange)="leagueAction.set($event)"
                     />
                     <div>
-                      <strong>Usuń moje ligi wraz ze wszystkimi meczami</strong>
-                      <small>Skasuje trwale sezony, mecze, statystyki i graczy z Twoich lig.</small>
+                      <strong>{{ i18n.pick('Usuń moje ligi wraz ze wszystkimi meczami', 'Delete my leagues and all matches') }}</strong>
+                      <small>{{ i18n.pick('Skasuje trwale sezony, mecze, statystyki i graczy z Twoich lig.', 'Permanently deletes seasons, matches, stats, and players from your leagues.') }}</small>
                     </div>
                   </label>
                 </div>
               }
 
               <div class="confirm-box">
-                <label for="confirmDeleteWord">Wpisz <strong>USUŃ</strong> aby potwierdzić:</label>
+                <label for="confirmDeleteWord">{{ i18n.pick('Wpisz', 'Type') }} <strong>{{ i18n.pick('USUŃ', 'DELETE') }}</strong> {{ i18n.pick('aby potwierdzić:', 'to confirm:') }}</label>
                 <input
                   id="confirmDeleteWord"
                   type="text"
                   [ngModel]="confirmText()"
                   (ngModelChange)="confirmText.set($event)"
-                  placeholder="USUŃ"
+                  [placeholder]="i18n.pick('USUŃ', 'DELETE')"
                 />
               </div>
 
               @if (deleteError()) {
                 <div class="err-box">{{ deleteError() }}</div>
               }
-
-              <div class="modal-actions">
-                <button class="btn btn--secondary" (click)="showDeleteModal.set(false)">Anuluj</button>
-                <button
-                  class="btn btn--danger"
-                  [disabled]="deleting() || confirmText().trim().toUpperCase() !== 'USUŃ'"
-                  (click)="confirmDelete()"
-                >
-                  {{ deleting() ? 'Usuwanie...' : 'Potwierdzam usunięcie konta' }}
-                </button>
-              </div>
             }
           </div>
+
+          @if (!loadingPreview() && preview()) {
+            <div class="spoda-modal-footer">
+              <button type="button" class="btn btn--secondary btn--sm" (click)="showDeleteModal.set(false)">{{ i18n.t('common.cancel') }}</button>
+              <button
+                type="button"
+                class="btn btn--danger btn--sm"
+                [disabled]="deleting() || confirmText().trim().toUpperCase() !== i18n.pick('USUŃ', 'DELETE')"
+                (click)="confirmDelete()"
+              >
+                {{ deleting() ? i18n.pick('Usuwanie...', 'Deleting...') : i18n.pick('Potwierdzam usunięcie konta', 'Confirm account deletion') }}
+              </button>
+            </div>
+          }
         </div>
       </div>
     }
@@ -841,32 +867,6 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
         font-size: 0.85rem;
         font-weight: 700;
       }
-      .delete-modal {
-        max-width: 560px;
-        width: 94%;
-        background: var(--card-bg, #fff);
-        border-radius: 16px;
-        padding: 20px;
-        max-height: 90vh;
-        overflow-y: auto;
-      }
-      .modal-overlay {
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.55);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 3000;
-      }
-      .modal-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid var(--border-color);
-        padding-bottom: 10px;
-        margin-bottom: 14px;
-      }
       .summary-box {
         background: var(--surface-bg);
         border: 1px solid var(--border-color);
@@ -1054,11 +1054,11 @@ export class ProfileComponent implements OnInit {
       .subscribe({
         next: () => {
           this.saving.set(false);
-          this.toast.show('✅ Zaktualizowano profil');
+          this.toast.show(`✅ ${this.i18n.pick('Zaktualizowano profil', 'Profile updated')}`);
         },
         error: (err) => {
           this.saving.set(false);
-          this.profileError.set(err?.error?.message || 'Nie udało się zapisać profilu.');
+          this.profileError.set(err?.error?.message || this.i18n.pick('Nie udało się zapisać profilu.', 'Failed to save profile.'));
         },
       });
   }
@@ -1088,7 +1088,7 @@ export class ProfileComponent implements OnInit {
     const name = this.playerFormName().trim();
     const imageUrl = this.playerFormImageUrl().trim() || null;
     if (!alias || !name) {
-      this.playerModalError.set('Wypełnij ksywkę i imię gracza.');
+      this.playerModalError.set(this.i18n.pick('Wypełnij ksywkę i imię gracza.', 'Fill in player nickname and name.'));
       return;
     }
 
@@ -1108,11 +1108,15 @@ export class ProfileComponent implements OnInit {
         if (!editing && this.authService.userRole() === 'ROLE_USER') {
           this.authService.trySilentRefresh().subscribe();
         }
-        this.toast.show(editing ? '✅ Zaktualizowano gracza' : '✅ Utworzono nowego gracza');
+        this.toast.show(
+          editing
+            ? `✅ ${this.i18n.pick('Zaktualizowano gracza', 'Player updated')}`
+            : `✅ ${this.i18n.pick('Utworzono nowego gracza', 'New player created')}`,
+        );
       },
       error: (err) => {
         this.savingOwnPlayer.set(false);
-        this.playerModalError.set(err?.error?.message || 'Nie udało się zapisać gracza.');
+        this.playerModalError.set(err?.error?.message || this.i18n.pick('Nie udało się zapisać gracza.', 'Failed to save player.'));
       },
     });
   }
@@ -1120,20 +1124,23 @@ export class ProfileComponent implements OnInit {
   async deleteOwnPlayer(player: MyPlayer) {
     if (!player.canDelete) return;
     const ok = await this.confirmDialog.confirm({
-      title: 'Usuwanie gracza',
-      message: `Czy na pewno chcesz usunąć swojego gracza "${player.alias}"?`,
-      confirmText: 'Usuń gracza',
+      title: this.i18n.pick('Usuwanie gracza', 'Delete player'),
+      message: this.i18n.pick(
+        `Czy na pewno chcesz usunąć swojego gracza "${player.alias}"?`,
+        `Are you sure you want to delete your player "${player.alias}"?`,
+      ),
+      confirmText: this.i18n.pick('Usuń gracza', 'Delete player'),
       variant: 'danger',
     });
     if (!ok) return;
 
     this.adminService.deleteMyPlayer(player.id).subscribe({
       next: () => {
-        this.toast.show('🗑️ Gracz został usunięty');
+        this.toast.show(`🗑️ ${this.i18n.pick('Gracz został usunięty', 'Player deleted')}`);
         this.loadMyPlayers();
       },
       error: (err) => {
-        this.toast.show(err?.error?.message || 'Nie udało się usunąć gracza.', 'error');
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się usunąć gracza.', 'Failed to delete player.'), 'error');
       },
     });
   }
@@ -1151,7 +1158,7 @@ export class ProfileComponent implements OnInit {
       },
       error: (err) => {
         this.loadingHistory.set(false);
-        this.historyError.set(err?.error?.message || 'Nie udało się pobrać historii gracza.');
+        this.historyError.set(err?.error?.message || this.i18n.pick('Nie udało się pobrać historii gracza.', 'Failed to load player history.'));
       },
     });
   }
@@ -1178,7 +1185,7 @@ export class ProfileComponent implements OnInit {
       },
       error: (err) => {
         this.loadingPreview.set(false);
-        this.deleteError.set(err?.error?.message || 'Nie udało się pobrać podsumowania konta.');
+        this.deleteError.set(err?.error?.message || this.i18n.pick('Nie udało się pobrać podsumowania konta.', 'Failed to load account summary.'));
       },
     });
   }
@@ -1188,13 +1195,14 @@ export class ProfileComponent implements OnInit {
   }
 
   confirmDelete() {
-    if (this.confirmText().trim().toUpperCase() !== 'USUŃ') return;
+    const requiredWord = this.i18n.pick('USUŃ', 'DELETE');
+    if (this.confirmText().trim().toUpperCase() !== requiredWord) return;
     if (this.leagueAction() === 'TRANSFER_OWNER' && this.preview()?.leaguesWithMatches.length) {
       const missing = this.preview()!.leaguesWithMatches.find(
         (l) => !this.transferTargets()[l.leagueId],
       );
       if (missing) {
-        this.deleteError.set(`Wybierz nowego właściciela dla ligi: ${missing.leagueName}`);
+        this.deleteError.set(`${this.i18n.pick('Wybierz nowego właściciela dla ligi:', 'Select new owner for league:')} ${missing.leagueName}`);
         return;
       }
     }
@@ -1210,11 +1218,11 @@ export class ProfileComponent implements OnInit {
         next: () => {
           this.deleting.set(false);
           this.showDeleteModal.set(false);
-          this.toast.show('Konto zostało usunięte.', 'info');
+          this.toast.show(this.i18n.pick('Konto zostało usunięte.', 'Account deleted.'), 'info');
         },
         error: (err) => {
           this.deleting.set(false);
-          this.deleteError.set(err?.error?.message || 'Nie udało się usunąć konta.');
+          this.deleteError.set(err?.error?.message || this.i18n.pick('Nie udało się usunąć konta.', 'Failed to delete account.'));
         },
       });
   }

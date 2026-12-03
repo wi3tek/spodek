@@ -30,9 +30,38 @@ export class HeaderComponent implements OnInit, OnDestroy {
   private navSub?: Subscription;
   readonly appVersion = APP_VERSION;
 
-  title = computed(() => this.headerService.state().title);
+  title = computed(() => {
+    const raw = this.headerService.state().title;
+    switch (raw) {
+      case 'Tryb na żywo':
+        return this.i18n.pick('Tryb na żywo', 'Live mode');
+      case 'Centrum ligowe':
+        return this.i18n.t('nav.leaguesHub');
+      case 'Instrukcja obsługi':
+        return this.i18n.pick('Instrukcja obsługi', 'User Guide');
+      case 'Statystyki gracza':
+        return this.i18n.pick('Statystyki gracza', 'Player Stats');
+      case 'Pierwsze kroki':
+        return this.i18n.pick('Pierwsze kroki', 'Getting started');
+      default:
+        return raw;
+    }
+  });
   backLink = computed(() => this.headerService.state().backLink);
-  backText = computed(() => this.headerService.state().backText);
+  backText = computed(() => {
+    const raw = this.headerService.state().backText;
+    if (!raw) return raw;
+    switch (raw) {
+      case 'Ligi':
+        return this.i18n.t('nav.leagues');
+      case 'Profil':
+        return this.i18n.pick('Profil', 'Profile');
+      case '← Wróć':
+        return `← ${this.i18n.t('common.back')}`;
+      default:
+        return raw;
+    }
+  });
   isReadOnly = computed(() => this.headerService.state().isReadOnly);
   logoUrl = computed(() => this.headerService.state().logoUrl);
 
@@ -109,7 +138,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
     this.notificationService.markAsRead(notif.id);
     this.isNotifOpen.set(false);
     this.closeMobileMenu();
-    this.router.navigateByUrl(notif.link || '/dashboard');
+    const target = notif.link && notif.link.startsWith('/') ? notif.link : '/dashboard';
+    this.router.navigateByUrl(target);
   }
 
   notifIcon(type: string): string {

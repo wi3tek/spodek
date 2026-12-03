@@ -58,9 +58,10 @@ public class LeagueController {
     public PagedResponse<LeaguePlayerEntry> getLeaguePlayers(
             @PathVariable String leagueId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "LAST_MATCH") String sort
     ) {
-        return leagueService.getLeaguePlayers(leagueId, page, size);
+        return leagueService.getLeaguePlayers(leagueId, page, size, sort);
     }
 
     @PostMapping("/share/{shareCode}/watch")

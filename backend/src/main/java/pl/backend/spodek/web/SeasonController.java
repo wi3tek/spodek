@@ -96,7 +96,7 @@ public class SeasonController {
         return userRepository.findAll().stream()
                 .filter(u -> u.isOnboardingDone())
                 .sorted(Comparator.comparing(AppUser::getName, String.CASE_INSENSITIVE_ORDER))
-                .map(u -> new AdminUserDtos.UserLookupResponse(u.getId(), u.getName(), u.getEmail()))
+                .map(u -> new AdminUserDtos.UserLookupResponse(u.getId(), u.getName()))
                 .toList();
     }
 }

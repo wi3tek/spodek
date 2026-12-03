@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HeaderService } from '../../core/services/header.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PlayerCareerStatsResponse, StatsService } from '../../core/services/stats.service';
+import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.config';
 import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
 
@@ -47,7 +48,22 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
 
         <!-- PODSUMOWANIE CAŁEJ KARIERY -->
         <section class="card career-totals-card animate-in">
-          <h2>🎯 {{ i18n.pick('Statystyki ogólne', 'Overall stats') }}</h2>
+          <div class="section-head-with-note">
+            <h2>🎯 {{ i18n.pick('Statystyki ogólne', 'Overall stats') }}</h2>
+            <button
+              type="button"
+              class="stats-since-pill"
+              (click)="showSinceNote.set(!showSinceNote())"
+              [title]="sinceNoteText()"
+              [attr.aria-label]="sinceNoteText()"
+            >
+              <span aria-hidden="true">ⓘ</span>
+              {{ i18n.pick('Gole i asysty od', 'Goals & assists since') }}: <strong>{{ individualStatsSince }}</strong>
+            </button>
+          </div>
+          @if (showSinceNote()) {
+            <p class="since-footnote animate-in">ⓘ {{ sinceNoteText() }}</p>
+          }
           <div class="totals-grid tabular-nums">
             <div class="kpi-tile">
               <small>{{ i18n.pick('Mecze', 'Matches') }}</small>
@@ -62,11 +78,17 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
               <strong>{{ c.totals.winRatio | number: '1.2-2' }} ({{ c.totals.winPercentage }}%)</strong>
             </div>
             <div class="kpi-tile">
-              <small>{{ i18n.pick('Bramki', 'Goals') }}</small>
+              <small class="kpi-with-info">
+                {{ i18n.pick('Bramki', 'Goals') }}
+                <span class="info-hint-ico" [title]="sinceNoteText()">ⓘ</span>
+              </small>
               <strong>{{ c.totals.goals }} ⚽</strong>
             </div>
             <div class="kpi-tile">
-              <small>{{ i18n.pick('Asysty', 'Assists') }}</small>
+              <small class="kpi-with-info">
+                {{ i18n.pick('Asysty', 'Assists') }}
+                <span class="info-hint-ico" [title]="sinceNoteText()">ⓘ</span>
+              </small>
               <strong>{{ c.totals.assists }} 👟</strong>
             </div>
             <div class="kpi-tile">
@@ -104,7 +126,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
 
         <!-- LIGI ORAZ SEZON PO SEZONIE -->
         <section class="leagues-breakdown">
-          <h2>🏟️ Statystyki w ligach (sezon po sezonie)</h2>
+          <h2>🏟️ {{ i18n.pick('Statystyki w ligach (sezon po sezonie)', 'League stats (season by season)') }}</h2>
           @for (l of c.leagues; track l.leagueId) {
             <article class="card league-career-card animate-in">
               <div class="league-card-top">
@@ -113,8 +135,8 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                     <a [routerLink]="['/league', l.leagueId]" class="league-link">{{ l.leagueName }}</a>
                   </h3>
                   <div class="league-summary-pills tabular-nums">
-                    <span class="mini-pill">Mecze: <strong>{{ l.matchesPlayed }}</strong></span>
-                    <span class="mini-pill">Z/R/P: <strong>{{ l.wins }}/{{ l.draws }}/{{ l.losses }}</strong></span>
+                    <span class="mini-pill">{{ i18n.pick('Mecze:', 'Matches:') }} <strong>{{ l.matchesPlayed }}</strong></span>
+                    <span class="mini-pill">{{ i18n.pick('Z/R/P:', 'W/D/L:') }} <strong>{{ l.wins }}/{{ l.draws }}/{{ l.losses }}</strong></span>
                     <span class="mini-pill">⚽ <strong>{{ l.goals }}</strong></span>
                     <span class="mini-pill">👟 <strong>{{ l.assists }}</strong></span>
                     <span class="mini-pill mini-pill--gold">ELO: <strong>{{ l.currentElo | number: '1.0-0' }}</strong></span>
@@ -127,14 +149,14 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                 <table class="season-breakdown-table tabular-nums">
                   <thead>
                     <tr>
-                      <th>Sezon</th>
-                      <th>M</th>
-                      <th>Z / R / P</th>
+                      <th>{{ i18n.pick('Sezon', 'Season') }}</th>
+                      <th>{{ i18n.pick('M', 'P') }}</th>
+                      <th>{{ i18n.pick('Z / R / P', 'W / D / L') }}</th>
                       <th>⚽</th>
                       <th>👟</th>
                       <th>🟨 / 🟥</th>
                       <th>ELO</th>
-                      <th class="right">WSP.W</th>
+                      <th class="right">{{ i18n.pick('WSP.W', 'WIN%') }}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -145,7 +167,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                             {{ s.seasonName }}
                           </a>
                           <small class="season-meta">
-                            {{ s.status === 'FINISHED' ? 'Zakończony' : 'Aktywny' }}
+                            {{ s.status === 'FINISHED' ? i18n.pick('Zakończony', 'Finished') : i18n.pick('Aktywny', 'Active') }}
                             @if (s.startDate) { • {{ s.startDate | date: 'MM.yyyy' }} }
                           </small>
                         </td>
@@ -164,7 +186,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
             </article>
           } @empty {
             <div class="card center-box">
-              <p>Ten gracz nie rozegrał jeszcze żadnych zakończonych meczów w widocznych ligach.</p>
+              <p>{{ i18n.pick('Ten gracz nie rozegrał jeszcze żadnych zakończonych meczów w widocznych ligach.', 'This player has not played any finished matches in visible leagues yet.') }}</p>
             </div>
           }
         </section>
@@ -383,6 +405,48 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
         font-size: 0.72rem;
         color: var(--text-muted);
       }
+      .section-head-with-note {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        h2 {
+          margin: 0;
+        }
+      }
+      .stats-since-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        background: var(--beer-gold-soft);
+        color: var(--heading-color);
+        font-size: 0.76rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .since-footnote {
+        margin: 8px 0 0;
+        padding: 8px 11px;
+        border-radius: 8px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.8rem;
+      }
+      .kpi-with-info {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .info-hint-ico {
+        color: var(--beer-gold);
+        font-weight: 800;
+        cursor: help;
+      }
     `,
   ],
 })
@@ -392,9 +456,18 @@ export class PlayerCareerStatsComponent implements OnInit {
   private headerService = inject(HeaderService);
   public i18n = inject(I18nService);
 
+  readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
+  showSinceNote = signal(false);
   loading = signal(true);
   error = signal<string | null>(null);
   career = signal<PlayerCareerStatsResponse | null>(null);
+
+  sinceNoteText(): string {
+    return this.i18n.pick(
+      `Indywidualne gole i asysty graczy są liczone od daty ${this.individualStatsSince}.`,
+      `Individual player goals and assists are counted from ${this.individualStatsSince}.`,
+    );
+  }
 
   ngOnInit() {
     this.headerService.setState({
@@ -406,7 +479,7 @@ export class PlayerCareerStatsComponent implements OnInit {
     const playerId = this.route.snapshot.paramMap.get('playerId');
     if (!playerId) {
       this.loading.set(false);
-      this.error.set('Nie wskazano identyfikatora gracza.');
+      this.error.set(this.i18n.pick('Nie wskazano identyfikatora gracza.', 'Player ID was not provided.'));
       return;
     }
 
@@ -415,14 +488,14 @@ export class PlayerCareerStatsComponent implements OnInit {
         this.career.set(res);
         this.loading.set(false);
         this.headerService.setState({
-          title: `Kariera: ${res.alias}`,
+          title: `${this.i18n.pick('Kariera:', 'Career:')} ${res.alias}`,
           backLink: '/profile',
-          backText: 'Profil',
+          backText: this.i18n.pick('Profil', 'Profile'),
         });
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set(err?.error?.message || 'Nie udało się załadować statystyk gracza.');
+        this.error.set(err?.error?.message || this.i18n.pick('Nie udało się załadować statystyk gracza.', 'Failed to load player stats.'));
       },
     });
   }

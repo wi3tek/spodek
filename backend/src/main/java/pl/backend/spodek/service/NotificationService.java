@@ -107,6 +107,19 @@ public class NotificationService {
         notificationRepository.saveAll(unread);
     }
 
+    public void deleteNotification(String userId, String notificationId) {
+        AppNotification notif = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new NoSuchElementException("Powiadomienie nie istnieje"));
+        if (!userId.equals(notif.getUserId())) {
+            throw new AccessDeniedException("Brak dostępu do tego powiadomienia");
+        }
+        notificationRepository.delete(notif);
+    }
+
+    public void deleteAll(String userId) {
+        notificationRepository.deleteByUserId(userId);
+    }
+
     private void pushToUser(String userId, NotificationItem item) {
         List<SseEmitter> userEmitters = emittersByUser.get(userId);
         if (userEmitters == null || userEmitters.isEmpty()) {

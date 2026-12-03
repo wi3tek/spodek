@@ -145,6 +145,11 @@ interface PlanLimitRow {
       .matrix-table thead th:first-child {
         text-align: left;
         padding-left: 14px;
+        position: sticky;
+        left: 0;
+        z-index: 3;
+        background: var(--surface-bg, #f8fafc);
+        box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
       }
 
       .matrix-table tbody td {
@@ -153,6 +158,14 @@ interface PlanLimitRow {
         border-bottom: 1px solid var(--border-color, #e2e8f0);
         color: var(--text-dark);
         vertical-align: middle;
+      }
+
+      .matrix-table tbody td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        background: var(--card-bg, #ffffff);
+        box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
       }
 
       .matrix-table tbody tr:last-child td {

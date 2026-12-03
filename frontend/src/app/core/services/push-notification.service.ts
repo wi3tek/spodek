@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 import { ToastService } from './toast.service';
+import { I18nService } from './i18n.service';
 import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
 interface PushConfigResponse {
@@ -21,6 +22,7 @@ export class PushNotificationService {
   private readonly http = inject(HttpClient);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly apiUrl = `${environment.apiUrl}/notifications`;
 
@@ -75,7 +77,7 @@ export class PushNotificationService {
   async enablePush(): Promise<void> {
     const key = this.publicKey();
     if (!this.swPush.isEnabled || !key) {
-      this.toast.show('Powiadomienia Push nie są jeszcze skonfigurowane na tym urządzeniu.', 'error');
+      this.toast.show(this.i18n.pick('Powiadomienia Push nie są jeszcze skonfigurowane na tym urządzeniu.', 'Push notifications are not configured on this device yet.'), 'error');
       return;
     }
 
@@ -86,7 +88,7 @@ export class PushNotificationService {
       const auth = json.keys?.['auth'];
 
       if (!sub.endpoint || !p256dh || !auth) {
-        this.toast.show('Nie udało się odczytać kluczy subskrypcji Push.', 'error');
+        this.toast.show(this.i18n.pick('Nie udało się odczytać kluczy subskrypcji Push.', 'Failed to read Push subscription keys.'), 'error');
         return;
       }
 
@@ -101,9 +103,9 @@ export class PushNotificationService {
         ),
       );
       this.isSubscribed.set(true);
-      this.toast.show('🔔 Powiadomienia Push zostały włączone!');
+      this.toast.show(`🔔 ${this.i18n.pick('Powiadomienia Push zostały włączone!', 'Push notifications enabled!')}`);
     } catch {
-      this.toast.show('Brak zgody na powiadomienia Push lub urządzenie ich nie obsługuje.', 'error');
+      this.toast.show(this.i18n.pick('Brak zgody na powiadomienia Push lub urządzenie ich nie obsługuje.', 'Push permission denied or unsupported on this device.'), 'error');
     }
   }
 
@@ -122,9 +124,9 @@ export class PushNotificationService {
       }
       await this.swPush.unsubscribe();
       this.isSubscribed.set(false);
-      this.toast.show('🔕 Wyłączono powiadomienia Push na tym urządzeniu.');
+      this.toast.show(`🔕 ${this.i18n.pick('Wyłączono powiadomienia Push na tym urządzeniu.', 'Push notifications disabled on this device.')}`);
     } catch {
-      this.toast.show('Nie udało się wyłączyć powiadomień Push.', 'error');
+      this.toast.show(this.i18n.pick('Nie udało się wyłączyć powiadomień Push.', 'Failed to disable Push notifications.'), 'error');
     }
   }
 }

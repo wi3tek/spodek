@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
 import { CommonService } from '../../../core/services/common.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { I18nService } from '../../../core/services/i18n.service';
 import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
 
 @Component({
@@ -11,27 +12,27 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="modal-overlay">
+    <div class="spoda-modal-overlay">
       <div
-        class="modal-content modal-sm quick-team-modal"
+        class="spoda-modal-card spoda-modal-card--sm animate-in"
         role="dialog"
         aria-modal="true"
-        aria-label="Dodaj brakującą drużynę"
+        [attr.aria-label]="i18n.pick('Dodaj brakującą drużynę', 'Add missing team')"
       >
-        <div class="modal-header">
-          <h3>⚽ Dodaj brakującą drużynę</h3>
-          <button type="button" class="btn btn--icon" (click)="closeOut.emit()" aria-label="Zamknij">
+        <div class="spoda-modal-header">
+          <h3><span aria-hidden="true">⚽</span> {{ i18n.pick('Dodaj brakującą drużynę', 'Add missing team') }}</h3>
+          <button type="button" class="btn btn--icon" (click)="closeOut.emit()" [attr.aria-label]="i18n.t('common.close')">
             ✕
           </button>
         </div>
 
-        <div class="modal-body quick-team-body">
+        <div class="spoda-modal-body quick-team-body">
           @if (errorMsg()) {
             <div class="modal-error-banner">{{ errorMsg() }}</div>
           }
 
           <div class="qt-field">
-            <label>Nazwa drużyny *</label>
+            <label>{{ i18n.pick('Nazwa drużyny *', 'Team name *') }}</label>
             <input
               type="text"
               [ngModel]="name()"
@@ -43,21 +44,21 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
 
           <div class="qt-row">
             <div class="qt-field">
-              <label>Kategoria</label>
+              <label>{{ i18n.pick('Kategoria', 'Category') }}</label>
               <select [ngModel]="type()" (ngModelChange)="type.set(+$event)">
                 @for (opt of typeOptions; track opt.code) {
-                  <option [ngValue]="opt.code">{{ opt.label }}</option>
+                  <option [ngValue]="opt.code">{{ opt.code === 1 || opt.code === 3 ? i18n.pick(opt.label, 'National team') : i18n.pick(opt.label, 'Club') }}</option>
                 }
               </select>
             </div>
 
             <div class="qt-field">
-              <label>Alias w tej lidze (opcjonalnie)</label>
+              <label>{{ i18n.pick('Alias w tej lidze (opcjonalnie)', 'League alias (optional)') }}</label>
               <input
                 type="text"
                 [ngModel]="alias()"
                 (ngModelChange)="alias.set($event)"
-                placeholder="np. Smok z Walii"
+                [placeholder]="i18n.pick('np. Smok z Walii', 'e.g. Red Dragons')"
                 maxlength="50"
               />
             </div>
@@ -65,19 +66,19 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
 
           @if (type() === 0 || type() === 2) {
             <div class="qt-field">
-              <label>Kraj klubu (opcjonalnie)</label>
+              <label>{{ i18n.pick('Kraj klubu (opcjonalnie)', 'Club country (optional)') }}</label>
               <input
                 type="text"
                 [ngModel]="country()"
                 (ngModelChange)="country.set($event)"
-                placeholder="np. Anglia, Hiszpania, Polska..."
+                [placeholder]="i18n.pick('np. Anglia, Hiszpania, Polska...', 'e.g. England, Spain, Poland...')"
                 maxlength="80"
               />
             </div>
           }
 
           <div class="qt-field">
-            <label>Link do logo (URL, opcjonalnie)</label>
+            <label>{{ i18n.pick('Link do logo (URL, opcjonalnie)', 'Logo URL (optional)') }}</label>
             <input
               type="url"
               [ngModel]="logoUrl()"
@@ -90,21 +91,21 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
                 <img
                   [src]="logoUrl()"
                   (error)="commonService.onImageError($event)"
-                  alt="Podgląd logo"
+                  alt="Logo preview"
                 />
-                <span>Podgląd herbu</span>
+                <span>{{ i18n.pick('Podgląd herbu', 'Crest preview') }}</span>
               </div>
             }
           </div>
 
           <div class="qt-sliders">
             <div class="qt-sliders-head">
-              <strong>Oszacowana siła (skala 1–10)</strong>
-              <small>System automatycznie dobierze zakres do istniejących drużyn</small>
+              <strong>{{ i18n.pick('Oszacowana siła (skala 1–10)', 'Estimated rating (1–10 scale)') }}</strong>
+              <small>{{ i18n.pick('System automatycznie dobierze zakres do istniejących drużyn', 'System will scale attributes to match existing teams') }}</small>
             </div>
 
             <label class="slider-row">
-              <span>⚔️ Atak: <strong>{{ attackScale() }}/10</strong></span>
+              <span><span aria-hidden="true">⚔️</span> {{ i18n.pick('Atak:', 'Attack:') }} <strong>{{ attackScale() }}/10</strong></span>
               <input
                 type="range"
                 min="1"
@@ -115,7 +116,7 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
             </label>
 
             <label class="slider-row">
-              <span>🎯 Pomoc: <strong>{{ midfieldScale() }}/10</strong></span>
+              <span><span aria-hidden="true">🎯</span> {{ i18n.pick('Pomoc:', 'Midfield:') }} <strong>{{ midfieldScale() }}/10</strong></span>
               <input
                 type="range"
                 min="1"
@@ -126,7 +127,7 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
             </label>
 
             <label class="slider-row">
-              <span>🛡️ Obrona: <strong>{{ defenseScale() }}/10</strong></span>
+              <span><span aria-hidden="true">🛡️</span> {{ i18n.pick('Obrona:', 'Defense:') }} <strong>{{ defenseScale() }}/10</strong></span>
               <input
                 type="range"
                 min="1"
@@ -138,9 +139,9 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
           </div>
         </div>
 
-        <div class="modal-actions" style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 10px;">
+        <div class="spoda-modal-footer">
           <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
-            Anuluj
+            {{ i18n.t('common.cancel') }}
           </button>
           <button
             type="button"
@@ -148,7 +149,7 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
             [disabled]="saving() || !name().trim()"
             (click)="submit()"
           >
-            {{ saving() ? 'Dodawanie...' : 'Dodaj i wybierz' }}
+            {{ saving() ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj i wybierz', 'Add & select') }}
           </button>
         </div>
       </div>
@@ -156,12 +157,6 @@ import { TEAM_TYPE_OPTIONS } from '../../../core/models/team.model';
   `,
   styles: [
     `
-      .quick-team-modal {
-        max-width: 500px;
-        width: 94%;
-        max-height: 90vh;
-        overflow-y: auto;
-      }
       .quick-team-body {
         display: flex;
         flex-direction: column;
@@ -250,6 +245,7 @@ export class QuickTeamModalComponent implements OnInit {
   private adminService = inject(AdminService);
   private toast = inject(ToastService);
   public commonService = inject(CommonService);
+  public i18n = inject(I18nService);
 
   leagueId = input.required<string>();
   initialName = input<string>('');
@@ -285,7 +281,7 @@ export class QuickTeamModalComponent implements OnInit {
   submit() {
     const cleanName = this.name().trim();
     if (!cleanName) {
-      this.errorMsg.set('Podaj nazwę drużyny.');
+      this.errorMsg.set(this.i18n.pick('Podaj nazwę drużyny.', 'Enter team name.'));
       return;
     }
 
@@ -305,12 +301,12 @@ export class QuickTeamModalComponent implements OnInit {
       .subscribe({
         next: (created) => {
           this.saving.set(false);
-          this.toast.show(`Dodano drużynę: ${created.name}`);
+          this.toast.show(`${this.i18n.pick('Dodano drużynę:', 'Added team:')} ${created.name}`);
           this.createdOut.emit(created);
         },
         error: (err) => {
           this.saving.set(false);
-          this.errorMsg.set(err?.error?.message || 'Nie udało się dodać drużyny.');
+          this.errorMsg.set(err?.error?.message || this.i18n.pick('Nie udało się dodać drużyny.', 'Failed to add team.'));
         },
       });
   }

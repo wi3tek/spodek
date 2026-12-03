@@ -12,4 +12,6 @@ public interface AppNotificationRepository extends MongoRepository<AppNotificati
     long countByUserIdAndReadFalse(String userId);
 
     List<AppNotification> findByUserIdAndReadFalse(String userId);
+
+    void deleteByUserId(String userId);
 }

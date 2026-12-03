@@ -208,12 +208,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
         });
       },
       error: () => {
-        this.liveError.set(
-          this.i18n.pick(
-            'Nie znaleziono sezonu o podanym kodzie lub kod wygasł.',
-            'No season found for the given code or the code has expired.',
-          ),
-        );
+        this.liveError.set('NOT_FOUND');
       },
     });
   }
@@ -225,6 +220,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
     this.matches.set(sorted);
+    if (sorted.length > 0) this.activeMatchweek.set(sorted[0].matchweek);
     this.tableData.set(res.table);
     this.statsRefreshTrigger.update((v) => v + 1);
   }

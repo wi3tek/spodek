@@ -41,7 +41,6 @@ public final class AdminUserDtos {
 
     public record UserLookupResponse(
             String id,
-            String name,
-            String email
+            String name
     ) {}
 }

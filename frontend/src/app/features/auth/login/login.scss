@@ -8,9 +8,9 @@
   padding: 20px;
   box-sizing: border-box;
 
-  /* NOWE: Po prostu zdejmujemy padding na komórkach, żeby karta miała całe 100% miejsca */
+  /* Symetryczny oddech od krawędzi na telefonach */
   @media (max-width: 600px) {
-    padding: 0;
+    padding: 14px;
   }
 }
 
@@ -28,12 +28,12 @@
   box-sizing: border-box;
   margin: auto;
 
-  /* === MOBILKA: PEŁNY EKRAN === */
+  /* === MOBILKA === */
   @media (max-width: 600px) {
-    max-width: 100%;
+    max-width: 440px;
     width: 100%;
     min-height: auto;
-    margin: auto 0;
+    margin: auto;
     border-radius: 18px;
     border: 1px solid var(--border-color);
     padding: 24px 18px;

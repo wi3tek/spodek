@@ -76,36 +76,41 @@
 /* ==========================================================================
    LISTA DRUŻYN I WYSZUKIWANIE
    ========================================================================== */
+.admin-section .search-input,
+.team-header-flex .search-input {
+  height: 38px;
+  padding: 0 14px;
+  background-color: var(--card-bg);
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  width: 240px;
+  max-width: 100%;
+  box-sizing: border-box;
+  outline: none;
+
+  &:focus {
+    border-color: var(--beer-gold);
+    box-shadow: 0 0 0 3px var(--beer-gold-soft);
+  }
+
+  @media (max-width: 600px) {
+    width: 100%;
+    height: 40px;
+  }
+}
+
 .team-header-flex {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 15px;
 
-  .search-input {
-    padding: 7px 15px;
-    background-color: var(--app-bg);
-    color: var(--text-dark);
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
-    font-size: 13px;
-    width: 220px;
-    outline: none;
-
-    &:focus {
-      border-color: var(--beer-gold);
-    }
-  }
-
   @media (max-width: 600px) {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-
-    .search-input {
-      width: 100%;
-      box-sizing: border-box;
-    }
   }
 }
 
@@ -407,44 +412,7 @@
   display: block;
 }
 
-/* ==========================================================================
-   MODALE GŁÓWNE (Tło i Bazy)
-   ========================================================================== */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(15, 23, 42, 0.4);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 10005; /* Absolutny wierzch (nad Headerem) */
-  animation: fadeIn 0.2s ease-out;
-}
-
-.modal-content {
-  background: var(--card-bg);
-  padding: 25px;
-  border-radius: 12px;
-  width: 90%;
-  max-width: 500px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-  border: 1px solid var(--border-color);
-  max-height: 90vh;
-  overflow-y: auto;
-
-  h3 {
-    margin-top: 0;
-    color: var(--primary-brown);
-    border-bottom: 2px solid var(--border-color);
-    padding-bottom: 10px;
-    margin-bottom: 20px;
-  }
-}
+/* Stare .modal-overlay / .modal-content zastąpione globalnie przez .spoda-modal-* */
 
 .modal-input {
   width: 100%;
@@ -495,11 +463,7 @@
   }
 
   @media (max-width: 600px) {
-    /* Sztywny tryb Native-App na telefonie */
-    width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
+    max-width: 100%;
 
     .modal-sticky-header {
       position: relative;
@@ -512,9 +476,9 @@
       overflow-y: auto;
     }
 
-    .modal-footer {
+    .spoda-modal-footer {
       flex-shrink: 0;
-      padding-bottom: max(15px, env(safe-area-inset-bottom));
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
     }
   }
 }
@@ -630,6 +594,8 @@
   padding: 20px;
   max-height: 60vh;
   overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
   background: var(--card-bg);
   color: var(--text-dark);
   display: flex;
@@ -643,6 +609,11 @@
 .form-group {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+
+  > div {
+    min-width: 0;
+  }
 
   .group-label {
     font-size: 12px;
@@ -739,15 +710,22 @@
 
 .standard-input {
   width: 100%;
-  padding: 10px;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 9px 12px;
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  font-size: 13px;
-  background: var(--app-bg);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  background-color: var(--card-bg);
   color: var(--text-dark);
   outline: none;
 
   &:focus { border-color: var(--beer-gold, #ffc107); }
+}
+
+select.standard-input {
+  padding-right: 36px;
 }
 
 .select-color-row {

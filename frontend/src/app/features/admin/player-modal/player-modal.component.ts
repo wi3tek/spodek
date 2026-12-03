@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, input, output, HostListener, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject, input, output, HostListener, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../../core/services/admin.service';
@@ -15,6 +15,7 @@ import { Player } from '../../../core/models/player.model';
 export class PlayerModalComponent implements OnInit {
   private readonly adminService = inject(AdminService);
   private readonly toast = inject(ToastService);
+  private readonly cdr = inject(ChangeDetectorRef);
   public readonly i18n = inject(I18nService);
 
   player = input<Player | null>(null);
@@ -25,6 +26,7 @@ export class PlayerModalComponent implements OnInit {
 
   isEditMode = false;
   errorMsg = signal<string | null>(null);
+  failedAvatarUrl = signal<string | null>(null);
   formData: Player = { id: '', name: '', alias: '', imageUrl: '', leagueId: null };
 
   @HostListener('document:keydown.escape')
@@ -34,12 +36,26 @@ export class PlayerModalComponent implements OnInit {
 
   ngOnInit() {
     const p = this.player();
+    this.failedAvatarUrl.set(null);
     if (p) {
       this.isEditMode = true;
       this.formData = { ...p, leagueId: null };
     } else {
       this.formData.leagueId = null;
     }
+  }
+
+  onImageUrlChange(value: string) {
+    const nextUrl = value ?? '';
+    if (nextUrl.trim() !== (this.formData.imageUrl || '').trim()) {
+      this.failedAvatarUrl.set(null);
+    }
+    this.formData.imageUrl = nextUrl;
+  }
+
+  onAvatarError() {
+    this.failedAvatarUrl.set((this.formData.imageUrl || '').trim() || null);
+    this.cdr.detectChanges();
   }
 
   close() {

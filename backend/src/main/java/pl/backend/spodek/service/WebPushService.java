@@ -14,6 +14,8 @@ import pl.backend.spodek.dto.SocialDtos.NotificationItem;
 import pl.backend.spodek.model.PushSubscription;
 import pl.backend.spodek.repository.PushSubscriptionRepository;
 
+import java.net.InetAddress;
+import java.net.URI;
 import java.security.Security;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -68,15 +70,74 @@ public class WebPushService {
         if (userId == null || endpoint == null || endpoint.isBlank()) {
             return;
         }
+        String validatedEndpoint = validatePushEndpoint(endpoint).toString();
         LocalDateTime now = LocalDateTime.now();
-        PushSubscription sub = subscriptionRepository.findByEndpoint(endpoint.trim())
-                .orElseGet(() -> PushSubscription.builder().createdAt(now).build());
+        PushSubscription existing = subscriptionRepository.findByEndpoint(validatedEndpoint).orElse(null);
+        if (existing != null && existing.getUserId() != null && !userId.equals(existing.getUserId())) {
+            throw new IllegalArgumentException("Subskrypcja należy już do innego użytkownika");
+        }
+        PushSubscription sub = existing != null
+                ? existing
+                : PushSubscription.builder().createdAt(now).build();
         sub.setUserId(userId);
-        sub.setEndpoint(endpoint.trim());
+        sub.setEndpoint(validatedEndpoint);
         sub.setP256dh(p256dh);
         sub.setAuth(auth);
         sub.setUpdatedAt(now);
         subscriptionRepository.save(sub);
+    }
+
+    private URI validatePushEndpoint(String rawEndpoint) {
+        URI uri;
+        try {
+            uri = URI.create(rawEndpoint.trim());
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Nieprawidłowy adres subskrypcji Push");
+        }
+        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+        if (!"https".equals(scheme)) {
+            throw new IllegalArgumentException("Adres subskrypcji Push musi używać protokołu HTTPS");
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("Nieprawidłowy host subskrypcji Push");
+        }
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(host);
+            if (addresses.length == 0) {
+                throw new IllegalArgumentException("Nie można rozwiązać hosta subskrypcji Push");
+            }
+            for (InetAddress address : addresses) {
+                if (isBlockedAddress(address)) {
+                    throw new IllegalArgumentException("Niedozwolony adres subskrypcji Push");
+                }
+            }
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalArgumentException("Nie udało się zweryfikować hosta subskrypcji Push");
+        }
+        return uri;
+    }
+
+    private boolean isBlockedAddress(InetAddress address) {
+        if (address.isAnyLocalAddress()
+                || address.isLoopbackAddress()
+                || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress()
+                || address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 4) {
+            int first = bytes[0] & 0xFF;
+            int second = bytes[1] & 0xFF;
+            return first == 100 && second >= 64 && second <= 127;
+        }
+        if (bytes.length == 16) {
+            return (bytes[0] & 0xFE) == 0xFC;
+        }
+        return false;
     }
 
     public void removeSubscription(String userId, String endpoint) {

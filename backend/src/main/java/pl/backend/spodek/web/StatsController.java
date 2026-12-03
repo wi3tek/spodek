@@ -2,9 +2,11 @@ package pl.backend.spodek.web;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.Season;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.stats.StatsService;
 
@@ -23,6 +25,10 @@ public class StatsController {
             @RequestParam(defaultValue = "SEASON") String scope
     ) {
         accessService.assertCanViewLeague(leagueId);
+        Season season = accessService.getSeasonOrThrow(seasonId);
+        if (!leagueId.equals(season.getLeagueId())) {
+            throw new AccessDeniedException("Wskazany sezon nie należy do tej ligi");
+        }
         String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
         return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId, normalizedScope));
     }
@@ -32,8 +38,9 @@ public class StatsController {
             @PathVariable String leagueId,
             @PathVariable String playerId
     ) {
+        AppUser currentUser = accessService.getCurrentUser();
         accessService.assertCanViewLeague(leagueId);
-        return ResponseEntity.ok(statsService.generatePlayerProfileStats(leagueId, playerId));
+        return ResponseEntity.ok(statsService.generatePlayerProfileStats(leagueId, playerId, currentUser));
     }
 
     @GetMapping("/player/{playerId}/career")

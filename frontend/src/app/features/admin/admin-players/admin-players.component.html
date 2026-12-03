@@ -19,8 +19,8 @@
     @for (player of paginatedPlayers(); track player.id) {
       <div class="team-row card-clickable" tabindex="0" (click)="openModal(player)" (keydown.enter)="openModal(player)">
         <div class="team-left-group">
-          @if (player.imageUrl) {
-            <img [src]="player.imageUrl" class="player-avatar-img" alt="Avatar" />
+          @if (player.imageUrl && !failedAvatarIds().has(player.id || '')) {
+            <img [src]="player.imageUrl" class="player-avatar-img" alt="Avatar" (error)="markAvatarFailed(player.id)" />
           } @else {
             <span class="player-avatar">👤</span>
           }

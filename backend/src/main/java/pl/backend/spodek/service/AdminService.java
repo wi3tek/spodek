@@ -7,6 +7,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.RestDtos;
+import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
@@ -71,6 +72,44 @@ public class AdminService {
         // Każdy gracz jest wolnym strzelcem wyszukiwanym w całym systemie
         return getPlayersMap().values().stream()
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
+                .toList();
+    }
+
+    public List<RestDtos.PlayerResponse> getScopedPlayerResponses(String leagueId, RestEntityMapper mapper) {
+        AppUser currentUser = accessService.getCurrentUser();
+        boolean isAdmin = accessService.isAdmin(currentUser);
+        boolean canManageScopedLeague = false;
+        if (leagueId != null && !leagueId.isBlank()) {
+            League league = accessService.assertCanViewLeague(leagueId);
+            canManageScopedLeague = accessService.canManageLeague(currentUser, league);
+        } else if (!accessService.isPlayerOrAdmin(currentUser)) {
+            throw new AccessDeniedException("Brak uprawnień do przeglądania bazy graczy");
+        }
+
+        boolean canIncludeUserIdForMatchValidation = isAdmin || canManageScopedLeague;
+        String currentUserId = currentUser.getId();
+
+        return getPlayersMap().values().stream()
+                .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
+                .map(p -> {
+                    RestDtos.PlayerResponse base = mapper.toPlayerResponse(p);
+                    boolean isOwnPlayer = currentUserId != null && currentUserId.equals(p.getUserId());
+                    boolean exposeName = isAdmin || isOwnPlayer;
+                    boolean exposeUserId = canIncludeUserIdForMatchValidation || isOwnPlayer;
+                    if (exposeName && exposeUserId) {
+                        return base;
+                    }
+                    return new RestDtos.PlayerResponse(
+                            base.id(),
+                            exposeName ? base.name() : null,
+                            base.alias(),
+                            base.imageUrl(),
+                            base.leagueId(),
+                            exposeUserId ? base.userId() : null,
+                            base.createdAt(),
+                            base.updatedAt()
+                    );
+                })
                 .toList();
     }
 
