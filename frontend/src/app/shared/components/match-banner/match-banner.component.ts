@@ -13,25 +13,27 @@ export interface TeamTooltipDetails {
   standalone: true,
   imports: [CommonModule, DatePipe],
   template: `
-    <div class="spoda-banner" [class.is-live]="!isFinished()">
+    <div class="spoda-banner" [class.is-live]="!isFinished()" [class.spoda-banner--compact]="compact()">
       <!-- Górny pasek meta: Emblemat sezonu + Data i godzina -->
-      <div class="banner-meta">
-        <div class="meta-brand">
-          <img
-            [src]="commonService.getLogoUrl(seasonLogoUrl())"
-            (error)="commonService.onImageError($event)"
-            alt="Logo sezonu"
-            class="season-emblem"
-          />
-          @if (!isFinished()) {
-            <span class="meta-tag">{{ i18n.pick('NA ŻYWO', 'LIVE') }}</span>
+      @if (!compact()) {
+        <div class="banner-meta">
+          <div class="meta-brand">
+            <img
+              [src]="commonService.getLogoUrl(seasonLogoUrl())"
+              (error)="commonService.onImageError($event)"
+              alt="Logo sezonu"
+              class="season-emblem"
+            />
+            @if (!isFinished()) {
+              <span class="meta-tag">{{ i18n.pick('NA ŻYWO', 'LIVE') }}</span>
+            }
+          </div>
+
+          @if (matchDate()) {
+            <time class="meta-datetime">{{ matchDate() | date: 'dd MMM yyyy • HH:mm' }}</time>
           }
         </div>
-
-        @if (matchDate()) {
-          <time class="meta-datetime">{{ matchDate() | date: 'dd MMM yyyy • HH:mm' }}</time>
-        }
-      </div>
+      }
 
       <!-- Główna arena wyniku -->
       <div class="banner-stage">
@@ -147,6 +149,26 @@ export interface TeamTooltipDetails {
         &.is-live {
           border-color: color-mix(in srgb, var(--beer-gold) 55%, var(--border-color));
           box-shadow: 0 4px 18px rgba(245, 158, 11, 0.14);
+        }
+
+        &--compact {
+          background: transparent;
+          border: none;
+          box-shadow: none;
+          border-radius: 0;
+
+          &::before {
+            display: none;
+          }
+
+          &.is-live {
+            border-color: transparent;
+            box-shadow: none;
+          }
+
+          .banner-stage {
+            padding: 4px 2px;
+          }
         }
       }
 
@@ -449,6 +471,7 @@ export class MatchBannerComponent {
   matchDate = input<string | Date | null | undefined>(null);
   seasonLogoUrl = input<string | null | undefined>(null);
   isFinished = input<boolean>(false);
+  compact = input<boolean>(false);
 
   homeDetails = input<TeamTooltipDetails | null>(null);
   awayDetails = input<TeamTooltipDetails | null>(null);

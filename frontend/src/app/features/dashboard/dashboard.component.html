@@ -51,6 +51,9 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
+            <span class="row-emblem row-emblem--league" aria-hidden="true">
+              {{ liga.visibility === 'PUBLIC' ? '🏆' : '🔒' }}
+            </span>
             <div class="league-info">
               <div class="league-title-row">
                 <strong class="league-name">{{ liga.name }}</strong>
@@ -147,6 +150,10 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
+            <span class="row-emblem row-emblem--league" aria-hidden="true">
+              {{ liga.visibility === 'PUBLIC' ? '🏆' : '🔒' }}
+            </span>
+            <span class="row-emblem row-emblem--followed" aria-hidden="true">⭐</span>
             <div class="league-info">
               <div class="league-title-row">
                 <strong class="league-name">{{ liga.name }}</strong>
@@ -190,6 +197,10 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
+            <span class="row-emblem row-emblem--league" aria-hidden="true">
+              {{ liga.visibility === 'PUBLIC' ? '🏆' : '🔒' }}
+            </span>
+            <span class="row-emblem row-emblem--public" aria-hidden="true">🌍</span>
             <div class="league-info">
               <div class="league-title-row">
                 <strong class="league-name">{{ liga.name }}</strong>

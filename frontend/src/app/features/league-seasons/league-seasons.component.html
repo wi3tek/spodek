@@ -83,51 +83,66 @@
                [routerLink]="['/season', season.id]"
                [state]="{ season: season }">
 
-            <div class="season-card-head">
-              <div class="season-title-row">
-                <strong class="season-card-title">{{ season.name }}</strong>
-                <span
-                  class="spoda-badge season-status-badge"
-                  [class.spoda-badge--active]="season.status === 'ACTIVE'"
-                  (click)="$event.stopPropagation(); toggleStatus(season)"
-                >
-                  {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
+            <div class="season-row-main">
+              <span class="row-emblem row-emblem--season" aria-hidden="true">
+                <span class="season-cal-top" [class.active]="season.status === 'ACTIVE'"></span>
+                <span class="season-cal-body">
+                  @if (season.startDate) {
+                    {{ season.startDate | date:'MM/yy' }}
+                  } @else {
+                    ⚽
+                  }
                 </span>
+              </span>
+
+              <div class="season-row-content">
+                <div class="season-card-head">
+                  <div class="season-title-row">
+                    <strong class="season-card-title">{{ season.name }}</strong>
+                    <span
+                      class="spoda-badge season-status-badge"
+                      [class.spoda-badge--active]="season.status === 'ACTIVE'"
+                      (click)="$event.stopPropagation(); toggleStatus(season)"
+                    >
+                      {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
+                    </span>
+                  </div>
+
+                  @if (canManageLeague()) {
+                    <button
+                      type="button"
+                      class="btn btn--icon season-edit-btn"
+                      (click)="$event.stopPropagation(); startEditing(season)"
+                      [title]="i18n.pick('Edytuj sezon', 'Edit season')"
+                      [attr.aria-label]="i18n.pick('Edytuj sezon', 'Edit season')"
+                    >
+                      ✏️
+                    </button>
+                  }
+                </div>
+
+                <div class="season-details">
+                  <span class="meta-item">
+                    <span aria-hidden="true">📅</span>
+                    {{ season.startDate | date:'dd.MM.yyyy' }}
+                    @if (season.status === 'FINISHED' && season.endDate) {
+                      – {{ season.endDate | date:'dd.MM.yyyy' }}
+                    }
+                  </span>
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <span class="meta-item">
+                    <span aria-hidden="true">🎯</span>
+                    {{ i18n.pick('Min.', 'Min.') }} {{ season.minPlayerMatchAmount || 0 }}
+                  </span>
+                  @if (season.uniqueTeams) {
+                    <span class="meta-sep" aria-hidden="true">·</span>
+                    <span class="meta-item meta-item--accent">
+                      <span aria-hidden="true">🛡️</span>
+                      {{ i18n.pick('Unikalne', 'Unique teams') }}
+                    </span>
+                  }
+                </div>
               </div>
-
-              @if (canManageLeague()) {
-                <button
-                  type="button"
-                  class="btn btn--icon season-edit-btn"
-                  (click)="$event.stopPropagation(); startEditing(season)"
-                  [title]="i18n.pick('Edytuj sezon', 'Edit season')"
-                  [attr.aria-label]="i18n.pick('Edytuj sezon', 'Edit season')"
-                >
-                  ✏️
-                </button>
-              }
-            </div>
-
-            <div class="season-details">
-              <span class="meta-item">
-                <span aria-hidden="true">📅</span>
-                {{ season.startDate | date:'dd.MM.yyyy' }}
-                @if (season.status === 'FINISHED' && season.endDate) {
-                  – {{ season.endDate | date:'dd.MM.yyyy' }}
-                }
-              </span>
-              <span class="meta-sep" aria-hidden="true">·</span>
-              <span class="meta-item">
-                <span aria-hidden="true">🎯</span>
-                {{ i18n.pick('Min.', 'Min.') }} {{ season.minPlayerMatchAmount || 0 }}
-              </span>
-              @if (season.uniqueTeams) {
-                <span class="meta-sep" aria-hidden="true">·</span>
-                <span class="meta-item meta-item--accent">
-                  <span aria-hidden="true">🛡️</span>
-                  {{ i18n.pick('Unikalne', 'Unique teams') }}
-                </span>
-              }
             </div>
           </div>
         } @empty {

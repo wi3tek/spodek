@@ -441,6 +441,22 @@
     }
   }
 
+  .season-row-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .season-row-content {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+  }
+
   .season-card-head {
     display: flex;
     align-items: center;

@@ -33,27 +33,30 @@ import { I18nService } from '../../../core/services/i18n.service';
         @for (m of paginatedMatches(); track m.id) {
           <div class="match-element animate-in" [class.finished]="m.finished">
             <div class="match-header-row">
-              <div class="match-time">{{ m.matchweek }} {{ i18n.t('season.matchweek') }}</div>
-
-              <div class="match-status-center">
+              <div class="match-meta-left">
+                <span class="match-week-label">{{ i18n.t('season.matchweek') }} {{ m.matchweek }}</span>
+                @if (m.createdAt) {
+                  <span class="meta-sep" aria-hidden="true">·</span>
+                  <time class="match-date-mini">{{ m.createdAt | date:'dd.MM, HH:mm' }}</time>
+                }
                 @if (m.finished) {
-                  <span class="status-tag">{{ i18n.t('season.finished') }} 🔒</span>
+                  <span class="spoda-badge">{{ i18n.pick('Koniec', 'FT') }}</span>
                 } @else {
-                  <span class="status-tag active">
-                    {{ i18n.t('season.live') }}
+                  <span class="spoda-badge spoda-badge--active">
                     <span class="blinking-ball"><img src="/trionda.png" alt="" /></span>
+                    {{ i18n.pick('Na żywo', 'Live') }}
                   </span>
                 }
               </div>
 
               <div class="header-right-actions">
-                <button class="btn-icon view" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')">👁️</button>
+                <button type="button" class="btn btn--icon" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')" [attr.aria-label]="i18n.pick('Szczegóły meczu', 'Match details')">👁️</button>
                 @if (m.finished) {
                   @if (canEdit() && season()?.status !== 'FINISHED') {
-                    <button class="btn-icon delete" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')">🗑️</button>
+                    <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')">🗑️</button>
                   }
                 } @else if (canEdit() && season()?.status !== 'FINISHED') {
-                  <button class="btn-icon edit" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz', 'Edit match')">✏️</button>
+                  <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz', 'Edit match')" [attr.aria-label]="i18n.pick('Edytuj mecz', 'Edit match')">✏️</button>
                 }
               </div>
             </div>
@@ -71,6 +74,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                 [matchDate]="m.createdAt"
                 [seasonLogoUrl]="season()?.logoUrl"
                 [isFinished]="m.finished"
+                [compact]="true"
                 [homeDetails]="getFullTeamDetails(m.homeSide.teamId, m.homeSide.teamName)"
                 [awayDetails]="getFullTeamDetails(m.awaySide.teamId, m.awaySide.teamName)"
                 [activeTooltipSide]="
@@ -92,7 +96,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                     <span class="player-stats-mini">
                       @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
                       @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
-                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
+                      @if (p.ownGoals > 0) { <small class="og-tag" [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
                     </span>
                   </div>
                 }
@@ -101,7 +105,7 @@ import { I18nService } from '../../../core/services/i18n.service';
                 @for (p of m.awaySide.players; track p.playerId) {
                   <div class="player-entry">
                     <span class="player-stats-mini">
-                      @if (p.ownGoals > 0) { <small [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
+                      @if (p.ownGoals > 0) { <small class="og-tag" [title]="i18n.pick('Samobój', 'Own goal')">({{ i18n.pick('sam.', 'OG') }}{{ p.ownGoals > 1 ? ' ' + p.ownGoals : '' }})</small> }
                       @if (p.assists > 0) { <small>👟{{ p.assists }}</small> }
                       @if (p.goals > 0) { <small>⚽{{ p.goals }}</small> }
                     </span>
@@ -152,7 +156,12 @@ import { I18nService } from '../../../core/services/i18n.service';
       .match-list {
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
+
+        @media (max-width: 600px) {
+          gap: 0;
+          margin: -14px -14px -14px;
+        }
       }
 
       .match-element {
@@ -160,13 +169,30 @@ import { I18nService } from '../../../core/services/i18n.service';
         flex-direction: column;
         gap: 8px;
         background: var(--surface-bg);
-        border: 1px solid var(--border-color);
-        border-radius: 16px;
-        padding: 12px;
-        border-left: 4px solid var(--beer-gold);
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        border-radius: var(--radius-md);
+        padding: 12px 14px;
+        transition: border-color 0.16s ease, background-color 0.16s ease;
 
         &.finished {
-          border-left-color: var(--border-color);
+          border-color: var(--border-color);
+        }
+
+        @media (max-width: 600px) {
+          background: transparent;
+          border: none;
+          border-bottom: 1px solid var(--border-color);
+          border-radius: 0;
+          padding: 12px 14px;
+          box-shadow: inset 3px 0 0 var(--beer-gold);
+
+          &.finished {
+            box-shadow: none;
+          }
+
+          &:last-child {
+            border-bottom: none;
+          }
         }
       }
 
@@ -174,35 +200,36 @@ import { I18nService } from '../../../core/services/i18n.service';
         display: flex;
         justify-content: space-between;
         align-items: center;
-        position: relative;
         gap: 8px;
       }
 
-      .match-time {
-        font-size: 0.74rem;
-        color: var(--text-muted);
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-      }
-
-      .match-status-center {
+      .match-meta-left {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 5px 6px;
+        min-width: 0;
       }
 
-      .status-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        font-size: 0.68rem;
+      .match-week-label {
+        font-size: 0.74rem;
+        color: var(--heading-color);
         font-weight: 800;
         text-transform: uppercase;
-        color: var(--text-muted);
+        letter-spacing: 0.03em;
+      }
 
-        &.active {
-          color: #16a34a;
-        }
+      .meta-sep {
+        color: var(--text-muted);
+        opacity: 0.45;
+        font-weight: 800;
+      }
+
+      .match-date-mini {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
       }
 
       .blinking-ball {
@@ -211,7 +238,9 @@ import { I18nService } from '../../../core/services/i18n.service';
         animation: heartbeat-ball 1.2s infinite ease-in-out;
 
         img {
-          height: 22px;
+          height: 14px;
+          width: 14px;
+          object-fit: contain;
         }
       }
 
@@ -222,14 +251,25 @@ import { I18nService } from '../../../core/services/i18n.service';
           opacity: 1;
         }
         50% {
-          transform: scale(1.25);
-          opacity: 0.7;
+          transform: scale(1.22);
+          opacity: 0.75;
         }
       }
 
       .header-right-actions {
         display: flex;
+        align-items: center;
         gap: 6px;
+        flex-shrink: 0;
+
+        .btn--icon {
+          width: 32px;
+          height: 32px;
+          min-width: 32px;
+          min-height: 32px;
+          font-size: 0.88rem;
+          border-radius: 9px;
+        }
       }
 
       .scoreboard-container {
@@ -237,16 +277,18 @@ import { I18nService } from '../../../core/services/i18n.service';
       }
 
       .match-players-split {
-        display: flex;
-        justify-content: space-between;
-        padding: 0 10px;
-        margin-top: 5px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 6px 12px;
+        padding: 8px 4px 0;
+        border-top: 1px dashed color-mix(in srgb, var(--border-color) 75%, transparent);
       }
 
       .players-col {
         display: flex;
         flex-direction: column;
         gap: 4px;
+        min-width: 0;
 
         &.home-players {
           align-items: flex-start;
@@ -258,27 +300,34 @@ import { I18nService } from '../../../core/services/i18n.service';
         .player-entry {
           display: flex;
           align-items: center;
+          flex-wrap: wrap;
           gap: 5px;
+          max-width: 100%;
         }
 
         .player-alias {
           font-size: 0.78rem;
-          font-weight: 600;
+          font-weight: 700;
           color: var(--text-dark);
-          background: var(--card-bg);
-          padding: 2px 8px;
-          border-radius: 6px;
-          border: 1px solid var(--border-color);
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .player-stats-mini {
-          display: flex;
+          display: inline-flex;
+          align-items: center;
           gap: 4px;
 
           small {
             font-size: 0.72rem;
             color: var(--beer-gold);
             font-weight: 800;
+          }
+
+          .og-tag {
+            color: #dc2626;
           }
         }
       }
