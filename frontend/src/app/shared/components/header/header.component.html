@@ -158,13 +158,6 @@
               <span class="user-chip-fallback">{{ userInitial() }}</span>
             }
             <span class="user-chip-name">{{ authService.userName() || 'Gracz' }}</span>
-            <span
-              class="user-plan-tag"
-              [class.admin]="authService.isAdmin()"
-              [class.pro]="!authService.isAdmin() && authService.isPro()"
-            >
-              {{ authService.isAdmin() ? 'ADMIN' : authService.userPlan() }}
-            </span>
             <span class="user-caret" [class.open]="isUserMenuOpen()">▾</span>
           </button>
 
@@ -271,16 +264,6 @@
         }
         <div class="drawer-user-meta">
           <div class="drawer-user-name">{{ authService.userName() || 'Gracz' }}</div>
-          <div class="drawer-user-plan">
-            Plan:
-            <span
-              class="user-plan-tag"
-              [class.admin]="authService.isAdmin()"
-              [class.pro]="!authService.isAdmin() && authService.isPro()"
-            >
-              {{ authService.isAdmin() ? 'ADMIN' : authService.userPlan() }}
-            </span>
-          </div>
         </div>
       </div>
 

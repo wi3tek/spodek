@@ -1,7 +1,9 @@
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
+  OnDestroy,
   ViewChild,
   computed,
   effect,
@@ -163,7 +165,7 @@ ensureLineChartRegistered();
           <button
             type="button"
             class="btn btn--secondary btn--icon table-expand-btn"
-            (click)="showFullTableModal.set(true)"
+            (click)="openFullTableModal()"
             [title]="i18n.pick('Pełna tabela na całym ekranie', 'Full screen standings table')"
             [attr.aria-label]="i18n.pick('Otwórz pełną tabelę na całym ekranie', 'Open full screen table')"
           >
@@ -203,7 +205,7 @@ ensureLineChartRegistered();
     }
 
     @if (showFullTableModal()) {
-      <div class="spoda-modal-overlay" (click)="showFullTableModal.set(false)">
+      <div #fullTableOverlay class="spoda-modal-overlay" (click)="closeFullTableModal()">
         <div
           class="spoda-modal-card spoda-modal-card--full spoda-modal-card--table animate-in"
           role="dialog"
@@ -216,13 +218,24 @@ ensureLineChartRegistered();
             <button
               type="button"
               class="btn btn--icon"
-              (click)="showFullTableModal.set(false)"
+              (click)="closeFullTableModal()"
               [attr.aria-label]="i18n.t('common.close')"
             >
               ✕
             </button>
           </div>
           <div class="spoda-modal-body spoda-modal-body--scroll">
+            @if (showRotateHint()) {
+              <div class="rotate-hint-banner" role="status">
+                <span><span aria-hidden="true">↻</span> {{ i18n.pick('Odwróć ekran poziomo, aby zobaczyć pełną tabelę', 'Rotate your screen horizontally to view the full table') }}</span>
+                <button
+                  type="button"
+                  class="rotate-hint-close"
+                  (click)="showRotateHint.set(false)"
+                  [attr.aria-label]="i18n.t('common.close')"
+                >✕</button>
+              </div>
+            }
             <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: true }"></ng-container>
           </div>
         </div>
@@ -230,7 +243,7 @@ ensureLineChartRegistered();
     }
 
     @if (isChartFullScreen()) {
-      <div class="spoda-modal-overlay" (click)="toggleFullScreenChart()">
+      <div #fullChartOverlay class="spoda-modal-overlay" (click)="toggleFullScreenChart()">
         <div
           class="spoda-modal-card spoda-modal-card--full animate-in"
           role="dialog"
@@ -245,6 +258,17 @@ ensureLineChartRegistered();
             </button>
           </div>
           <div class="spoda-modal-body spoda-modal-body--fill">
+            @if (showRotateHint()) {
+              <div class="rotate-hint-banner" role="status">
+                <span><span aria-hidden="true">↻</span> {{ i18n.pick('Odwróć ekran poziomo, aby zobaczyć pełny wykres', 'Rotate your screen horizontally to view the full chart') }}</span>
+                <button
+                  type="button"
+                  class="rotate-hint-close"
+                  (click)="showRotateHint.set(false)"
+                  [attr.aria-label]="i18n.t('common.close')"
+                >✕</button>
+              </div>
+            }
             <div class="chart-wrapper-fullscreen">
               <canvas #bumpChartModalCanvas></canvas>
             </div>
@@ -547,11 +571,49 @@ ensureLineChartRegistered();
           cursor: default;
         }
       }
+
+      .rotate-hint-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 12px;
+        margin-bottom: 10px;
+        border-radius: 10px;
+        background: var(--beer-gold-soft);
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, transparent);
+        color: var(--heading-color);
+        font-size: 0.78rem;
+        font-weight: 700;
+        line-height: 1.3;
+        flex-shrink: 0;
+
+        @media (orientation: landscape) {
+          display: none;
+        }
+      }
+
+      .rotate-hint-close {
+        background: transparent;
+        border: none;
+        color: inherit;
+        font-size: 0.9rem;
+        font-weight: 800;
+        padding: 2px 6px;
+        cursor: pointer;
+        opacity: 0.75;
+        flex-shrink: 0;
+
+        &:hover {
+          opacity: 1;
+        }
+      }
     `,
   ],
 })
-export class SeasonTablePanelComponent {
+export class SeasonTablePanelComponent implements OnDestroy {
   public readonly i18n = inject(I18nService);
+  private readonly cdr = inject(ChangeDetectorRef);
   tableData = input<any[]>([]);
   matches = input<any[]>([]);
   season = input<any | null>(null);
@@ -564,7 +626,13 @@ export class SeasonTablePanelComponent {
   filterByMinMatches = signal<boolean>(false);
   showFullTableModal = signal<boolean>(false);
   isChartFullScreen = signal<boolean>(false);
+  showRotateHint = signal<boolean>(false);
   bumpChartInterval = signal<'match' | 'matchweek'>('match');
+
+  @ViewChild('fullTableOverlay') private fullTableOverlay?: ElementRef<HTMLElement>;
+  @ViewChild('fullChartOverlay') private fullChartOverlay?: ElementRef<HTMLElement>;
+  private isNativeFullscreenActive = false;
+  private exitingNativeFullscreen = false;
 
   private bumpChart: Chart | null = null;
   private hasDrawnInitialChart = false;
@@ -632,8 +700,53 @@ export class SeasonTablePanelComponent {
     if (this.isChartFullScreen()) {
       this.toggleFullScreenChart();
     } else if (this.showFullTableModal()) {
-      this.showFullTableModal.set(false);
+      this.closeFullTableModal();
     }
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFullscreenChange() {
+    if (this.exitingNativeFullscreen) {
+      this.exitingNativeFullscreen = false;
+      return;
+    }
+    if (!document.fullscreenElement && this.isNativeFullscreenActive) {
+      this.isNativeFullscreenActive = false;
+      this.unlockScreenOrientation();
+      this.showRotateHint.set(false);
+      if (this.showFullTableModal()) {
+        this.showFullTableModal.set(false);
+      }
+      if (this.isChartFullScreen()) {
+        this.isChartFullScreen.set(false);
+        setTimeout(() => this.updateBumpChart(false), 0);
+      }
+    }
+  }
+
+  @HostListener('window:orientationchange')
+  @HostListener('window:resize')
+  onViewportResize() {
+    if (this.showRotateHint() && window.innerWidth > window.innerHeight) {
+      this.showRotateHint.set(false);
+    }
+  }
+
+  ngOnDestroy() {
+    this.exitLandscapeFullscreen();
+  }
+
+  openFullTableModal() {
+    this.showFullTableModal.set(true);
+    this.showRotateHint.set(false);
+    this.cdr.detectChanges();
+    void this.enterLandscapeIfPortraitTouch(this.fullTableOverlay?.nativeElement);
+  }
+
+  closeFullTableModal() {
+    this.showFullTableModal.set(false);
+    this.showRotateHint.set(false);
+    this.exitLandscapeFullscreen();
   }
 
   toggleSort(key: string) {
@@ -668,8 +781,69 @@ export class SeasonTablePanelComponent {
   toggleFullScreenChart() {
     const next = !this.isChartFullScreen();
     this.isChartFullScreen.set(next);
-    if (!next) {
+    if (next) {
+      this.showRotateHint.set(false);
+      this.cdr.detectChanges();
+      void this.enterLandscapeIfPortraitTouch(this.fullChartOverlay?.nativeElement);
+    } else {
+      this.showRotateHint.set(false);
+      this.exitLandscapeFullscreen();
       setTimeout(() => this.updateBumpChart(false), 0);
+    }
+  }
+
+  private isPortraitTouchDevice(): boolean {
+    if (typeof window === 'undefined') return false;
+    const isTouch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    return isTouch && window.innerHeight > window.innerWidth;
+  }
+
+  private async enterLandscapeIfPortraitTouch(overlayEl?: HTMLElement) {
+    if (!this.isPortraitTouchDevice()) return;
+
+    let locked = false;
+    try {
+      if (overlayEl?.requestFullscreen && !document.fullscreenElement) {
+        await overlayEl.requestFullscreen();
+        this.isNativeFullscreenActive = Boolean(document.fullscreenElement);
+      }
+      const orientation = window.screen?.orientation as
+        | (ScreenOrientation & { lock?: (o: string) => Promise<void> })
+        | undefined;
+      if (orientation?.lock) {
+        await orientation.lock('landscape');
+        locked = true;
+      }
+    } catch {
+      locked = false;
+    }
+
+    if (!locked && window.innerHeight > window.innerWidth) {
+      this.showRotateHint.set(true);
+    }
+  }
+
+  private unlockScreenOrientation() {
+    try {
+      const orientation = window.screen?.orientation as
+        | (ScreenOrientation & { unlock?: () => void })
+        | undefined;
+      orientation?.unlock?.();
+    } catch {
+      // Ignorujemy brak wsparcia unlock() na części przeglądarek mobilnych.
+    }
+  }
+
+  private exitLandscapeFullscreen() {
+    this.unlockScreenOrientation();
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      this.exitingNativeFullscreen = true;
+      this.isNativeFullscreenActive = false;
+      void document.exitFullscreen().catch(() => {
+        this.exitingNativeFullscreen = false;
+      });
+    } else {
+      this.isNativeFullscreenActive = false;
     }
   }
 

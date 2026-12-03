@@ -11,9 +11,6 @@
       <div class="masthead-pills">
         <span class="masthead-pill">🏆 {{ i18n.pick('Twoje ligi:', 'Your leagues:') }} {{ myLeagues().length }}</span>
         <span class="masthead-pill">⭐ {{ i18n.pick('Obserwowane:', 'Followed:') }} {{ watchedLeagues().length }}</span>
-        <span class="masthead-pill masthead-pill--gold">
-          {{ i18n.pick('Plan:', 'Plan:') }} {{ authService.isAdmin() ? 'ADMIN' : authService.userPlan() }}
-        </span>
       </div>
     </div>
 

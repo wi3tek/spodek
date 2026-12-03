@@ -91,6 +91,14 @@ export class SeasonMatchFormModalComponent implements OnInit {
   currentSuggestionPage = signal(0);
   isSuggesting = signal(false);
 
+  readonly matchmakingModes = [
+    { value: 'FAIR_MIX', icon: '🎲', pl: 'Sprawiedliwe mieszanie', en: 'Fair mix' },
+    { value: 'SEASON_RESET', icon: '🌱', pl: 'Nowy start (sezonowe ELO)', en: 'Fresh start (season ELO)' },
+    { value: 'ROTATION_ONLY', icon: '🔄', pl: 'Tylko mieszanie (bez ELO)', en: 'Rotation only (no ELO)' },
+    { value: 'BALANCED_ELO', icon: '⚖️', pl: 'Równe siły (ELO)', en: 'Balanced (ELO)' },
+  ];
+  showModeDropdown = signal(false);
+
   matchmakingModeOverride = signal<string | null>(
     typeof localStorage !== 'undefined' ? localStorage.getItem('spoda_matchmaking_mode') : null,
   );
@@ -160,9 +168,18 @@ export class SeasonMatchFormModalComponent implements OnInit {
     }
   }
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    if (this.showModeDropdown() && !(event.target as HTMLElement)?.closest('.mode-dropdown')) {
+      this.showModeDropdown.set(false);
+    }
+  }
+
   @HostListener('document:keydown.escape')
   onEscape() {
-    if (this.showMatchmakingHelpModal()) {
+    if (this.showModeDropdown()) {
+      this.showModeDropdown.set(false);
+    } else if (this.showMatchmakingHelpModal()) {
       this.showMatchmakingHelpModal.set(false);
     } else if (this.teamBrowserSide()) {
       this.teamBrowserSide.set(null);
@@ -175,8 +192,17 @@ export class SeasonMatchFormModalComponent implements OnInit {
     }
   }
 
+  currentMatchmakingMode = computed(
+    () => this.matchmakingModeOverride() ?? (this.season()?.matchmakingMode || 'FAIR_MIX'),
+  );
+
+  currentMatchmakingModeOption = computed(
+    () => this.matchmakingModes.find((m) => m.value === this.currentMatchmakingMode()) ?? this.matchmakingModes[0],
+  );
+
   setMatchmakingModeOverride(mode: string) {
     this.matchmakingModeOverride.set(mode);
+    this.showModeDropdown.set(false);
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('spoda_matchmaking_mode', mode);
     }

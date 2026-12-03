@@ -200,33 +200,62 @@
 
           <div class="form-section-suggestions animate-in">
             <div class="suggestions-header">
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div class="suggestions-title">
                 <h3>✨ {{ i18n.pick('Sugerowane mecze', 'Suggested matches') }}</h3>
-                <select
-                  class="mode-select-mini"
-                  [ngModel]="matchmakingModeOverride() ?? (season()?.matchmakingMode || 'FAIR_MIX')"
-                  (ngModelChange)="setMatchmakingModeOverride($event)"
-                  [title]="i18n.pick('Wybierz sposób parowania 2v2 dla tego losowania', 'Choose 2v2 pairing mode')"
-                >
-                  <option value="FAIR_MIX">{{ i18n.pick('Sprawiedliwe mieszanie', 'Fair mix') }}</option>
-                  <option value="SEASON_RESET">{{ i18n.pick('Nowy start (sezonowe ELO)', 'Fresh start (season ELO)') }}</option>
-                  <option value="ROTATION_ONLY">{{ i18n.pick('Tylko mieszanie (bez ELO)', 'Rotation only (no ELO)') }}</option>
-                  <option value="BALANCED_ELO">{{ i18n.pick('Równe siły (ELO)', 'Balanced (ELO)') }}</option>
-                </select>
+              </div>
+
+              <div class="suggestions-mode">
+                <div class="mode-dropdown">
+                  <button
+                    type="button"
+                    class="mode-select-trigger"
+                    [attr.aria-expanded]="showModeDropdown()"
+                    aria-haspopup="listbox"
+                    [title]="i18n.pick('Wybierz sposób parowania 2v2 dla tego losowania', 'Choose 2v2 pairing mode')"
+                    (click)="showModeDropdown.set(!showModeDropdown())"
+                  >
+                    <span class="mode-icon" aria-hidden="true">{{ currentMatchmakingModeOption().icon }}</span>
+                    <span class="mode-text">{{ i18n.pick(currentMatchmakingModeOption().pl, currentMatchmakingModeOption().en) }}</span>
+                    <svg class="mode-chevron" [class.open]="showModeDropdown()" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6"/>
+                    </svg>
+                  </button>
+
+                  @if (showModeDropdown()) {
+                    <div class="mode-dropdown-menu" role="listbox">
+                      @for (opt of matchmakingModes; track opt.value) {
+                        <button
+                          type="button"
+                          role="option"
+                          class="mode-dropdown-option"
+                          [class.active]="opt.value === currentMatchmakingMode()"
+                          [attr.aria-selected]="opt.value === currentMatchmakingMode()"
+                          (click)="setMatchmakingModeOverride(opt.value)"
+                        >
+                          <span class="mode-icon" aria-hidden="true">{{ opt.icon }}</span>
+                          <span class="mode-option-label">{{ i18n.pick(opt.pl, opt.en) }}</span>
+                          @if (opt.value === currentMatchmakingMode()) {
+                            <span class="mode-check" aria-hidden="true">✓</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
                 <button
                   type="button"
                   class="help-dot"
                   (click)="showMatchmakingHelpModal.set(true)"
                   [title]="i18n.pick('Kliknij, aby zobaczyć zasady wszystkich trybów losowania', 'Click to view matchmaking rules')"
-                  aria-label="Zasady losowania składów"
+                  [attr.aria-label]="i18n.pick('Zasady losowania składów', 'Matchmaking rules')"
                 >?</button>
               </div>
 
-              <div style="display: flex; gap: 10px;">
+              <div class="suggestions-actions">
                 @if (allSuggestedMatches().length > 3) {
-                  <button class="btn-secondary btn-sm" (click)="nextSuggestions()">{{ i18n.pick('Pokaż inne', 'Show others') }} <span aria-hidden="true">🔄</span></button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="nextSuggestions()">{{ i18n.pick('Inne', 'Others') }} <span aria-hidden="true">🔄</span></button>
                 }
-                <button class="btn-magic btn-sm"
+                <button type="button" class="btn-magic btn-sm"
                         (click)="generateSuggestions()"
                         [disabled]="isSuggesting() || presentPlayerIds().length < 4">
                   {{ isSuggesting() ? i18n.pick('Myślę...', 'Thinking...') : i18n.pick('Zaproponuj', 'Suggest') }}
@@ -237,7 +266,7 @@
             <div class="suggestions-cards">
               @if (allSuggestedMatches().length === 0) {
                 <div class="suggestion-card placeholder">
-                  <div class="s-teams">{{ i18n.pick('Kliknij "Zaproponuj", aby algorytm dobrał pary z "Kanapy" ↑', 'Click "Suggest" to generate balanced pairs ↑') }}<br><small>({{ i18n.pick('Wymagane min. 4 osoby', 'Min. 4 players required') }})</small></div>
+                  <div class="s-teams">{{ i18n.pick('Kliknij "Zaproponuj", aby algorytm dobrał pary ze składu ↑', 'Click "Suggest" to generate balanced pairs ↑') }}<br><small>({{ i18n.pick('Wymagane min. 4 osoby', 'Min. 4 players required') }})</small></div>
                 </div>
               } @else {
                 @for (s of suggestedMatches(); track $index) {
@@ -260,7 +289,7 @@
                       <div class="s-team home">
                         @for (p of s.homePlayers; track p.playerId) {
                           <span class="s-player">
-                            <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl" fontSize="0.85rem"></app-player-avatar>
+                            <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl" fontSize="0.76rem"></app-player-avatar>
                           </span>
                         }
                       </div>
@@ -268,7 +297,7 @@
                       <div class="s-team away">
                         @for (p of s.awayPlayers; track p.playerId) {
                           <span class="s-player">
-                            <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl" fontSize="0.85rem"></app-player-avatar>
+                            <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl" fontSize="0.76rem"></app-player-avatar>
                           </span>
                         }
                       </div>

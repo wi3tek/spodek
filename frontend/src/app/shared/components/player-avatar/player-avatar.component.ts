@@ -15,12 +15,20 @@ import { Component, effect, input, signal } from '@angular/core';
   `,
   styles: [
     `
+      :host {
+        display: inline-flex;
+        max-width: 100%;
+        min-width: 0;
+      }
+
       .player-avatar-wrapper {
         display: inline-flex;
         align-items: center;
         gap: 0.4em;
         flex-direction: row; /* Forces horizontal layout */
         white-space: nowrap; /* Prevents text from wrapping to the next line */
+        max-width: 100%;
+        min-width: 0;
         /* Rozmiar czcionki będzie przekazywany z zewnątrz przez input() i sterował wielkością obrazka w 'em' */
       }
 
@@ -52,7 +60,9 @@ import { Component, effect, input, signal } from '@angular/core';
         margin: 0;
         padding: 0;
         color: var(--text-dark, #1e293b);
-        word-break: break-word;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .avatar-container {
