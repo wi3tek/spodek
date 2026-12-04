@@ -2,8 +2,8 @@
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
   "appData": {
-    "version": "3.0.0",
-    "changelog": "Ręczne wydanie produkcyjne "
+    "version": "3.0.2",
+    "changelog": "- Goście pod opieką: gracze kanapowi mają opiekuna, który zarządza ich profilem. W profilu zobaczysz sekcję „Moi goście”. Konta FREE mogą mieć do 10 gości. - Przejęcie profilu: gość może zostać przypisany do konta przez zaproszenie. Wybierasz, czy zostawić swój alias, czy zamienić go na nowy. - Ksywka w lidze: w każdej lidze możesz ustawić własną ksywkę, niezależną od nazwy konta. - Znajomi: z listy znajomych możesz wysłać zaproszenie do przejęcia ich gości lub przekazać im swoich. - Uproszczony start: rejestracja nie pyta już o historię gry, a wątki o podpięcie profilu zostały usunięte. "
   },
   "assetGroups": [
     {
