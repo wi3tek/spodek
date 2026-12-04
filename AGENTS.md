@@ -51,3 +51,8 @@ Aplikacja to sportowy, agnostyczny kombajn. Zarządza ligami i historią spotka�
 - Zawsze podawaj pełne, gotowe do skopiowania bloki kodu modyfikowanych metod, klas lub komponentów.
 - Nie używaj wstrzykiwania przez pole (`@Autowired`) – używaj konstruktorów.
 - Jesli istniejący kod nie jest zgodny z wytycznymi tego projektu zawsze staraj się go poprawić na wytyczne i technologie, których chcemy się trzymać.
+
+## 4. Workflow & Handoff
+
+- Po zakończeniu zadania dopisz krótkie podsumowanie (5-10 linii: zmienione pliki, kluczowe decyzje, otwarte pytania) do `CODE_PLAN.md` w sekcji `## Ostatnie zmiany`.
+- Podsumowania mają być zwięzłe, aby inny agent mógł przejąć kontekst lub zsynchronizować Trello bez czytania pełnych diffów gita.
