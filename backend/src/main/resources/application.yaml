@@ -18,7 +18,7 @@ app:
   migration:
     player-user:
       enabled: ${PLAYER_USER_MIGRATION_ENABLED:false}
-      dry-run: ${PLAYER_USER_MIGRATION_DRY_RUN:true}
+      dry-run: ${PLAYER_USER_MIGRATION_DRY_RUN:false}
   webpush:
     public-key: ${VAPID_PUBLIC_KEY:}
     private-key: ${VAPID_PRIVATE_KEY:}

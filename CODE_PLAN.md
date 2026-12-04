@@ -69,3 +69,10 @@
 ## Otwarte pytania
 
 - (brak)
+
+
+### 2026-12-04 – Wdrożenie migracji player-user na prod
+- Prod: `player-user-v1` DONE, 40 opiekunów przypisanych, 0 gości bez opiekuna, 0 duplikatów aliasów, usunięto `player_alias_normalized_idx`.
+- Baza lokalna: `createdBy: SYSTEM_MIGRATION` zamienione na ID właściciela (prod bez zmian).
+- Config: `player-user` domyślnie `enabled=false`, `dry-run=false`.
+- Do zrobienia: usunąć zmienne `PLAYER_USER_MIGRATION_*` z Render; usunąć `backend/scripts/mongo/` po akceptacji; ręczny test aliasu ligowego.
