@@ -8,6 +8,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.IndexInfo;
+import org.springframework.data.mongodb.core.index.PartialIndexFilter;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Component;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
@@ -15,6 +17,7 @@ import pl.backend.spodek.model.Friendship;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.LeagueTeamAlias;
 import pl.backend.spodek.model.Player;
+import pl.backend.spodek.model.PlayerClaimRequest;
 import pl.backend.spodek.model.RefreshToken;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.SupportThread;
@@ -69,6 +72,32 @@ public class MongoIndexInitializer implements CommandLineRunner {
                         .on("leagueId", Sort.Direction.ASC)
                         .on("teamId", Sort.Direction.ASC)
                         .unique()
+        );
+        ensureCompoundIndex(
+                PlayerClaimRequest.class,
+                "pcr_claimant_status_idx",
+                new Index()
+                        .named("pcr_claimant_status_idx")
+                        .on("claimantUserId", Sort.Direction.ASC)
+                        .on("status", Sort.Direction.ASC)
+        );
+        ensureCompoundIndex(
+                PlayerClaimRequest.class,
+                "pcr_manager_status_idx",
+                new Index()
+                        .named("pcr_manager_status_idx")
+                        .on("managerUserId", Sort.Direction.ASC)
+                        .on("status", Sort.Direction.ASC)
+        );
+        ensureCompoundIndex(
+                PlayerClaimRequest.class,
+                "pcr_pending_unique_idx",
+                new Index()
+                        .named("pcr_pending_unique_idx")
+                        .on("playerId", Sort.Direction.ASC)
+                        .on("claimantUserId", Sort.Direction.ASC)
+                        .unique()
+                        .partial(PartialIndexFilter.of(Criteria.where("status").is(PlayerClaimRequest.STATUS_PENDING)))
         );
     }
 

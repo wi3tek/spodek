@@ -23,6 +23,10 @@ public class AppNotification {
     public static final String TYPE_ACCOUNT_LINKED = "ACCOUNT_LINKED";
     public static final String TYPE_MILESTONE = "MILESTONE";
     public static final String TYPE_PLAYER_TRANSFER = "PLAYER_TRANSFER";
+    public static final String TYPE_PLAYER_CLAIM_REQUEST = "PLAYER_CLAIM_REQUEST";
+    public static final String TYPE_PLAYER_CLAIM_ACCEPTED = "PLAYER_CLAIM_ACCEPTED";
+    public static final String TYPE_PLAYER_CLAIM_REJECTED = "PLAYER_CLAIM_REJECTED";
+    public static final String TYPE_PLAYER_CLAIM_UNDONE = "PLAYER_CLAIM_UNDONE";
 
     @Id
     private String id;

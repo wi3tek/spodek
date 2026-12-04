@@ -292,13 +292,13 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 ### ETAP 3 – `PlayerClaimRequest`, drzewo scalania, cofanie
 
 **Pliki do utworzenia**
-- [ ] `~\model\PlayerClaimRequest.java` (`@Document("player_claim_requests")`, `extends BaseDocument`): `playerId` (Player_A), `playerBId` (nullable), `direction` (`PUSH`/`PULL`), `managerUserId`, `claimantUserId`, `status` (`PENDING`, `ACCEPTED`, `REJECTED`, `CANCELLED`, `EXPIRED`, `MERGING`, `BLOCKED`), `resolution` (`LINKED`, `B_DELETED_EMPTY`, `MERGED_DISJOINT`, `MERGED_RECALC`, `SWAPPED`), `chosenAlias`, `expiresAt` (+7 dni), `resolvedAt`.
-- [ ] `~\repository\PlayerClaimRequestRepository.java` – `findByClaimantUserIdAndStatus`, `findByManagerUserIdAndStatus`, `findByPlayerIdAndClaimantUserIdAndStatus`, `findByPlayerIdAndStatus`.
-- [ ] `~\service\PlayerClaimService.java` – `requestPush(playerId, friendUserId)` (manager→znajomy; wymaga `Friendship.ACCEPTED` i `managedByUserId == me`), `requestPull(playerId)` (znajomy→manager; wymaga znajomości z `managedByUserId`; gość musi mieć opiekuna), `accept(requestId, chosenAlias)`, `reject`, `cancel`, `list` (leniwe wygaszanie: `expiresAt < now` ⇒ `EXPIRED` przy odczycie; opcjonalnie `@Scheduled` – `@EnableScheduling` już jest w `BackendApplication`), `undo(playerId)` (okno 7 dni).
-- [ ] `~\service\PlayerMergeService.java` – drzewo decyzyjne (niżej), remap przez `MongoTemplate` (`filterArray`), dedykowane wyjątki.
-- [ ] `~\web\PlayerClaimController.java` (`/api/player-claims`): `GET`, `POST /push`, `POST /pull`, `POST /{id}/accept`, `POST /{id}/reject`, `POST /{id}/cancel`, `POST /undo/{playerId}`; rekordy z `jakarta.validation` w `~\dto\ClaimDtos.java`.
-- [ ] Indeksy w `MongoIndexInitializer` (prod ma `auto-index-creation: false`): `pcr_claimant_status_idx {claimantUserId,status}`, `pcr_manager_status_idx {managerUserId,status}`, `pcr_pending_unique_idx {playerId,claimantUserId}` unikalny z partial `{status:"PENDING"}`.
-- [ ] Testy: `...\service\PlayerMergeServiceTest.java`, `...\service\PlayerClaimServiceTest.java`.
+- [x] `~\model\PlayerClaimRequest.java` (`@Document("player_claim_requests")`, `extends BaseDocument`): `playerId` (Player_A), `playerBId` (nullable), `direction` (`PUSH`/`PULL`), `managerUserId`, `claimantUserId`, `status` (`PENDING`, `ACCEPTED`, `REJECTED`, `CANCELLED`, `EXPIRED`, `MERGING`, `BLOCKED`), `resolution` (`LINKED`, `B_DELETED_EMPTY`, `MERGED_DISJOINT`, `MERGED_RECALC`, `SWAPPED`), `chosenAlias`, `expiresAt` (+7 dni), `resolvedAt`.
+- [x] `~\repository\PlayerClaimRequestRepository.java` – `findByClaimantUserIdAndStatus`, `findByManagerUserIdAndStatus`, `findByPlayerIdAndClaimantUserIdAndStatus`, `findByPlayerIdAndStatus`.
+- [x] `~\service\PlayerClaimService.java` – `requestPush(playerId, friendUserId)` (manager→znajomy; wymaga `Friendship.ACCEPTED` i `managedByUserId == me`), `requestPull(playerId)` (znajomy→manager; wymaga znajomości z `managedByUserId`; gość musi mieć opiekuna), `accept(requestId, chosenAlias)`, `reject`, `cancel`, `list` (leniwe wygaszanie: `expiresAt < now` ⇒ `EXPIRED` przy odczycie; opcjonalnie `@Scheduled` – `@EnableScheduling` już jest w `BackendApplication`), `undo(playerId)` (okno 7 dni).
+- [x] `~\service\PlayerMergeService.java` – drzewo decyzyjne (niżej), remap przez `MongoTemplate` (`filterArray`), dedykowane wyjątki.
+- [x] `~\web\PlayerClaimController.java` (`/api/player-claims`): `GET`, `POST /push`, `POST /pull`, `POST /{id}/accept`, `POST /{id}/reject`, `POST /{id}/cancel`, `POST /undo/{playerId}`; rekordy z `jakarta.validation` w `~\dto\ClaimDtos.java`.
+- [x] Indeksy w `MongoIndexInitializer` (prod ma `auto-index-creation: false`): `pcr_claimant_status_idx {claimantUserId,status}`, `pcr_manager_status_idx {managerUserId,status}`, `pcr_pending_unique_idx {playerId,claimantUserId}` unikalny z partial `{status:"PENDING"}`.
+- [x] Testy: `...\service\PlayerMergeServiceTest.java`, `...\service\PlayerClaimServiceTest.java` (+ `SupportServiceUnlinkTest`).
 
 **Drzewo decyzyjne `PlayerMergeService.resolve(A, userId)`** (B = `findFirstByUserId(userId)`); kolejność kroków zawsze: remap → (recalc) → delete A, każdy idempotentny i wznawialny po statusie `MERGING`:
 1. brak B → `PlayerLinkService.linkToUser(A)` (zapis `previousManagedByUserId`, `managedByUserId=null`, `claimedAt`).
@@ -309,20 +309,20 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 - Po każdej gałęzi: eviction `playersCache`, `playerProfileStats`, `stats`, `userDetailsCache`; powiadomienia dla managera.
 
 **Pliki do edycji**
-- [ ] `~\model\AppNotification.java` – `TYPE_PLAYER_CLAIM_REQUEST`, `TYPE_PLAYER_CLAIM_ACCEPTED`, `TYPE_PLAYER_CLAIM_REJECTED`, `TYPE_PLAYER_CLAIM_UNDONE`.
-- [ ] `~\config\MongoIndexInitializer.java` – indeksy powyżej.
-- [ ] `~\repository\MatchRepository.java` – metoda pomocnicza „wspólne mecze A i B” (jeśli nie da się wyrazić istniejącymi `findByPlayerInvolvement`).
-- [ ] `~\service\SupportService.java` `unlinkPlayer` / `AdminUserController` `DELETE /api/admin/users/unlink-player/{playerId}` – pozostaje ścieżką ADMIN po 7 dniach; dodać kontrolę, że zwykły użytkownik (były opiekun) może cofać **tylko** w oknie 7 dni (`claimedAt` + `previousManagedByUserId`).
-- [ ] `~\config\SecurityConfig.java` – bez zmian (`/api/player-claims/**` pokryte `anyRequest().authenticated()`); sprawdzić.
+- [x] `~\model\AppNotification.java` – `TYPE_PLAYER_CLAIM_REQUEST`, `TYPE_PLAYER_CLAIM_ACCEPTED`, `TYPE_PLAYER_CLAIM_REJECTED`, `TYPE_PLAYER_CLAIM_UNDONE`.
+- [x] `~\config\MongoIndexInitializer.java` – indeksy powyżej.
+- [x] `~\repository\MatchRepository.java` – metoda pomocnicza „wspólne mecze A i B” (jeśli nie da się wyrazić istniejącymi `findByPlayerInvolvement`). *Nie dodano – wspólne mecze liczone w pamięci z `findByPlayerInvolvement`.*
+- [x] `~\service\SupportService.java` `unlinkPlayer` / `AdminUserController` `DELETE /api/admin/users/unlink-player/{playerId}` – pozostaje ścieżką ADMIN po 7 dniach; dodać kontrolę, że zwykły użytkownik (były opiekun) może cofać **tylko** w oknie 7 dni (`claimedAt` + `previousManagedByUserId`).
+- [x] `~\config\SecurityConfig.java` – bez zmian (`/api/player-claims/**` pokryte `anyRequest().authenticated()`); sprawdzić.
 
 **Testy jednostkowe**
-- [ ] `PlayerMergeServiceTest`: 5 gałęzi drzewa (brak B; B bez meczów; B z meczami + rozłączne ligi – brak wywołania `recalculateHistoryFromMatch`; wspólna liga bez wspólnego meczu – wywołanie z poprawnym `minCreatedAt`; wspólny mecz – `BLOCKED` i brak zapisów); zamiana profilu; idempotencja (ponowny przebieg po „przerwaniu” w `MERGING`).
-- [ ] `PlayerMergeServiceTest`: po remapie suma meczów A+B = meczów B; brak rekordów z `playerId == A`; `PlayerRatingHistory` rozłączne ligi nietknięte.
-- [ ] `PlayerClaimServiceTest`: PUSH/PULL wymagają `Friendship.ACCEPTED`; tylko `managedByUserId` może wysłać PUSH; wygaśnięcie po 7 dniach; duplikat PENDING odrzucony; `accept` zwalnia slot opiekuna.
-- [ ] `PlayerClaimServiceTest`: `undo` – dozwolone tylko dla `previousManagedByUserId` ≤ 7 dni (przywraca `userId=null`, `managedByUserId`), po 7 dniach 403 (tylko ADMIN); `previousUserId`/`claimedAt` zapisane.
+- [x] `PlayerMergeServiceTest`: 5 gałęzi drzewa (brak B; B bez meczów; B z meczami + rozłączne ligi – brak wywołania `recalculateHistoryFromMatch`; wspólna liga bez wspólnego meczu – wywołanie z poprawnym `minCreatedAt`; wspólny mecz – `BLOCKED` i brak zapisów); zamiana profilu; idempotencja (ponowny przebieg po „przerwaniu” w `MERGING`).
+- [x] `PlayerMergeServiceTest`: po remapie suma meczów A+B = meczów B; brak rekordów z `playerId == A`; `PlayerRatingHistory` rozłączne ligi nietknięte.
+- [x] `PlayerClaimServiceTest`: PUSH/PULL wymagają `Friendship.ACCEPTED`; tylko `managedByUserId` może wysłać PUSH; wygaśnięcie po 7 dniach; duplikat PENDING odrzucony; `accept` zwalnia slot opiekuna.
+- [x] `PlayerClaimServiceTest`: `undo` – dozwolone tylko dla `previousManagedByUserId` ≤ 7 dni (przywraca `userId=null`, `managedByUserId`), po 7 dniach 403 (tylko ADMIN); `previousUserId`/`claimedAt` zapisane.
 
 **Definition of Done**
-- [ ] `.\mvnw.cmd test` zielone.
+- [x] `.\mvnw.cmd test` zielone.
 - [ ] Na kopii prod: scenariusze ręczne dla każdej gałęzi drzewa; po scaleniu `db.matches.countDocuments()` i `db.player_rating_history.countDocuments()` zgodne z oczekiwaniem (brak utraty), ELO w ligach rozłącznych identyczne przed/po.
 - [ ] Indeksy `pcr_*` obecne w `getIndexes()` na prod.
 

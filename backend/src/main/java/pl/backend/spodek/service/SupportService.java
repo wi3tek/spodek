@@ -228,14 +228,22 @@ public class SupportService {
         return saved;
     }
 
+    /** Akcja ADMIN (bez limitu czasu). Opiekun: wskazany -> poprzedni (previousManagedByUserId) -> właściciel ligi z największą liczbą meczów. */
     public void unlinkPlayer(String playerId, String newManagerId) {
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje"));
         String formerUserId = player.getUserId();
-        String managerId = newManagerId != null && !newManagerId.isBlank()
-                ? userRepository.findById(newManagerId)
-                        .orElseThrow(() -> new NoSuchElementException("Wskazany opiekun nie istnieje")).getId()
-                : playerLinkService.resolveFallbackManager(playerId, formerUserId);
+        String managerId;
+        if (newManagerId != null && !newManagerId.isBlank()) {
+            managerId = userRepository.findById(newManagerId)
+                    .orElseThrow(() -> new NoSuchElementException("Wskazany opiekun nie istnieje")).getId();
+        } else {
+            String previous = player.getPreviousManagedByUserId();
+            managerId = previous != null && !previous.isBlank() && !previous.equals(formerUserId)
+                    && userRepository.existsById(previous)
+                    ? previous
+                    : playerLinkService.resolveFallbackManager(playerId, formerUserId);
+        }
         playerLinkService.unlinkToGuest(player, managerId);
     }
 

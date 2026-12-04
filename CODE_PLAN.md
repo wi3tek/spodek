@@ -2,7 +2,7 @@
 
 ## Aktywny plan
 
-- [PLAN_PLAYER_USER.md](PLAN_PLAYER_USER.md) – User 1:1 Player, zarządzani goście, claim w aplikacji, `leagueAlias` (5 etapów; stan: **Etap 1 zaimplementowany w kodzie (czeka na weryfikację na kopii prod)**).
+- [PLAN_PLAYER_USER.md](PLAN_PLAYER_USER.md) – User 1:1 Player, zarządzani goście, claim w aplikacji, `leagueAlias` (5 etapów; stan: **Etapy 1–3 zaimplementowane w kodzie (czekają na weryfikację na kopii prod)**).
 
 ## Ostatnie zmiany
 
@@ -32,6 +32,12 @@
 - Zmienione: `AdminService` (`assertAliasUnique` zamiast globalnej: podpięci globalnie, goście per opiekun; nowy gość z `managedByUserId`; `canManageUnlinkedGuest`), `MatchService` (usunięta walidacja „jeden user w lidze”, ten sam gracz 2x → 400, limit graczy z `sportType` ligi), `SupportService` (link/unlink przez `PlayerLinkService`, opcjonalny `managerId`), `AccountService` (przekazanie gości, odpięcie profilu; preview ma `managedGuestsCount`), `PlayerController` (`/managed`, `/{id}/transfer-management`), `AdminUserController` (`/players/orphans`, `/players/{id}/reassign-manager`), `PlayerSelfService`, `AppNotification`.
 - `mvnw.cmd test` zielone (64 testy). Otwarte: DoD na kopii prod (goście przypisani, lista osieroconych, limit tylko dla nowych).
 - Admin przekazujący cudzego gościa też musi być znajomym celu (decyzja uproszczona).
+
+### 2026-12-04 – Etap 3: claimy, drzewo scalania, cofanie
+- Nowe: `PlayerClaimRequest` + repo, `PlayerMergeService` (`decide`/`decideSwap`/`execute`, 5 gałęzi; remap przez `MongoTemplate`, ELO przez `RatingHistoryService`), `PlayerClaimService` (PUSH/PULL, accept/swap/reject/cancel/list/undo), `PlayerClaimController` `/api/player-claims`, `ClaimDtos`; testy `PlayerMergeServiceTest`, `PlayerClaimServiceTest`, `SupportServiceUnlinkTest`.
+- Zmienione: `MongoIndexInitializer` (`pcr_*`), `PlayerLinkService` (`restoreOwner`, cache `stats`), `SupportService.unlinkPlayer` (ADMIN bez limitu; opiekun = wskazany → `previousManagedByUserId` → fallback), `AppNotification`.
+- Decyzje: PUSH akceptuje znajomy, PULL akceptuje opiekun; w `BLOCKED` (wspólny mecz) wybiera zawsze przejmujący (swap/reject); `MERGING` + zapisane `recalcFrom` pozwala wznowić scalanie przez ponowny `accept`; undo tylko w 7 dni od `claimedAt` (były opiekun) lub ADMIN bez limitu; scalenia (A usunięty) są nieodwracalne.
+- `mvnw.cmd test` zielone (123 testy). Otwarte: swap nie stosuje limitu gości; brak syncu `AppUser.name` (Etap 4); alias remap na kolekcji `league_player_aliases` (Etap 4); DoD na kopii prod (gałęzie, indeksy `pcr_*`).
 
 ## Otwarte pytania
 

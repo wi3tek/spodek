@@ -1,0 +1,42 @@
+package pl.backend.spodek.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.time.LocalDateTime;
+
+public final class ClaimDtos {
+
+    private ClaimDtos() {}
+
+    public record PushClaimRequest(
+            @NotBlank String playerId,
+            @NotBlank String friendUserId,
+            @Size(max = 40) String chosenAlias
+    ) {}
+
+    public record PullClaimRequest(
+            @NotBlank String playerId,
+            @Size(max = 40) String chosenAlias
+    ) {}
+
+    public record AcceptClaimRequest(@Size(max = 40) String chosenAlias) {}
+
+    public record ClaimResponse(
+            String id,
+            String playerId,
+            String playerAlias,
+            String playerBId,
+            String direction,
+            String managerUserId,
+            String managerName,
+            String claimantUserId,
+            String claimantName,
+            String status,
+            String resolution,
+            String chosenAlias,
+            LocalDateTime expiresAt,
+            LocalDateTime resolvedAt,
+            LocalDateTime createdAt
+    ) {}
+}

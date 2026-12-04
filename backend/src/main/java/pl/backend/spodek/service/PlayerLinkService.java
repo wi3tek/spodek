@@ -23,7 +23,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PlayerLinkService {
 
-    private static final List<String> CACHES = List.of("playersCache", "userDetailsCache", "playerProfileStats");
+    private static final List<String> CACHES = List.of("playersCache", "userDetailsCache", "playerProfileStats", "stats");
 
     private final PlayerRepository playerRepository;
     private final MatchRepository matchRepository;
@@ -51,6 +51,19 @@ public class PlayerLinkService {
         Player saved = playerRepository.save(player);
         evictCaches();
         log.info("🔓 Profil {} odpięty od konta {} (nowy opiekun: {})", saved.getId(), saved.getPreviousUserId(), newManagerId);
+        return saved;
+    }
+
+    /** Cofnięcie zamiany profilu: przywraca profil właścicielowi konta bez śladów po odpięciu. */
+    public Player restoreOwner(Player player, String userId) {
+        player.setUserId(userId);
+        player.setManagedByUserId(null);
+        player.setPreviousUserId(null);
+        player.setPreviousManagedByUserId(null);
+        player.setClaimedAt(null);
+        Player saved = playerRepository.save(player);
+        evictCaches();
+        log.info("↩️ Profil {} przywrócony kontu {}", saved.getId(), userId);
         return saved;
     }
 
