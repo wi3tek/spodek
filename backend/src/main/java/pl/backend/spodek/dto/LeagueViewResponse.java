@@ -19,5 +19,7 @@ public record LeagueViewResponse(
         boolean canManage,
         boolean canDelete,
         LocalDateTime createdAt,
-        LocalDateTime lastMatchAt
+        LocalDateTime lastMatchAt,
+        String sportType,
+        int maxPlayersPerSide
 ) {}

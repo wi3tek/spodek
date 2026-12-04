@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PlayerSelfService {
 
-    private static final int FREE_MAX_OWN_PLAYERS = 1;
+    private static final int MAX_OWN_PLAYERS = 1;
 
     private final PlayerRepository playerRepository;
     private final MatchRepository matchRepository;
@@ -44,8 +44,6 @@ public class PlayerSelfService {
 
     public MyPlayersOverviewResponse getMyPlayersOverview() {
         AppUser currentUser = accessService.getCurrentUser();
-        boolean unlimited = accessService.isProOrAdmin(currentUser);
-        int maxAllowed = unlimited ? -1 : FREE_MAX_OWN_PLAYERS;
 
         List<Player> players = playerRepository.findByUserId(currentUser.getId()).stream()
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
@@ -58,10 +56,10 @@ public class PlayerSelfService {
                 .map(p -> buildSummary(p, leagueNames))
                 .toList();
 
-        boolean canCreateMore = unlimited || players.size() < FREE_MAX_OWN_PLAYERS;
+        boolean canCreateMore = players.isEmpty();
         return new MyPlayersOverviewResponse(
-                maxAllowed,
-                unlimited,
+                MAX_OWN_PLAYERS,
+                false,
                 canCreateMore,
                 currentUser.getEffectivePlan(),
                 summaries
@@ -71,11 +69,8 @@ public class PlayerSelfService {
     @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
     public MyPlayerResponse createMyPlayer(SelfPlayerUpsertRequest request) {
         AppUser currentUser = accessService.getCurrentUser();
-        if (!accessService.isProOrAdmin(currentUser)
-                && playerRepository.countByUserId(currentUser.getId()) >= FREE_MAX_OWN_PLAYERS) {
-            throw new IllegalStateException(
-                    "Plan FREE pozwala utworzyć maksymalnie 1 własnego gracza. Przejdź na plan PRO, aby tworzyć kolejnych."
-            );
+        if (playerRepository.countByUserId(currentUser.getId()) >= MAX_OWN_PLAYERS) {
+            throw new IllegalStateException("Masz już swój profil gracza. Konto może mieć tylko jeden profil.");
         }
 
         String cleanName = InputSanitizer.trimBounded(request.name(), "Imię gracza", 80, true);

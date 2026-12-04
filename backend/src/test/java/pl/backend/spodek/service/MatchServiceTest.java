@@ -20,6 +20,7 @@ import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
+import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
 import java.time.LocalDateTime;
@@ -37,6 +38,8 @@ class MatchServiceTest {
     private MatchRepository matchRepository;
     @Mock
     private LeagueRepository leagueRepository;
+    @Mock
+    private SeasonRepository seasonRepository;
     @Mock
     private AdminService adminService;
     @Mock
@@ -187,7 +190,6 @@ class MatchServiceTest {
         when(matchRepository.findById("m1")).thenReturn(Optional.of(existing));
         when(matchRepository.findBySeasonIdAndMatchweek("s1", 2)).thenReturn(List.of());
         when(matchweekRepository.findBySeasonIdAndMatchweek("s1", 2)).thenReturn(Optional.of(emptyWeek));
-        when(matchRepository.findFirstByLeagueIdOrderByCreatedAtDesc("l1")).thenReturn(Optional.empty());
 
         matchService.deleteMatch("m1");
 

@@ -1,0 +1,35 @@
+# Zależności i środowiska
+**/node_modules/
+**/venv/
+**/.venv/
+**/vendor/
+
+# Katalogi budowania i artefakty
+**/dist/
+**/build/
+**/target/
+**/.next/
+**/out/
+**/__pycache__/
+
+# Metadane IDE i repozytorium
+.git/
+.idea/
+.junie/
+.vscode/
+
+# Pliki binarne, logi i lockfile (zjadają najwięcej tokenów)
+*.log
+*.zip
+*.tar.gz
+*.jar
+*.war
+*.png
+*.jpg
+*.jpeg
+*.svg
+*.ico
+*.pdf
+package-lock.json
+yarn.lock
+pnpm-lock.yaml

@@ -2,7 +2,7 @@
 
 ## Aktywny plan
 
-- [PLAN_PLAYER_USER.md](PLAN_PLAYER_USER.md) – User 1:1 Player, zarządzani goście, claim w aplikacji, `leagueAlias` (5 etapów; stan: **żaden etap nie rozpoczęty**).
+- [PLAN_PLAYER_USER.md](PLAN_PLAYER_USER.md) – User 1:1 Player, zarządzani goście, claim w aplikacji, `leagueAlias` (5 etapów; stan: **Etap 1 zaimplementowany w kodzie (czeka na weryfikację na kopii prod)**).
 
 ## Ostatnie zmiany
 
@@ -19,6 +19,13 @@
 - Nadmiarowe profile PRO (User 1:N) są demotowane do gości zarządzanych przez dawnego właściciela (odwracalne przez `previousUserId`).
 - Testy w planie są wyjątkiem od reguły "bez testów w MVP" (na życzenie użytkownika).
 - Otwarte pytania: patrz sekcja 5 w `PLAN_PLAYER_USER.md` (demotacja PRO, sync `AppUser.name` = `Player.alias`, goście bez opiekuna).
+
+### 2026-12-04 – Etap 1: model, migracja, indeksy, 1:1
+- Nowe: `SportType`, `PlayerUserMigrationService` (K0–K3, dry-run, idempotentna), `PlayerUserMigrationRunner` (K4 create-before-drop indeksów partial unique + K5 znacznik; flaga `PLAYER_USER_MIGRATION_ENABLED`/`_DRY_RUN`), skrypty `preflight-/verify-player-user.js`, testy (migracja, `LeagueSportTypeTest`, `PlayerSelfServiceTest`).
+- Zmienione: `Player` (managedBy/previous*/claimedAt, bez `@Indexed` na userId), `League.sportType` + DTO (`sportType`, `maxPlayersPerSide`), `PlayerRepository` (List + nowe metody), `AdminService`/`MigrationService` (obsługa List), `MongoIndexInitializer` (usunięty dedupe aliasów i globalny unikalny indeks; `ensurePartialUniqueIndex`), `PlayerSelfService` i `SupportService` (1:1), `GlobalExceptionHandler` (DuplicateKey → 409), `application.yaml`.
+- `MatchServiceTest`: naprawiono istniejące błędy (brak mocka `SeasonRepository`, zbędny stubbing) – `mvnw.cmd test` zielone (47 testów).
+- Wszystkie `SportType` mają na razie `maxPlayersPerSide=4` (bez zmiany zachowania; różnicowanie w Etapie 2).
+- Otwarte: ręczne punkty DoD (start na kopii prod, dry-run=false, weryfikacja `verify-player-user.js`) – do wykonania przed deployem.
 
 ## Otwarte pytania
 

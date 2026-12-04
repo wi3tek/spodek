@@ -10,11 +10,23 @@ public interface PlayerRepository extends MongoRepository<Player, String> {
 
     List<Player> findByUserId(String userId);
 
+    Optional<Player> findFirstByUserId(String userId);
+
     long countByUserId(String userId);
 
-    Optional<Player> findByAliasNormalized(String aliasNormalized);
+    long countByManagedByUserIdAndUserIdIsNull(String managedByUserId);
 
-    Optional<Player> findByAliasIgnoreCase(String alias);
+    List<Player> findByManagedByUserIdAndUserIdIsNull(String managedByUserId);
+
+    List<Player> findByUserIdIsNull();
+
+    List<Player> findByAliasNormalized(String aliasNormalized);
+
+    List<Player> findByAliasNormalizedAndUserIdIsNotNull(String aliasNormalized);
+
+    List<Player> findByAliasNormalizedAndManagedByUserId(String aliasNormalized, String managedByUserId);
+
+    List<Player> findByAliasIgnoreCase(String alias);
 
     List<Player> findByLeagueId(String leagueId);
 

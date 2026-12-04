@@ -193,26 +193,14 @@ public class SupportService {
             throw new IllegalStateException("Ten profil gracza jest już powiązany z innym kontem użytkownika.");
         }
 
-        Set<String> candidateLeagueIds = matchRepository.findByPlayerInvolvement(playerId).stream()
-                .map(Match::getLeagueId)
-                .filter(id -> id != null && !id.isBlank())
-                .collect(Collectors.toSet());
-
-        if (!candidateLeagueIds.isEmpty()) {
-            for (Player existing : playerRepository.findByUserId(userId)) {
-                if (existing.getId().equals(playerId)) {
-                    continue;
-                }
-                boolean playsInSameLeague = matchRepository.findByPlayerInvolvement(existing.getId()).stream()
-                        .map(Match::getLeagueId)
-                        .anyMatch(candidateLeagueIds::contains);
-                if (playsInSameLeague) {
+        playerRepository.findByUserId(userId).stream()
+                .filter(existing -> !existing.getId().equals(playerId))
+                .findFirst()
+                .ifPresent(existing -> {
                     throw new IllegalStateException(
-                            "Użytkownik ma już zarejestrowanego gracza: " + existing.getAlias() + " w tej lidze. Sprawdź zasady."
+                            "Użytkownik ma już powiązany profil gracza: " + existing.getAlias() + ". Konto może mieć tylko jeden profil."
                     );
-                }
-            }
-        }
+                });
 
         player.setUserId(userId);
         Player saved = playerRepository.save(player);

@@ -15,6 +15,10 @@ server:
     mime-types: application/json,application/xml,text/html,text/xml,text/plain,text/css,application/javascript,text/event-stream
 
 app:
+  migration:
+    player-user:
+      enabled: ${PLAYER_USER_MIGRATION_ENABLED:false}
+      dry-run: ${PLAYER_USER_MIGRATION_DRY_RUN:true}
   webpush:
     public-key: ${VAPID_PUBLIC_KEY:}
     private-key: ${VAPID_PRIVATE_KEY:}

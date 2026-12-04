@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -197,12 +198,13 @@ public class AdminService {
             throw new IllegalArgumentException("Ksywka gracza jest wymagana");
         }
         String normalized = Player.normalizeAlias(alias);
-        playerRepository.findByAliasNormalized(normalized)
-                .or(() -> playerRepository.findByAliasIgnoreCase(alias.trim()))
-                .filter(existing -> excludeId == null || !existing.getId().equals(excludeId))
-                .ifPresent(existing -> {
-                    throw new IllegalStateException("Gracz o ksywce '" + alias.trim() + "' już istnieje w systemie.");
-                });
+        boolean taken = Stream.concat(
+                        playerRepository.findByAliasNormalized(normalized).stream(),
+                        playerRepository.findByAliasIgnoreCase(alias.trim()).stream())
+                .anyMatch(existing -> excludeId == null || !existing.getId().equals(excludeId));
+        if (taken) {
+            throw new IllegalStateException("Gracz o ksywce '" + alias.trim() + "' już istnieje w systemie.");
+        }
     }
 
     @CacheEvict(value = { "teamsCache", "liveResponse", "stats", "teamStats" }, allEntries = true)

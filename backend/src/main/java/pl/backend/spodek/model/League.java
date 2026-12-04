@@ -39,6 +39,12 @@ public class League extends BaseDocument {
 
     private LocalDateTime lastMatchAt;
 
+    private String sportType; // null => EA_FC (dokumenty sprzed migracji)
+
+    public SportType getEffectiveSportType() {
+        return SportType.fromString(sportType);
+    }
+
     public String getEffectiveVisibility() {
         return VISIBILITY_PUBLIC.equalsIgnoreCase(visibility) ? VISIBILITY_PUBLIC : VISIBILITY_PRIVATE;
     }

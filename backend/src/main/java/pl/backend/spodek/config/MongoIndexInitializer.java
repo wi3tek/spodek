@@ -8,8 +8,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.IndexInfo;
-import org.springframework.data.mongodb.core.index.PartialIndexFilter;
-import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.stereotype.Component;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
@@ -22,17 +20,10 @@ import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.SupportThread;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
-import pl.backend.spodek.repository.PlayerRepository;
-import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.service.LeagueService;
 
 import java.time.Duration;
-import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
 
 @Slf4j
 @Component
@@ -40,13 +31,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MongoIndexInitializer implements CommandLineRunner {
 
-    private static final int MAX_ALIAS_LENGTH = 40;
-
     private final MongoTemplate mongoTemplate;
     private final LeagueRepository leagueRepository;
     private final MatchRepository matchRepository;
-    private final PlayerRepository playerRepository;
-    private final UserRepository userRepository;
     private final LeagueService leagueService;
 
     @Override
@@ -125,98 +112,38 @@ public class MongoIndexInitializer implements CommandLineRunner {
             log.warn(">>> Pominięto czyszczenie starych indeksów Player: {}", ex.getMessage());
         }
 
-        migratePlayersToFreeAgents();
-
-        ensureIndex(
-                Player.class,
-                "aliasNormalized",
-                new Index()
-                        .named("player_alias_normalized_idx")
-                        .on("aliasNormalized", Sort.Direction.ASC)
-                        .unique()
-        );
+        // Indeksy unikalne Player (partial) tworzy PlayerUserMigrationRunner po migracji danych;
+        // stary globalny player_alias_normalized_idx zostaje nietknięty do czasu wymiany.
     }
 
-    private void migratePlayersToFreeAgents() {
-        List<Player> allPlayers = playerRepository.findAll();
-        if (allPlayers.isEmpty()) {
-            return;
-        }
-
-        Comparator<Player> stabilityOrder = Comparator
-                .comparing((Player p) -> p.getUserId() == null || p.getUserId().isBlank())
-                .thenComparing(p -> p.getLeagueId() != null && !p.getLeagueId().isBlank())
-                .thenComparing(Player::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(Player::getId, Comparator.nullsLast(Comparator.naturalOrder()));
-
-        allPlayers.sort(stabilityOrder);
-
-        Set<String> usedNormalizedAliases = new HashSet<>();
-        int updatedCount = 0;
-
-        for (Player player : allPlayers) {
-            boolean changed = false;
-
-            // Zachowaj widoczność ligi dla kont powiązanych przed wyczyszczeniem legacy leagueId
-            if (player.getLeagueId() != null && !player.getLeagueId().isBlank()) {
-                String legacyLeagueId = player.getLeagueId().trim();
-                if (player.getUserId() != null && !player.getUserId().isBlank()) {
-                    userRepository.findById(player.getUserId()).ifPresent(user -> {
-                        if (user.getWatchedLeagueIdsSafe().add(legacyLeagueId)) {
-                            userRepository.save(user);
-                        }
-                    });
+    /**
+     * Tworzy indeks pod daną nazwą. Gdy indeks o tej nazwie istnieje, ale z innymi opcjami
+     * (unique / partialFilterExpression / klucze) - loguje ERROR i zwraca false.
+     */
+    public boolean ensurePartialUniqueIndex(Class<?> entityClass, String indexName, String keyField, Index index) {
+        try {
+            var ops = mongoTemplate.indexOps(entityClass);
+            IndexInfo existing = ops.getIndexInfo().stream()
+                    .filter(idx -> indexName.equals(idx.getName()))
+                    .findFirst()
+                    .orElse(null);
+            if (existing != null) {
+                boolean sameOptions = existing.isUnique()
+                        && existing.isIndexForFields(List.of(keyField))
+                        && existing.getPartialFilterExpression() != null
+                        && existing.getPartialFilterExpression().contains("$type");
+                if (!sameOptions) {
+                    log.error(">>> Indeks {} na {} istnieje z niezgodnymi opcjami (unique={}, partial={}) - wymaga ręcznej wymiany",
+                            indexName, entityClass.getSimpleName(), existing.isUnique(), existing.getPartialFilterExpression());
                 }
-                player.setLeagueId(null);
-                changed = true;
+                return sameOptions;
             }
-
-            String baseAlias = player.getAlias() != null && !player.getAlias().isBlank()
-                    ? player.getAlias().trim()
-                    : (player.getName() != null && !player.getName().isBlank() ? player.getName().trim() : "Gracz");
-            if (baseAlias.length() > MAX_ALIAS_LENGTH) {
-                baseAlias = baseAlias.substring(0, MAX_ALIAS_LENGTH).trim();
-            }
-
-            String resolvedAlias = resolveUniqueAlias(baseAlias, usedNormalizedAliases);
-            String resolvedNormalized = resolvedAlias.toLowerCase(Locale.ROOT);
-            usedNormalizedAliases.add(resolvedNormalized);
-
-            if (!Objects.equals(resolvedAlias, player.getAlias())) {
-                log.info(">>> Deduplikacja aliasu gracza ({}): '{}' -> '{}'", player.getId(), player.getAlias(), resolvedAlias);
-                player.setAlias(resolvedAlias);
-                changed = true;
-            }
-            if (!Objects.equals(resolvedNormalized, player.getAliasNormalized())) {
-                player.setAliasNormalized(resolvedNormalized);
-                changed = true;
-            }
-
-            if (changed) {
-                playerRepository.save(player);
-                updatedCount++;
-            }
-        }
-
-        if (updatedCount > 0) {
-            log.info(">>> Zmigrowano {} graczy do globalnego modelu wolnego strzelca.", updatedCount);
-        }
-    }
-
-    private String resolveUniqueAlias(String baseAlias, Set<String> usedNormalizedAliases) {
-        if (!usedNormalizedAliases.contains(baseAlias.toLowerCase(Locale.ROOT))) {
-            return baseAlias;
-        }
-        int suffixNumber = 2;
-        while (true) {
-            String suffix = String.valueOf(suffixNumber);
-            int maxBaseLength = Math.max(1, MAX_ALIAS_LENGTH - suffix.length());
-            String trimmedBase = baseAlias.length() > maxBaseLength ? baseAlias.substring(0, maxBaseLength).trim() : baseAlias;
-            String candidate = trimmedBase + suffix;
-            if (!usedNormalizedAliases.contains(candidate.toLowerCase(Locale.ROOT))) {
-                return candidate;
-            }
-            suffixNumber++;
+            ops.createIndex(index);
+            log.info(">>> Created partial unique index {} on {}", indexName, entityClass.getSimpleName());
+            return true;
+        } catch (Exception ex) {
+            log.error(">>> Nie udało się utworzyć indeksu {} na {}: {}", indexName, entityClass.getSimpleName(), ex.getMessage());
+            return false;
         }
     }
 

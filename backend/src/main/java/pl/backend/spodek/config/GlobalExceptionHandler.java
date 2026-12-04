@@ -1,6 +1,7 @@
 package pl.backend.spodek.config;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -28,6 +29,13 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleIllegalStateException(IllegalStateException ex) {
         return new ErrorResponse(ex.getMessage() != null ? ex.getMessage() : "Błąd stanu operacji");
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleDuplicateKey(DuplicateKeyException ex) {
+        log.warn("Duplicate key: {}", ex.getMessage());
+        return new ErrorResponse("Taki alias/profil już istnieje");
     }
 
     @ExceptionHandler(NoSuchElementException.class)

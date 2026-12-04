@@ -223,35 +223,35 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 **Cel:** nowe pola, bezpieczne repozytoria, migracja K0–K5, wymiana indeksów, 1:1 wymuszone w API. Zero zmian widocznych dla użytkownika poza zablokowaniem 2. profilu.
 
 **Pliki do utworzenia**
-- [ ] `~\model\SportType.java` – enum `EA_FC(4)`, `NBA`, `SQUASH`, `FOOTBALL` z `getMaxPlayersPerSide()` (domyślnie 4, bez zmiany obecnego zachowania) i `static SportType DEFAULT = EA_FC`.
-- [ ] `~\migration\PlayerUserMigrationService.java` – logika K0–K3 (czysta, testowalna na repozytoriach + `MongoTemplate`), tryb dry-run, raport.
-- [ ] `~\config\PlayerUserMigrationRunner.java` – `CommandLineRunner` `@Order(2)` (po `MongoIndexInitializer` `@Order(1)`), warunkowy `@ConditionalOnProperty("app.migration.player-user.enabled")`; K4 (indeksy) + K5.
-- [ ] `backend\scripts\mongo\preflight-player-user.js` (zapytania P0–P10 z 2.1), `backend\scripts\mongo\verify-player-user.js` (2.5).
-- [ ] Testy: `backend\src\test\java\pl\backend\spodek\migration\PlayerUserMigrationServiceTest.java`, `...\model\LeagueSportTypeTest.java`, `...\service\PlayerSelfServiceTest.java`.
+- [x] `~\model\SportType.java` – enum `EA_FC(4)`, `NBA`, `SQUASH`, `FOOTBALL` z `getMaxPlayersPerSide()` (domyślnie 4, bez zmiany obecnego zachowania) i `static SportType DEFAULT = EA_FC`.
+- [x] `~\migration\PlayerUserMigrationService.java` – logika K0–K3 (czysta, testowalna na repozytoriach + `MongoTemplate`), tryb dry-run, raport.
+- [x] `~\config\PlayerUserMigrationRunner.java` – `CommandLineRunner` `@Order(2)` (po `MongoIndexInitializer` `@Order(1)`), warunkowy `@ConditionalOnProperty("app.migration.player-user.enabled")`; K4 (indeksy) + K5.
+- [x] `backend\scripts\mongo\preflight-player-user.js` (zapytania P0–P10 z 2.1), `backend\scripts\mongo\verify-player-user.js` (2.5).
+- [x] Testy: `backend\src\test\java\pl\backend\spodek\migration\PlayerUserMigrationServiceTest.java`, `...\model\LeagueSportTypeTest.java`, `...\service\PlayerSelfServiceTest.java`.
 
 **Pliki do edycji**
-- [ ] `~\model\Player.java` – pola `managedByUserId`, `previousUserId`, `previousManagedByUserId`, `claimedAt` (`LocalDateTime`); usunąć `@Indexed(sparse = true)` z `userId`; wszystkie null-safe.
-- [ ] `~\model\League.java` – `sportType` (String/enum), `getEffectiveSportType()` (null/nieznany ⇒ `EA_FC`). Kontrola `@Builder` i `RestEntityMapper` (`LeagueUpsertRequest`/`LeagueResponse` w `~\dto\RestDtos.java`: opcjonalne `sportType`, w odpowiedzi także `maxPlayersPerSide`).
-- [ ] `~\repository\PlayerRepository.java` – `findByAliasNormalized`/`findByAliasIgnoreCase` → `List<Player>`; dodać `Optional<Player> findFirstByUserId`, `long countByManagedByUserIdAndUserIdIsNull(String)`, `List<Player> findByManagedByUserIdAndUserIdIsNull(String)`, `List<Player> findByUserIdIsNull()`, `List<Player> findByAliasNormalizedAndUserIdIsNotNull(String)`, `List<Player> findByAliasNormalizedAndManagedByUserId(String,String)`.
-- [ ] `~\service\AdminService.java` (`assertAliasUniqueGlobally` l. 195–206) i `~\migration\MigrationService.java` (l. 329–330) – dostosować do `List` (zachowanie bez zmian: nadal blokuje duplikaty do czasu zamiany indeksu; w imporcie wybór pierwszego, preferując `userId == null`).
-- [ ] `~\config\MongoIndexInitializer.java` – usunąć wywołanie `migratePlayersToFreeAgents()` z `migratePlayerIndexes()` i **nie** tworzyć już globalnego unikalnego indeksu; dodać `ensurePartialUniqueIndex(...)` (porównanie nazwy i opcji, `log.error` przy niezgodności); stary kod `ensureIndex` bez zmian dla pozostałych kolekcji.
-- [ ] `~\service\PlayerSelfService.java` – 1:1 dla wszystkich planów: `createMyPlayer` → `IllegalStateException` (409) jeśli user ma już gracza; `FREE_MAX_OWN_PLAYERS` stosować do wszystkich; `getMyPlayersOverview` zwraca `maxAllowed = 1`, `unlimited = false`, `canCreateMore = players.isEmpty()` (kształt DTO bez zmian).
-- [ ] `~\service\SupportService.java` `linkUserToPlayer` (l. 186–239) – odmowa, jeśli user ma już gracza (spójnie z unikalnym indeksem).
-- [ ] `~\config\GlobalExceptionHandler.java` – `@ExceptionHandler(DuplicateKeyException.class)` → 409 „Taki alias/profil już istnieje”.
-- [ ] `backend\src\main\resources\application.yaml` – flagi `app.migration.player-user.enabled=${PLAYER_USER_MIGRATION_ENABLED:false}`, `...dry-run=${PLAYER_USER_MIGRATION_DRY_RUN:true}`.
+- [x] `~\model\Player.java` – pola `managedByUserId`, `previousUserId`, `previousManagedByUserId`, `claimedAt` (`LocalDateTime`); usunąć `@Indexed(sparse = true)` z `userId`; wszystkie null-safe.
+- [x] `~\model\League.java` – `sportType` (String/enum), `getEffectiveSportType()` (null/nieznany ⇒ `EA_FC`). Kontrola `@Builder` i `RestEntityMapper` (`LeagueUpsertRequest`/`LeagueResponse` w `~\dto\RestDtos.java`: opcjonalne `sportType`, w odpowiedzi także `maxPlayersPerSide`).
+- [x] `~\repository\PlayerRepository.java` – `findByAliasNormalized`/`findByAliasIgnoreCase` → `List<Player>`; dodać `Optional<Player> findFirstByUserId`, `long countByManagedByUserIdAndUserIdIsNull(String)`, `List<Player> findByManagedByUserIdAndUserIdIsNull(String)`, `List<Player> findByUserIdIsNull()`, `List<Player> findByAliasNormalizedAndUserIdIsNotNull(String)`, `List<Player> findByAliasNormalizedAndManagedByUserId(String,String)`.
+- [x] `~\service\AdminService.java` (`assertAliasUniqueGlobally` l. 195–206) i `~\migration\MigrationService.java` (l. 329–330) – dostosować do `List` (zachowanie bez zmian: nadal blokuje duplikaty do czasu zamiany indeksu; w imporcie wybór pierwszego, preferując `userId == null`).
+- [x] `~\config\MongoIndexInitializer.java` – usunąć wywołanie `migratePlayersToFreeAgents()` z `migratePlayerIndexes()` i **nie** tworzyć już globalnego unikalnego indeksu; dodać `ensurePartialUniqueIndex(...)` (porównanie nazwy i opcji, `log.error` przy niezgodności); stary kod `ensureIndex` bez zmian dla pozostałych kolekcji.
+- [x] `~\service\PlayerSelfService.java` – 1:1 dla wszystkich planów: `createMyPlayer` → `IllegalStateException` (409) jeśli user ma już gracza; `FREE_MAX_OWN_PLAYERS` stosować do wszystkich; `getMyPlayersOverview` zwraca `maxAllowed = 1`, `unlimited = false`, `canCreateMore = players.isEmpty()` (kształt DTO bez zmian).
+- [x] `~\service\SupportService.java` `linkUserToPlayer` (l. 186–239) – odmowa, jeśli user ma już gracza (spójnie z unikalnym indeksem).
+- [x] `~\config\GlobalExceptionHandler.java` – `@ExceptionHandler(DuplicateKeyException.class)` → 409 „Taki alias/profil już istnieje”.
+- [x] `backend\src\main\resources\application.yaml` – flagi `app.migration.player-user.enabled=${PLAYER_USER_MIGRATION_ENABLED:false}`, `...dry-run=${PLAYER_USER_MIGRATION_DRY_RUN:true}`.
 
 **Testy jednostkowe (`.\mvnw.cmd test`)**
-- [ ] `PlayerUserMigrationServiceTest`: user z 2 graczami → wybrany główny wg kolejności kryteriów (mecze > alias==name > createdAt > id), drugi trafia do `userId=null`, `previousUserId`, `managedByUserId=userId`.
-- [ ] `...Test`: drugi przebieg migracji nic nie zmienia (idempotencja) i dry-run nie wywołuje `save`.
-- [ ] `...Test`: backfill `managedByUserId` – (a) `createdBy` = istniejący user, (b) `createdBy="SYSTEM_MIGRATION"`/`"system"`/`null`/nie-ObjectId → owner ligi z największą liczbą meczów, (c) brak meczów → `null` bez wyjątku.
-- [ ] `...Test`: `userId == ""` znormalizowane; brakujący `aliasNormalized` uzupełniony.
-- [ ] `...Test`: duplikaty aliasu wśród `userId != null` → krok indeksów przerwany (brak wyjątku).
-- [ ] `LeagueSportTypeTest`: `sportType == null` / nieznany ⇒ `EA_FC`; `getMaxPlayersPerSide()` = 4.
-- [ ] `PlayerSelfServiceTest`: drugi `createMyPlayer` (FREE i PRO) → `IllegalStateException`; overview `canCreateMore=false` po utworzeniu.
-- [ ] Aktualizacja `MatchServiceTest` (mock `findByUserId` l. 124 działa dalej – kontrola kompilacji po zmianie repo).
+- [x] `PlayerUserMigrationServiceTest`: user z 2 graczami → wybrany główny wg kolejności kryteriów (mecze > alias==name > createdAt > id), drugi trafia do `userId=null`, `previousUserId`, `managedByUserId=userId`.
+- [x] `...Test`: drugi przebieg migracji nic nie zmienia (idempotencja) i dry-run nie wywołuje `save`.
+- [x] `...Test`: backfill `managedByUserId` – (a) `createdBy` = istniejący user, (b) `createdBy="SYSTEM_MIGRATION"`/`"system"`/`null`/nie-ObjectId → owner ligi z największą liczbą meczów, (c) brak meczów → `null` bez wyjątku.
+- [x] `...Test`: `userId == ""` znormalizowane; brakujący `aliasNormalized` uzupełniony.
+- [x] `...Test`: duplikaty aliasu wśród `userId != null` → krok indeksów przerwany (brak wyjątku).
+- [x] `LeagueSportTypeTest`: `sportType == null` / nieznany ⇒ `EA_FC`; `getMaxPlayersPerSide()` = 4.
+- [x] `PlayerSelfServiceTest`: drugi `createMyPlayer` (FREE i PRO) → `IllegalStateException`; overview `canCreateMore=false` po utworzeniu.
+- [x] Aktualizacja `MatchServiceTest` (mock `findByUserId` l. 124 działa dalej – kontrola kompilacji po zmianie repo).
 
 **Definition of Done**
-- [ ] `.\mvnw.cmd test` zielone; aplikacja startuje na kopii prod (`mongorestore` do `spodek_dev`) z flagą `enabled=false` (zachowanie 1:1 z dzisiejszym) i `enabled=true, dry-run=true` (tylko raport).
+- [ ] `.\mvnw.cmd test` zielone (✅ zrobione); aplikacja startuje na kopii prod (`mongorestore` do `spodek_dev`) z flagą `enabled=false` (zachowanie 1:1 z dzisiejszym) i `enabled=true, dry-run=true` (tylko raport).
 - [ ] Po `dry-run=false`: P1 puste, `getIndexes` zawiera oba partial unique, brak `player_alias_normalized_idx` i `userId_1`; liczby dokumentów `matches` i `player_rating_history` bez zmian.
 - [ ] Zalogowany istniejący user widzi swój profil i ligi (`/api/players/me`, `/api/leagues`) bez błędów; stary frontend działa.
 

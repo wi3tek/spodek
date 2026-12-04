@@ -25,6 +25,7 @@ import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.model.SportType;
 import pl.backend.spodek.repository.FriendshipRepository;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.LeagueTeamAliasRepository;
@@ -349,6 +350,7 @@ public class LeagueService {
                         ? League.VISIBILITY_PUBLIC
                         : League.VISIBILITY_PRIVATE)
                 .shareCode(generateUniqueShareCode())
+                .sportType(resolveSportTypeOrNull(league.getSportType()))
                 .build();
 
         League saved = leagueRepository.save(sanitized);
@@ -379,12 +381,26 @@ public class LeagueService {
         if (update.getLogoUrl() != null) {
             existing.setLogoUrl(InputSanitizer.normalizeHttpUrl(update.getLogoUrl(), "Logo ligi", 1024));
         }
+        if (update.getSportType() != null && !update.getSportType().isBlank()) {
+            existing.setSportType(resolveSportTypeOrNull(update.getSportType()));
+        }
         if (existing.getShareCode() == null || existing.getShareCode().isBlank()) {
             existing.setShareCode(generateUniqueShareCode());
         }
 
         League saved = leagueRepository.save(existing);
         return buildSingleLeagueResponse(saved, user);
+    }
+
+    private String resolveSportTypeOrNull(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return SportType.valueOf(raw.trim().toUpperCase(Locale.ROOT)).name();
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Nieznany typ sportu: " + raw.trim());
+        }
     }
 
     private LeagueViewResponse buildSingleLeagueResponse(League league, AppUser user) {
@@ -524,7 +540,9 @@ public class LeagueService {
                 canManage,
                 canDelete,
                 league.getCreatedAt(),
-                effectiveLastMatchAt
+                effectiveLastMatchAt,
+                league.getEffectiveSportType().name(),
+                league.getEffectiveSportType().getMaxPlayersPerSide()
         );
     }
 
