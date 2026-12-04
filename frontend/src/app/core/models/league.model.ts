@@ -31,6 +31,8 @@ export interface LeaguePlayerEntry {
   friendshipStatus?: 'ACCEPTED' | 'PENDING_SENT' | 'PENDING_RECEIVED' | null;
   friendshipId?: string | null;
   canInviteFriend?: boolean;
+  leagueAlias?: string | null;
+  canEditLeagueAlias?: boolean;
 }
 
 export interface PagedResponse<T> {

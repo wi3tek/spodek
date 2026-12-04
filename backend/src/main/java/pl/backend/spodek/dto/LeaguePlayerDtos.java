@@ -19,7 +19,9 @@ public final class LeaguePlayerDtos {
             LocalDateTime lastMatchAt,
             String friendshipStatus,
             String friendshipId,
-            boolean canInviteFriend
+            boolean canInviteFriend,
+            String leagueAlias,
+            boolean canEditLeagueAlias
     ) {}
 
     public record PagedResponse<T>(

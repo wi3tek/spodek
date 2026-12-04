@@ -230,7 +230,9 @@ public class LeagueService {
                             lastMatchAt,
                             friendshipStatus,
                             friendshipId,
-                            isOtherAccount && friendshipStatus == null
+                            isOtherAccount && friendshipStatus == null,
+                            leagueAliases.get(p.getId()),
+                            canManage || (user.getId() != null && user.getId().equals(targetUserId))
                     );
                 })
                 .sorted("MATCHES_COUNT".equalsIgnoreCase(sort)

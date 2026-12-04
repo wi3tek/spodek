@@ -15,6 +15,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { CommonService } from '../../core/services/common.service';
 import { FriendService } from '../../core/services/friend.service';
+import { PlayerClaimService } from '../../core/services/player-claim.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
@@ -37,7 +38,12 @@ export class LeagueSeasonsComponent implements OnInit {
   public commonService = inject(CommonService);
   public authService = inject(AuthService);
   private friendService = inject(FriendService);
+  private claimService = inject(PlayerClaimService);
   public i18n = inject(I18nService);
+
+  aliasEditId = signal<string | null>(null);
+  aliasDraft = signal('');
+  aliasSaving = signal(false);
 
   readonly playersPageSize = 10;
 
@@ -391,6 +397,51 @@ export class LeagueSeasonsComponent implements OnInit {
     if (this.leagueId()) {
       this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
     }
+  }
+
+  startAliasEdit(player: LeaguePlayerEntry) {
+    this.aliasEditId.set(player.id);
+    this.aliasDraft.set(player.leagueAlias ?? player.alias);
+  }
+
+  cancelAliasEdit() {
+    this.aliasEditId.set(null);
+    this.aliasDraft.set('');
+  }
+
+  saveLeagueAlias(player: LeaguePlayerEntry) {
+    const leagueId = this.leagueId();
+    const alias = this.aliasDraft().trim();
+    if (!leagueId || !alias || this.aliasSaving()) return;
+    this.aliasSaving.set(true);
+    this.claimService.setLeagueAlias(leagueId, player.id, alias).subscribe({
+      next: () => {
+        this.aliasSaving.set(false);
+        this.cancelAliasEdit();
+        this.toast.show(this.i18n.pick('Zapisano ksywkę w lidze', 'League nickname saved'));
+        this.loadLeaguePlayers(leagueId, this.playersPage());
+      },
+      error: (err) => {
+        this.aliasSaving.set(false);
+        if (err?.error?.code === 'ALIAS_TAKEN') {
+          this.toast.show(this.i18n.pick('Ta ksywka jest już zajęta w tej lidze.', 'This nickname is already taken in this league.'), 'error');
+        } else {
+          this.toast.show(err?.error?.message || this.i18n.pick('Nie można zapisać ksywki.', 'Cannot save nickname.'), 'error');
+        }
+      },
+    });
+  }
+
+  removeLeagueAlias(player: LeaguePlayerEntry) {
+    const leagueId = this.leagueId();
+    if (!leagueId) return;
+    this.claimService.removeLeagueAlias(leagueId, player.id).subscribe({
+      next: () => {
+        this.toast.show(this.i18n.pick('Przywrócono globalną ksywkę', 'Global nickname restored'));
+        this.loadLeaguePlayers(leagueId, this.playersPage());
+      },
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć ksywki.', 'Cannot remove nickname.'), 'error'),
+    });
   }
 
   async deleteLeaguePlayer(player: LeaguePlayerEntry) {

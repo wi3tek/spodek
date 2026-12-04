@@ -31,7 +31,7 @@ export interface AuthResponse {
 }
 
 export interface OnboardingPayload {
-  playedBefore: boolean;
+  playedBefore?: boolean;
   requestedPlayerAlias?: string;
   description?: string;
 }

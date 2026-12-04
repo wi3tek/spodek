@@ -24,57 +24,7 @@ import { I18nService } from '../../../core/services/i18n.service';
           </p>
         </div>
 
-        <div class="toggle-question">
-          <label class="switch-card" [class.active]="playedBefore()">
-            <input
-              type="checkbox"
-              [ngModel]="playedBefore()"
-              (ngModelChange)="playedBefore.set($event)"
-            />
-            <div class="switch-text">
-              <strong>{{ i18n.pick('Czy rozgrywałeś już u nas mecze wcześniej?', 'Have you played matches with us before?') }}</strong>
-              <span>
-                {{
-                  playedBefore()
-                    ? i18n.pick('TAK — grałem już na kanapie / offline i mam zapisany profil gracza', 'YES — I already played on the couch / offline and have a player profile')
-                    : i18n.pick('NIE — zakładam nowe konto od zera (chcę przeglądać lub grać w ligach)', 'NO — I am creating a fresh account (to browse or play in leagues)')
-                }}
-              </span>
-            </div>
-            <div class="pill">{{ playedBefore() ? i18n.pick('TAK', 'YES') : i18n.pick('NIE', 'NO') }}</div>
-          </label>
-        </div>
-
-        @if (playedBefore()) {
-          <div class="link-form">
-            <label for="aliasInput">{{ i18n.pick('Twoja ksywka z boiska', 'Your pitch nickname') }}</label>
-            <input
-              id="aliasInput"
-              type="text"
-              [ngModel]="requestedPlayerAlias()"
-              (ngModelChange)="requestedPlayerAlias.set($event)"
-              [placeholder]="i18n.pick('np. Tomek, Krzyś, Kuba...', 'e.g. Tom, Chris, Jack...')"
-            />
-
-            <label for="descInput">{{ i18n.pick('Dodatkowe informacje dla Administratora', 'Extra details for the Administrator') }}</label>
-            <textarea
-              id="descInput"
-              rows="3"
-              [ngModel]="description()"
-              (ngModelChange)="description.set($event)"
-              [placeholder]="i18n.pick('Napisz w jakiej lidze/ekipie grałeś, żeby Administrator mógł bezpiecznie spiąć Twój profil.', 'Write which league/group you played in so the Administrator can safely link your profile.')"
-            ></textarea>
-
-            <p class="info-note">
-              @if (i18n.lang() === 'en') {
-                After sending, your account will stay as <strong>Pending</strong> — you can already follow public leagues, and once an Administrator links your player profile you will immediately see your ELO and matches.
-              } @else {
-                Po wysłaniu Twoje konto pozostanie w trybie <strong>Oczekujący</strong> – możesz już obserwować publiczne ligi, a gdy Administrator podepnie Twój profil gracza, od razu zobaczysz swoje ELO i mecze.
-              }
-            </p>
-          </div>
-        } @else {
-          <div class="new-player-info">
+        <div class="new-player-info">
             <p>
               @if (i18n.lang() === 'en') {
                 You immediately receive the <strong>Player</strong> role (FREE Account: 1 own player, playing in others’ leagues, stats &amp; friends).
@@ -90,7 +40,6 @@ import { I18nService } from '../../../core/services/i18n.service';
               }
             </p>
           </div>
-        }
 
         @if (errorMsg()) {
           <div class="error-box">{{ errorMsg() }}</div>
@@ -105,9 +54,7 @@ import { I18nService } from '../../../core/services/i18n.service';
             {{
               isSubmitting()
                 ? i18n.pick('Zapisywanie...', 'Saving...')
-                : playedBefore()
-                  ? i18n.pick('Wyślij prośbę o spięcie konta', 'Send account link request')
-                  : i18n.pick('Zaczynajmy!', 'Let’s get started!')
+                : i18n.pick('Zaczynajmy!', 'Let’s get started!')
             }}
           </button>
         </div>
@@ -266,9 +213,6 @@ export class WelcomeComponent implements OnInit {
   private headerService = inject(HeaderService);
   private router = inject(Router);
 
-  playedBefore = signal(false);
-  requestedPlayerAlias = signal('');
-  description = signal('');
   isSubmitting = signal(false);
   errorMsg = signal<string | null>(null);
 
@@ -280,25 +224,14 @@ export class WelcomeComponent implements OnInit {
   }
 
   submit() {
-    if (this.playedBefore() && !this.requestedPlayerAlias().trim()) {
-      this.errorMsg.set(this.i18n.pick('Podaj swoją ksywkę lub imię z boiska, żeby Admin wiedział kogo podpiąć.', 'Enter your nickname or name so the Admin knows which profile to link.'));
-      return;
-    }
-
     this.errorMsg.set(null);
     this.isSubmitting.set(true);
-    this.authService
-      .completeOnboarding({
-        playedBefore: this.playedBefore(),
-        requestedPlayerAlias: this.requestedPlayerAlias().trim(),
-        description: this.description().trim(),
-      })
-      .subscribe({
-        next: () => this.isSubmitting.set(false),
-        error: (err) => {
-          this.isSubmitting.set(false);
-          this.errorMsg.set(err?.error?.message || this.i18n.pick('Nie udało się zapisać ustawień startowych.', 'Failed to save onboarding settings.'));
-        },
-      });
+    this.authService.completeOnboarding({}).subscribe({
+      next: () => this.isSubmitting.set(false),
+      error: (err) => {
+        this.isSubmitting.set(false);
+        this.errorMsg.set(err?.error?.message || this.i18n.pick('Nie udało się zapisać ustawień startowych.', 'Failed to save onboarding settings.'));
+      },
+    });
   }
 }

@@ -23,19 +23,8 @@ import { I18nService } from '../../core/services/i18n.service';
 
           <label>{{ i18n.pick('Temat', 'Topic') }}</label>
           <select [ngModel]="newType()" (ngModelChange)="newType.set($event)">
-            <option value="LINK_PLAYER">{{ i18n.pick('Prośba o spięcie mojego konta z profilem gracza', 'Request to link my account with a player profile') }}</option>
             <option value="SUPPORT">{{ i18n.pick('Pytanie / Błąd / Sprawa do Administratora', 'Question / Bug / Support request') }}</option>
           </select>
-
-          @if (newType() === 'LINK_PLAYER') {
-            <label>{{ i18n.pick('Twoja ksywka z boiska', 'Your pitch nickname') }}</label>
-            <input
-              type="text"
-              [ngModel]="requestedAlias()"
-              (ngModelChange)="requestedAlias.set($event)"
-              [placeholder]="i18n.pick('np. Tomek', 'e.g. Tom')"
-            />
-          }
 
           <label>{{ i18n.pick('Wiadomość', 'Message') }}</label>
           <textarea
@@ -253,8 +242,7 @@ export class MessagesComponent implements OnInit {
   public i18n = inject(I18nService);
 
   threads = signal<SupportThread[]>([]);
-  newType = signal<'LINK_PLAYER' | 'SUPPORT'>('LINK_PLAYER');
-  requestedAlias = signal('');
+  newType = signal<'SUPPORT'>('SUPPORT');
   newMessage = signal('');
   replyTextMap = signal<Record<string, string>>({});
 
@@ -278,14 +266,11 @@ export class MessagesComponent implements OnInit {
     this.supportService
       .createMyThread({
         type: this.newType(),
-        requestedPlayerAlias:
-          this.newType() === 'LINK_PLAYER' ? this.requestedAlias().trim() : undefined,
         message: msg,
       })
       .subscribe((created) => {
         this.threads.update((prev) => [created, ...prev]);
         this.newMessage.set('');
-        this.requestedAlias.set('');
       });
   }
 

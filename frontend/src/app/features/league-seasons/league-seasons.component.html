@@ -199,6 +199,19 @@
                   }
                 </div>
                 <div class="player-row-stats">
+                  @if (aliasEditId() === p.id) {
+                    <form class="alias-edit-form" (ngSubmit)="saveLeagueAlias(p)">
+                      <input class="input input--sm" maxlength="40" [ngModel]="aliasDraft()" (ngModelChange)="aliasDraft.set($event)" name="leagueAlias" [attr.aria-label]="i18n.pick('Ksywka w lidze', 'League nickname')" />
+                      <button type="submit" class="btn btn--primary btn--sm" [disabled]="aliasSaving() || !aliasDraft().trim()">{{ i18n.t('common.save') }}</button>
+                      <button type="button" class="btn btn--secondary btn--sm" (click)="cancelAliasEdit()">{{ i18n.t('common.cancel') }}</button>
+                    </form>
+                  } @else {
+                    @if (p.leagueAlias) {
+                      <span class="spoda-badge" [title]="i18n.pick('Ksywka nadpisana w tej lidze', 'Nickname overridden in this league')"><app-spoda-icon name="edit" [size]="12" /> {{ i18n.pick('Ksywka w lidze', 'League nickname') }}</span>
+                    }
+                  }
+                </div>
+                <div class="player-row-stats">
                   <span class="meta-item tabular-nums" [title]="i18n.pick('Liczba meczów w lidze', 'Matches in league')">
                     <app-spoda-icon name="football" [size]="13" /> {{ p.matchesCount }}
                   </span>
@@ -218,6 +231,12 @@
                 <button type="button" class="btn btn--secondary btn--sm" (click)="sendFriendInvite(p)" [title]="i18n.pick('Wyślij zaproszenie do znajomych', 'Send friend invite')">
                   <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Znajomy', 'Add friend') }}
                 </button>
+              }
+              @if (p.canEditLeagueAlias && aliasEditId() !== p.id) {
+                <button class="btn btn--icon" (click)="startAliasEdit(p)" [title]="i18n.pick('Zmień ksywkę w lidze', 'Change league nickname')"><app-spoda-icon name="edit" [size]="15" /></button>
+                @if (p.leagueAlias) {
+                  <button class="btn btn--icon" (click)="removeLeagueAlias(p)" [title]="i18n.pick('Przywróć globalną ksywkę', 'Restore global nickname')"><app-spoda-icon name="x" [size]="15" /></button>
+                }
               }
               @if (canManageLeague() && !p.userId) {
                 <button class="btn btn--icon" (click)="openPlayerModal(p)" [title]="i18n.t('common.edit')"><app-spoda-icon name="edit" [size]="15" /></button>

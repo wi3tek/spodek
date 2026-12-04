@@ -59,6 +59,13 @@
 - Admin unlink: bez zmian (istniejący `DELETE /api/admin/users/unlink-player/{id}`); UI admina nie zrobiony.
 - Otwarte: testy jednostkowe nowych endpointów; i18n ikon `PLAYER_TRANSFER`; ręczne scenariusze 4–7.
 
+### Etap 5c: UI aliasu w lidze, uproszczony onboarding
+- BE: `LeaguePlayerEntry` (`dto/LeaguePlayerDtos.java`) ma `leagueAlias` i `canEditLeagueAlias` (self lub zarządca ligi, zgodnie z `LeaguePlayerAliasService.authorize`); `LeagueService` je wypełnia.
+- FE: `league-seasons` – edycja/przywracanie `leagueAlias` inline, obsługa 409 `ALIAS_TAKEN` (toast, edytor otwarty), badge „Ksywka w lidze”.
+- Onboarding: `welcome` to tylko potwierdzenie; usunięto `playedBefore`/`requestedPlayerAlias`/`description` z payloadu (`OnboardingPayload` – pola opcjonalne). `messages` nie tworzy już wątków LINK_PLAYER.
+- Weryfikacja: `npm run build -- --configuration production` OK; `mvnw.cmd test` 147/147 testów, BUILD SUCCESS.
+- Otwarte: ręczny test UI aliasu; ikona `x` w `spoda-icon` do weryfikacji.
+
 ## Otwarte pytania
 
 - (brak)

@@ -366,7 +366,7 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 ### ETAP 5 – Frontend
 
 **Pliki do utworzenia**
-- [ ] `FE\core\services\player-claim.service.ts` – serwis HTTP (`inject(HttpClient)`, sygnały: `incoming`, `outgoing`, `managedGuests`), endpointy z Etapów 2–4.
+- [x] `FE\core\services\player-claim.service.ts` – serwis HTTP (`inject(HttpClient)`, sygnały: `incoming`, `outgoing`, `managedGuests`), endpointy z Etapów 2–4.
 - [ ] `FE\core\models\player-claim.model.ts` – `PlayerClaimRequest`, `ManagedGuest`, `ClaimResolution`.
 - [ ] `FE\shared\components\claim-dialog\claim-dialog.component.ts` (standalone, `@if/@for`) – wybór znajomego (PUSH), wybór nowego aliasu przy `ALIAS_TAKEN`, informacja o blokadzie wspólnego meczu (zamiana profilu/odrzucenie).
 
@@ -374,8 +374,8 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 - [ ] `FE\core\models\player.model.ts` – `Player`: `managedByUserId?`, `leagueAlias?`, `claimedAt?`; `League` w `FE\core\models\league.model.ts`: `sportType?`, `maxPlayersPerSide?`.
 - [ ] `FE\core\services\admin.service.ts` – zachować `getMyPlayers`/`createMyPlayer`/`updateMyPlayer` (kształt jak dziś), usunąć użycie `unlimited`/wielu graczy.
 - [ ] `FE\features\auth\profile\profile.component.ts` – jeden „Mój profil gracza” (bez listy i `canCreateMore`), sekcje: *Zaproszenia do przejęcia* (accept/reject z `chosenAlias`), *Moi goście* (`managedGuests`, licznik `x/10` dla FREE, „Przekaż opiekę”, „Wyślij zaproszenie”), *Cofnij przypisanie* (7 dni).
-- [ ] `FE\features\auth\welcome\welcome.component.ts` + `FE\core\services\auth.service.ts` (`OnboardingPayload`, `completeOnboarding`) – uproszczony onboarding (potwierdź nazwę profilu = alias), bez `playedBefore`/`requestedPlayerAlias`.
-- [ ] `FE\features\league-seasons\league-seasons.component.html` (l. 183–222) + `.ts` – akcje przy gościu: „Zaproś do przejęcia profilu”, „Przekaż opiekę”, edycja `leagueAlias` (sam gracz / zarządca ligi).
+- [x] `FE\features\auth\welcome\welcome.component.ts` + `FE\core\services\auth.service.ts` (`OnboardingPayload`, `completeOnboarding`) – uproszczony onboarding (potwierdź nazwę profilu = alias), bez `playedBefore`/`requestedPlayerAlias`.
+- [x] `FE\features\league-seasons\league-seasons.component.html` (l. 183–222) + `.ts` – edycja `leagueAlias` (sam gracz / zarządca ligi), obsługa 409 `ALIAS_TAKEN`, badge „Ksywka w lidze”. (Akcje „Zaproś”/„Przekaż opiekę” – nieobjęte tym punktem.)
 - [ ] `FE\features\friends\friends.component.ts` – skrót „przypisz mojego gościa” przy znajomym (PUSH) i prośba PULL.
 - [ ] `FE\features\admin\player-modal\player-modal.component.ts` – usunąć `isAliasUnique` dla gości (zostaje walidacja serwera), pokazać limit 10.
 - [ ] `FE\features\season\components\season-match-form-modal.component.ts` (l. 454, 463–479, 487) – limit graczy na stronę z `league.maxPlayersPerSide`; usunąć kontrolę „ten sam `userId`”; zostawić kontrolę duplikatu `playerId`.
@@ -387,7 +387,7 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 - [ ] Brak specyfikacji `*.spec.ts` w repo – obowiązuje `cd frontend; npm run build` (zero błędów TS/templates) i scenariusze ręczne: (1) legacy user bez gracza; (2) user z jednym graczem; (3) gość z limitem 10; (4) PUSH i PULL z kolizją aliasu; (5) każda gałąź drzewa scalania; (6) blokada wspólnego meczu; (7) cofnięcie w 7 dni i po 7 dniach (tylko admin); (8) liga z `sportType == null`.
 
 **Definition of Done**
-- [ ] `npm run build` bez błędów; brak odwołań do `unlimited`/`playedBefore` w nowym kodzie.
+- [x] `npm run build` bez błędów; brak odwołań do `unlimited`/`playedBefore` w nowym kodzie.
 - [ ] Pełny scenariusz „kanapa → konto → przejęcie profilu” przechodzi na kopii prod z poprawnymi tabelami, ELO i historią meczów.
 - [ ] Stare klienty (cache przeglądarki) nadal działają z API (pola opcjonalne, `MyPlayersOverview` bez zmiany kształtu).
 
