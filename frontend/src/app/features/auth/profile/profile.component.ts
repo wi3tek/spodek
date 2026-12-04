@@ -14,11 +14,12 @@ import { MyPlayer, MyPlayersOverview } from '../../../core/models/player.model';
 import { PlayerCareerStatsResponse, StatsService } from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
+import { GuestManagementComponent } from './guest-management.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink, PlayerAvatarComponent],
+  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink, PlayerAvatarComponent, GuestManagementComponent],
   template: `
     <div class="dashboard-container profile-page">
       <div class="profile-grid">
@@ -96,6 +97,11 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
             </button>
           </div>
         </section>
+
+        <!-- SEKCJA: MOI GOŚCIE -->
+        @if (myPlayersOverview(); as gov) {
+          <app-guest-management [unlimited]="gov.unlimited" />
+        }
 
         <!-- SEKCJA: MOI GRACZE -->
         <section class="card my-players-card">

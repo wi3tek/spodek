@@ -45,7 +45,13 @@
 - `mvnw.cmd test` zielone (147 testów; nowe: `AliasPolicyServiceTest`, `LeaguePlayerAliasServiceTest`, `AuthServiceOnboardingTest`).
 - Otwarte: brak unikalnego indeksu na `AppUser.name` (walidacja aplikacyjna); istniejące duplikaty nazw/aliasów z prod; frontend aliasu ligowego (Etap 5); test Stats/Season z `leagueAlias` nie dodany; DoD na kopii prod.
 
+### 2026-12-04 – Etap 5a: weryfikacja claimu, frontend API + Moi goście
+- Claim nie nadpisuje `AppUser.name` (`PlayerMergeService.linkClaimant` bez `syncUserName`); testy `PlayerMergeServiceTest` zielone.
+- Nowe: `core/services/player-claim.service.ts` (goście, transfer, claimy, undo, `leagueAlias` PUT/DELETE), `core/models/player-claim.model.ts`, `features/auth/profile/guest-management.component.ts` (lista, wskaźnik x/10 dla FREE, transfer do znajomego).
+- Zmienione: `profile.component.ts` (sekcja „Moi goście” przed „Moi gracze”).
+- Otwarte pytania #1 i #2 zamknięte (#2: demotacja PRO zweryfikowana na dry-run prod).
+- `npm run build -- --configuration production`: 0 błędów. Otwarte: UI claimów/aliasu ligowego (reszta Etapu 5), DoD na kopii prod.
+
 ## Otwarte pytania
 
-- ~~Czy przejęcie profilu ma synchronizować `AppUser.name` z aliasem gościa?~~ Rozwiązane w Etapie 4 (sync przez `AliasPolicyService`).
-- Czy demotacja nadmiarowych profili PRO do gości jest akceptowalna dla prod? (sekcja 5, pkt 1)
+- (brak)

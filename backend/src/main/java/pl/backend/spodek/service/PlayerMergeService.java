@@ -122,7 +122,6 @@ public class PlayerMergeService {
         Player a = playerRepository.findById(playerAId)
                 .orElseThrow(() -> new IllegalStateException("Profil gościa nie istnieje."));
         if (userId.equals(a.getUserId())) {
-            aliasPolicyService.syncUserName(userId, a.getAlias());
             return;
         }
         String oldAlias = a.getAlias();
@@ -132,8 +131,8 @@ public class PlayerMergeService {
             a.setAlias(chosenAlias.trim());
         }
         a.syncAliasNormalized();
+        // AppUser.name pozostaje nazwą konta użytkownika – alias gościa nie nadpisuje go
         playerLinkService.linkToUser(a, userId, "CLAIM");
-        aliasPolicyService.syncUserName(userId, a.getAlias());
     }
 
     private void removeEmptyProfile(String playerAId, String playerBId) {

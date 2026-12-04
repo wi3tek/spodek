@@ -109,8 +109,8 @@ class PlayerMergeServiceTest {
     }
 
     @Test
-    @DisplayName("Claim ze zmianą aliasu: stary alias zachowany w ligach gościa, AppUser.name zsynchronizowany")
-    void claimWithNewAliasPreservesLeagueAliasAndSyncsName() {
+    @DisplayName("Claim ze zmianą aliasu: stary alias zachowany w ligach gościa, AppUser.name nietknięty")
+    void claimWithNewAliasPreservesLeagueAliasAndKeepsUserName() {
         Player a = guest("A", "Tomek");
         when(playerRepository.findById("A")).thenReturn(Optional.of(a));
 
@@ -119,19 +119,20 @@ class PlayerMergeServiceTest {
         verify(leaguePlayerAliasService).preserveAlias("A", "Tomek");
         assertEquals("Tomek W", a.getAlias());
         verify(playerLinkService).linkToUser(a, USER, "CLAIM");
-        verify(aliasPolicyService).syncUserName(USER, "Tomek W");
+        verify(aliasPolicyService, never()).syncUserName(any(String.class), any());
     }
 
     @Test
-    @DisplayName("Claim bez zmiany aliasu: brak zapisu aliasów ligowych, nazwa konta = alias")
-    void claimWithoutAliasChangeDoesNotPreserve() {
+    @DisplayName("Claim z wolnym aliasem (bez zmiany): brak aliasów ligowych, AppUser.name nietknięty")
+    void claimWithFreeAliasKeepsUserName() {
         Player a = guest("A", "Tomek");
         when(playerRepository.findById("A")).thenReturn(Optional.of(a));
 
         service.execute(PlayerClaimRequest.RESOLUTION_LINKED, "A", null, Map.of(), USER, null);
 
         verify(leaguePlayerAliasService, never()).preserveAlias(any(), any());
-        verify(aliasPolicyService).syncUserName(USER, "Tomek");
+        verify(playerLinkService).linkToUser(a, USER, "CLAIM");
+        verify(aliasPolicyService, never()).syncUserName(any(String.class), any());
     }
 
     @Test
