@@ -47,12 +47,23 @@ public class AdminService {
     private final LeagueAccessService accessService;
     private final MongoTemplate mongoTemplate;
     private final GuestManagementService guestManagementService;
+    private final AliasPolicyService aliasPolicyService;
+    private final LeaguePlayerAliasService leaguePlayerAliasService;
 
     @Cacheable(value = "playersCache")
     public Map<String, Player> getPlayersMap() {
         log.debug("⚠️ [CACHE MISS] Pobieram wszystkich GRACZY z MongoDB...");
         return playerRepository.findAll().stream()
                 .collect(Collectors.toMap(Player::getId, p -> p));
+    }
+
+    /** Mapa graczy z efektywnymi nazwami w danej lidze (leagueAlias nadpisuje globalny alias). */
+    public Map<String, Player> getPlayersMapForLeague(String leagueId) {
+        Map<String, Player> all = getPlayersMap();
+        if (leagueId == null || leagueId.isBlank()) {
+            return all;
+        }
+        return LeaguePlayerAliasService.applyTo(leaguePlayerAliasService.getAliases(leagueId), all);
     }
 
     @Cacheable(value = "teamsCache")
@@ -127,6 +138,17 @@ public class AdminService {
                     .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje"));
 
             assertCanModifyPlayer(currentUser, existing, "Brak uprawnień do edycji tego gracza");
+
+            if (existing.getUserId() != null && !existing.getUserId().isBlank()) {
+                AppUser owner = existing.getUserId().equals(currentUser.getId())
+                        ? currentUser
+                        : userRepository.findById(existing.getUserId())
+                                .orElseThrow(() -> new NoSuchElementException("Konto gracza nie istnieje"));
+                existing.setName(cleanName);
+                existing.setImageUrl(cleanImageUrl);
+                existing.setLeagueId(null);
+                return aliasPolicyService.changeGlobalAlias(owner, existing, cleanAlias);
+            }
 
             assertAliasUnique(cleanAlias, existing);
 

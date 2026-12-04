@@ -307,7 +307,7 @@ public class MatchService {
         String leagueId = matches.isEmpty() ? seasonService.getLeagueIdBySeason(seasonId) : matches.getFirst().getLeagueId();
 
         Map<String, Team> teamMap = adminService.getTeamsMap();
-        Map<String, Player> playerMap = adminService.getPlayersMap();
+        Map<String, Player> playerMap = adminService.getPlayersMapForLeague(leagueId);
         Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
 
         return matches.stream()

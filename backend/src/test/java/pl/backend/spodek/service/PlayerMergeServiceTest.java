@@ -55,12 +55,17 @@ class PlayerMergeServiceTest {
     private RatingHistoryService ratingHistoryService;
     @Mock
     private PlayerLinkService playerLinkService;
+    @Mock
+    private AliasPolicyService aliasPolicyService;
+    @Mock
+    private LeaguePlayerAliasService leaguePlayerAliasService;
 
     private PlayerMergeService service;
 
     @BeforeEach
     void setUp() {
-        service = new PlayerMergeService(playerRepository, matchRepository, mongoTemplate, ratingHistoryService, playerLinkService);
+        service = new PlayerMergeService(playerRepository, matchRepository, mongoTemplate, ratingHistoryService,
+                playerLinkService, aliasPolicyService, leaguePlayerAliasService);
     }
 
     // ---------- decide: 5 gałęzi drzewa ----------
@@ -88,9 +93,45 @@ class PlayerMergeServiceTest {
         when(playerRepository.findByAliasNormalizedAndUserIdIsNotNull("kuba")).thenReturn(List.of(other));
         when(playerRepository.findByAliasNormalizedAndUserIdIsNotNull("kuba2")).thenReturn(List.of());
 
-        assertThrows(IllegalArgumentException.class, () -> service.decide(a, USER, null));
+        assertThrows(AliasTakenException.class, () -> service.decide(a, USER, null));
         assertEquals(PlayerClaimRequest.RESOLUTION_LINKED, service.decide(a, USER, " Kuba2 ").resolution());
         assertThrows(IllegalArgumentException.class, () -> service.decide(a, USER, "x".repeat(41)));
+    }
+
+    @Test
+    @DisplayName("Alias zajęty przez cudzy AppUser.name -> AliasTakenException")
+    void aliasCollidesWithForeignUserName() {
+        Player a = guest("A", "Kuba");
+        when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.empty());
+        when(aliasPolicyService.isUserNameTaken("Kuba", USER)).thenReturn(true);
+
+        assertThrows(AliasTakenException.class, () -> service.decide(a, USER, null));
+    }
+
+    @Test
+    @DisplayName("Claim ze zmianą aliasu: stary alias zachowany w ligach gościa, AppUser.name zsynchronizowany")
+    void claimWithNewAliasPreservesLeagueAliasAndSyncsName() {
+        Player a = guest("A", "Tomek");
+        when(playerRepository.findById("A")).thenReturn(Optional.of(a));
+
+        service.execute(PlayerClaimRequest.RESOLUTION_LINKED, "A", null, Map.of(), USER, "Tomek W");
+
+        verify(leaguePlayerAliasService).preserveAlias("A", "Tomek");
+        assertEquals("Tomek W", a.getAlias());
+        verify(playerLinkService).linkToUser(a, USER, "CLAIM");
+        verify(aliasPolicyService).syncUserName(USER, "Tomek W");
+    }
+
+    @Test
+    @DisplayName("Claim bez zmiany aliasu: brak zapisu aliasów ligowych, nazwa konta = alias")
+    void claimWithoutAliasChangeDoesNotPreserve() {
+        Player a = guest("A", "Tomek");
+        when(playerRepository.findById("A")).thenReturn(Optional.of(a));
+
+        service.execute(PlayerClaimRequest.RESOLUTION_LINKED, "A", null, Map.of(), USER, null);
+
+        verify(leaguePlayerAliasService, never()).preserveAlias(any(), any());
+        verify(aliasPolicyService).syncUserName(USER, "Tomek");
     }
 
     @Test
@@ -357,7 +398,8 @@ class PlayerMergeServiceTest {
     void linkFreesManagerSlotAndStoresUndoData() {
         PlayerLinkService realLink = new PlayerLinkService(playerRepository, matchRepository,
                 mock(LeagueRepository.class), mock(CacheManager.class));
-        PlayerMergeService real = new PlayerMergeService(playerRepository, matchRepository, mongoTemplate, ratingHistoryService, realLink);
+        PlayerMergeService real = new PlayerMergeService(playerRepository, matchRepository, mongoTemplate, ratingHistoryService,
+                realLink, aliasPolicyService, leaguePlayerAliasService);
         Player a = guest("A", "Gosc");
         a.setManagedByUserId("manager");
         when(playerRepository.findById("A")).thenReturn(Optional.of(a));

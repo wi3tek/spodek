@@ -44,6 +44,8 @@ public class PlayerMergeService {
     private final MongoTemplate mongoTemplate;
     private final RatingHistoryService ratingHistoryService;
     private final PlayerLinkService playerLinkService;
+    private final AliasPolicyService aliasPolicyService;
+    private final LeaguePlayerAliasService leaguePlayerAliasService;
 
     /** resolution == null oznacza gałąź 5 (wspólny mecz) - scalanie zablokowane. */
     public record MergeDecision(String resolution, String playerBId, Map<String, LocalDateTime> recalcFrom) {
@@ -56,7 +58,7 @@ public class PlayerMergeService {
     public MergeDecision decide(Player a, String userId, String chosenAlias) {
         Optional<Player> existing = playerRepository.findFirstByUserId(userId);
         if (existing.isEmpty()) {
-            assertAliasAvailable(a, null, chosenAlias);
+            assertAliasAvailable(a, null, userId, chosenAlias);
             return new MergeDecision(PlayerClaimRequest.RESOLUTION_LINKED, null, Map.of());
         }
 
@@ -66,7 +68,7 @@ public class PlayerMergeService {
         }
 
         if (matchRepository.countByPlayerInvolvement(b.getId()) == 0) {
-            assertAliasAvailable(a, b.getId(), chosenAlias);
+            assertAliasAvailable(a, b.getId(), userId, chosenAlias);
             return new MergeDecision(PlayerClaimRequest.RESOLUTION_B_DELETED_EMPTY, b.getId(), Map.of());
         }
 
@@ -92,7 +94,7 @@ public class PlayerMergeService {
         if (b.getId().equals(a.getId())) {
             throw new IllegalStateException("Ten profil jest już powiązany z Twoim kontem.");
         }
-        assertAliasAvailable(a, b.getId(), chosenAlias);
+        assertAliasAvailable(a, b.getId(), userId, chosenAlias);
         return new MergeDecision(PlayerClaimRequest.RESOLUTION_SWAPPED, b.getId(), Map.of());
     }
 
@@ -120,13 +122,18 @@ public class PlayerMergeService {
         Player a = playerRepository.findById(playerAId)
                 .orElseThrow(() -> new IllegalStateException("Profil gościa nie istnieje."));
         if (userId.equals(a.getUserId())) {
+            aliasPolicyService.syncUserName(userId, a.getAlias());
             return;
         }
-        if (chosenAlias != null && !chosenAlias.isBlank()) {
+        String oldAlias = a.getAlias();
+        if (chosenAlias != null && !chosenAlias.isBlank() && !chosenAlias.trim().equals(oldAlias)) {
+            // w ligach, w których gość już grał, zostaje dotychczasowa nazwa
+            leaguePlayerAliasService.preserveAlias(a.getId(), oldAlias);
             a.setAlias(chosenAlias.trim());
         }
         a.syncAliasNormalized();
         playerLinkService.linkToUser(a, userId, "CLAIM");
+        aliasPolicyService.syncUserName(userId, a.getAlias());
     }
 
     private void removeEmptyProfile(String playerAId, String playerBId) {
@@ -164,7 +171,7 @@ public class PlayerMergeService {
         });
     }
 
-    private void assertAliasAvailable(Player a, String ignoredPlayerId, String chosenAlias) {
+    private void assertAliasAvailable(Player a, String ignoredPlayerId, String userId, String chosenAlias) {
         boolean chosen = chosenAlias != null && !chosenAlias.isBlank();
         String alias = chosen ? chosenAlias.trim() : a.getAlias();
         String normalized = Player.normalizeAlias(alias);
@@ -176,8 +183,8 @@ public class PlayerMergeService {
         }
         boolean taken = playerRepository.findByAliasNormalizedAndUserIdIsNotNull(normalized).stream()
                 .anyMatch(p -> !p.getId().equals(a.getId()) && !p.getId().equals(ignoredPlayerId));
-        if (taken) {
-            throw new IllegalArgumentException("Alias \"" + alias + "\" jest już zajęty przez inne konto - podaj inny alias (chosenAlias).");
+        if (taken || aliasPolicyService.isUserNameTaken(alias, userId)) {
+            throw new AliasTakenException("Alias \"" + alias + "\" jest już zajęty przez inne konto - podaj inny alias (chosenAlias).");
         }
     }
 

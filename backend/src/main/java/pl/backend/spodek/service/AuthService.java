@@ -21,7 +21,6 @@ import pl.backend.spodek.dto.LoginResponse;
 import pl.backend.spodek.dto.OnboardingRequest;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.RefreshToken;
-import pl.backend.spodek.model.SupportThread;
 import pl.backend.spodek.repository.RefreshTokenRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.GoogleTokenVerifierService;
@@ -55,7 +54,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final GoogleTokenVerifierService googleTokenVerifierService;
     private final CacheManager cacheManager;
-    private final SupportService supportService;
+    private final AliasPolicyService aliasPolicyService;
     private final LeagueAccessService leagueAccessService;
 
     private final SecureRandom secureRandom = new SecureRandom();
@@ -211,18 +210,14 @@ public class AuthService {
         clearRefreshCookie(response);
     }
 
+    /**
+     * Onboarding bez ścieżki "grałem już wcześniej" - powiązanie z profilem gościa odbywa się wyłącznie
+     * przez prośbę o przejęcie (PlayerClaimService). Pola playedBefore/requestedPlayerAlias/description są ignorowane.
+     */
     public LoginResponse completeOnboarding(OnboardingRequest request, HttpServletResponse response) {
         AppUser user = leagueAccessService.getCurrentUser();
         user.setOnboardingCompleted(true);
-
-        if (request.playedBefore()) {
-            String alias = request.requestedPlayerAlias() != null ? request.requestedPlayerAlias().trim() : "";
-            String desc = request.description() != null ? request.description().trim() : "";
-            String message = desc.isBlank()
-                    ? "Prośba o powiązanie konta z profilem gracza: " + (alias.isBlank() ? user.getName() : alias)
-                    : desc;
-            supportService.createThreadForUser(user, SupportThread.TYPE_LINK_PLAYER, alias, message);
-        } else if (AppUser.ROLE_USER.equals(user.getEffectiveRole())) {
+        if (AppUser.ROLE_USER.equals(user.getEffectiveRole())) {
             user.setRole(AppUser.ROLE_PLAYER);
         }
 
@@ -306,17 +301,8 @@ public class AuthService {
                 ? googleName.trim()
                 : email.substring(0, email.indexOf('@') > 0 ? email.indexOf('@') : email.length());
 
-        if (userRepository.findByEmailOrName(base, base).isEmpty()) {
-            return base;
-        }
-
-        for (int i = 1; i <= 20; i++) {
-            String candidate = base + " #" + i;
-            if (userRepository.findByEmailOrName(candidate, candidate).isEmpty()) {
-                return candidate;
-            }
-        }
-        return email;
+        // Nazwa konta = przyszły alias gracza: ≤ 40 znaków, unikalna globalnie (konta + profile)
+        return aliasPolicyService.resolveUniqueAlias(base, null);
     }
 
     private boolean isPredefinedAdmin(String email) {

@@ -29,6 +29,7 @@ import pl.backend.spodek.model.SportType;
 import pl.backend.spodek.repository.FriendshipRepository;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.LeagueTeamAliasRepository;
+import pl.backend.spodek.repository.LeaguePlayerAliasRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
@@ -66,6 +67,8 @@ public class LeagueService {
     private final UserRepository userRepository;
     private final FriendshipRepository friendshipRepository;
     private final LeagueTeamAliasRepository leagueTeamAliasRepository;
+    private final LeaguePlayerAliasRepository leaguePlayerAliasRepository;
+    private final LeaguePlayerAliasService leaguePlayerAliasService;
     private final LeagueAccessService accessService;
     private final CacheManager cacheManager;
     private final MongoTemplate mongoTemplate;
@@ -189,6 +192,7 @@ public class LeagueService {
         List<Player> candidates = statsByPlayer.isEmpty()
                 ? List.of()
                 : playerRepository.findAllById(statsByPlayer.keySet());
+        Map<String, String> leagueAliases = leaguePlayerAliasService.getAliases(leagueId);
 
         List<LeaguePlayerEntry> allEntries = candidates.stream()
                 .map(p -> {
@@ -217,7 +221,7 @@ public class LeagueService {
                     return new LeaguePlayerEntry(
                             p.getId(),
                             canManage ? p.getName() : null,
-                            p.getAlias(),
+                            leagueAliases.getOrDefault(p.getId(), p.getAlias()),
                             p.getImageUrl(),
                             null,
                             canManage ? p.getUserId() : null,
@@ -441,6 +445,7 @@ public class LeagueService {
         }
 
         leagueTeamAliasRepository.deleteByLeagueId(leagueId);
+        leaguePlayerAliasRepository.deleteByLeagueId(leagueId);
         clearPlayersAndStatsCaches();
 
         mongoTemplate.updateMulti(

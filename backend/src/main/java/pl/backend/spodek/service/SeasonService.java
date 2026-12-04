@@ -194,13 +194,12 @@ public class SeasonService {
         List<Match> matches = matchRepository.findBySeasonId(seasonId).stream()
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
-        Map<String, Player> playersMap = adminService.getPlayersMap();
-
         if (matches.isEmpty()) {
             return Collections.emptyList();
         }
 
         String leagueId = matches.get(0).getLeagueId();
+        Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
 
         List<PlayerRatingHistory> eloHist = leagueId != null
                 ? ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId)

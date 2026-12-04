@@ -56,7 +56,7 @@ class StatsServiceTest {
     @Test
     @DisplayName("generatePlayerProfileStats rzuca NoSuchElementException dla nieistniejącego gracza")
     void shouldThrowWhenPlayerDoesNotExist() {
-        when(adminService.getPlayersMap()).thenReturn(Map.of());
+        when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of());
         assertThrows(NoSuchElementException.class, () -> statsService.generatePlayerProfileStats("l1", "missing"));
     }
 
@@ -80,7 +80,7 @@ class StatsServiceTest {
         PlayerRatingHistory elo = PlayerRatingHistory.builder()
                 .playerId("p1").leagueId("l1").ratingAfter(BigDecimal.valueOf(1042)).build();
 
-        when(adminService.getPlayersMap()).thenReturn(Map.of("p1", p1));
+        when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", p1));
         when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(m4, m1, m3, m2));
         when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of(elo));
 
@@ -135,7 +135,7 @@ class StatsServiceTest {
         Match oldSeasonMatch = finishedMatch("m0", LocalDateTime.of(2026, 11, 1, 10, 0),
                 3, 0, stats("p1", 3, 0, 0), stats("p2", 0, 0, 0));
 
-        when(adminService.getPlayersMap()).thenReturn(Map.of("p1", p1, "p2", p2));
+        when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", p1, "p2", p2));
         when(adminService.getTeamsMap()).thenReturn(Map.of());
         when(leagueTeamAliasService.getAliasMap("l1")).thenReturn(Map.of());
         when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(seasonMatch, oldSeasonMatch));
@@ -169,7 +169,7 @@ class StatsServiceTest {
                 5, 0, stats("p1", 4, 0, 0), stats("p2", 0, 0, 0));
         mL3Hidden.setLeagueId("l3");
 
-        when(adminService.getPlayersMap()).thenReturn(Map.of("p1", p1));
+        when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", p1));
         when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(mL1));
         when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of());
         when(leagueRepository.findAll()).thenReturn(List.of(pub1, pub2, priv3));

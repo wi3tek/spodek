@@ -16,6 +16,7 @@ import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Friendship;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.LeagueTeamAlias;
+import pl.backend.spodek.model.LeaguePlayerAlias;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerClaimRequest;
 import pl.backend.spodek.model.RefreshToken;
@@ -71,6 +72,15 @@ public class MongoIndexInitializer implements CommandLineRunner {
                         .named("league_team_alias_idx")
                         .on("leagueId", Sort.Direction.ASC)
                         .on("teamId", Sort.Direction.ASC)
+                        .unique()
+        );
+        ensureCompoundIndex(
+                LeaguePlayerAlias.class,
+                "league_player_alias_idx",
+                new Index()
+                        .named("league_player_alias_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("playerId", Sort.Direction.ASC)
                         .unique()
         );
         ensureCompoundIndex(

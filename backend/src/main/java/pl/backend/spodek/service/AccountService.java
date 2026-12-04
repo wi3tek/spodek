@@ -20,6 +20,7 @@ import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.LeagueTeamAliasRepository;
+import pl.backend.spodek.repository.LeaguePlayerAliasRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
@@ -55,22 +56,29 @@ public class AccountService {
     private final CacheManager cacheManager;
     private final MongoTemplate mongoTemplate;
     private final PlayerLinkService playerLinkService;
+    private final AliasPolicyService aliasPolicyService;
+    private final LeaguePlayerAliasRepository leaguePlayerAliasRepository;
 
     public LoginResponse updateMyProfile(UserProfileDtos.UpdateProfileRequest request, HttpServletResponse response) {
         AppUser currentUser = accessService.getCurrentUser();
-        String newName = InputSanitizer.trimBounded(request.name(), "Nazwa profilu", 60, true);
-
-        userRepository.findByEmailOrName(newName, newName)
-                .filter(existing -> !existing.getId().equals(currentUser.getId()))
-                .ifPresent(existing -> {
-                    throw new IllegalStateException("Nazwa '" + newName + "' jest już zajęta.");
-                });
-
         String normalizedAvatar = InputSanitizer.normalizeHttpUrl(request.avatarUrl(), "URL avatara", 1024);
+        Player ownPlayer = playerRepository.findFirstByUserId(currentUser.getId()).orElse(null);
 
         authService.evictUserCache(currentUser);
-        currentUser.setName(newName);
-        currentUser.setAvatarUrl(normalizedAvatar);
+        if (ownPlayer != null) {
+            // Nazwa profilu = alias gracza: jedna ścieżka, jedna walidacja (max 40, unikalność globalna)
+            currentUser.setAvatarUrl(normalizedAvatar);
+            aliasPolicyService.changeGlobalAlias(currentUser, ownPlayer, request.name());
+        } else {
+            String newName = InputSanitizer.trimBounded(request.name(), "Nazwa profilu", 60, true);
+            userRepository.findByEmailOrName(newName, newName)
+                    .filter(existing -> !existing.getId().equals(currentUser.getId()))
+                    .ifPresent(existing -> {
+                        throw new AliasTakenException("Nazwa '" + newName + "' jest już zajęta.");
+                    });
+            currentUser.setName(newName);
+            currentUser.setAvatarUrl(normalizedAvatar);
+        }
 
         AppUser saved = userRepository.save(currentUser);
         authService.evictUserCache(saved);
@@ -287,6 +295,7 @@ public class AccountService {
         ratingHistoryRepository.deleteByLeagueId(leagueId);
         seasonRepository.deleteByLeagueId(leagueId);
         leagueTeamAliasRepository.deleteByLeagueId(leagueId);
+        leaguePlayerAliasRepository.deleteByLeagueId(leagueId);
 
         mongoTemplate.updateMulti(
                 new Query(Criteria.where("watchedLeagueIds").is(leagueId)),

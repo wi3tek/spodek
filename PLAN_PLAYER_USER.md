@@ -331,35 +331,35 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 ### ETAP 4 – Unifikacja `alias`/`leagueAlias` i wygaszenie starego onboardingu
 
 **Pliki do utworzenia**
-- [ ] `~\model\LeaguePlayerAlias.java` (`@Document("league_player_aliases")`, `leagueId`, `playerId`, `leagueAlias`; wzór `LeagueTeamAlias`; indeks programowo w `MongoIndexInitializer`: `league_player_alias_idx {leagueId,playerId}` unikalny). Rekord tworzony **leniwie** tylko gdy alias ustawiony.
-- [ ] `~\repository\LeaguePlayerAliasRepository.java`.
-- [ ] `~\service\LeaguePlayerAliasService.java` – `getAliases(leagueId)` (`@Cacheable("leaguePlayerAliases")` + eviction), `setAlias(leagueId, playerId, alias)` (uprawnienia: sam gracz lub `canManageLeague`), `preserveGuestAlias(player, oldAlias)` (zapis `leagueAlias = stary alias` we **wszystkich** ligach z meczami gracza – użyte przy kolizji aliasu na claim), `applyTo(leagueId, Map<String,Player>)` → **kopie** `Player` z podmienionym aliasem (nie mutować obiektów z `playersCache`).
-- [ ] `~\service\AliasPolicyService.java` – `isGlobalAliasFree(alias, exceptUserId)` (brak innego `Player` z `userId != null` i aliasem po normalizacji **oraz** brak innego `AppUser.name` po `equalsIgnoreCase`), `changeGlobalAlias(user, player, alias)` – walidacja (≤ 40 znaków, `@NotBlank`), zapis `Player.alias` + `aliasNormalized` + `AppUser.name` w jednym miejscu, eviction cache; przy kolizji `IllegalStateException` z kodem `ALIAS_TAKEN`.
-- [ ] Testy: `...\service\AliasPolicyServiceTest.java`, `...\service\LeaguePlayerAliasServiceTest.java`, `...\service\AuthServiceOnboardingTest.java`.
+- [x] `~\model\LeaguePlayerAlias.java` (`@Document("league_player_aliases")`, `leagueId`, `playerId`, `leagueAlias`; wzór `LeagueTeamAlias`; indeks programowo w `MongoIndexInitializer`: `league_player_alias_idx {leagueId,playerId}` unikalny). Rekord tworzony **leniwie** tylko gdy alias ustawiony.
+- [x] `~\repository\LeaguePlayerAliasRepository.java`.
+- [x] `~\service\LeaguePlayerAliasService.java` – `getAliases(leagueId)` (`@Cacheable("leaguePlayerAliases")` + eviction), `setAlias(leagueId, playerId, alias)` (uprawnienia: sam gracz lub `canManageLeague`), `preserveGuestAlias(player, oldAlias)` (zapis `leagueAlias = stary alias` we **wszystkich** ligach z meczami gracza – użyte przy kolizji aliasu na claim), `applyTo(leagueId, Map<String,Player>)` → **kopie** `Player` z podmienionym aliasem (nie mutować obiektów z `playersCache`).
+- [x] `~\service\AliasPolicyService.java` – `isGlobalAliasFree(alias, exceptUserId)` (brak innego `Player` z `userId != null` i aliasem po normalizacji **oraz** brak innego `AppUser.name` po `equalsIgnoreCase`), `changeGlobalAlias(user, player, alias)` – walidacja (≤ 40 znaków, `@NotBlank`), zapis `Player.alias` + `aliasNormalized` + `AppUser.name` w jednym miejscu, eviction cache; przy kolizji `IllegalStateException` z kodem `ALIAS_TAKEN`.
+- [x] Testy: `...\service\AliasPolicyServiceTest.java`, `...\service\LeaguePlayerAliasServiceTest.java`, `...\service\AuthServiceOnboardingTest.java`.
 
 **Pliki do edycji**
-- [ ] `~\config\CacheConfig.java` – `buildCache("leaguePlayerAliases", 30, TimeUnit.MINUTES, 500)`.
-- [ ] `~\config\MongoIndexInitializer.java` – indeks `league_player_alias_idx`.
-- [ ] `~\service\AdminService.java` – `getPlayersMapForLeague(leagueId)` (kopie z `leagueAlias`); podmienić wywołania w `StatsService`, `SeasonService`, `LeagueService.getLeaguePlayers`, `MatchmakingService`, `MatchService`, `MatchMapper` (przez przekazaną mapę) tam, gdzie znane jest `leagueId`; `FunFactInput.getPlayersMap()` zasilany już mapą ligową. Globalny `getPlayersMap()` (bez ligi) zostaje.
-- [ ] `~\service\AccountService.java` `updateProfile` i `~\service\PlayerSelfService.java` `updateMyPlayer` – jedna ścieżka przez `AliasPolicyService.changeGlobalAlias` (sync `AppUser.name` ↔ `Player.alias`, bez `DuplicateKeyException`; legacy rozbieżności tolerowane do pierwszej edycji).
-- [ ] `~\service\PlayerClaimService.accept` / `PlayerMergeService` – kolizja aliasu przy claimie: jeśli alias gościa zajęty globalnie → wymagane `chosenAlias` (kod `ALIAS_TAKEN`), `preserveGuestAlias` zapisuje stary alias jako `leagueAlias` w dotychczasowych ligach; brak kolizji → alias gościa zostaje, `AppUser.name` synchronizowany.
-- [ ] `~\service\AuthService.java` – `completeOnboarding`: nie tworzyć już `TYPE_LINK_PLAYER` dla `playedBefore`; po rejestracji/onboardingu utworzyć `Player` (alias = `user.name` przycięty do 40, sufiks przy kolizji wg `AliasPolicyService`) **lub** zostawić tworzenie przez `POST /api/players/me`; `resolveUniqueName` zwraca nazwy zgodne z limitem 40. Stare żądania z `playedBefore`/`requestedPlayerAlias` nadal akceptowane (pola `@Deprecated` w `~\dto\OnboardingRequest`), ale ignorowane (zgodność ze starym frontem w cache).
-- [ ] `~\service\SupportService.java` `linkPlayerAndResolve` i `AdminUserController` `/support/threads/{id}/link-resolve` – **zostają** do obsługi istniejących wątków `TYPE_LINK_PLAYER` (usunąć w osobnym sprzątaniu).
-- [ ] `~\security\LeagueAccessService.java` `resolveDisplayAlias` – uproszczenie do 1:1 + `leagueAlias`.
-- [ ] `~\service\FriendService.java` `searchCandidates` – zamiast `playerRepository.findAll()` użyć `findByUserIdIsNotNull`/zapytania po aliasie.
-- [ ] `~\web\LeagueController.java` – `PUT /api/leagues/{leagueId}/players/{playerId}/alias` (rekord z `@Size(max=40)`), `DELETE` (powrót do globalnego aliasu).
+- [x] `~\config\CacheConfig.java` – `buildCache("leaguePlayerAliases", 30, TimeUnit.MINUTES, 500)`.
+- [x] `~\config\MongoIndexInitializer.java` – indeks `league_player_alias_idx`.
+- [x] `~\service\AdminService.java` – `getPlayersMapForLeague(leagueId)` (kopie z `leagueAlias`); podmienić wywołania w `StatsService`, `SeasonService`, `LeagueService.getLeaguePlayers`, `MatchmakingService`, `MatchService`, `MatchMapper` (przez przekazaną mapę) tam, gdzie znane jest `leagueId`; `FunFactInput.getPlayersMap()` zasilany już mapą ligową. Globalny `getPlayersMap()` (bez ligi) zostaje.
+- [x] `~\service\AccountService.java` `updateProfile` i `~\service\PlayerSelfService.java` `updateMyPlayer` – jedna ścieżka przez `AliasPolicyService.changeGlobalAlias` (sync `AppUser.name` ↔ `Player.alias`, bez `DuplicateKeyException`; legacy rozbieżności tolerowane do pierwszej edycji).
+- [x] `~\service\PlayerClaimService.accept` / `PlayerMergeService` – kolizja aliasu przy claimie: jeśli alias gościa zajęty globalnie → wymagane `chosenAlias` (kod `ALIAS_TAKEN`), `preserveGuestAlias` zapisuje stary alias jako `leagueAlias` w dotychczasowych ligach; brak kolizji → alias gościa zostaje, `AppUser.name` synchronizowany.
+- [x] `~\service\AuthService.java` – `completeOnboarding`: nie tworzyć już `TYPE_LINK_PLAYER` dla `playedBefore`; po rejestracji/onboardingu utworzyć `Player` (alias = `user.name` przycięty do 40, sufiks przy kolizji wg `AliasPolicyService`) **lub** zostawić tworzenie przez `POST /api/players/me`; `resolveUniqueName` zwraca nazwy zgodne z limitem 40. Stare żądania z `playedBefore`/`requestedPlayerAlias` nadal akceptowane (pola `@Deprecated` w `~\dto\OnboardingRequest`), ale ignorowane (zgodność ze starym frontem w cache).
+- [x] `~\service\SupportService.java` `linkPlayerAndResolve` i `AdminUserController` `/support/threads/{id}/link-resolve` – **zostają** do obsługi istniejących wątków `TYPE_LINK_PLAYER` (usunąć w osobnym sprzątaniu).
+- [x] `~\security\LeagueAccessService.java` `resolveDisplayAlias` – uproszczenie do 1:1 + `leagueAlias`.
+- [x] `~\service\FriendService.java` `searchCandidates` – zamiast `playerRepository.findAll()` użyć `findByUserIdIsNotNull`/zapytania po aliasie.
+- [x] `~\web\LeagueController.java` – `PUT /api/leagues/{leagueId}/players/{playerId}/alias` (rekord z `@Size(max=40)`), `DELETE` (powrót do globalnego aliasu).
 
 **Testy jednostkowe**
-- [ ] `AliasPolicyServiceTest`: zajęty alias wśród `userId != null` → `ALIAS_TAKEN`; alias gościa o tym samym brzmieniu nie blokuje; kolizja z cudzym `AppUser.name` (case-insensitive) → `ALIAS_TAKEN`; zmiana aliasu aktualizuje `Player.alias`, `aliasNormalized` i `AppUser.name`; legacy user z nazwą 55 znaków loguje się i widzi profil bez błędu (sync dopiero przy edycji, z limitem 40).
-- [ ] `LeaguePlayerAliasServiceTest`: `leagueAlias ?? player.alias`; `applyTo` nie mutuje oryginałów mapy z cache; `preserveGuestAlias` zapisuje alias we wszystkich ligach gracza; brak rekordu ⇒ globalny alias.
-- [ ] `AuthServiceOnboardingTest`: `playedBefore=true` nie tworzy wątku; stare pola ignorowane bez błędu; `resolveUniqueName` ≤ 40 znaków.
+- [x] `AliasPolicyServiceTest`: zajęty alias wśród `userId != null` → `ALIAS_TAKEN`; alias gościa o tym samym brzmieniu nie blokuje; kolizja z cudzym `AppUser.name` (case-insensitive) → `ALIAS_TAKEN`; zmiana aliasu aktualizuje `Player.alias`, `aliasNormalized` i `AppUser.name`; legacy user z nazwą 55 znaków loguje się i widzi profil bez błędu (sync dopiero przy edycji, z limitem 40).
+- [x] `LeaguePlayerAliasServiceTest`: `leagueAlias ?? player.alias`; `applyTo` nie mutuje oryginałów mapy z cache; `preserveGuestAlias` zapisuje alias we wszystkich ligach gracza; brak rekordu ⇒ globalny alias.
+- [x] `AuthServiceOnboardingTest`: `playedBefore=true` nie tworzy wątku; stare pola ignorowane bez błędu; `resolveUniqueName` ≤ 40 znaków.
 - [ ] Rozszerzenie `StatsServiceTest`/`SeasonServiceTableTest`: tabela/statystyki ligi pokazują `leagueAlias`, a inna liga – globalny alias.
 
 **Definition of Done**
-- [ ] `.\mvnw.cmd test` zielone.
-- [ ] Istniejący użytkownicy z rozbieżnym `name`/`alias` logują się i widzą profil; edycja nazwy nie rzuca `DuplicateKeyException` (409 z komunikatem).
-- [ ] Nowy użytkownik nie przechodzi ścieżki „wątek do admina”; stare otwarte wątki nadal rozwiązywalne.
-- [ ] Scenariusz „Tomek”: claim z zajętym aliasem → nowy globalny alias, w starej lidze nadal „Tomek” (`leagueAlias`).
+- [x] `.\mvnw.cmd test` zielone.
+- [x] Istniejący użytkownicy z rozbieżnym `name`/`alias` logują się i widzą profil; edycja nazwy nie rzuca `DuplicateKeyException` (409 z komunikatem).
+- [x] Nowy użytkownik nie przechodzi ścieżki „wątek do admina”; stare otwarte wątki nadal rozwiązywalne.
+- [x] Scenariusz „Tomek”: claim z zajętym aliasem → nowy globalny alias, w starej lidze nadal „Tomek” (`leagueAlias`).
 
 ---
 

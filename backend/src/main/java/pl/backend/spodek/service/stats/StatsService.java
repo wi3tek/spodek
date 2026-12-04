@@ -43,7 +43,7 @@ public class StatsService {
 
     @Cacheable(value = "stats", key = "#leagueId.concat('-').concat(#seasonId).concat('-').concat(#scope)")
     public StatsDto.Response generateFullStats(String leagueId, String seasonId, String scope) {
-        Map<String, Player> playersMap = adminService.getPlayersMap();
+        Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
         Map<String, Team> teamsMap = adminService.getTeamsMap();
         Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
 
@@ -72,7 +72,7 @@ public class StatsService {
 
     @Cacheable(value = "playerProfileStats", key = "#leagueId + '-' + #playerId + '-' + (#currentUser != null ? #currentUser.id : 'anon')")
     public StatsDto.PlayerProfileStatsResponse generatePlayerProfileStats(String leagueId, String playerId, AppUser currentUser) {
-        Player player = adminService.getPlayersMap().get(playerId);
+        Player player = adminService.getPlayersMapForLeague(leagueId).get(playerId);
         if (player == null) {
             throw new NoSuchElementException("Gracz nie istnieje: " + playerId);
         }

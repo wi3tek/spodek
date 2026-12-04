@@ -40,4 +40,25 @@ public class Player extends BaseDocument {
     public void syncAliasNormalized() {
         this.aliasNormalized = normalizeAlias(this.alias);
     }
+
+    /** Kopia (np. z aliasem ligowym) - nie mutujemy obiektów współdzielonych przez cache. */
+    public Player copyWithAlias(String newAlias) {
+        Player copy = new Player();
+        copy.setId(id);
+        copy.setName(name);
+        copy.setAlias(newAlias);
+        copy.setAliasNormalized(aliasNormalized);
+        copy.setImageUrl(imageUrl);
+        copy.setLeagueId(leagueId);
+        copy.setUserId(userId);
+        copy.setManagedByUserId(managedByUserId);
+        copy.setPreviousUserId(previousUserId);
+        copy.setPreviousManagedByUserId(previousManagedByUserId);
+        copy.setClaimedAt(claimedAt);
+        copy.setCreatedAt(getCreatedAt());
+        copy.setUpdatedAt(getUpdatedAt());
+        copy.setCreatedBy(getCreatedBy());
+        copy.setUpdatedBy(getUpdatedBy());
+        return copy;
+    }
 }

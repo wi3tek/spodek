@@ -11,13 +11,25 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
+import pl.backend.spodek.service.AliasTakenException;
+
 import java.util.NoSuchElementException;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    public record ErrorResponse(String message) {}
+    public record ErrorResponse(String message, String code) {
+        public ErrorResponse(String message) {
+            this(message, null);
+        }
+    }
+
+    @ExceptionHandler(AliasTakenException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleAliasTaken(AliasTakenException ex) {
+        return new ErrorResponse(ex.getMessage(), AliasTakenException.CODE);
+    }
 
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)

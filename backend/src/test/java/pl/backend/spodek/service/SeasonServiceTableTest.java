@@ -49,7 +49,6 @@ class SeasonServiceTableTest {
     @DisplayName("getSeasonTable zwraca pustą listę dla sezonu bez meczów")
     void shouldReturnEmptyTableWhenNoMatches() {
         when(matchRepository.findBySeasonId("s1")).thenReturn(List.of());
-        when(adminService.getPlayersMap()).thenReturn(Map.of());
 
         List<SeasonTableEntryDTO> result = seasonService.getSeasonTable("s1");
         assertTrue(result.isEmpty());
@@ -66,7 +65,7 @@ class SeasonServiceTableTest {
                 stats("p1", homeGoals, 1, 0), stats("p2", awayGoals, 0, 0));
 
         when(matchRepository.findBySeasonId("s1")).thenReturn(List.of(m));
-        when(adminService.getPlayersMap()).thenReturn(Map.of("p1", player("p1", "Tomek"), "p2", player("p2", "Marek")));
+        when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", player("p1", "Tomek"), "p2", player("p2", "Marek")));
         when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of());
 
         List<SeasonTableEntryDTO> table = seasonService.getSeasonTable("s1");
@@ -92,7 +91,7 @@ class SeasonServiceTableTest {
                 .matchId("m1").playerId("p2").ratingAfter(BigDecimal.valueOf(976)).ratingDifference(BigDecimal.valueOf(-24)).build();
 
         when(matchRepository.findBySeasonId("s1")).thenReturn(List.of(m2, m1));
-        when(adminService.getPlayersMap()).thenReturn(Map.of(
+        when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of(
                 "p1", player("p1", "Tomek"),
                 "p2", player("p2", "Marek")
         ));

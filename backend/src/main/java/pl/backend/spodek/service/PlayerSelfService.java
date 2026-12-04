@@ -41,6 +41,7 @@ public class PlayerSelfService {
     private final LeagueAccessService accessService;
     private final AdminService adminService;
     private final SupportService supportService;
+    private final AliasPolicyService aliasPolicyService;
 
     public MyPlayersOverviewResponse getMyPlayersOverview() {
         AppUser currentUser = accessService.getCurrentUser();
@@ -84,9 +85,10 @@ public class PlayerSelfService {
         player.setImageUrl(cleanImageUrl);
         player.setLeagueId(null);
         player.setUserId(currentUser.getId());
-        adminService.assertAliasUnique(cleanAlias, player);
+        aliasPolicyService.assertGlobalAliasFree(cleanAlias, currentUser.getId());
 
         Player saved = playerRepository.save(player);
+        aliasPolicyService.syncUserName(currentUser, cleanAlias);
 
         if (AppUser.ROLE_USER.equals(currentUser.getEffectiveRole())) {
             currentUser.setRole(AppUser.ROLE_PLAYER);
@@ -113,15 +115,25 @@ public class PlayerSelfService {
         String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
 
-        adminService.assertAliasUnique(cleanAlias, existing);
-
-        existing.setName(cleanName);
-        existing.setAlias(cleanAlias);
-        existing.syncAliasNormalized();
-        existing.setImageUrl(cleanImageUrl);
-        existing.setLeagueId(null);
-
-        Player saved = playerRepository.save(existing);
+        Player saved;
+        if (existing.getUserId() != null && !existing.getUserId().isBlank()) {
+            AppUser owner = existing.getUserId().equals(currentUser.getId())
+                    ? currentUser
+                    : userRepository.findById(existing.getUserId())
+                            .orElseThrow(() -> new NoSuchElementException("Konto gracza nie istnieje"));
+            existing.setName(cleanName);
+            existing.setImageUrl(cleanImageUrl);
+            existing.setLeagueId(null);
+            saved = aliasPolicyService.changeGlobalAlias(owner, existing, cleanAlias);
+        } else {
+            adminService.assertAliasUnique(cleanAlias, existing);
+            existing.setName(cleanName);
+            existing.setAlias(cleanAlias);
+            existing.syncAliasNormalized();
+            existing.setImageUrl(cleanImageUrl);
+            existing.setLeagueId(null);
+            saved = playerRepository.save(existing);
+        }
         Map<String, String> leagueNames = leagueRepository.findAll().stream()
                 .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
         return buildSummary(saved, leagueNames);

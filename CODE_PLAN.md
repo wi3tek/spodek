@@ -2,7 +2,7 @@
 
 ## Aktywny plan
 
-- [PLAN_PLAYER_USER.md](PLAN_PLAYER_USER.md) – User 1:1 Player, zarządzani goście, claim w aplikacji, `leagueAlias` (5 etapów; stan: **Etapy 1–3 zaimplementowane w kodzie (czekają na weryfikację na kopii prod)**).
+- [PLAN_PLAYER_USER.md](PLAN_PLAYER_USER.md) – User 1:1 Player, zarządzani goście, claim w aplikacji, `leagueAlias` (5 etapów; stan: **Etapy 1–4 zaimplementowane w kodzie (czekają na weryfikację na kopii prod)**).
 
 ## Ostatnie zmiany
 
@@ -39,7 +39,13 @@
 - Decyzje: PUSH akceptuje znajomy, PULL akceptuje opiekun; w `BLOCKED` (wspólny mecz) wybiera zawsze przejmujący (swap/reject); `MERGING` + zapisane `recalcFrom` pozwala wznowić scalanie przez ponowny `accept`; undo tylko w 7 dni od `claimedAt` (były opiekun) lub ADMIN bez limitu; scalenia (A usunięty) są nieodwracalne.
 - `mvnw.cmd test` zielone (123 testy). Otwarte: swap nie stosuje limitu gości; brak syncu `AppUser.name` (Etap 4); alias remap na kolekcji `league_player_aliases` (Etap 4); DoD na kopii prod (gałęzie, indeksy `pcr_*`).
 
+### 2026-12-04 – Etap 4: unifikacja alias/leagueAlias, wygaszenie onboardingu
+- Nowe: `LeaguePlayerAlias` + repo (kolekcja `league_player_aliases`, unikalny indeks `{leagueId,playerId}`), `AliasPolicyService` (jedyna ścieżka zmiany aliasu: ≤40 znaków, sync `Player.alias`+`aliasNormalized`+`AppUser.name`, kolizja z `Player`/cudzym `AppUser.name` case-insens. → 409 `ALIAS_TAKEN`), `LeaguePlayerAliasService` (`setAlias`/`removeAlias`/`preserveAlias`/`applyTo` na kopiach; unikalność efektywnego aliasu case-insens. w obrębie ligi, duplikaty między ligami OK), `AliasTakenException`; `PUT/DELETE /api/leagues/{id}/players/{pid}/alias`.
+- Zmienione: `AdminService.getPlayersMapForLeague` (użyte w Stats/Season/Match/Matchmaking/LeagueService), `AccountService`, `PlayerSelfService`, `PlayerMergeService` (claim: `preserveAlias` + sync nazwy), `AuthService` (onboarding bez `TYPE_LINK_PLAYER`, nazwy ≤40), `OnboardingRequest` (@Deprecated), `LeagueAccessService`, `FriendService`, `CacheConfig`, `MongoIndexInitializer`, `GlobalExceptionHandler`; usuwanie ligi czyści aliasy.
+- `mvnw.cmd test` zielone (147 testów; nowe: `AliasPolicyServiceTest`, `LeaguePlayerAliasServiceTest`, `AuthServiceOnboardingTest`).
+- Otwarte: brak unikalnego indeksu na `AppUser.name` (walidacja aplikacyjna); istniejące duplikaty nazw/aliasów z prod; frontend aliasu ligowego (Etap 5); test Stats/Season z `leagueAlias` nie dodany; DoD na kopii prod.
+
 ## Otwarte pytania
 
-- Czy przejęcie profilu ma synchronizować `AppUser.name` z aliasem gościa? (`PLAN_PLAYER_USER.md`, sekcja 5, pkt 2)
+- ~~Czy przejęcie profilu ma synchronizować `AppUser.name` z aliasem gościa?~~ Rozwiązane w Etapie 4 (sync przez `AliasPolicyService`).
 - Czy demotacja nadmiarowych profili PRO do gości jest akceptowalna dla prod? (sekcja 5, pkt 1)

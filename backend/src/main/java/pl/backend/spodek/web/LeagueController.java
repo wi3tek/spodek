@@ -12,6 +12,7 @@ import pl.backend.spodek.dto.RestDtos.TeamAliasRequest;
 import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.LeagueService;
+import pl.backend.spodek.service.LeaguePlayerAliasService;
 import pl.backend.spodek.service.LeagueTeamAliasService;
 
 import java.util.List;
@@ -25,6 +26,7 @@ public class LeagueController {
 
     private final LeagueService leagueService;
     private final LeagueTeamAliasService leagueTeamAliasService;
+    private final LeaguePlayerAliasService leaguePlayerAliasService;
     private final LeagueAccessService accessService;
     private final RestEntityMapper mapper;
 
@@ -63,6 +65,26 @@ public class LeagueController {
     ) {
         return leagueService.getLeaguePlayers(leagueId, page, size, sort);
     }
+
+    @PutMapping("/{leagueId}/players/{playerId}/alias")
+    public Map<String, String> setLeaguePlayerAlias(
+            @PathVariable String leagueId,
+            @PathVariable String playerId,
+            @Valid @RequestBody LeaguePlayerAliasRequest request
+    ) {
+        String effective = leaguePlayerAliasService.setAlias(accessService.getCurrentUser(), leagueId, playerId, request.leagueAlias());
+        return Map.of("leagueAlias", effective);
+    }
+
+    @DeleteMapping("/{leagueId}/players/{playerId}/alias")
+    public ResponseEntity<Void> removeLeaguePlayerAlias(@PathVariable String leagueId, @PathVariable String playerId) {
+        leaguePlayerAliasService.removeAlias(accessService.getCurrentUser(), leagueId, playerId);
+        return ResponseEntity.noContent().build();
+    }
+
+    public record LeaguePlayerAliasRequest(
+            @jakarta.validation.constraints.Size(max = 40, message = "Alias w lidze może mieć maksymalnie 40 znaków") String leagueAlias
+    ) {}
 
     @PostMapping("/share/{shareCode}/watch")
     public LeagueViewResponse followLeagueByCode(@PathVariable String shareCode) {

@@ -39,6 +39,7 @@ public class MatchmakingService {
 
     private final MatchRepository matchRepository;
     private final PlayerRepository playerRepository;
+    private final pl.backend.spodek.repository.LeaguePlayerAliasRepository leaguePlayerAliasRepository;
     private final MatchweekRepository matchweekRepository;
     private final PlayerRatingHistoryRepository ratingRepository;
     private final SeasonRepository seasonRepository;
@@ -160,7 +161,11 @@ public class MatchmakingService {
     ) {
         Map<String, PlayerContext> map = new HashMap<>();
         List<Player> players = playerRepository.findAllById(presentIds);
-
+        Map<String, String> leagueNames = leagueId != null
+                ? leaguePlayerAliasRepository.findByLeagueId(leagueId).stream()
+                        .collect(java.util.stream.Collectors.toMap(
+                                a -> a.getPlayerId(), a -> a.getLeagueAlias(), (x, y) -> x))
+                : Map.of();
         List<Match> leagueFinishedMatches = (leagueId != null)
                 ? matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
                         .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
@@ -181,7 +186,7 @@ public class MatchmakingService {
                     p.getId(), leagueId, effectiveMode, baseDefault,
                     decayCutoff, formStep, seasonFinishedMatches, leagueFinishedMatches
             );
-            map.put(p.getId(), new PlayerContext(p.getId(), p.getAlias(), effectiveElo));
+            map.put(p.getId(), new PlayerContext(p.getId(), leagueNames.getOrDefault(p.getId(), p.getAlias()), effectiveElo));
         }
 
         // Dzisiejsze mecze budują rotację na ławce, ciągi grania oraz twardą pamięć par/rywali

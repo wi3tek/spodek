@@ -10,9 +10,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.LeaguePlayerAlias;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.repository.LeaguePlayerAliasRepository;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
@@ -31,6 +33,7 @@ public class LeagueAccessService {
     private final LeagueRepository leagueRepository;
     private final SeasonRepository seasonRepository;
     private final PlayerRepository playerRepository;
+    private final LeaguePlayerAliasRepository leaguePlayerAliasRepository;
     private final MongoTemplate mongoTemplate;
 
     public AppUser getCurrentUser() {
@@ -165,44 +168,25 @@ public class LeagueAccessService {
         throw new AccessDeniedException("Brak uprawnień do edycji meczów w tym sezonie");
     }
 
+    /** 1 konto = 1 profil: alias ligowy (jeśli ustawiony) albo globalny alias profilu, w ostateczności nazwa konta. */
     public String resolveDisplayAlias(String leagueId, AppUser user) {
         if (user == null) {
             return "Gość";
         }
-        List<Player> userPlayers = playerRepository.findByUserId(user.getId());
-        if (userPlayers.isEmpty()) {
+        Player player = playerRepository.findFirstByUserId(user.getId()).orElse(null);
+        if (player == null) {
             return user.getName();
         }
         if (leagueId != null && !leagueId.isBlank()) {
-            List<String> ids = userPlayers.stream().map(Player::getId).toList();
-            Query q = new Query(Criteria.where("leagueId").is(leagueId).andOperator(
-                    new Criteria().orOperator(
-                            Criteria.where("homeSide.players.playerId").in(ids),
-                            Criteria.where("awaySide.players.playerId").in(ids)
-                    )
-            ));
-            Match match = mongoTemplate.findOne(q, Match.class);
-            if (match != null) {
-                for (Player p : userPlayers) {
-                    if (isPlayerInMatch(match, p.getId()) && p.getAlias() != null && !p.getAlias().isBlank()) {
-                        return p.getAlias();
-                    }
-                }
+            String leagueAlias = leaguePlayerAliasRepository.findByLeagueIdAndPlayerId(leagueId, player.getId())
+                    .map(LeaguePlayerAlias::getLeagueAlias)
+                    .filter(a -> !a.isBlank())
+                    .orElse(null);
+            if (leagueAlias != null) {
+                return leagueAlias;
             }
         }
-        return userPlayers.stream()
-                .map(Player::getAlias)
-                .filter(a -> a != null && !a.isBlank())
-                .findFirst()
-                .orElse(user.getName());
-    }
-
-    private boolean isPlayerInMatch(Match m, String playerId) {
-        boolean inHome = m.getHomeSide() != null && m.getHomeSide().getPlayers() != null
-                && m.getHomeSide().getPlayers().stream().anyMatch(ps -> playerId.equals(ps.getPlayerId()));
-        if (inHome) return true;
-        return m.getAwaySide() != null && m.getAwaySide().getPlayers() != null
-                && m.getAwaySide().getPlayers().stream().anyMatch(ps -> playerId.equals(ps.getPlayerId()));
+        return player.getAlias() != null && !player.getAlias().isBlank() ? player.getAlias() : user.getName();
     }
 
     public void assertCanCommentInSeason(String seasonId) {

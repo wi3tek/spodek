@@ -105,7 +105,7 @@ public class FriendService {
         }
 
         Set<String> matchedUserIds = new LinkedHashSet<>();
-        for (Player p : playerRepository.findAll()) {
+        for (Player p : playerRepository.findByUserIdIsNotNull()) {
             if (p.getUserId() == null || p.getUserId().isBlank() || excludedIds.contains(p.getUserId())) {
                 continue;
             }

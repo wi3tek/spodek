@@ -20,6 +20,8 @@ public interface PlayerRepository extends MongoRepository<Player, String> {
 
     List<Player> findByUserIdIsNull();
 
+    List<Player> findByUserIdIsNotNull();
+
     List<Player> findByAliasNormalized(String aliasNormalized);
 
     List<Player> findByAliasNormalizedAndUserIdIsNotNull(String aliasNormalized);
