@@ -57,6 +57,21 @@ public class GuestManagementService {
                 .toList();
     }
 
+    /** Goście znajomego (tylko dla potwierdzonej znajomości) - źródło dla prośby PULL. */
+    public List<ManagedGuestResponse> listFriendGuests(String friendUserId) {
+        AppUser me = accessService.getCurrentUser();
+        boolean friends = friendshipRepository.findByPairKey(Friendship.buildPairKey(me.getId(), friendUserId))
+                .map(f -> Friendship.STATUS_ACCEPTED.equals(f.getStatus()))
+                .orElse(false);
+        if (!friends) {
+            throw new AccessDeniedException("Goście są widoczni tylko dla znajomych");
+        }
+        return playerRepository.findByManagedByUserIdAndUserIdIsNull(friendUserId).stream()
+                .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
+                .map(this::toResponse)
+                .toList();
+    }
+
     public List<ManagedGuestResponse> listOrphans() {
         return playerRepository.findByUserIdIsNull().stream()
                 .filter(p -> p.getManagedByUserId() == null || p.getManagedByUserId().isBlank())

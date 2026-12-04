@@ -14,11 +14,12 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
 import { NotificationService } from '../../core/services/notification.service';
 import { CommonService } from '../../core/services/common.service';
 import { I18nService } from '../../core/services/i18n.service';
+import { FriendClaimActionsComponent } from './friend-claim-actions.component';
 
 @Component({
   selector: 'app-friends',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, RouterLink],
+  imports: [CommonModule, FormsModule, DatePipe, RouterLink, FriendClaimActionsComponent],
   template: `
     <div class="dashboard-container friends-page">
       <section class="masthead-card animate-in">
@@ -218,6 +219,7 @@ import { I18nService } from '../../core/services/i18n.service';
                   </div>
                 }
 
+                <app-friend-claim-actions [friendUserId]="f.userId" />
                 <div class="ft-actions">
                   <button
                     type="button"

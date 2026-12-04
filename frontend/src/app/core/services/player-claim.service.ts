@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ManagedGuest, PlayerClaim } from '../models/player-claim.model';
+import { ManagedGuest, PlayerClaim, UndoableClaim } from '../models/player-claim.model';
 
 @Injectable({ providedIn: 'root' })
 export class PlayerClaimService {
@@ -20,6 +20,14 @@ export class PlayerClaimService {
 
   getClaims(): Observable<PlayerClaim[]> {
     return this.http.get<PlayerClaim[]>(this.claimsUrl);
+  }
+
+  getUndoable(): Observable<UndoableClaim[]> {
+    return this.http.get<UndoableClaim[]>(`${this.claimsUrl}/undoable`);
+  }
+
+  getFriendGuests(friendUserId: string): Observable<ManagedGuest[]> {
+    return this.http.get<ManagedGuest[]>(`${this.playersUrl}/friends/${encodeURIComponent(friendUserId)}/guests`);
   }
 
   pushClaim(playerId: string, friendUserId: string, chosenAlias?: string): Observable<PlayerClaim> {

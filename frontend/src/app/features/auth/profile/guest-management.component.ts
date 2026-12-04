@@ -43,13 +43,16 @@ import { ManagedGuest } from '../../../core/models/player-claim.model';
                     }
                   </select>
                   <button type="button" class="btn-primary btn-sm" [disabled]="!transferTo() || busy()" (click)="confirmTransfer(guest)">
-                    {{ i18n.pick('Przekaż', 'Transfer') }}
+                    {{ transferMode() === 'invite' ? i18n.pick('Zaproś', 'Invite') : i18n.pick('Przekaż', 'Transfer') }}
                   </button>
                   <button type="button" class="btn-secondary btn-sm" (click)="transferId.set(null)">
                     {{ i18n.pick('Anuluj', 'Cancel') }}
                   </button>
                 } @else {
-                  <button type="button" class="btn-secondary btn-sm" (click)="startTransfer(guest)">
+                  <button type="button" class="btn-secondary btn-sm" (click)="startTransfer(guest, 'invite')">
+                    {{ i18n.pick('Zaproś do przejęcia', 'Invite to claim') }}
+                  </button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="startTransfer(guest, 'transfer')">
                     {{ i18n.pick('Przekaż opiekę', 'Transfer management') }}
                   </button>
                 }
@@ -94,6 +97,7 @@ export class GuestManagementComponent implements OnInit {
   readonly busy = signal(false);
   readonly transferId = signal<string | null>(null);
   readonly transferTo = signal('');
+  readonly transferMode = signal<'transfer' | 'invite'>('transfer');
   readonly unlimited = input(false);
 
   ngOnInit(): void {
@@ -106,14 +110,38 @@ export class GuestManagementComponent implements OnInit {
     });
   }
 
-  startTransfer(guest: ManagedGuest): void {
+  startTransfer(guest: ManagedGuest, mode: 'transfer' | 'invite'): void {
     this.transferTo.set('');
+    this.transferMode.set(mode);
     this.transferId.set(guest.id);
   }
 
   confirmTransfer(guest: ManagedGuest): void {
     const to = this.transferTo();
     if (!to) return;
+    if (this.transferMode() === 'invite') {
+      this.sendInvite(guest, to);
+      return;
+    }
+    this.doTransfer(guest, to);
+  }
+
+  private sendInvite(guest: ManagedGuest, friendUserId: string): void {
+    this.busy.set(true);
+    this.claims.pushClaim(guest.id, friendUserId).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.transferId.set(null);
+        this.toast.show(this.i18n.pick('Zaproszenie wysłane (ważne 7 dni)', 'Invitation sent (valid for 7 days)'), 'success');
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.toast.show(err?.error?.message ?? this.i18n.pick('Nie udało się wysłać zaproszenia', 'Failed to send invitation'), 'error');
+      },
+    });
+  }
+
+  private doTransfer(guest: ManagedGuest, to: string): void {
     this.busy.set(true);
     this.claims.transferManagement(guest.id, to).subscribe({
       next: () => {

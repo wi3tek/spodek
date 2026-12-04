@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.dto.ClaimDtos;
 import pl.backend.spodek.dto.ClaimDtos.ClaimResponse;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
@@ -191,6 +192,24 @@ public class PlayerClaimService {
                         Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
         return toResponses(active);
+    }
+
+    /** Przejęcia, które zalogowany użytkownik (były opiekun) może jeszcze cofnąć w oknie 7 dni. */
+    public List<ClaimDtos.UndoableClaimResponse> listUndoable() {
+        AppUser me = accessService.getCurrentUser();
+        LocalDateTime now = LocalDateTime.now();
+        return playerRepository.findByPreviousManagedByUserIdAndUserIdIsNotNull(me.getId()).stream()
+                .filter(p -> p.getClaimedAt() != null
+                        && p.getClaimedAt().plusDays(PlayerClaimRequest.VALIDITY_DAYS).isAfter(now))
+                .sorted(Comparator.comparing(Player::getClaimedAt).reversed())
+                .map(p -> new ClaimDtos.UndoableClaimResponse(
+                        p.getId(),
+                        p.getAlias(),
+                        p.getUserId(),
+                        userRepository.findById(p.getUserId()).map(AppUser::getName).orElse(null),
+                        p.getClaimedAt(),
+                        p.getClaimedAt().plusDays(PlayerClaimRequest.VALIDITY_DAYS)))
+                .toList();
     }
 
     /** Cofnięcie przejęcia: były opiekun w oknie 7 dni od claimedAt albo ADMIN bez limitu czasu. */

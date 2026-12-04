@@ -58,6 +58,11 @@ public class PlayerController {
         return guestManagementService.listManaged();
     }
 
+    @GetMapping("/friends/{friendUserId}/guests")
+    public List<ManagedGuestResponse> getFriendGuests(@PathVariable String friendUserId) {
+        return guestManagementService.listFriendGuests(friendUserId);
+    }
+
     @PostMapping("/{id}/transfer-management")
     public ResponseEntity<ManagedGuestResponse> transferManagement(
             @PathVariable String id,

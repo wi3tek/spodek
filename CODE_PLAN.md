@@ -52,6 +52,13 @@
 - Otwarte pytania #1 i #2 zamknięte (#2: demotacja PRO zweryfikowana na dry-run prod).
 - `npm run build -- --configuration production`: 0 błędów. Otwarte: UI claimów/aliasu ligowego (reszta Etapu 5), DoD na kopii prod.
 
+### 2026-12-04 – Etap 5b: claim przez znajomych, modal scalania, cofanie 7 dni
+- Nowe FE: `shared/components/claim-dialog/claim-dialog.component.ts` (ostrzeżenie o nieodwracalności scalenia + checkbox, `ALIAS_TAKEN` → nowy alias, BLOCKED → zamień/odrzuć), `features/auth/profile/claims-panel.component.ts` (do rozpatrzenia / wysłane / cofnij 7 dni), `features/friends/friend-claim-actions.component.ts` (PUSH i PULL przy znajomym).
+- Zmienione FE: `guest-management` (przycisk „Zaproś do przejęcia”), `profile.component.ts`, `friends.component.ts`, `header.component.ts` (ikona `PLAYER_CLAIM_*`), serwis/model claimów.
+- Minimalny backend (brak źródła danych w API): `GET /api/player-claims/undoable` (`PlayerClaimService.listUndoable`) i `GET /api/players/friends/{id}/guests` (`GuestManagementService.listFriendGuests`, wymaga ACCEPTED).
+- Admin unlink: bez zmian (istniejący `DELETE /api/admin/users/unlink-player/{id}`); UI admina nie zrobiony.
+- Otwarte: testy jednostkowe nowych endpointów; i18n ikon `PLAYER_TRANSFER`; ręczne scenariusze 4–7.
+
 ## Otwarte pytania
 
 - (brak)

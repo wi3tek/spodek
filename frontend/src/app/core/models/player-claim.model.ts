@@ -8,6 +8,15 @@ export interface ManagedGuest {
   createdAt?: string | null;
 }
 
+export interface UndoableClaim {
+  playerId: string;
+  playerAlias: string;
+  claimantUserId: string;
+  claimantName?: string | null;
+  claimedAt: string;
+  undoUntil: string;
+}
+
 export interface PlayerClaim {
   id: string;
   playerId: string;

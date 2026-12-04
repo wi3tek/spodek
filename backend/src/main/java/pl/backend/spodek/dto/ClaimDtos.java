@@ -22,6 +22,15 @@ public final class ClaimDtos {
 
     public record AcceptClaimRequest(@Size(max = 40) String chosenAlias) {}
 
+    public record UndoableClaimResponse(
+            String playerId,
+            String playerAlias,
+            String claimantUserId,
+            String claimantName,
+            LocalDateTime claimedAt,
+            LocalDateTime undoUntil
+    ) {}
+
     public record ClaimResponse(
             String id,
             String playerId,

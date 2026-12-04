@@ -8,6 +8,7 @@ import pl.backend.spodek.dto.ClaimDtos.AcceptClaimRequest;
 import pl.backend.spodek.dto.ClaimDtos.ClaimResponse;
 import pl.backend.spodek.dto.ClaimDtos.PullClaimRequest;
 import pl.backend.spodek.dto.ClaimDtos.PushClaimRequest;
+import pl.backend.spodek.dto.ClaimDtos.UndoableClaimResponse;
 import pl.backend.spodek.service.PlayerClaimService;
 
 import java.util.List;
@@ -22,6 +23,11 @@ public class PlayerClaimController {
     @GetMapping
     public List<ClaimResponse> list() {
         return claimService.list();
+    }
+
+    @GetMapping("/undoable")
+    public List<UndoableClaimResponse> undoable() {
+        return claimService.listUndoable();
     }
 
     @PostMapping("/push")
