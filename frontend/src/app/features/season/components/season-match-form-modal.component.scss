@@ -81,11 +81,21 @@
   max-height: calc(100dvh - 32px);
 
   @media (max-width: 600px) {
-    width: 100vw;
-    max-width: 100vw !important;
-    height: 100dvh;
-    max-height: 100dvh !important;
+    width: 100%;
+    max-width: 100% !important;
+    height: 100%;
+    max-height: none !important;
     border-radius: 0 !important;
+  }
+}
+
+/* Mobile: pełny ekran bez prześwitu na dole (overlay = fixed inset 0, karta = 100% overlayu) */
+.match-modal-overlay {
+  @media (max-width: 600px) {
+    align-items: stretch;
+    padding: 0;
+    background: var(--card-bg);
+    backdrop-filter: none;
   }
 }
 
@@ -109,6 +119,12 @@
 
   @media (max-width: 600px) {
     padding: 8px 10px;
+
+    &.mobile-fill {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
   }
 }
 
@@ -923,16 +939,16 @@
 
   &--own-goal {
     label {
-      color: #dc2626 !important;
+      color: #e5141f !important;
       letter-spacing: -0.01em;
     }
 
     .stepper-controls {
-      border-color: rgba(220, 38, 38, 0.45);
-      background: rgba(220, 38, 38, 0.06);
+      border-color: rgba(229, 20, 31, 0.5);
+      background: rgba(229, 20, 31, 0.07);
 
       input {
-        color: #dc2626;
+        color: #e5141f;
       }
     }
   }
@@ -1040,58 +1056,207 @@
 }
 
 @media (max-width: 600px) {
+  .match-form-layout,
+  .form-sides-grid {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   .team-column {
-    gap: 6px;
+    flex: 1;
+    min-height: 0;
+    gap: 8px;
   }
 
   .locked-team {
     padding: 6px 10px;
   }
 
+  /* Lista graczy wypełnia całą pozostałą wysokość; karta gracza = ~50% (2 karty mieszczą się dokładnie) */
   .players-selection {
+    flex: 1;
+    min-height: 0;
+    container-type: size;
     padding: 6px;
-    gap: 6px;
+    gap: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y proximity;
+    scroll-padding: 6px;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    > .input-group,
+    > .btn {
+      flex: 0 0 auto;
+    }
   }
 
   .player-card-edit {
-    padding: 6px 8px;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    height: calc((100% - 8px) / 2);
+    height: calc((100cqh - 8px) / 2);
+    min-height: 120px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    scroll-snap-align: start;
   }
 
   .player-header {
-    margin-bottom: 4px;
-    padding-bottom: 3px;
+    margin-bottom: 6px;
+    padding-bottom: 5px;
+
+    .remove-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      min-height: 32px;
+    }
+
+    .remove-btn ::ng-deep .spoda-svg {
+      width: 18px;
+      height: 18px;
+    }
   }
 
   .player-stats-inputs {
-    gap: 4px 5px;
+    flex: 1;
+    min-height: 0;
+    align-content: space-evenly;
+    gap: 6px;
   }
 
   .stat-stepper {
-    gap: 2px;
+    gap: 3px;
 
     label {
-      font-size: 0.62rem;
+      font-size: 0.7rem;
+
+      ::ng-deep .spoda-svg {
+        width: 15px;
+        height: 15px;
+      }
     }
   }
 
   .stepper-controls {
-    padding: 1px;
+    grid-template-columns: 36px minmax(14px, 1fr) 36px;
+    padding: 2px;
 
     button {
-      height: 24px;
-      font-size: 0.88rem;
+      height: 36px;
+      font-size: 1.15rem;
     }
 
     input {
-      min-height: 22px !important;
-      height: 22px;
-      font-size: 0.8rem;
+      min-height: 34px !important;
+      height: 34px;
+      font-size: 0.95rem;
+    }
+  }
+
+  /* Niższe ekrany: karty gracza kurczą się razem z listą, by 2 zawsze mieściły się bez przewijania */
+  @container (max-height: 400px) {
+    .player-card-edit {
+      padding: 6px 8px;
+    }
+
+    .player-header {
+      margin-bottom: 4px;
+      padding-bottom: 3px;
+
+      .remove-btn {
+        min-width: 28px;
+        min-height: 28px;
+      }
+    }
+
+    .player-stats-inputs {
+      gap: 4px;
+    }
+
+    .stat-stepper {
+      gap: 2px;
+
+      label {
+        font-size: 0.66rem;
+
+        ::ng-deep .spoda-svg {
+          width: 13px;
+          height: 13px;
+        }
+      }
+    }
+
+    .stepper-controls {
+      grid-template-columns: 32px minmax(14px, 1fr) 32px;
+
+      button {
+        height: 30px;
+        font-size: 1.05rem;
+      }
+
+      input {
+        min-height: 28px !important;
+        height: 28px;
+        font-size: 0.9rem;
+      }
+    }
+  }
+
+  @container (max-height: 320px) {
+    .player-header {
+      margin-bottom: 2px;
+      padding-bottom: 2px;
+    }
+
+    .player-stats-inputs {
+      gap: 2px 4px;
+    }
+
+    .stat-stepper label {
+      font-size: 0.62rem;
+    }
+
+    .stepper-controls {
+      grid-template-columns: 28px minmax(12px, 1fr) 28px;
+
+      button {
+        height: 26px;
+        font-size: 1rem;
+      }
+
+      input {
+        min-height: 24px !important;
+        height: 24px;
+        font-size: 0.85rem;
+      }
     }
   }
 
   .form-actions {
     padding: 8px 12px max(10px, env(safe-area-inset-bottom, 0px));
     gap: 6px;
+  }
+
+  @media (max-height: 740px) {
+    .team-column {
+      gap: 6px;
+    }
+
+    .form-actions {
+      padding-top: 6px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    }
   }
 }
 

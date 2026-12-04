@@ -158,16 +158,25 @@
     }
 
     &--og .og-text {
-      color: #dc2626;
-      font-weight: 800;
       display: inline-flex;
       align-items: center;
       gap: 4px;
       min-width: 0;
       max-width: 100%;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+
+      .og-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 700;
+      }
+
+      .og-tag {
+        flex-shrink: 0;
+        color: var(--text-muted);
+        font-weight: 600;
+      }
     }
   }
 

@@ -431,9 +431,12 @@
 .season-item {
   flex-direction: column;
   align-items: stretch;
-  justify-content: space-between;
+  justify-content: center;
   gap: 6px;
-  padding: 13px 16px;
+  height: 114px;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 12px 16px;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease;
   background-size: cover !important;
   background-position: center !important;
@@ -460,46 +463,35 @@
   .season-row-content {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    justify-content: center;
+    gap: 6px;
     flex: 1;
     min-width: 0;
   }
 
   .season-card-head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 10px;
     width: 100%;
   }
 
-  .season-title-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 6px 8px;
-    min-width: 0;
-    flex: 1;
-
-    .spoda-badge {
-      flex-shrink: 0;
-    }
-  }
-
   .season-card-title {
-    display: block;
-    flex: 0 1 auto;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    flex: 1;
     min-width: 0;
-    max-width: 100%;
     font-size: 0.98rem;
     font-weight: 800;
     color: var(--heading-color);
     text-transform: uppercase;
     letter-spacing: 0.01em;
     line-height: 1.25;
-    white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .season-status-badge {
@@ -590,9 +582,10 @@
 
 .season-details {
   display: flex;
-  gap: 4px 6px;
+  gap: 4px 10px;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);

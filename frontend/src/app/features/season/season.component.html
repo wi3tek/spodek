@@ -1,4 +1,4 @@
-﻿<div class="dashboard-container">
+<div class="dashboard-container">
 
   @if (liveError()) {
     <section class="card animate-in" style="text-align: center; padding: 36px 20px; max-width: 520px; margin: 24px auto;">
@@ -216,17 +216,17 @@
               <div class="fs-player-row">
                 <strong [title]="p.alias">{{ p.alias }}</strong>
                 <div class="stats-badges">
-                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="11" /> {{p.goals}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="11" /> {{p.assists}}</span> }
-                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')"><app-spoda-icon name="card-yellow" [size]="11" /> {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')"><app-spoda-icon name="card-red" [size]="11" /> {{p.redCards}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="14" /> {{p.goals}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="14" /> {{p.assists}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')"><app-spoda-icon name="card-yellow" [size]="14" /> {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')"><app-spoda-icon name="card-red" [size]="14" /> {{p.redCards}}</span> }
                 </div>
               </div>
             }
             @for (og of viewingMatch().awaySide.players; track og.playerId) {
               @if (og.ownGoals > 0) {
                 <div class="fs-player-row fs-player-row--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
-                  <span class="og-text"><app-spoda-icon name="football" [size]="12" /> {{ og.alias }} ({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
+                  <span class="og-text"><app-spoda-icon name="football" tone="red" [size]="15" /><span class="og-name">{{ og.alias }}</span><span class="og-tag">({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span></span>
                 </div>
               }
             }
@@ -236,10 +236,10 @@
             @for (p of viewingMatch().awaySide.players; track p.playerId) {
               <div class="fs-player-row">
                 <div class="stats-badges">
-                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')"><app-spoda-icon name="card-yellow" [size]="11" /> {{p.yellowCards}}</span> }
-                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')"><app-spoda-icon name="card-red" [size]="11" /> {{p.redCards}}</span> }
-                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="11" /> {{p.assists}}</span> }
-                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="11" /> {{p.goals}}</span> }
+                  @if (p.yellowCards > 0) { <span class="badge yellow" [title]="i18n.pick('Żółte kartki', 'Yellow cards')"><app-spoda-icon name="card-yellow" [size]="14" /> {{p.yellowCards}}</span> }
+                  @if (p.redCards > 0) { <span class="badge red" [title]="i18n.pick('Czerwone kartki', 'Red cards')"><app-spoda-icon name="card-red" [size]="14" /> {{p.redCards}}</span> }
+                  @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="14" /> {{p.assists}}</span> }
+                  @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="14" /> {{p.goals}}</span> }
                 </div>
                 <strong [title]="p.alias">{{ p.alias }}</strong>
               </div>
@@ -247,7 +247,7 @@
             @for (og of viewingMatch().homeSide.players; track og.playerId) {
               @if (og.ownGoals > 0) {
                 <div class="fs-player-row fs-player-row--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
-                  <span class="og-text"><app-spoda-icon name="football" [size]="12" /> {{ og.alias }} ({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
+                  <span class="og-text"><app-spoda-icon name="football" tone="red" [size]="15" /><span class="og-name">{{ og.alias }}</span><span class="og-tag">({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span></span>
                 </div>
               }
             }

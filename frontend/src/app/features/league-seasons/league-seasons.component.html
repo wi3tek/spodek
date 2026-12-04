@@ -95,16 +95,7 @@
 
               <div class="season-row-content">
                 <div class="season-card-head">
-                  <div class="season-title-row">
-                    <strong class="season-card-title" [title]="season.name">{{ season.name }}</strong>
-                    <span
-                      class="spoda-badge season-status-badge"
-                      [class.spoda-badge--active]="season.status === 'ACTIVE'"
-                      (click)="$event.stopPropagation(); toggleStatus(season)"
-                    >
-                      {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
-                    </span>
-                  </div>
+                  <strong class="season-card-title" [title]="season.name">{{ season.name }}</strong>
 
                   @if (canManageLeague()) {
                     <button
@@ -120,6 +111,13 @@
                 </div>
 
                 <div class="season-details">
+                  <span
+                    class="spoda-badge season-status-badge"
+                    [class.spoda-badge--active]="season.status === 'ACTIVE'"
+                    (click)="$event.stopPropagation(); toggleStatus(season)"
+                  >
+                    {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
+                  </span>
                   <span class="meta-item">
                     <app-spoda-icon name="calendar" [size]="13" />
                     {{ season.startDate | date:'dd.MM.yyyy' }}
@@ -127,18 +125,6 @@
                       – {{ season.endDate | date:'dd.MM.yyyy' }}
                     }
                   </span>
-                  <span class="meta-sep" aria-hidden="true">·</span>
-                  <span class="meta-item">
-                    <app-spoda-icon name="target" [size]="13" />
-                    {{ i18n.pick('Min.', 'Min.') }} {{ season.minPlayerMatchAmount || 0 }}
-                  </span>
-                  @if (season.uniqueTeams) {
-                    <span class="meta-sep" aria-hidden="true">·</span>
-                    <span class="meta-item meta-item--accent">
-                      <app-spoda-icon name="shield" [size]="13" />
-                      {{ i18n.pick('Unikalne', 'Unique teams') }}
-                    </span>
-                  }
                 </div>
               </div>
             </div>

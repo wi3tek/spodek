@@ -1,4 +1,4 @@
-<div class="spoda-modal-overlay">
+<div class="spoda-modal-overlay match-modal-overlay">
   <section
     class="card match-form-panel spoda-modal-card spoda-modal-card--lg animate-in"
     role="dialog"
@@ -132,7 +132,7 @@
       </div>
     </div>
 
-    <div class="match-modal-scroll-body">
+    <div class="match-modal-scroll-body" [class.mobile-fill]="activeMobileTab() === 'home' || activeMobileTab() === 'away'">
       @if (!editingMatch()) {
         <div class="squad-setup-wrap" [class.mobile-hidden]="activeMobileTab() !== 'squad'">
           <div class="form-section-squad">
@@ -312,7 +312,7 @@
         </div>
       }
 
-    <div class="match-form-layout">
+    <div class="match-form-layout" [class.mobile-hidden]="activeMobileTab() !== 'home' && activeMobileTab() !== 'away'">
       <div class="form-sides-grid">
         <!-- GOSPODARZE -->
         <div class="team-column" [class.mobile-hidden]="activeMobileTab() !== 'home'">

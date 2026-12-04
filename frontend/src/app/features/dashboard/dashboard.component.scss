@@ -12,16 +12,71 @@
   }
 }
 
-.league-name {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  font-size: 0.98rem;
-  font-weight: 800;
-  color: var(--heading-color);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.league-item.league-card {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+
+  .lc-visibility {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    align-self: center;
+  }
+
+  .lc-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .league-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    width: 100%;
+    font-size: 1rem;
+    line-height: 1.25;
+    font-weight: 800;
+    color: var(--heading-color);
+  }
+
+  .lc-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    min-width: 0;
+  }
+
+  .lc-labels {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    min-width: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .league-actions {
+    margin-left: auto;
+  }
 }
 
 .watched-league-list {

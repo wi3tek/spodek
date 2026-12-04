@@ -1,4 +1,19 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+
+export type SpodaIconTone = 'auto' | 'gold' | 'green' | 'blue' | 'teal' | 'violet' | 'red' | 'orange';
+
+type ResolvedTone = Exclude<SpodaIconTone, 'auto'>;
+
+/* Domyślny akcent per ikona; brak wpisu = neutralna (kolor tekstu). */
+const ICON_TONES: Partial<Record<string, ResolvedTone>> = {
+  stadium: 'gold', trophy: 'gold', star: 'gold', crown: 'gold', key: 'gold',
+  football: 'green', check: 'green', target: 'green', chart: 'green',
+  assist: 'blue', users: 'blue', 'user-plus': 'blue', user: 'blue', handshake: 'blue',
+  share: 'blue', link: 'blue', globe: 'blue', info: 'blue', mail: 'blue', 'message-square': 'blue',
+  calendar: 'teal', clock: 'teal', table: 'teal',
+  shield: 'violet', lock: 'violet', moon: 'violet',
+  trash: 'red', 'bell-off': 'red', alert: 'orange', flame: 'orange', sun: 'orange', bell: 'orange',
+};
 
 export type SpodaIconName =
   | 'stadium'
@@ -87,19 +102,21 @@ export type SpodaIconName =
           <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
         }
         @case ('football') {
-          <circle cx="12" cy="12" r="9.5" />
-          <polygon points="12 7.5 15.8 10.3 14.3 14.8 9.7 14.8 8.2 10.3" fill="currentColor" stroke="none" />
-          <path d="M12 7.5V2.8M15.8 10.3l4.2-1.5M14.3 14.8l2.7 3.8M9.7 14.8L7 18.6M8.2 10.3 4 8.8" stroke-width="1.6" />
+          <circle cx="12" cy="12" r="10" fill="#fff" stroke-width="1.7" />
+          <polygon points="12 8.4 15.42 10.89 14.11 14.91 9.89 14.91 8.58 10.89" fill="currentColor" stroke-width="1" />
+          <path d="M12 8.4V5.4M15.42 10.89l2.86-.93M14.11 14.91l1.77 2.43M9.89 14.91l-1.77 2.43M8.58 10.89l-2.86-.93" stroke-width="1.3" />
+          <path d="M12 5.4l5.88-1.49.4 6.05M18.28 9.96l3.23 5.13-5.63 2.25M15.88 17.34 12 22l-3.88-4.66M8.12 17.34l-5.63-2.25 3.23-5.13M5.72 9.96l.4-6.05L12 5.4" fill="currentColor" stroke-width="1" />
         }
         @case ('assist') {
-          <path d="M4 17h14a3 3 0 0 0 0-6h-3.5L11 7.5l-4 1.5v5L4 15v2Z" />
-          <path d="M6 20h2M11 20h2M16 20h2" />
+          <path d="M3.5 4.5h7l.4 4.2c1.3 1.6 3.4 2.3 5.9 3 2.6.7 4.6 1.9 4.6 4.3V17H3.5Z" fill="currentColor" stroke-width="1.2" />
+          <path d="M6 17v3M11 17v3M16 17v3M20.5 17v2.5" stroke-width="2.4" />
+          <path d="M11.4 9.8l1.7-1.3M13.6 11.1l1.7-1.3" stroke="#fff" stroke-width="1.3" />
         }
         @case ('card-yellow') {
-          <rect x="6" y="3" width="12" height="18" rx="2.2" fill="#f59e0b" stroke="#b45309" stroke-width="1.6" />
+          <rect x="4.5" y="2" width="15" height="20" rx="2.8" fill="#ffd60a" stroke="#c99a00" stroke-width="1.4" />
         }
         @case ('card-red') {
-          <rect x="6" y="3" width="12" height="18" rx="2.2" fill="#dc2626" stroke="#991b1b" stroke-width="1.6" />
+          <rect x="4.5" y="2" width="15" height="20" rx="2.8" fill="#f00f1a" stroke="#a30008" stroke-width="1.4" />
         }
         @case ('users') {
           <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -290,6 +307,9 @@ export type SpodaIconName =
       }
     </svg>
   `,
+  host: {
+    '[attr.data-tone]': 'resolvedTone()',
+  },
   styles: [`
     :host {
       display: inline-flex;
@@ -302,10 +322,48 @@ export type SpodaIconName =
 
     .spoda-svg {
       display: block;
+      color: var(--icon-tone, currentColor);
+    }
+
+    /* Subtelne akcenty semantyczne — zmienne --tone-* w styles.scss (light/dark) */
+    :host([data-tone='gold'])   { --icon-tone: var(--tone-gold); }
+    :host([data-tone='green'])  { --icon-tone: var(--tone-green); }
+    :host([data-tone='blue'])   { --icon-tone: var(--tone-blue); }
+    :host([data-tone='teal'])   { --icon-tone: var(--tone-teal); }
+    :host([data-tone='violet']) { --icon-tone: var(--tone-violet); }
+    :host([data-tone='red'])    { --icon-tone: var(--tone-red); }
+    :host([data-tone='orange']) { --icon-tone: var(--tone-orange); }
+
+    /* Kontekst z własnym kolorem tekstu (ciemne tła, wypełnione przyciski, aktywne badge/zakładki) -> dziedzicz */
+    :host-context(.main-header),
+    :host-context(.drawer-header),
+    :host-context(.masthead-card),
+    :host-context(.btn--primary),
+    :host-context(.btn--danger),
+    :host-context(.btn-primary),
+    :host-context(.btn-magic),
+    :host-context(.btn-glass),
+    :host-context(.btn-comment-submit),
+    :host-context(.spoda-badge--active),
+    :host-context(.spoda-badge--warn),
+    :host-context(.ms-status-pill),
+    :host-context(.season-tab-btn.active),
+    :host-context(.tab-btn.active),
+    :host-context(.status-seg-btn.active),
+    :host-context(.side-tab-btn.active),
+    :host-context(.s-score-badge) {
+      --icon-tone: currentColor !important;
     }
   `],
 })
 export class SpodaIconComponent {
   name = input.required<SpodaIconName>();
   size = input<number>(16);
+  tone = input<SpodaIconTone | 'none'>('auto');
+
+  resolvedTone = computed(() => {
+    const t = this.tone();
+    if (t === 'none') return null;
+    return t === 'auto' ? (ICON_TONES[this.name()] ?? null) : t;
+  });
 }

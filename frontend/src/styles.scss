@@ -10,6 +10,15 @@
   --beer-gold: #f59e0b;
   --beer-gold-soft: rgba(245, 158, 11, 0.14);
 
+  /* Akcenty semantyczne ikon (SpodaIconComponent) */
+  --tone-gold: #c27c0e;
+  --tone-green: #16a34a;
+  --tone-blue: #2563eb;
+  --tone-teal: #0e8a96;
+  --tone-violet: #7c3aed;
+  --tone-red: #e5141f;
+  --tone-orange: #ea580c;
+
   /* Powierzchnie Light Mode */
   --app-bg: #faf6ee;
   --app-bg-gradient: radial-gradient(circle at top right, #fffdf9 0%, #faf6ee 52%, #f2e8d9 100%);
@@ -45,6 +54,14 @@ body.theme-dark {
   --sash-red: #dc5639;
   --beer-gold: #fbbf24;
   --beer-gold-soft: rgba(251, 191, 36, 0.15);
+
+  --tone-gold: #fbbf24;
+  --tone-green: #4ade80;
+  --tone-blue: #60a5fa;
+  --tone-teal: #22d3ee;
+  --tone-violet: #a78bfa;
+  --tone-red: #ff4040;
+  --tone-orange: #fb923c;
 
   /* Powierzchnie Dark Mode (Ciepłe Espresso / Grafit) */
   --app-bg: #120e0b;
@@ -968,8 +985,13 @@ button {
   }
 
   &--public {
-    background: rgba(22, 163, 74, 0.1);
-    border: 1px solid rgba(22, 163, 74, 0.25);
+    background: rgba(37, 99, 235, 0.1);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+  }
+
+  &--private {
+    background: rgba(124, 58, 237, 0.1);
+    border: 1px solid rgba(124, 58, 237, 0.25);
   }
 
   &--season {
