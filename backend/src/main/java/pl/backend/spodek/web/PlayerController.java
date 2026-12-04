@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pl.backend.spodek.dto.GuestDtos.ManagedGuestResponse;
+import pl.backend.spodek.dto.GuestDtos.TransferManagementRequest;
 import pl.backend.spodek.dto.RestDtos.MyPlayerResponse;
 import pl.backend.spodek.dto.RestDtos.MyPlayersOverviewResponse;
 import pl.backend.spodek.dto.RestDtos.PlayerResponse;
@@ -12,6 +14,7 @@ import pl.backend.spodek.dto.RestDtos.SelfPlayerUpsertRequest;
 import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.service.AdminService;
+import pl.backend.spodek.service.GuestManagementService;
 import pl.backend.spodek.service.PlayerSelfService;
 
 import java.util.List;
@@ -23,6 +26,7 @@ public class PlayerController {
 
     private final AdminService adminService;
     private final PlayerSelfService playerSelfService;
+    private final GuestManagementService guestManagementService;
     private final RestEntityMapper mapper;
 
     @GetMapping("/me")
@@ -47,6 +51,19 @@ public class PlayerController {
     public ResponseEntity<Void> deleteMyPlayer(@PathVariable String id) {
         playerSelfService.deleteMyPlayer(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/managed")
+    public List<ManagedGuestResponse> getManagedGuests() {
+        return guestManagementService.listManaged();
+    }
+
+    @PostMapping("/{id}/transfer-management")
+    public ResponseEntity<ManagedGuestResponse> transferManagement(
+            @PathVariable String id,
+            @Valid @RequestBody TransferManagementRequest request
+    ) {
+        return ResponseEntity.ok(guestManagementService.transferManagement(id, request.toUserId()));
     }
 
     @GetMapping

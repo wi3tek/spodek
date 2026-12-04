@@ -27,6 +27,12 @@
 - Wszystkie `SportType` mają na razie `maxPlayersPerSide=4` (bez zmiany zachowania; różnicowanie w Etapie 2).
 - Otwarte: ręczne punkty DoD (start na kopii prod, dry-run=false, weryfikacja `verify-player-user.js`) – do wykonania przed deployem.
 
+### 2026-12-04 – Etap 2: goście, limity, transfer opieki
+- Nowe: `PlayerLinkService` (`linkToUser`/`unlinkToGuest`/`resolveFallbackManager`, czyszczenie cache), `GuestManagementService` (limit 10 gości FREE, transfer do znajomego + powiadomienie `PLAYER_TRANSFER`, lista, osierocone, reassign), `GuestDtos`; testy `GuestManagementServiceTest`, `AdminServiceGuestTest`, `AccountServiceDeleteTest`.
+- Zmienione: `AdminService` (`assertAliasUnique` zamiast globalnej: podpięci globalnie, goście per opiekun; nowy gość z `managedByUserId`; `canManageUnlinkedGuest`), `MatchService` (usunięta walidacja „jeden user w lidze”, ten sam gracz 2x → 400, limit graczy z `sportType` ligi), `SupportService` (link/unlink przez `PlayerLinkService`, opcjonalny `managerId`), `AccountService` (przekazanie gości, odpięcie profilu; preview ma `managedGuestsCount`), `PlayerController` (`/managed`, `/{id}/transfer-management`), `AdminUserController` (`/players/orphans`, `/players/{id}/reassign-manager`), `PlayerSelfService`, `AppNotification`.
+- `mvnw.cmd test` zielone (64 testy). Otwarte: DoD na kopii prod (goście przypisani, lista osieroconych, limit tylko dla nowych).
+- Admin przekazujący cudzego gościa też musi być znajomym celu (decyzja uproszczona).
+
 ## Otwarte pytania
 
 - Czy przejęcie profilu ma synchronizować `AppUser.name` z aliasem gościa? (`PLAN_PLAYER_USER.md`, sekcja 5, pkt 2)

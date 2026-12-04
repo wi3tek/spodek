@@ -34,6 +34,7 @@ public class SupportService {
     private final LeagueAccessService accessService;
     private final CacheManager cacheManager;
     private final NotificationService notificationService;
+    private final PlayerLinkService playerLinkService;
 
     public SupportThread createThreadForUser(
             AppUser user,
@@ -202,8 +203,9 @@ public class SupportService {
                     );
                 });
 
-        player.setUserId(userId);
-        Player saved = playerRepository.save(player);
+        Player saved = userId.equals(player.getUserId())
+                ? player
+                : playerLinkService.linkToUser(player, userId, "ADMIN");
 
         if (AppUser.ROLE_USER.equals(targetUser.getEffectiveRole())) {
             targetUser.setRole(AppUser.ROLE_PLAYER);
@@ -226,12 +228,15 @@ public class SupportService {
         return saved;
     }
 
-    public void unlinkPlayer(String playerId) {
+    public void unlinkPlayer(String playerId, String newManagerId) {
         Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje"));
-        player.setUserId(null);
-        playerRepository.save(player);
-        evictPlayersCache();
+        String formerUserId = player.getUserId();
+        String managerId = newManagerId != null && !newManagerId.isBlank()
+                ? userRepository.findById(newManagerId)
+                        .orElseThrow(() -> new NoSuchElementException("Wskazany opiekun nie istnieje")).getId()
+                : playerLinkService.resolveFallbackManager(playerId, formerUserId);
+        playerLinkService.unlinkToGuest(player, managerId);
     }
 
     public void evictUserDetailsCache(AppUser user) {

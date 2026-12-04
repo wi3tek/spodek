@@ -33,7 +33,8 @@ public final class UserProfileDtos {
     public record DeleteAccountPreviewResponse(
             long emptyOwnedLeaguesCount,
             List<LeagueDeleteItem> leaguesWithMatches,
-            long linkedPlayersCount
+            long linkedPlayersCount,
+            long managedGuestsCount
     ) {}
 
     public enum LeagueAction {

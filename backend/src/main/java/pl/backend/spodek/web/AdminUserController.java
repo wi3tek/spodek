@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.AdminUserDtos;
+import pl.backend.spodek.dto.GuestDtos;
 import pl.backend.spodek.dto.SupportDtos;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
@@ -12,6 +13,7 @@ import pl.backend.spodek.model.Player;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
+import pl.backend.spodek.service.GuestManagementService;
 import pl.backend.spodek.service.SupportService;
 
 import java.time.LocalDateTime;
@@ -30,6 +32,7 @@ public class AdminUserController {
     private final LeagueRepository leagueRepository;
     private final PlayerRepository playerRepository;
     private final SupportService supportService;
+    private final GuestManagementService guestManagementService;
 
     @GetMapping("/users")
     public List<AdminUserDtos.UserSummaryResponse> getAllUsers() {
@@ -138,9 +141,22 @@ public class AdminUserController {
         return supportService.linkUserToPlayer(request.userId(), request.playerId());
     }
 
+    @GetMapping("/players/orphans")
+    public List<GuestDtos.ManagedGuestResponse> getOrphanGuests() {
+        return guestManagementService.listOrphans();
+    }
+
+    @PostMapping("/players/{id}/reassign-manager")
+    public GuestDtos.ManagedGuestResponse reassignManager(
+            @PathVariable String id,
+            @Valid @RequestBody GuestDtos.ReassignManagerRequest request
+    ) {
+        return guestManagementService.reassignManager(id, request.newManagerId());
+    }
+
     @DeleteMapping("/users/unlink-player/{playerId}")
-    public void unlinkPlayer(@PathVariable String playerId) {
-        supportService.unlinkPlayer(playerId);
+    public void unlinkPlayer(@PathVariable String playerId, @RequestParam(required = false) String managerId) {
+        supportService.unlinkPlayer(playerId, managerId);
     }
 
     @GetMapping("/support/threads")

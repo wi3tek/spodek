@@ -54,6 +54,7 @@ public class AccountService {
     private final AuthService authService;
     private final CacheManager cacheManager;
     private final MongoTemplate mongoTemplate;
+    private final PlayerLinkService playerLinkService;
 
     public LoginResponse updateMyProfile(UserProfileDtos.UpdateProfileRequest request, HttpServletResponse response) {
         AppUser currentUser = accessService.getCurrentUser();
@@ -102,7 +103,8 @@ public class AccountService {
         return new UserProfileDtos.DeleteAccountPreviewResponse(
                 emptyCount,
                 leaguesWithMatches,
-                linkedPlayers.size()
+                linkedPlayers.size(),
+                playerRepository.countByManagedByUserIdAndUserIdIsNull(currentUser.getId())
         );
     }
 
@@ -117,7 +119,19 @@ public class AccountService {
             }
         }
 
-        List<League> ownedLeagues = leagueRepository.findByOwnerId(currentUser.getId());
+        // Opiekunów wyznaczamy przed obsługą lig (mecze i ligi jeszcze istnieją)
+        String currentUserId = currentUser.getId();
+        List<Player> managedGuests = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUserId);
+        List<Player> linkedPlayers = playerRepository.findByUserId(currentUserId);
+        Map<String, String> newManagers = new HashMap<>();
+        for (Player p : managedGuests) {
+            newManagers.put(p.getId(), playerLinkService.resolveFallbackManager(p.getId(), currentUserId));
+        }
+        for (Player p : linkedPlayers) {
+            newManagers.put(p.getId(), playerLinkService.resolveFallbackManager(p.getId(), currentUserId));
+        }
+
+        List<League> ownedLeagues = leagueRepository.findByOwnerId(currentUserId);
         UserProfileDtos.LeagueAction action = request != null && request.leagueAction() != null
                 ? request.leagueAction()
                 : UserProfileDtos.LeagueAction.ARCHIVE_PUBLIC;
@@ -161,11 +175,20 @@ public class AccountService {
             }
         }
 
-        // Odpinamy wszystkie profile Player od usuwanego Usera (bez usuwania meczów ani ELO!)
-        List<Player> linkedPlayers = playerRepository.findByUserId(currentUser.getId());
+        // Goście przechodzą na właściciela ligi (fallback: brak opiekuna - widoczni dla admina jako osieroceni)
+        for (Player guest : managedGuests) {
+            String newManagerId = newManagers.get(guest.getId());
+            if (newManagerId == null) {
+                log.warn("Gość {} ({}) traci opiekuna bez następcy (konto {})", guest.getAlias(), guest.getId(), currentUserId);
+            }
+            guest.setPreviousManagedByUserId(currentUserId);
+            guest.setManagedByUserId(newManagerId);
+            playerRepository.save(guest);
+        }
+
+        // Własny profil zostaje jako gość (bez usuwania meczów ani ELO!)
         for (Player player : linkedPlayers) {
-            player.setUserId(null);
-            playerRepository.save(player);
+            playerLinkService.unlinkToGuest(player, newManagers.get(player.getId()));
         }
 
         refreshTokenRepository.deleteByUserId(currentUser.getId());
@@ -183,7 +206,8 @@ public class AccountService {
         clearDomainCaches();
         authService.clearRefreshCookie(response);
 
-        log.info("🗑️ Usunięto konto użytkownika {} (odpięto {} profili Player).", currentUser.getEmail(), linkedPlayers.size());
+        log.info("🗑️ Usunięto konto użytkownika {} (odpięto {} profili Player, przekazano {} gości).",
+                currentUser.getEmail(), linkedPlayers.size(), managedGuests.size());
     }
 
     private boolean hasMatchesInLeague(List<Season> seasons) {

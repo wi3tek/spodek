@@ -91,18 +91,44 @@ class MatchServiceTest {
     }
 
     @Test
-    @DisplayName("createMatch blokuje dwóch graczy należących do tego samego userId w jednej lidze")
-    void shouldRejectDuplicateUserPlayersInLeague() {
-        Match incoming = buildMatch(null, "s1", 1, true, 2, 1, "p1", "p2");
-        Player p1 = player("p1", "TomekA", "u-same");
-        Player p2 = player("p2", "TomekB", "u-same");
-
-        when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
+    @DisplayName("createMatch blokuje tego samego gracza po obu stronach")
+    void shouldRejectSamePlayerOnBothSides() {
+        Match incoming = buildMatch(null, "s1", 1, true, 2, 1, "p1", "p1");
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
-        when(playerRepository.findAllById(List.of("p1", "p2"))).thenReturn(List.of(p1, p2));
 
-        assertThrows(IllegalStateException.class, () -> matchService.createMatch(incoming));
+        assertThrows(IllegalArgumentException.class, () -> matchService.createMatch(incoming));
         verify(matchRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("createMatch nie wymaga już jednego gracza per user w lidze")
+    void shouldAllowTwoPlayersOfSameUser() {
+        Match incoming = buildMatch(null, "s1", 1, false, 0, 0, "p1", "p2");
+        when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
+        when(matchRepository.save(any(Match.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertDoesNotThrow(() -> matchService.createMatch(incoming));
+        verify(matchRepository).save(incoming);
+    }
+
+    @Test
+    @DisplayName("createMatch respektuje limit graczy na stronę (liga bez sportType => 4)")
+    void shouldEnforceMaxPlayersPerSide() {
+        Match incoming = buildMatch(null, "s1", 1, false, 0, 0, "p1", "p2");
+        incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b"), ps("c"), ps("d"), ps("e")));
+        League league = new League();
+        league.setId("l1");
+        when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> matchService.createMatch(incoming));
+        assertTrue(ex.getMessage().contains("4"));
+
+        incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b"), ps("c"), ps("d")));
+        when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
+        when(matchRepository.save(any(Match.class))).thenAnswer(inv -> inv.getArgument(0));
+        assertDoesNotThrow(() -> matchService.createMatch(incoming));
     }
 
     @Test
@@ -124,7 +150,6 @@ class MatchServiceTest {
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
         when(playerRepository.findAllById(anyList())).thenReturn(List.of(p1, p2));
-        when(playerRepository.findByUserId(anyString())).thenReturn(List.of());
         when(matchRepository.save(any(Match.class))).thenAnswer(inv -> {
             Match saved = inv.getArgument(0);
             saved.setId("m-new");
@@ -168,7 +193,6 @@ class MatchServiceTest {
 
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(matchRepository.findById("m1")).thenReturn(Optional.of(existing));
-        when(playerRepository.findAllById(anyList())).thenReturn(List.of());
 
         assertThrows(IllegalArgumentException.class, () -> matchService.updateMatch("m1", updatePayload));
     }
@@ -197,6 +221,12 @@ class MatchServiceTest {
         verify(matchweekRepository).delete(emptyWeek);
         verify(ratingHistoryService).recalculateHistoryFromMatch("l1", createdAt);
         verify(liveEventPublisher).publishEvent("s1", "l1");
+    }
+
+    private Match.PlayerStats ps(String playerId) {
+        Match.PlayerStats s = new Match.PlayerStats();
+        s.setPlayerId(playerId);
+        return s;
     }
 
     private Player player(String id, String alias, String userId) {

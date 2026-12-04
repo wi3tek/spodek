@@ -12,6 +12,7 @@ import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
+import pl.backend.spodek.model.SportType;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.LeagueRepository;
@@ -45,10 +46,10 @@ public class MatchService {
 
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match createMatch(Match match) {
-        validateMatchStructure(match);
-        validatePlayersAvailability(match, null);
+        validateMatchHeader(match);
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
-        validateUserUniquenessInLeague(match, leagueId, null);
+        validateMatchSides(match, resolveMaxPlayersPerSide(leagueId));
+        validatePlayersAvailability(match, null);
         match.setId(null);
         match.setLeagueId(leagueId);
         match.setComments(formatCommentsWithAuthor(match.getComments(), null, leagueId));
@@ -262,11 +263,10 @@ public class MatchService {
 
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match updateMatch(String matchId, Match matchDetails) {
-        validateMatchStructure(matchDetails);
-        validatePlayersAvailability(matchDetails, matchId);
-
+        validateMatchHeader(matchDetails);
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
-        validateUserUniquenessInLeague(matchDetails, existingMatch.getLeagueId(), matchId);
+        validateMatchSides(matchDetails, resolveMaxPlayersPerSide(existingMatch.getLeagueId()));
+        validatePlayersAvailability(matchDetails, matchId);
 
         if (existingMatch.isFinished()) {
             log.warn("🚫 Odmowa edycji: Mecz {} jest już zakończony!", matchId);
@@ -346,63 +346,6 @@ public class MatchService {
                 if (incomingPlayers.contains(activePlayerId)) {
                     String alias = getPlayerAliasFromMatch(newMatch, activePlayerId);
                     throw new IllegalArgumentException("Gracz " + alias + " aktualnie gra w innym trwającym meczu!");
-                }
-            }
-        }
-    }
-
-    private void validateUserUniquenessInLeague(Match match, String leagueId, String excludeMatchId) {
-        if (leagueId == null || leagueId.isBlank()) {
-            return;
-        }
-        List<String> incomingIds = new ArrayList<>();
-        if (match.getHomeSide() != null && match.getHomeSide().getPlayers() != null) {
-            match.getHomeSide().getPlayers().forEach(p -> incomingIds.add(p.getPlayerId()));
-        }
-        if (match.getAwaySide() != null && match.getAwaySide().getPlayers() != null) {
-            match.getAwaySide().getPlayers().forEach(p -> incomingIds.add(p.getPlayerId()));
-        }
-        if (incomingIds.isEmpty()) {
-            return;
-        }
-
-        Map<String, Player> incomingPlayers = new LinkedHashMap<>();
-        for (Player p : playerRepository.findAllById(incomingIds)) {
-            incomingPlayers.put(p.getId(), p);
-        }
-
-        // 1. Ten sam użytkownik nie może mieć dwóch różnych graczy w tym samym meczu
-        Map<String, Player> seenUserInMatch = new HashMap<>();
-        for (String pId : incomingIds) {
-            Player player = incomingPlayers.get(pId);
-            if (player == null || player.getUserId() == null || player.getUserId().isBlank()) {
-                continue;
-            }
-            Player firstPlayer = seenUserInMatch.putIfAbsent(player.getUserId(), player);
-            if (firstPlayer != null && !firstPlayer.getId().equals(player.getId())) {
-                throw new IllegalStateException(
-                        "Użytkownik ma już zarejestrowanego gracza: " + firstPlayer.getAlias() + " w tej lidze. Sprawdź zasady."
-                );
-            }
-        }
-
-        // 2. Ten sam użytkownik nie może mieć innego gracza w innych meczach tej samej ligi
-        for (Player player : incomingPlayers.values()) {
-            if (player.getUserId() == null || player.getUserId().isBlank()) {
-                continue;
-            }
-            List<Player> userPlayers = playerRepository.findByUserId(player.getUserId());
-            for (Player other : userPlayers) {
-                if (other.getId().equals(player.getId())) {
-                    continue;
-                }
-                boolean alreadyPlayedInLeague = matchRepository.findByLeagueIdAndPlayerInvolvement(leagueId, other.getId())
-                        .stream()
-                        .anyMatch(m -> excludeMatchId == null || !excludeMatchId.equals(m.getId()));
-                if (alreadyPlayedInLeague) {
-                    throw new IllegalStateException(
-                            "Użytkownik ma już zarejestrowanego gracza: " + other.getAlias() + " w tej lidze. Sprawdź zasady."
-                    );
                 }
             }
         }
@@ -530,25 +473,49 @@ public class MatchService {
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 
-    private void validateMatchStructure(Match match) {
+    private void validateMatchHeader(Match match) {
         if (match == null || match.getSeasonId() == null || match.getSeasonId().isBlank()) {
             throw new IllegalArgumentException("Identyfikator sezonu jest wymagany.");
         }
         if (match.getMatchweek() < 1 || match.getMatchweek() > 999) {
             throw new IllegalArgumentException("Numer kolejki musi mieścić się w zakresie 1–999.");
         }
-        sanitizeSide(match.getHomeSide());
-        sanitizeSide(match.getAwaySide());
     }
 
-    private void sanitizeSide(Match.MatchSide side) {
+    private int resolveMaxPlayersPerSide(String leagueId) {
+        if (leagueId == null || leagueId.isBlank()) {
+            return SportType.DEFAULT.getMaxPlayersPerSide();
+        }
+        return leagueRepository.findById(leagueId)
+                .map(l -> l.getEffectiveSportType().getMaxPlayersPerSide())
+                .orElse(SportType.DEFAULT.getMaxPlayersPerSide());
+    }
+
+    private void validateMatchSides(Match match, int maxPlayersPerSide) {
+        sanitizeSide(match.getHomeSide(), maxPlayersPerSide);
+        sanitizeSide(match.getAwaySide(), maxPlayersPerSide);
+
+        Set<String> seen = new HashSet<>();
+        for (Match.MatchSide side : List.of(match.getHomeSide(), match.getAwaySide())) {
+            if (side.getPlayers() == null) {
+                continue;
+            }
+            for (Match.PlayerStats ps : side.getPlayers()) {
+                if (ps.getPlayerId() != null && !seen.add(ps.getPlayerId())) {
+                    throw new IllegalArgumentException("Ten sam gracz nie może wystąpić w meczu więcej niż raz.");
+                }
+            }
+        }
+    }
+
+    private void sanitizeSide(Match.MatchSide side, int maxPlayersPerSide) {
         if (side == null) {
             throw new IllegalArgumentException("Brak danych strony meczu.");
         }
         side.setGoals(Math.clamp(side.getGoals(), 0, 99));
         if (side.getPlayers() != null) {
-            if (side.getPlayers().size() > 4) {
-                throw new IllegalArgumentException("Maksymalnie 4 graczy na jedną drużynę.");
+            if (side.getPlayers().size() > maxPlayersPerSide) {
+                throw new IllegalArgumentException("Maksymalnie " + maxPlayersPerSide + " graczy na jedną drużynę.");
             }
             for (Match.PlayerStats ps : side.getPlayers()) {
                 ps.setGoals(Math.clamp(ps.getGoals(), 0, 99));

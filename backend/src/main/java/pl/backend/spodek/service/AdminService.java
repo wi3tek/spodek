@@ -33,7 +33,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -47,6 +46,7 @@ public class AdminService {
     private final UserRepository userRepository;
     private final LeagueAccessService accessService;
     private final MongoTemplate mongoTemplate;
+    private final GuestManagementService guestManagementService;
 
     @Cacheable(value = "playersCache")
     public Map<String, Player> getPlayersMap() {
@@ -128,7 +128,7 @@ public class AdminService {
 
             assertCanModifyPlayer(currentUser, existing, "Brak uprawnień do edycji tego gracza");
 
-            assertAliasUniqueGlobally(cleanAlias, existing.getId());
+            assertAliasUnique(cleanAlias, existing);
 
             existing.setName(cleanName);
             existing.setAlias(cleanAlias);
@@ -148,7 +148,12 @@ public class AdminService {
         player.setImageUrl(cleanImageUrl);
         player.setLeagueId(null);
         player.setUserId(null);
-        assertAliasUniqueGlobally(cleanAlias, null);
+        player.setPreviousUserId(null);
+        player.setPreviousManagedByUserId(null);
+        player.setClaimedAt(null);
+        guestManagementService.assertCanManageMore(currentUser);
+        player.setManagedByUserId(currentUser.getId());
+        assertAliasUnique(cleanAlias, player);
         log.info("🧹 [CACHE EVICT] Zmiana w graczach - czyszczę cache.");
         return playerRepository.save(player);
     }
@@ -178,6 +183,13 @@ public class AdminService {
     }
 
     private boolean canManageUnlinkedGuest(AppUser currentUser, Player existing) {
+        if (currentUser.getId().equals(existing.getManagedByUserId())) {
+            return true;
+        }
+        if (existing.getManagedByUserId() != null && !existing.getManagedByUserId().isBlank()) {
+            return false;
+        }
+        // Legacy: gość bez opiekuna - twórca lub właściciel ligi, w której grał
         if (currentUser.getId().equals(existing.getCreatedBy())) {
             return true;
         }
@@ -193,17 +205,34 @@ public class AdminService {
                 .anyMatch(guestLeagueIds::contains);
     }
 
-    public void assertAliasUniqueGlobally(String alias, String excludeId) {
+    /**
+     * Gracz podpięty do konta: ksywka unikalna globalnie wśród podpiętych.
+     * Gość: unikalna tylko w obrębie jednego opiekuna (managedByUserId).
+     */
+    public void assertAliasUnique(String alias, Player candidate) {
         if (alias == null || alias.isBlank()) {
             throw new IllegalArgumentException("Ksywka gracza jest wymagana");
         }
         String normalized = Player.normalizeAlias(alias);
-        boolean taken = Stream.concat(
-                        playerRepository.findByAliasNormalized(normalized).stream(),
-                        playerRepository.findByAliasIgnoreCase(alias.trim()).stream())
-                .anyMatch(existing -> excludeId == null || !existing.getId().equals(excludeId));
+        boolean linked = candidate.getUserId() != null && !candidate.getUserId().isBlank();
+        String managerId = candidate.getManagedByUserId() == null || candidate.getManagedByUserId().isBlank()
+                ? null : candidate.getManagedByUserId();
+
+        List<Player> sameAlias = linked
+                ? playerRepository.findByAliasNormalizedAndUserIdIsNotNull(normalized)
+                : managerId != null
+                    ? playerRepository.findByAliasNormalizedAndManagedByUserId(normalized, managerId)
+                    : playerRepository.findByAliasNormalized(normalized).stream()
+                        .filter(p -> p.getManagedByUserId() == null)
+                        .toList();
+
+        boolean taken = sameAlias.stream()
+                .filter(p -> linked || p.getUserId() == null)
+                .anyMatch(p -> candidate.getId() == null || !p.getId().equals(candidate.getId()));
         if (taken) {
-            throw new IllegalStateException("Gracz o ksywce '" + alias.trim() + "' już istnieje w systemie.");
+            throw new IllegalStateException(linked
+                    ? "Gracz o ksywce '" + alias.trim() + "' już istnieje w systemie."
+                    : "Masz już gościa o ksywce '" + alias.trim() + "'.");
         }
     }
 

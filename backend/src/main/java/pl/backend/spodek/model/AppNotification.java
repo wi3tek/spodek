@@ -22,6 +22,7 @@ public class AppNotification {
     public static final String TYPE_MATCH_ADDED = "MATCH_ADDED";
     public static final String TYPE_ACCOUNT_LINKED = "ACCOUNT_LINKED";
     public static final String TYPE_MILESTONE = "MILESTONE";
+    public static final String TYPE_PLAYER_TRANSFER = "PLAYER_TRANSFER";
 
     @Id
     private String id;

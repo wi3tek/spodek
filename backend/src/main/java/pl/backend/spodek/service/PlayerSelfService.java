@@ -77,8 +77,6 @@ public class PlayerSelfService {
         String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
 
-        adminService.assertAliasUniqueGlobally(cleanAlias, null);
-
         Player player = new Player();
         player.setName(cleanName);
         player.setAlias(cleanAlias);
@@ -86,6 +84,7 @@ public class PlayerSelfService {
         player.setImageUrl(cleanImageUrl);
         player.setLeagueId(null);
         player.setUserId(currentUser.getId());
+        adminService.assertAliasUnique(cleanAlias, player);
 
         Player saved = playerRepository.save(player);
 
@@ -114,7 +113,7 @@ public class PlayerSelfService {
         String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
 
-        adminService.assertAliasUniqueGlobally(cleanAlias, existing.getId());
+        adminService.assertAliasUnique(cleanAlias, existing);
 
         existing.setName(cleanName);
         existing.setAlias(cleanAlias);

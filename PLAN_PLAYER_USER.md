@@ -260,30 +260,30 @@ Każdy etap kończy się działającą, wdrożoną aplikacją zgodną ze starym 
 ### ETAP 2 – Goście, limity i transfer opieki
 
 **Pliki do utworzenia**
-- [ ] `~\service\PlayerLinkService.java` – wspólna logika `linkToUser(player, userId, via)` i `unlinkToGuest(player, newManagerId)`: ustawia `previousUserId`, `previousManagedByUserId`, `managedByUserId`, `claimedAt`, czyści cache (`playersCache`, `userDetailsCache`, `playerProfileStats`). Używana też w Etapie 3.
-- [ ] `~\service\GuestManagementService.java` – `countManaged`, `assertCanManageMore(user)` (limit `FREE_MAX_MANAGED_GUESTS = 10`; PRO/ADMIN bez limitu – użyć `LeagueAccessService.isProOrAdmin`), `transferManagement(playerId, toUserId)`, `listManaged()`.
-- [ ] `~\dto\GuestDtos.java` – rekordy `ManagedGuestResponse`, `TransferManagementRequest` (`@NotBlank toUserId`), `ReassignManagerRequest`.
-- [ ] Testy: `backend\src\test\java\pl\backend\spodek\service\GuestManagementServiceTest.java`, `...\service\AdminServiceGuestTest.java`.
+- [x] `~\service\PlayerLinkService.java` – wspólna logika `linkToUser(player, userId, via)` i `unlinkToGuest(player, newManagerId)`: ustawia `previousUserId`, `previousManagedByUserId`, `managedByUserId`, `claimedAt`, czyści cache (`playersCache`, `userDetailsCache`, `playerProfileStats`). Używana też w Etapie 3.
+- [x] `~\service\GuestManagementService.java` – `countManaged`, `assertCanManageMore(user)` (limit `FREE_MAX_MANAGED_GUESTS = 10`; PRO/ADMIN bez limitu – użyć `LeagueAccessService.isProOrAdmin`), `transferManagement(playerId, toUserId)`, `listManaged()`.
+- [x] `~\dto\GuestDtos.java` – rekordy `ManagedGuestResponse`, `TransferManagementRequest` (`@NotBlank toUserId`), `ReassignManagerRequest`.
+- [x] Testy: `backend\src\test\java\pl\backend\spodek\service\GuestManagementServiceTest.java`, `...\service\AdminServiceGuestTest.java`.
 
 **Pliki do edycji**
-- [ ] `~\model\AppNotification.java` – stała `TYPE_PLAYER_TRANSFER = "PLAYER_TRANSFER"`.
-- [ ] `~\service\AdminService.java` – `savePlayer`: nowy gość → `managedByUserId = currentUser.getId()`, `createdBy` nie nadpisywać; limit 10 (409 z czytelnym komunikatem); `assertAliasUniqueGlobally` → `assertAliasUnique(candidate)`: dla `userId != null` unikalność globalna wśród podpiętych, dla gościa unikalność tylko w obrębie jednego `managedByUserId`; `canManageUnlinkedGuest` → `managedByUserId == user` **albo** (`managedByUserId == null` ∧ (legacy `createdBy == user` ∨ owner ligi)) **albo** ADMIN; `deletePlayer` bez zmian (blokada przy meczach).
-- [ ] `~\web\PlayerController.java` – `GET /api/players/managed`, `POST /api/players/{id}/transfer-management` (cel: znajomy `Friendship.STATUS_ACCEPTED`, limit celu sprawdzany; powiadomienie przez `NotificationService.createAndPush`).
-- [ ] `~\web\AdminUserController.java` – `POST /api/admin/players/{id}/reassign-manager` (osierocone `managedByUserId == null`), `GET /api/admin/players/orphans`.
-- [ ] `~\service\SupportService.java` – `linkUserToPlayer` i `unlinkPlayer` przez `PlayerLinkService` (zapis `previousUserId`, `managedByUserId` = wskazany przez admina lub fallback owner ligi; `claimedAt`).
-- [ ] `~\service\AccountService.java` – `deleteMyAccount`: gości z `managedByUserId == currentUser` przekazać ownerowi ligi (fallback `null` + log), własnego `Player` odpiąć przez `PlayerLinkService.unlinkToGuest` (zachowanie „profil zostaje jako gość”, mecze/ELO bez zmian); `getDeletePreview` uwzględnia liczbę zarządzanych gości.
-- [ ] `~\service\MatchService.java` – usunąć `validateUserUniquenessInLeague` (l. 354–409; wywołania l. 51, 269), dodać walidację „ten sam `playerId` po obu stronach/dwa razy”; `sanitizeSide(side, maxPlayersPerSide)` z `league.getEffectiveSportType().getMaxPlayersPerSide()` (komunikat parametryzowany, domyślnie nadal 4).
-- [ ] `~\repository\FriendshipRepository.java` – ewentualnie metoda `existsAcceptedBetween(a, b)` (po `pairKey`) – sprawdzić istniejące metody przed dodaniem.
+- [x] `~\model\AppNotification.java` – stała `TYPE_PLAYER_TRANSFER = "PLAYER_TRANSFER"`.
+- [x] `~\service\AdminService.java` – `savePlayer`: nowy gość → `managedByUserId = currentUser.getId()`, `createdBy` nie nadpisywać; limit 10 (409 z czytelnym komunikatem); `assertAliasUniqueGlobally` → `assertAliasUnique(candidate)`: dla `userId != null` unikalność globalna wśród podpiętych, dla gościa unikalność tylko w obrębie jednego `managedByUserId`; `canManageUnlinkedGuest` → `managedByUserId == user` **albo** (`managedByUserId == null` ∧ (legacy `createdBy == user` ∨ owner ligi)) **albo** ADMIN; `deletePlayer` bez zmian (blokada przy meczach).
+- [x] `~\web\PlayerController.java` – `GET /api/players/managed`, `POST /api/players/{id}/transfer-management` (cel: znajomy `Friendship.STATUS_ACCEPTED`, limit celu sprawdzany; powiadomienie przez `NotificationService.createAndPush`).
+- [x] `~\web\AdminUserController.java` – `POST /api/admin/players/{id}/reassign-manager` (osierocone `managedByUserId == null`), `GET /api/admin/players/orphans`.
+- [x] `~\service\SupportService.java` – `linkUserToPlayer` i `unlinkPlayer` przez `PlayerLinkService` (zapis `previousUserId`, `managedByUserId` = wskazany przez admina lub fallback owner ligi; `claimedAt`).
+- [x] `~\service\AccountService.java` – `deleteMyAccount`: gości z `managedByUserId == currentUser` przekazać ownerowi ligi (fallback `null` + log), własnego `Player` odpiąć przez `PlayerLinkService.unlinkToGuest` (zachowanie „profil zostaje jako gość”, mecze/ELO bez zmian); `getDeletePreview` uwzględnia liczbę zarządzanych gości.
+- [x] `~\service\MatchService.java` – usunąć `validateUserUniquenessInLeague` (l. 354–409; wywołania l. 51, 269), dodać walidację „ten sam `playerId` po obu stronach/dwa razy”; `sanitizeSide(side, maxPlayersPerSide)` z `league.getEffectiveSportType().getMaxPlayersPerSide()` (komunikat parametryzowany, domyślnie nadal 4).
+- [x] `~\repository\FriendshipRepository.java` – ewentualnie metoda `existsAcceptedBetween(a, b)` (po `pairKey`) – sprawdzić istniejące metody przed dodaniem.
 
 **Testy jednostkowe**
-- [ ] `GuestManagementServiceTest`: FREE z 9 gośćmi tworzy 10., z 10 → 409; PRO/ADMIN bez limitu; claim (`userId` ustawiony) zwalnia slot (`countByManagedByUserIdAndUserIdIsNull` maleje).
-- [ ] `GuestManagementServiceTest`: transfer – tylko aktualny opiekun lub ADMIN; cel musi być znajomym; limit celu FREE; wysyła `PLAYER_TRANSFER`; `createdBy` niezmieniony; transfer gracza z `userId != null` → odmowa.
-- [ ] `AdminServiceGuestTest`: legacy gość `managedByUserId == null` zarządzany przez ownera ligi i admina (nie przez obcego); duplikat aliasu gościa u różnych opiekunów dozwolony, u tego samego – zablokowany; alias podpiętego gracza globalnie unikalny.
-- [ ] `MatchServiceTest` (aktualizacja): `sanitizeSide` respektuje `maxPlayersPerSide`; liga z `sportType == null` → max 4; ten sam gracz po obu stronach → `IllegalArgumentException`; brak już wymogu „jeden user w lidze”.
-- [ ] Test `AccountService.deleteMyAccount` (nowy `AccountServiceDeleteTest`): goście przekazani, profil odpięty z `previousUserId`.
+- [x] `GuestManagementServiceTest`: FREE z 9 gośćmi tworzy 10., z 10 → 409; PRO/ADMIN bez limitu; claim (`userId` ustawiony) zwalnia slot (`countByManagedByUserIdAndUserIdIsNull` maleje).
+- [x] `GuestManagementServiceTest`: transfer – tylko aktualny opiekun lub ADMIN; cel musi być znajomym; limit celu FREE; wysyła `PLAYER_TRANSFER`; `createdBy` niezmieniony; transfer gracza z `userId != null` → odmowa.
+- [x] `AdminServiceGuestTest`: legacy gość `managedByUserId == null` zarządzany przez ownera ligi i admina (nie przez obcego); duplikat aliasu gościa u różnych opiekunów dozwolony, u tego samego – zablokowany; alias podpiętego gracza globalnie unikalny.
+- [x] `MatchServiceTest` (aktualizacja): `sanitizeSide` respektuje `maxPlayersPerSide`; liga z `sportType == null` → max 4; ten sam gracz po obu stronach → `IllegalArgumentException`; brak już wymogu „jeden user w lidze”.
+- [x] Test `AccountService.deleteMyAccount` (nowy `AccountServiceDeleteTest`): goście przekazani, profil odpięty z `previousUserId`.
 
 **Definition of Done**
-- [ ] `.\mvnw.cmd test` zielone.
+- [x] `.\mvnw.cmd test` zielone.
 - [ ] Na kopii prod: wszyscy dotychczasowi goście zarządzani przez właściwego usera/ownera; admin widzi listę osieroconych (jeśli są); stary frontend tworzy gości jak dotąd.
 - [ ] Limit 10 działa tylko dla nowych gości; istniejący (>10) nie są usuwani.
 
