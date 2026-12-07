@@ -16,7 +16,7 @@
 
     <div class="masthead-actions">
       @if (authService.isPlayer()) {
-        <button type="button" class="btn-glass btn-glass--accent" (click)="toggleAddForm()">
+        <button type="button" class="btn-glass btn-glass--accent" (click)="openCreateLeagueModal()">
           <app-spoda-icon name="plus" [size]="15" /> {{ i18n.pick('Nowa liga', 'New league') }}
         </button>
       }
@@ -52,22 +52,41 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
-            <span
-              class="row-emblem lc-visibility"
-              [class.row-emblem--public]="liga.visibility === 'PUBLIC'"
-              [class.row-emblem--private]="liga.visibility !== 'PUBLIC'"
+            <div
+              class="lc-emblem-wrap"
               [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league')"
             >
-              <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="16" />
-            </span>
+              <span class="row-emblem row-emblem--league lc-logo-emblem">
+                @if (commonService.isSafeImageUrl(liga.logoUrl)) {
+                  <img
+                    [src]="liga.logoUrl!"
+                    [alt]="liga.name"
+                    class="lc-logo-img"
+                    (error)="commonService.onImageError($event)"
+                  />
+                } @else {
+                  <app-spoda-icon name="stadium" [size]="18" />
+                }
+              </span>
+              <span
+                class="lc-vis-corner"
+                [class.lc-vis-corner--public]="liga.visibility === 'PUBLIC'"
+                [class.lc-vis-corner--private]="liga.visibility !== 'PUBLIC'"
+              >
+                <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="10" />
+              </span>
+            </div>
 
             <div class="lc-main">
               <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
 
               <div class="lc-bottom">
                 <div class="lc-labels">
-                  <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
-                    {{ liga.status === 'ACTIVE' ? i18n.pick('Aktywna', 'Active') : i18n.pick('Zakończona', 'Finished') }}
+                  <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
+                    <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
+                  </span>
+                  <span class="spoda-badge spoda-badge--format">
+                    {{ getFormatLabel(liga.matchFormat) }}
                   </span>
                   @if (!liga.owner) {
                     <span class="meta-item">
@@ -92,6 +111,14 @@
                   }
                   @if (liga.canManage) {
                     <button
+                      type="button"
+                      class="btn btn--icon"
+                      (click)="openEditLeagueModal(liga)"
+                      [title]="i18n.pick('Edytuj ligę', 'Edit league')"
+                    >
+                      <app-spoda-icon name="edit" [size]="15" />
+                    </button>
+                    <button
                       class="btn btn--icon"
                       (click)="toggleVisibility(liga)"
                       [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Zmień na prywatną', 'Make private') : i18n.pick('Upublicznij', 'Make public')"
@@ -115,7 +142,7 @@
             <span class="empty-icon"><app-spoda-icon name="stadium" [size]="28" /></span>
             <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi.', 'You are not in any league yet.') }}</p>
             @if (authService.isPlayer()) {
-              <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
+              <button type="button" class="btn btn--primary btn--sm" (click)="openCreateLeagueModal()">
                 <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz pierwszą ligę', 'Create your first league') }}
               </button>
             }
@@ -147,22 +174,41 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
-            <span
-              class="row-emblem lc-visibility"
-              [class.row-emblem--public]="liga.visibility === 'PUBLIC'"
-              [class.row-emblem--private]="liga.visibility !== 'PUBLIC'"
+            <div
+              class="lc-emblem-wrap"
               [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga udostępniona (prywatna)', 'Shared (private) league')"
             >
-              <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="16" />
-            </span>
+              <span class="row-emblem row-emblem--league lc-logo-emblem">
+                @if (commonService.isSafeImageUrl(liga.logoUrl)) {
+                  <img
+                    [src]="liga.logoUrl!"
+                    [alt]="liga.name"
+                    class="lc-logo-img"
+                    (error)="commonService.onImageError($event)"
+                  />
+                } @else {
+                  <app-spoda-icon name="stadium" [size]="18" />
+                }
+              </span>
+              <span
+                class="lc-vis-corner"
+                [class.lc-vis-corner--public]="liga.visibility === 'PUBLIC'"
+                [class.lc-vis-corner--private]="liga.visibility !== 'PUBLIC'"
+              >
+                <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="10" />
+              </span>
+            </div>
 
             <div class="lc-main">
               <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
 
               <div class="lc-bottom">
                 <div class="lc-labels">
-                  <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
-                    {{ liga.status === 'ACTIVE' ? i18n.pick('Aktywna', 'Active') : i18n.pick('Zakończona', 'Finished') }}
+                  <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
+                    <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
+                  </span>
+                  <span class="spoda-badge spoda-badge--format">
+                    {{ getFormatLabel(liga.matchFormat) }}
                   </span>
                 </div>
 
@@ -201,17 +247,34 @@
             [state]="{ league: liga }"
             tabindex="0"
           >
-            <span class="row-emblem lc-visibility row-emblem--public" [title]="i18n.pick('Liga publiczna', 'Public league')">
-              <app-spoda-icon name="globe" [size]="16" />
-            </span>
+            <div class="lc-emblem-wrap" [title]="i18n.pick('Liga publiczna', 'Public league')">
+              <span class="row-emblem row-emblem--league lc-logo-emblem">
+                @if (commonService.isSafeImageUrl(liga.logoUrl)) {
+                  <img
+                    [src]="liga.logoUrl!"
+                    [alt]="liga.name"
+                    class="lc-logo-img"
+                    (error)="commonService.onImageError($event)"
+                  />
+                } @else {
+                  <app-spoda-icon name="stadium" [size]="18" />
+                }
+              </span>
+              <span class="lc-vis-corner lc-vis-corner--public">
+                <app-spoda-icon name="globe" [size]="10" />
+              </span>
+            </div>
 
             <div class="lc-main">
               <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
 
               <div class="lc-bottom">
                 <div class="lc-labels">
-                  <span class="spoda-badge" [class.spoda-badge--active]="liga.status === 'ACTIVE'">
-                    {{ liga.status === 'ACTIVE' ? i18n.pick('Aktywna', 'Active') : i18n.pick('Zakończona', 'Finished') }}
+                  <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
+                    <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
+                  </span>
+                  <span class="spoda-badge spoda-badge--format">
+                    {{ getFormatLabel(liga.matchFormat) }}
                   </span>
                 </div>
 
@@ -233,87 +296,13 @@
     </section>
   </div>
 
-  <!-- MODAL: NOWA LIGA -->
-  @if (authService.isPlayer() && showAddForm()) {
-    <div class="spoda-modal-overlay">
-      <section
-        class="spoda-modal-card spoda-modal-card--sm animate-in"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="createLeagueTitle"
-      >
-        <div class="spoda-modal-header">
-          <div>
-            <h3 id="createLeagueTitle"><app-spoda-icon name="stadium" [size]="18" /> {{ i18n.pick('Nowa liga', 'New league') }}</h3>
-            <p class="spoda-hint" style="margin: 2px 0 0;">{{ i18n.pick('Utwórz przestrzeń dla swojej grupy lub turnieju', 'Create a space for your group or tournament') }}</p>
-          </div>
-          <button
-            type="button"
-            class="btn btn--icon"
-            (click)="showAddForm.set(false)"
-            [attr.aria-label]="i18n.t('common.close')"
-          >
-            <app-spoda-icon name="x" [size]="16" />
-          </button>
-        </div>
-
-        <form (ngSubmit)="saveLeague()">
-          <div class="spoda-modal-body">
-            @if (leagueError()) {
-              <div style="padding: 10px 12px; border-radius: 10px; background: rgba(220, 38, 38, 0.1); border: 1px solid rgba(220, 38, 38, 0.3); color: #dc2626; font-size: 0.85rem; font-weight: 600;">
-                {{ leagueError() }}
-              </div>
-            }
-
-            <div class="spoda-form-grid">
-              <div class="spoda-field spoda-field--full">
-                <label class="spoda-label" for="newLeagueNameInput">{{ i18n.pick('Nazwa ligi *', 'League name *') }}</label>
-                <input
-                  id="newLeagueNameInput"
-                  type="text"
-                  class="spoda-control"
-                  name="newLeagueName"
-                  [ngModel]="newLeagueName()"
-                  (ngModelChange)="newLeagueName.set($event)"
-                  [placeholder]="i18n.pick('np. Fifowa Śpoda', 'e.g. Friday League')"
-                  minlength="3"
-                  maxlength="50"
-                  required
-                  autofocus
-                />
-              </div>
-
-              <div class="spoda-field spoda-field--full">
-                <label class="spoda-label" for="newLeagueVisibilitySelect">{{ i18n.pick('Widoczność', 'Visibility') }}</label>
-                <select
-                  id="newLeagueVisibilitySelect"
-                  class="spoda-control"
-                  name="newLeagueVisibility"
-                  [ngModel]="newLeagueVisibility()"
-                  (ngModelChange)="newLeagueVisibility.set($event)"
-                >
-                  <option value="PRIVATE">{{ i18n.pick('Prywatna (tylko przez zaproszenie lub kod)', 'Private (invite or code only)') }}</option>
-                  <option value="PUBLIC">{{ i18n.pick('Publiczna (widoczna dla wszystkich)', 'Public (visible to everyone)') }}</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <div class="spoda-modal-footer">
-            <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">
-              {{ i18n.t('common.cancel') }}
-            </button>
-            <button
-              type="submit"
-              class="btn btn--primary btn--sm"
-              [disabled]="newLeagueName().trim().length < 3"
-            >
-              <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz ligę', 'Create league') }}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+  <!-- MODAL: NOWA / EDYCJA LIGI -->
+  @if (showLeagueModal()) {
+    <app-league-form-modal
+      [league]="editingLeague()"
+      (closeOut)="closeLeagueModal()"
+      (savedOut)="onLeagueSaved($event)"
+    />
   }
 
   <!-- MODAL: ŚLEDŹ LIGĘ KODEM -->

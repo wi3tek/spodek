@@ -17,6 +17,7 @@ import pl.backend.spodek.rating.model.request.GamePlayerData;
 import pl.backend.spodek.rating.model.request.GameTeamData;
 import pl.backend.spodek.rating.model.request.RatingRequest;
 import pl.backend.spodek.rating.model.response.RatingResponse;
+import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
 
@@ -36,6 +37,8 @@ class RatingHistoryServiceTest {
     private PlayerRatingHistoryRepository historyRepository;
     @Mock
     private MatchRepository matchRepository;
+    @Mock
+    private LeagueRepository leagueRepository;
 
     private RatingService ratingService;
     private RatingProperties ratingProperties;
@@ -56,6 +59,7 @@ class RatingHistoryServiceTest {
         ratingHistoryService = new RatingHistoryService(
                 historyRepository,
                 matchRepository,
+                leagueRepository,
                 ratingService,
                 ratingProperties
         );

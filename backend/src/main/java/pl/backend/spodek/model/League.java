@@ -42,6 +42,7 @@ public class League extends BaseDocument {
     private LocalDateTime lastMatchAt;
 
     private String sportType; // null => EA_FC (dokumenty sprzed migracji)
+    private String matchFormat; // null => TWO_VS_TWO (dokumenty sprzed Etapu 2A)
 
     @Builder.Default
     private Set<String> rosterPlayerIds = new LinkedHashSet<>();
@@ -55,6 +56,10 @@ public class League extends BaseDocument {
 
     public SportType getEffectiveSportType() {
         return SportType.fromString(sportType);
+    }
+
+    public LeagueMatchFormat getEffectiveMatchFormat() {
+        return LeagueMatchFormat.fromString(matchFormat);
     }
 
     public String getEffectiveVisibility() {

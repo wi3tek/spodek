@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
-import { League } from '../../core/models/league.model';
+import { League, LeagueMatchFormat } from '../../core/models/league.model';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -12,11 +12,12 @@ import { CommonService } from '../../core/services/common.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PENDING_LEAGUE_SHARE_KEY } from '../league-share/league-share.component';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
+import { LeagueFormModalComponent } from '../../shared/components/league-form-modal/league-form-modal.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, SpodaIconComponent],
+  imports: [CommonModule, RouterLink, FormsModule, SpodaIconComponent, LeagueFormModalComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -31,10 +32,8 @@ export class DashboardComponent implements OnInit {
 
   leagues = signal<League[]>([]);
   isLoading = signal(true);
-  showAddForm = signal(false);
-  newLeagueName = signal('');
-  newLeagueVisibility = signal<'PRIVATE' | 'PUBLIC'>('PRIVATE');
-  leagueError = signal<string | null>(null);
+  showLeagueModal = signal(false);
+  editingLeague = signal<League | null>(null);
 
   joinShareCode = signal('');
   joiningByCode = signal(false);
@@ -61,9 +60,6 @@ export class DashboardComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscape() {
-    if (this.showAddForm()) {
-      this.showAddForm.set(false);
-    }
     if (this.showJoinByCode()) {
       this.showJoinByCode.set(false);
     }
@@ -250,33 +246,41 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  toggleAddForm() {
-    this.leagueError.set(null);
-    this.showAddForm.update((open) => !open);
+  openCreateLeagueModal() {
+    this.editingLeague.set(null);
+    this.showLeagueModal.set(true);
   }
 
-  saveLeague() {
-    const name = this.newLeagueName().trim();
-    if (name.length < 3) {
-      this.leagueError.set(this.i18n.pick('Nazwa ligi musi mieć co najmniej 3 znaki.', 'League name must be at least 3 characters.'));
-      return;
-    }
+  openEditLeagueModal(league: League) {
+    this.editingLeague.set(league);
+    this.showLeagueModal.set(true);
+  }
 
-    this.leagueError.set(null);
-    this.leagueService
-      .createLeague({
-        name,
-        visibility: this.newLeagueVisibility(),
-      })
-      .subscribe({
-        next: () => {
-          this.newLeagueName.set('');
-          this.newLeagueVisibility.set('PRIVATE');
-          this.showAddForm.set(false);
-          this.loadLeagues();
-          this.toast.show(this.i18n.pick('Utworzono nową ligę', 'New league created'));
-        },
-        error: (err) => this.leagueError.set(err?.error?.message || this.i18n.pick('Nie udało się utworzyć ligi.', 'Failed to create league.')),
-      });
+  closeLeagueModal() {
+    this.showLeagueModal.set(false);
+    this.editingLeague.set(null);
+  }
+
+  onLeagueSaved(_saved: League) {
+    const wasEdit = Boolean(this.editingLeague()?.id);
+    this.closeLeagueModal();
+    this.loadLeagues();
+    this.toast.show(
+      wasEdit
+        ? this.i18n.pick('Zapisano ustawienia ligi', 'League settings saved')
+        : this.i18n.pick('Utworzono nową ligę', 'New league created'),
+    );
+  }
+
+  getFormatLabel(format?: LeagueMatchFormat): string {
+    if (format === 'ONE_VS_ONE') return '1v1';
+    if (format === 'MIXED') return this.i18n.pick('Mieszany', 'Mixed');
+    return '2v2';
+  }
+
+  getSeasonsCountLabel(league: League): string {
+    const active = league.activeSeasonsCount ?? 0;
+    const total = league.totalSeasonsCount ?? 0;
+    return `${active} / ${total} ${this.i18n.pick('sez.', 'seas.')}`;
   }
 }

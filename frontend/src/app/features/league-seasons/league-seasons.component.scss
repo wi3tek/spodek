@@ -824,3 +824,17 @@ body.theme-dark {
   gap: 6px;
   flex-wrap: wrap;
 }
+
+.mixed-elo-star {
+  color: var(--beer-gold);
+  font-weight: 900;
+  margin-left: 2px;
+}
+
+.masthead-mixed-note {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  line-height: 1.35;
+}

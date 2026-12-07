@@ -92,10 +92,12 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
               <div class="players-col home-players">
                 @for (p of m.homeSide.players; track p.playerId) {
                   <div class="player-entry">
-                    <span class="player-alias">{{ p.alias }}</span>
+                    <span class="player-alias" [title]="p.alias">{{ p.alias }}</span>
                     <span class="player-stats-mini">
-                      @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="14" />{{ p.goals }}</small> }
-                      @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="14" />{{ p.assists }}</small> }
+                      @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="12" />{{ p.goals }}</small> }
+                      @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="12" />{{ p.assists }}</small> }
+                      @if (p.yellowCards > 0) { <small class="stat-yellow"><app-spoda-icon name="card-yellow" [size]="12" />{{ p.yellowCards }}</small> }
+                      @if (p.redCards > 0) { <small class="stat-red"><app-spoda-icon name="card-red" [size]="12" />{{ p.redCards }}</small> }
                     </span>
                   </div>
                 }
@@ -103,7 +105,7 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                   @if (og.ownGoals > 0) {
                     <div class="player-entry player-entry--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
                       <span class="player-alias">{{ og.alias }}</span><span class="og-tag">({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
-                      <app-spoda-icon name="football" tone="red" [size]="15" />
+                      <app-spoda-icon name="football" tone="red" [size]="13" />
                     </div>
                   }
                 }
@@ -112,16 +114,18 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                 @for (p of m.awaySide.players; track p.playerId) {
                   <div class="player-entry">
                     <span class="player-stats-mini">
-                      @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="14" />{{ p.assists }}</small> }
-                      @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="14" />{{ p.goals }}</small> }
+                      @if (p.redCards > 0) { <small class="stat-red"><app-spoda-icon name="card-red" [size]="12" />{{ p.redCards }}</small> }
+                      @if (p.yellowCards > 0) { <small class="stat-yellow"><app-spoda-icon name="card-yellow" [size]="12" />{{ p.yellowCards }}</small> }
+                      @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="12" />{{ p.assists }}</small> }
+                      @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="12" />{{ p.goals }}</small> }
                     </span>
-                    <span class="player-alias">{{ p.alias }}</span>
+                    <span class="player-alias" [title]="p.alias">{{ p.alias }}</span>
                   </div>
                 }
                 @for (og of m.homeSide.players; track og.playerId) {
                   @if (og.ownGoals > 0) {
                     <div class="player-entry player-entry--og" [title]="i18n.pick('Bramka samobójcza', 'Own goal')">
-                      <app-spoda-icon name="football" tone="red" [size]="15" />
+                      <app-spoda-icon name="football" tone="red" [size]="13" />
                       <span class="player-alias">{{ og.alias }}</span><span class="og-tag">({{ i18n.pick('s.', 'OG') }})@if (og.ownGoals > 1) { ×{{ og.ownGoals }} }</span>
                     </div>
                   }
@@ -342,13 +346,14 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
         .player-entry {
           display: flex;
           align-items: center;
-          flex-wrap: wrap;
-          gap: 5px;
+          flex-wrap: nowrap;
+          gap: 4px;
           max-width: 100%;
+          min-width: 0;
         }
 
         .player-alias {
-          font-size: 0.78rem;
+          font-size: 0.74rem;
           font-weight: 700;
           color: var(--text-dark);
           min-width: 0;
@@ -360,15 +365,25 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
         .player-stats-mini {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
+          flex-shrink: 0;
+          gap: 3px;
 
           small {
             display: inline-flex;
             align-items: center;
-            gap: 2px;
-            font-size: 0.72rem;
+            gap: 1.5px;
+            font-size: 0.68rem;
             color: var(--beer-gold);
             font-weight: 800;
+            white-space: nowrap;
+
+            &.stat-yellow {
+              color: #d97706;
+            }
+
+            &.stat-red {
+              color: #dc2626;
+            }
           }
         }
 

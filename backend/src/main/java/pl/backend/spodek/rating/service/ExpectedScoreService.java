@@ -2,6 +2,7 @@ package pl.backend.spodek.rating.service;
 
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.rating.model.enums.RatingMode;
+import pl.backend.spodek.rating.model.request.GamePlayerData;
 import pl.backend.spodek.rating.model.request.GameTeamData;
 
 import java.math.BigDecimal;
@@ -59,21 +60,16 @@ class ExpectedScoreService {
     }
 
     private BigDecimal prepareTeamBaseRating(GameTeamData team) {
+        if (team == null || team.getPlayers() == null || team.getPlayers().isEmpty()) {
+            throw new RatingException( "Invalid team player list size" );
+        }
         int teamSize = team.getPlayers().size();
-        return switch (teamSize) {
-            case 1 -> team.getPlayers().get( 0 ).getRating();
-            case 2 -> {
-                BigDecimal player1Rating = team.getPlayers().get( 0 ).getRating();
-                BigDecimal player2Rating = team.getPlayers().get( 1 ).getRating();
-                yield (player1Rating.add( player2Rating ))
-                        .divide(
-                                new BigDecimal( teamSize ),
-                                5,
-                                RoundingMode.CEILING
-                        );
-            }
-            default -> throw new RatingException( "Invalid team player list size" );
-        };
-
+        if (teamSize == 1) {
+            return team.getPlayers().getFirst().getRating();
+        }
+        BigDecimal sum = team.getPlayers().stream()
+                .map( GamePlayerData::getRating )
+                .reduce( BigDecimal.ZERO, BigDecimal::add );
+        return sum.divide( BigDecimal.valueOf( teamSize ), 5, RoundingMode.CEILING );
     }
 }

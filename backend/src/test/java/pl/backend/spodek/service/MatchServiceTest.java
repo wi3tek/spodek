@@ -12,6 +12,7 @@ import pl.backend.spodek.event.LiveEventPublisher;
 import pl.backend.spodek.mapper.MatchMapper;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
@@ -83,6 +84,8 @@ class MatchServiceTest {
         Match active = buildMatch("m-active", "s1", 1, false, 1, 1, "p1", "p3");
 
         Player p1 = player("p1", "Tomek", "u1");
+        when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(leagueRepository.findById("l1")).thenReturn(Optional.of(leagueWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of(active));
         when(playerRepository.findById("p1")).thenReturn(Optional.of(p1));
 
@@ -105,6 +108,7 @@ class MatchServiceTest {
     void shouldAllowTwoPlayersOfSameUser() {
         Match incoming = buildMatch(null, "s1", 1, false, 0, 0, "p1", "p2");
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(leagueRepository.findById("l1")).thenReturn(Optional.of(leagueWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(matchRepository.save(any(Match.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -119,6 +123,7 @@ class MatchServiceTest {
         incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b"), ps("c"), ps("d"), ps("e")));
         League league = new League();
         league.setId("l1");
+        league.setMatchFormat(LeagueMatchFormat.MIXED.name());
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
         when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
 
@@ -143,6 +148,7 @@ class MatchServiceTest {
         League league = new League();
         league.setId("l1");
         league.setName("Ekstraklasa");
+        league.setMatchFormat(LeagueMatchFormat.ONE_VS_ONE.name());
 
         Match priorMatchWith7Goals = buildMatch("m-prev", "s1", 1, true, 7, 1, "p1", "p2");
         priorMatchWith7Goals.getHomeSide().getPlayers().getFirst().setGoals(7);
@@ -190,6 +196,7 @@ class MatchServiceTest {
         existing.setLeagueId("l1");
         Match updatePayload = buildMatch("m1", "s1", 1, true, 3, 1, "p1", "p2");
 
+        when(leagueRepository.findById("l1")).thenReturn(Optional.of(leagueWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(matchRepository.findById("m1")).thenReturn(Optional.of(existing));
 
@@ -220,6 +227,13 @@ class MatchServiceTest {
         verify(matchweekRepository).delete(emptyWeek);
         verify(ratingHistoryService).recalculateHistoryFromMatch("l1", createdAt);
         verify(liveEventPublisher).publishEvent("s1", "l1");
+    }
+
+    private League leagueWithFormat(LeagueMatchFormat format) {
+        League league = new League();
+        league.setId("l1");
+        league.setMatchFormat(format.name());
+        return league;
     }
 
     private Match.PlayerStats ps(String playerId) {

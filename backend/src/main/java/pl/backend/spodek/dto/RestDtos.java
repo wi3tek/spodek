@@ -26,7 +26,8 @@ public final class RestDtos {
             @Size(max = 30) String status,
             @Size(max = 30) String type,
             @Size(max = 20) String visibility,
-            @Size(max = 20) String sportType
+            @Size(max = 20) String sportType,
+            @Size(max = 20) String matchFormat
     ) {}
 
     public record TeamAliasRequest(

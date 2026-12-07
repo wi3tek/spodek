@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EditorCandidate, SeasonService } from '../../core/services/season.service';
 import { Season } from '../../core/models/season.model';
-import { League, LeagueCandidateUser, LeaguePlayerEntry } from '../../core/models/league.model';
+import { League, LeagueCandidateUser, LeagueMatchFormat, LeaguePlayerEntry } from '../../core/models/league.model';
 import { Player } from '../../core/models/player.model';
 import { AdminService } from '../../core/services/admin.service';
 import { PlayerModalComponent } from '../admin/player-modal/player-modal.component';
@@ -19,11 +19,12 @@ import { PlayerClaimService } from '../../core/services/player-claim.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
+import { LeagueFormModalComponent } from '../../shared/components/league-form-modal/league-form-modal.component';
 
 @Component({
   selector: 'app-league-seasons',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, PlayerModalComponent, PermissionsMatrixComponent, SpodaIconComponent],
+  imports: [CommonModule, RouterLink, FormsModule, PlayerModalComponent, PermissionsMatrixComponent, SpodaIconComponent, LeagueFormModalComponent],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
 })
@@ -68,6 +69,7 @@ export class LeagueSeasonsComponent implements OnInit {
   addingRosterUserId = signal<string | null>(null);
   showRulesTooltip = signal(false);
   showPermissionsModal = signal(false);
+  showLeagueEditModal = signal(false);
   isLoadingSeasons = signal(true);
   isLoadingPlayers = signal(true);
 
@@ -600,5 +602,22 @@ export class LeagueSeasonsComponent implements OnInit {
   restoreSeason(season: any) {
     season.status = 'ACTIVE';
     season.endDate = null;
+  }
+
+  onLeagueSaved(updated: League) {
+    this.showLeagueEditModal.set(false);
+    this.league.set(updated);
+    this.headerService.setState({
+      title: updated.name,
+      backLink: '/dashboard',
+      backText: 'Ligi',
+    });
+    this.toast.show(this.i18n.pick('Zapisano ustawienia ligi', 'League settings saved'));
+  }
+
+  getFormatLabel(format?: LeagueMatchFormat): string {
+    if (format === 'ONE_VS_ONE') return '1v1';
+    if (format === 'MIXED') return this.i18n.pick('Mieszany', 'Mixed');
+    return '2v2';
   }
 }

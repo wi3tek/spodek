@@ -23,6 +23,7 @@ import pl.backend.spodek.dto.LeagueViewResponse;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Friendship;
 import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
@@ -523,6 +524,7 @@ public class LeagueService {
                         : League.VISIBILITY_PRIVATE)
                 .shareCode(generateUniqueShareCode())
                 .sportType(resolveSportTypeOrNull(league.getSportType()))
+                .matchFormat(resolveMatchFormatOrNull(league.getMatchFormat()))
                 .build();
 
         League saved = leagueRepository.save(sanitized);
@@ -556,6 +558,9 @@ public class LeagueService {
         if (update.getSportType() != null && !update.getSportType().isBlank()) {
             existing.setSportType(resolveSportTypeOrNull(update.getSportType()));
         }
+        if (update.getMatchFormat() != null && !update.getMatchFormat().isBlank()) {
+            existing.setMatchFormat(resolveMatchFormatOrNull(update.getMatchFormat()));
+        }
         if (existing.getShareCode() == null || existing.getShareCode().isBlank()) {
             existing.setShareCode(generateUniqueShareCode());
         }
@@ -572,6 +577,17 @@ public class LeagueService {
             return SportType.valueOf(raw.trim().toUpperCase(Locale.ROOT)).name();
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Nieznany typ sportu: " + raw.trim());
+        }
+    }
+
+    private String resolveMatchFormatOrNull(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return LeagueMatchFormat.valueOf(raw.trim().toUpperCase(Locale.ROOT)).name();
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Nieznany format rozgrywek: " + raw.trim());
         }
     }
 
@@ -696,6 +712,11 @@ public class LeagueService {
                 ? league.getShareCode()
                 : null;
 
+        int totalSeasonsCount = seasons.size();
+        int activeSeasonsCount = (int) seasons.stream()
+                .filter(s -> !"FINISHED".equalsIgnoreCase(s.getStatus()))
+                .count();
+
         return new LeagueViewResponse(
                 league.getId(),
                 league.getName(),
@@ -715,7 +736,11 @@ public class LeagueService {
                 league.getCreatedAt(),
                 effectiveLastMatchAt,
                 league.getEffectiveSportType().name(),
-                league.getEffectiveSportType().getMaxPlayersPerSide()
+                league.getEffectiveSportType().getMaxPlayersPerSide(),
+                league.getEffectiveMatchFormat().name(),
+                activeSeasonsCount,
+                totalSeasonsCount,
+                league.getEffectiveSportType().isPlayerEloEnabled()
         );
     }
 

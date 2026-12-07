@@ -9,9 +9,28 @@
           <app-spoda-icon [name]="league()?.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="14" />
           {{ league()?.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league') }}
         </span>
-        <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Sezony:', 'Seasons:') }} {{ seasons().length }}</span>
+        <span
+          class="masthead-pill"
+          [title]="league()?.matchFormat === 'MIXED' && league()?.playerEloEnabled !== false ? i18n.pick('Format mieszany (1v1 i 2v2): indywidualne ELO ma większą chwiejność przy mieszaniu formatów.', 'Mixed format (1v1 and 2v2): individual ELO fluctuates more when mixing formats.') : ''"
+        >
+          {{ getFormatLabel(league()?.matchFormat) }}
+          @if (league()?.matchFormat === 'MIXED' && league()?.playerEloEnabled !== false) {
+            <span class="mixed-elo-star" aria-hidden="true">*</span>
+          }
+        </span>
+        <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Sezony:', 'Seasons:') }} {{ league()?.activeSeasonsCount ?? seasons().length }} / {{ league()?.totalSeasonsCount ?? seasons().length }}</span>
         <span class="masthead-pill"><app-spoda-icon name="users" [size]="14" /> {{ i18n.pick('Gracze:', 'Players:') }} {{ playersTotalElements() }}</span>
-        @if (league()?.shareCode) {
+        @if (canManageLeague()) {
+        <button
+          type="button"
+          class="btn-glass"
+          (click)="showLeagueEditModal.set(true)"
+          [title]="i18n.pick('Edytuj ustawienia ligi', 'Edit league settings')"
+        >
+          <app-spoda-icon name="edit" [size]="15" /> {{ i18n.pick('Edytuj ligę', 'Edit league') }}
+        </button>
+      }
+      @if (league()?.shareCode) {
           <button
             type="button"
             class="masthead-pill masthead-pill--code"
@@ -22,9 +41,25 @@
           </button>
         }
       </div>
+      @if (league()?.matchFormat === 'MIXED' && league()?.playerEloEnabled !== false) {
+        <p class="masthead-mixed-note">
+          <span class="mixed-elo-star" aria-hidden="true">*</span>
+          {{ i18n.pick('Format mieszany (1v1 i 2v2): indywidualne ELO ma większą chwiejność niż w stałym formacie.', 'Mixed format (1v1 and 2v2): individual ELO fluctuates more than in a fixed format.') }}
+        </p>
+      }
     </div>
 
     <div class="masthead-actions">
+      @if (canManageLeague()) {
+        <button
+          type="button"
+          class="btn-glass"
+          (click)="showLeagueEditModal.set(true)"
+          [title]="i18n.pick('Edytuj ustawienia ligi', 'Edit league settings')"
+        >
+          <app-spoda-icon name="edit" [size]="15" /> {{ i18n.pick('Edytuj ligę', 'Edit league') }}
+        </button>
+      }
       @if (league()?.shareCode) {
         <button type="button" class="btn-glass" (click)="shareLeague()" [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')">
           <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="15" /> {{ linkCopied() ? i18n.pick('Skopiowano', 'Copied') : i18n.pick('Udostępnij', 'Share') }}
@@ -541,6 +576,14 @@
       </div>
     </div>
   </div>
+}
+
+@if (canManageLeague() && showLeagueEditModal() && league()) {
+  <app-league-form-modal
+    [league]="league()"
+    (closeOut)="showLeagueEditModal.set(false)"
+    (savedOut)="onLeagueSaved($event)"
+  />
 }
 
 @if (showPermissionsModal()) {

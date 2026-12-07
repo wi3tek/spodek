@@ -3,14 +3,17 @@ package pl.backend.spodek.rating.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.PlayerRatingHistory;
+import pl.backend.spodek.model.SportType;
 import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.rating.model.enums.RatingMode;
 import pl.backend.spodek.rating.model.request.GamePlayerData;
 import pl.backend.spodek.rating.model.request.GameTeamData;
 import pl.backend.spodek.rating.model.request.RatingRequest;
 import pl.backend.spodek.rating.model.response.RatingResponse;
+import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
 
@@ -27,6 +30,7 @@ public class RatingHistoryService {
 
     private final PlayerRatingHistoryRepository historyRepository;
     private final MatchRepository matchRepository;
+    private final LeagueRepository leagueRepository;
     private final RatingService ratingService;
     private final RatingProperties ratingProperties;
 
@@ -37,10 +41,17 @@ public class RatingHistoryService {
     }
 
     public void applyMatchRating(Match match) {
+        if (match == null || !isPlayerEloEnabled(match.getLeagueId()) || hasMissingPlayers(match)) {
+            return;
+        }
         applyMatchRating(match, new HashMap<>());
     }
 
     private void applyMatchRating(Match match, Map<String, BigDecimal> ratingCache) {
+        if (match == null || hasMissingPlayers(match)) {
+            log.debug("Pomijam przeliczenie ELO dla meczu {} z powodu braku pełnych składów.", match != null ? match.getId() : null);
+            return;
+        }
         RatingRequest request = buildRatingRequest(match, ratingCache);
         RatingResponse response = ratingService.calculateRating(request);
         saveHistoryRecords(match, response);
@@ -51,6 +62,11 @@ public class RatingHistoryService {
         log.info("🔄 Uruchamiam przeliczanie wsteczne rankingu dla ligi {} od czasu: {}", leagueId, changeTime);
 
         historyRepository.deleteByLeagueIdAndCreatedAtGreaterThanEqual(leagueId, changeTime);
+
+        if (!isPlayerEloEnabled(leagueId)) {
+            log.debug("Indywidualne ELO wyłączone dla dyscypliny ligi {} — pomijam przeliczanie.", leagueId);
+            return;
+        }
 
         List<Match> matchesToRecalculate = matchRepository
                 .findByLeagueIdAndFinishedAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(leagueId, true, changeTime);
@@ -107,11 +123,33 @@ public class RatingHistoryService {
     }
 
     public void enrichMatchWithLiveRating(Match match) {
+        if (match == null || !isPlayerEloEnabled(match.getLeagueId()) || hasMissingPlayers(match)) {
+            return;
+        }
         RatingRequest request = buildRatingRequest(match, new HashMap<>());
         RatingResponse response = ratingService.calculateRating(request);
 
         updateSideWithLiveRatings(match.getHomeSide(), response);
         updateSideWithLiveRatings(match.getAwaySide(), response);
+    }
+
+    private boolean isPlayerEloEnabled(String leagueId) {
+        if (leagueId == null || leagueId.isBlank()) {
+            return SportType.DEFAULT.isPlayerEloEnabled();
+        }
+        return leagueRepository.findById(leagueId)
+                .map(League::getEffectiveSportType)
+                .map(SportType::isPlayerEloEnabled)
+                .orElse(SportType.DEFAULT.isPlayerEloEnabled());
+    }
+
+    private boolean hasMissingPlayers(Match match) {
+        return match.getHomeSide() == null
+                || match.getAwaySide() == null
+                || match.getHomeSide().getPlayers() == null
+                || match.getAwaySide().getPlayers() == null
+                || match.getHomeSide().getPlayers().isEmpty()
+                || match.getAwaySide().getPlayers().isEmpty();
     }
 
     private void updateSideWithLiveRatings(Match.MatchSide side, RatingResponse response) {

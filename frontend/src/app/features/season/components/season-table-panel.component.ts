@@ -18,6 +18,8 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { ensureLineChartRegistered } from '../../../shared/utils/chart-setup';
 import { I18nService } from '../../../core/services/i18n.service';
+import { LeagueService } from '../../../core/services/league.service';
+import { League } from '../../../core/models/league.model';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 
 ensureLineChartRegistered();
@@ -74,13 +76,20 @@ ensureLineChartRegistered();
               <th (click)="toggleSort('redCards')" class="sortable center col-secondary" [title]="i18n.pick('Czerwone kartki', 'Red cards')">
                 <app-spoda-icon name="card-red" [size]="13" /> @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('currentElo')" class="sortable center">
-                RATING @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-              </th>
-              <th (click)="toggleSort('points')" class="sortable center">
+              @if (isPlayerEloEnabled()) {
+                <th
+                  (click)="toggleSort('currentElo')"
+                  class="sortable center col-rating"
+                  [title]="showMixedEloNote() ? mixedEloHint() : ''"
+                >
+                  RATING@if (showMixedEloNote()) {<span class="elo-mixed-asterisk" aria-hidden="true">*</span>}
+                  @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+              }
+              <th (click)="toggleSort('points')" class="sortable center col-points">
                 {{ i18n.pick('Pkt', 'Pts') }} @if (sortKey() === 'points') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('winRatio')" class="sortable highlight">
+              <th (click)="toggleSort('winRatio')" class="sortable highlight col-winratio">
                 {{ i18n.pick('WSP.W', 'WIN%') }} @if (sortKey() === 'winRatio') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
             </tr>
@@ -122,26 +131,34 @@ ensureLineChartRegistered();
                 </td>
                 <td class="col-secondary">{{ row.yellowCards }}</td>
                 <td class="col-secondary">{{ row.redCards }}</td>
-                <td class="center" style="font-weight: 700;">
-                  <div style="display: flex; flex-direction: column; align-items: center; line-height: 1;">
-                    <span style="color: var(--primary-brown);">{{ (row.currentElo || 1000) | number:'1.0-0' }}</span>
-                    @if (row.eloDifference !== 0) {
-                      <small
-                        [style.color]="row.eloDifference > 0 ? '#22c55e' : '#ef4444'"
-                        style="font-size: 0.65rem;"
-                      >
-                        {{ row.eloDifference > 0 ? '+' : '' }}{{ row.eloDifference | number:'1.0-0' }}
-                      </small>
-                    }
-                  </div>
-                </td>
-                <td class="center">{{ row.points }}</td>
-                <td class="highlight-val">{{ row.winRatio | number:'1.2-2' }}</td>
+                @if (isPlayerEloEnabled()) {
+                  <td class="center col-rating" style="font-weight: 700;">
+                    <div style="display: flex; flex-direction: column; align-items: center; line-height: 1;">
+                      <span style="color: var(--primary-brown);">{{ (row.currentElo || 1000) | number:'1.0-0' }}</span>
+                      @if (row.eloDifference !== 0) {
+                        <small
+                          [style.color]="row.eloDifference > 0 ? '#22c55e' : '#ef4444'"
+                          style="font-size: 0.65rem;"
+                        >
+                          {{ row.eloDifference > 0 ? '+' : '' }}{{ row.eloDifference | number:'1.0-0' }}
+                        </small>
+                      }
+                    </div>
+                  </td>
+                }
+                <td class="center col-points">{{ row.points }}</td>
+                <td class="highlight-val col-winratio">{{ row.winRatio | number:'1.2-2' }}</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+      @if (showMixedEloNote()) {
+        <p class="elo-mixed-legend">
+          <span class="elo-mixed-asterisk">*</span>
+          {{ mixedEloHint() }}
+        </p>
+      }
     </ng-template>
 
     <section class="card stats-panel">
@@ -372,18 +389,15 @@ ensureLineChartRegistered();
               width: 24px;
             }
 
-            th:nth-last-child(3),
-            td:nth-last-child(3) {
+            .col-rating {
               width: 44px;
             }
 
-            th:nth-last-child(2),
-            td:nth-last-child(2) {
+            .col-points {
               width: 30px;
             }
 
-            th:nth-last-child(1),
-            td:nth-last-child(1) {
+            .col-winratio {
               width: 42px;
             }
 
@@ -594,6 +608,20 @@ ensureLineChartRegistered();
         }
       }
 
+      .elo-mixed-asterisk {
+        color: var(--beer-gold);
+        font-weight: 900;
+        margin-left: 1px;
+      }
+
+      .elo-mixed-legend {
+        margin: 8px 4px 0;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        line-height: 1.35;
+      }
+
       .rotate-hint-close {
         background: transparent;
         border: none;
@@ -614,11 +642,28 @@ ensureLineChartRegistered();
 })
 export class SeasonTablePanelComponent implements OnDestroy {
   public readonly i18n = inject(I18nService);
+  private readonly leagueService = inject(LeagueService);
   private readonly cdr = inject(ChangeDetectorRef);
   tableData = input<any[]>([]);
   matches = input<any[]>([]);
   season = input<any | null>(null);
+  league = input<League | null>(null);
   isReadOnly = input<boolean>(false);
+
+  private readonly resolvedLeague = signal<League | null>(null);
+  private lastFetchedLeagueId: string | null = null;
+
+  effectiveLeague = computed(() => this.league() ?? this.resolvedLeague());
+  isPlayerEloEnabled = computed(() => this.effectiveLeague()?.playerEloEnabled !== false);
+  showMixedEloNote = computed(
+    () => this.isPlayerEloEnabled() && this.effectiveLeague()?.matchFormat === 'MIXED',
+  );
+  mixedEloHint = computed(() =>
+    this.i18n.pick(
+      'Format mieszany (1v1 i 2v2): łączenie różnych formatów zwiększa chwiejność indywidualnego ELO.',
+      'Mixed format (1v1 and 2v2): combining formats increases individual ELO volatility.',
+    ),
+  );
 
   playerClickOut = output<string>();
 
@@ -679,6 +724,28 @@ export class SeasonTablePanelComponent implements OnDestroy {
   });
 
   constructor() {
+    effect(() => {
+      const passedLeague = this.league();
+      const leagueId = this.season()?.leagueId;
+      if (passedLeague) {
+        this.resolvedLeague.set(null);
+        return;
+      }
+      if (leagueId && leagueId !== this.lastFetchedLeagueId) {
+        this.lastFetchedLeagueId = leagueId;
+        this.leagueService.getLeagueById(leagueId).subscribe({
+          next: (l) => this.resolvedLeague.set(l),
+          error: () => {},
+        });
+      }
+    });
+
+    effect(() => {
+      if (!this.isPlayerEloEnabled() && this.sortKey() === 'currentElo') {
+        this.sortKey.set('winRatio');
+      }
+    });
+
     effect(() => {
       const status = this.season()?.status;
       if (status) {

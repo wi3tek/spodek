@@ -20,9 +20,10 @@ import { LeagueService } from '../../../core/services/league.service';
 import { CommonService } from '../../../core/services/common.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { SeasonPermissions } from '../../../core/services/season.service';
-import { League, LeagueCandidateUser } from '../../../core/models/league.model';
+import { League, LeagueCandidateUser, LeagueMatchFormat } from '../../../core/models/league.model';
 import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { PlayerModalComponent } from '../../admin/player-modal/player-modal.component';
@@ -54,6 +55,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   public readonly commonService = inject(CommonService);
   public readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   public readonly i18n = inject(I18nService);
 
   season = input<any | null>(null);
@@ -134,6 +136,10 @@ export class SeasonMatchFormModalComponent implements OnInit {
   newCommentText = signal('');
   matchFormError = signal<string | null>(null);
   matchStateTrigger = signal(0);
+  isSaving = signal(false);
+  swappingTarget = signal<{ side: 'home' | 'away'; playerId: string } | null>(null);
+  swapPlayerQuery = signal('');
+  private initialSnapshot = '';
 
   showHomeTeamDropdown = signal(false);
   showAwayTeamDropdown = signal(false);
@@ -180,6 +186,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.activeMobileTab.set('squad');
       this.loadAttendanceForWeek(this.activeMatchweek());
     }
+    this.initialSnapshot = this.buildMatchSnapshot();
   }
 
   @HostListener('document:click', ['$event'])
@@ -191,6 +198,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscape() {
+    if (this.confirmDialog.current()) {
+      return;
+    }
     if (this.showModeDropdown()) {
       this.showModeDropdown.set(false);
     } else if (this.showMatchmakingHelpModal()) {
@@ -203,14 +213,51 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.showRosterUserModal.set(false);
     } else if (this.showQuickPlayerModal()) {
       this.showQuickPlayerModal.set(false);
+    } else if (this.swappingTarget()) {
+      this.cancelSwapPlayer();
     } else {
-      this.closeOut.emit();
+      void this.requestClose();
     }
   }
 
-  maxPlayersPerSide = computed(
-    () => this.league()?.maxPlayersPerSide ?? this.resolvedLeague()?.maxPlayersPerSide ?? 4,
+  effectiveLeague = computed(() => this.league() ?? this.resolvedLeague());
+
+  matchFormat = computed<LeagueMatchFormat>(
+    () => this.effectiveLeague()?.matchFormat ?? 'TWO_VS_TWO',
   );
+
+  sportMaxPlayersPerSide = computed(
+    () => this.effectiveLeague()?.maxPlayersPerSide ?? 4,
+  );
+
+  minPlayersPerSide = computed(() => {
+    const format = this.matchFormat();
+    if (format === 'ONE_VS_ONE') return 1;
+    if (format === 'TWO_VS_TWO') return Math.min(2, this.sportMaxPlayersPerSide());
+    return 1;
+  });
+
+  maxPlayersPerSide = computed(() => {
+    const format = this.matchFormat();
+    const sportMax = this.sportMaxPlayersPerSide();
+    if (format === 'ONE_VS_ONE') return 1;
+    if (format === 'TWO_VS_TWO') return Math.min(2, sportMax);
+    return sportMax;
+  });
+
+  sidePlayerCountHint(side: 'home' | 'away'): string | null {
+    const count = (side === 'home' ? this.newMatch.homeSide?.players?.length : this.newMatch.awaySide?.players?.length) ?? 0;
+    const min = this.minPlayersPerSide();
+    const max = this.maxPlayersPerSide();
+    if (count >= min && count <= max) return null;
+    if (this.matchFormat() === 'ONE_VS_ONE') {
+      return this.i18n.pick('Wymagany 1 gracz (format 1v1)', '1 player required (1v1 format)');
+    }
+    if (this.matchFormat() === 'TWO_VS_TWO') {
+      return this.i18n.pick('Wymaganych 2 graczy w drużynie (format 2v2)', '2 players required per side (2v2 format)');
+    }
+    return this.i18n.pick(`Wymagane od ${min} do ${max} graczy`, `Requires ${min} to ${max} players`);
+  }
 
   currentMatchmakingMode = computed(
     () => this.matchmakingModeOverride() ?? (this.season()?.matchmakingMode || 'FAIR_MIX'),
@@ -275,6 +322,21 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   homePlayerSuggestions = computed(() => this.filterPlayersForSide(this.searchHomePlayerQuery()));
   awayPlayerSuggestions = computed(() => this.filterPlayersForSide(this.searchAwayPlayerQuery()));
+
+  swapPlayerCandidates = computed(() => {
+    this.matchStateTrigger();
+    const query = this.swapPlayerQuery().trim().toLowerCase();
+    const selectedIds = this.getSelectedPlayerIds();
+    const presentIds = this.presentPlayerIds();
+    return this.allPlayers()
+      .filter((p) => !selectedIds.includes(p.id) && (!query || p.alias.toLowerCase().includes(query)))
+      .sort((a, b) => {
+        const aPresent = presentIds.includes(a.id);
+        const bPresent = presentIds.includes(b.id);
+        if (aPresent !== bPresent) return aPresent ? -1 : 1;
+        return a.alias.localeCompare(b.alias);
+      });
+  });
 
   private filterPlayersForSide(rawQuery: string) {
     const query = rawQuery.toLowerCase();
@@ -586,8 +648,89 @@ export class SeasonMatchFormModalComponent implements OnInit {
     });
   }
 
-  removePlayer(side: 'home' | 'away', playerId: string) {
+  isSwappingPlayer(side: 'home' | 'away', playerId: string): boolean {
+    const active = this.swappingTarget();
+    return active?.side === side && active?.playerId === playerId;
+  }
+
+  toggleSwapPlayer(side: 'home' | 'away', playerId: string) {
+    if (this.isSwappingPlayer(side, playerId)) {
+      this.cancelSwapPlayer();
+      return;
+    }
+    this.swapPlayerQuery.set('');
+    this.swappingTarget.set({ side, playerId });
+  }
+
+  cancelSwapPlayer() {
+    this.swappingTarget.set(null);
+    this.swapPlayerQuery.set('');
+  }
+
+  confirmSwapPlayer(side: 'home' | 'away', oldPlayerId: string, replacement: any) {
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    const idx = targetSide.players.findIndex((item: any) => item.playerId === oldPlayerId);
+    if (idx === -1 || !replacement?.id) return;
+
+    const existing = targetSide.players[idx];
+    targetSide.players[idx] = {
+      ...existing,
+      playerId: replacement.id,
+      alias: replacement.alias,
+      imageUrl: replacement.imageUrl ?? null,
+      goals: existing.goals ?? 0,
+      assists: existing.assists ?? 0,
+      ownGoals: existing.ownGoals ?? 0,
+      yellowCards: existing.yellowCards ?? 0,
+      redCards: existing.redCards ?? 0,
+      liveRating: undefined,
+      liveRatingDifference: undefined,
+    };
+    this.cancelSwapPlayer();
+    this.matchFormError.set(null);
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  private formatPlayerStatsSummary(player: any): string {
+    const parts: string[] = [];
+    if ((player.goals || 0) > 0) parts.push(`⚽ ${player.goals}`);
+    if ((player.assists || 0) > 0) parts.push(`👟 ${player.assists}`);
+    if ((player.ownGoals || 0) > 0) parts.push(`${this.i18n.pick('Samobój', 'OG')} ${player.ownGoals}`);
+    if ((player.yellowCards || 0) > 0) parts.push(`🟨 ${player.yellowCards}`);
+    if ((player.redCards || 0) > 0) parts.push(`🟥 ${player.redCards}`);
+    return parts.join(', ');
+  }
+
+  async removePlayer(side: 'home' | 'away', playerId: string) {
     const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    const player = target?.players?.find((p: any) => p.playerId === playerId);
+    if (!player) return;
+
+    const hasStats =
+      (player.goals || 0) > 0 ||
+      (player.assists || 0) > 0 ||
+      (player.ownGoals || 0) > 0 ||
+      (player.yellowCards || 0) > 0 ||
+      (player.redCards || 0) > 0;
+
+    if (hasStats) {
+      const summary = this.formatPlayerStatsSummary(player);
+      const confirmed = await this.confirmDialog.confirm({
+        title: this.i18n.pick('Usunąć gracza ze statystykami?', 'Remove player with stats?'),
+        message: this.i18n.pick(
+          `Gracz ${player.alias} ma zapisane statystyki (${summary}). Usunięcie usunie je z tego meczu. Jeśli chcesz przekazać te statystyki innemu zawodnikowi, anuluj i użyj przycisku „Zamień gracza” (⇄).`,
+          `Player ${player.alias} has recorded stats (${summary}). Removing them drops those stats from this match. To transfer stats to another player, cancel and use "Swap player" (⇄).`,
+        ),
+        confirmText: this.i18n.pick('Usuń mimo to', 'Remove anyway'),
+        cancelText: this.i18n.t('common.cancel'),
+        variant: 'danger',
+      });
+      if (!confirmed) return;
+    }
+
+    if (this.isSwappingPlayer(side, playerId)) {
+      this.cancelSwapPlayer();
+    }
     target.players = target.players.filter((p: any) => p.playerId !== playerId);
     this.matchStateTrigger.update((v) => v + 1);
   }
@@ -691,78 +834,170 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   isFormValid(): boolean {
     const m = this.newMatch;
-    return !!(m.homeSide.teamId && m.awaySide.teamId && m.homeSide.players.length > 0 && m.awaySide.players.length > 0);
+    const min = this.minPlayersPerSide();
+    const max = this.maxPlayersPerSide();
+    const homeCount = m.homeSide?.players?.length ?? 0;
+    const awayCount = m.awaySide?.players?.length ?? 0;
+    return !!(
+      m.homeSide?.teamId &&
+      m.awaySide?.teamId &&
+      homeCount >= min &&
+      homeCount <= max &&
+      awayCount >= min &&
+      awayCount <= max
+    );
+  }
+
+  private clampStatValue(current: number, delta: number | null, directValue: number | undefined, max: number): number {
+    const raw = delta !== null ? (current || 0) + delta : Number(directValue ?? 0);
+    return Math.min(max, Math.max(0, Number.isNaN(raw) ? 0 : raw));
   }
 
   changePlayerGoals(player: any, delta: number | null, directValue?: number) {
-    const raw = delta !== null ? (player.goals || 0) + delta : Number(directValue ?? 0);
-    player.goals = Math.min(99, Math.max(0, Number.isNaN(raw) ? 0 : raw));
-    this.autoSaveGoalIfEditing();
+    player.goals = this.clampStatValue(player.goals, delta, directValue, 99);
+  }
+
+  changePlayerAssists(player: any, delta: number | null, directValue?: number) {
+    player.assists = this.clampStatValue(player.assists, delta, directValue, 99);
   }
 
   changePlayerOwnGoals(player: any, delta: number | null, directValue?: number) {
-    const raw = delta !== null ? (player.ownGoals || 0) + delta : Number(directValue ?? 0);
-    player.ownGoals = Math.min(20, Math.max(0, Number.isNaN(raw) ? 0 : raw));
-    this.autoSaveGoalIfEditing();
+    player.ownGoals = this.clampStatValue(player.ownGoals, delta, directValue, 20);
   }
 
-  private autoSaveGoalIfEditing() {
-    const editing = this.editingMatch();
-    if (!editing?.id || this.newMatch.finished || !this.isFormValid()) return;
-    if (this.homeAssists > this.homeOwnScoredGoals || this.awayAssists > this.awayOwnScoredGoals) return;
+  changePlayerYellowCards(player: any, delta: number | null, directValue?: number) {
+    player.yellowCards = this.clampStatValue(player.yellowCards, delta, directValue, 20);
+  }
+
+  changePlayerRedCards(player: any, delta: number | null, directValue?: number) {
+    player.redCards = this.clampStatValue(player.redCards, delta, directValue, 20);
+  }
+
+  private buildMatchSnapshot(): string {
+    const mapSide = (side: any) => ({
+      teamId: side?.teamId || '',
+      players: (side?.players || []).map((p: any) => ({
+        playerId: p.playerId || '',
+        goals: Number(p.goals || 0),
+        assists: Number(p.assists || 0),
+        ownGoals: Number(p.ownGoals || 0),
+        yellowCards: Number(p.yellowCards || 0),
+        redCards: Number(p.redCards || 0),
+      })),
+    });
+
+    return JSON.stringify({
+      matchweek: Number(this.activeMatchweek()),
+      finished: Boolean(this.newMatch?.finished),
+      homeSide: mapSide(this.newMatch?.homeSide),
+      awaySide: mapSide(this.newMatch?.awaySide),
+      comments: (this.newMatch?.comments || []).map((c: any) => String(c)),
+    });
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.buildMatchSnapshot() !== this.initialSnapshot || this.newCommentText().trim().length > 0;
+  }
+
+  async requestClose() {
+    if (this.isSaving()) return;
+    if (!this.hasUnsavedChanges()) {
+      this.closeOut.emit();
+      return;
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: this.i18n.pick('Niezapisane zmiany', 'Unsaved changes'),
+      message: this.i18n.pick(
+        'Masz niezapisane zmiany w formularzu meczu. Czy na pewno chcesz zamknąć okno bez zapisywania?',
+        'You have unsaved changes in the match form. Are you sure you want to close without saving?',
+      ),
+      confirmText: this.i18n.pick('Wyjdź bez zapisu', 'Discard & close'),
+      cancelText: this.i18n.pick('Wróć do edycji', 'Keep editing'),
+      variant: 'danger',
+    });
+    if (confirmed) {
+      this.closeOut.emit();
+    }
+  }
+
+  private buildValidatedMatchPayload(): any | null {
+    if (!this.isFormValid()) return null;
+    this.matchFormError.set(null);
+    if (this.homeAssists > this.homeOwnScoredGoals) {
+      this.matchFormError.set(this.i18n.pick('Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Home: assists cannot exceed own scored goals!'));
+      return null;
+    }
+    if (this.awayAssists > this.awayOwnScoredGoals) {
+      this.matchFormError.set(this.i18n.pick('Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Away: assists cannot exceed own scored goals!'));
+      return null;
+    }
 
     this.newMatch.homeSide.goals = this.homeGoals;
     this.newMatch.awaySide.goals = this.awayGoals;
     this.newMatch.matchweek = this.activeMatchweek();
 
-    const payload = {
+    return {
       ...this.newMatch,
       seasonId: this.seasonId(),
       comments: this.newMatch.comments || [],
     };
+  }
 
+  saveLiveMatch() {
+    const editing = this.editingMatch();
+    if (!editing?.id || this.newMatch.finished || this.isSaving()) return;
+    const payload = this.buildValidatedMatchPayload();
+    if (!payload) return;
+
+    this.isSaving.set(true);
     this.matchService.updateMatch(editing.id, payload, true).subscribe({
       next: (updated) => {
-        const homeGoals = updated.homeSide?.goals ?? this.homeGoals;
-        const awayGoals = updated.awaySide?.goals ?? this.awayGoals;
+        this.isSaving.set(false);
+        const homeGoals = updated?.homeSide?.goals ?? this.homeGoals;
+        const awayGoals = updated?.awaySide?.goals ?? this.awayGoals;
+        this.newMatch.homeSide.goals = homeGoals;
+        this.newMatch.awaySide.goals = awayGoals;
+        if (Array.isArray(updated?.comments)) {
+          this.newMatch.comments = [...updated.comments];
+        }
+        this.initialSnapshot = this.buildMatchSnapshot();
         this.autoSavedOut.emit({ matchId: editing.id, homeGoals, awayGoals });
-        this.toast.show(this.i18n.pick(`Zapisano wynik (${homeGoals}:${awayGoals})`, `Saved score (${homeGoals}:${awayGoals})`));
+        this.toast.show(
+          this.i18n.pick(
+            `Zaktualizowano mecz LIVE (${homeGoals}:${awayGoals})`,
+            `Updated LIVE match (${homeGoals}:${awayGoals})`,
+          ),
+        );
+      },
+      error: (err) => {
+        this.isSaving.set(false);
+        const message = err?.error?.message || this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');
+        this.matchFormError.set(message);
+        this.toast.show(message, 'error');
       },
     });
   }
 
   saveFullMatch() {
-    if (!this.isFormValid()) return;
-    this.matchFormError.set(null);
-    if (this.homeAssists > this.homeOwnScoredGoals) {
-      this.matchFormError.set(this.i18n.pick('Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Home: assists cannot exceed own scored goals!'));
-      return;
-    }
-    if (this.awayAssists > this.awayOwnScoredGoals) {
-      this.matchFormError.set(this.i18n.pick('Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Away: assists cannot exceed own scored goals!'));
-      return;
-    }
+    if (this.isSaving()) return;
+    const payload = this.buildValidatedMatchPayload();
+    if (!payload) return;
 
-    this.newMatch.homeSide.goals = this.homeGoals;
-    this.newMatch.awaySide.goals = this.awayGoals;
-    this.newMatch.matchweek = this.activeMatchweek();
-
-    const payload = {
-      ...this.newMatch,
-      seasonId: this.seasonId(),
-      comments: this.newMatch.comments || [],
-    };
-
+    this.isSaving.set(true);
     const request = this.editingMatch()
       ? this.matchService.updateMatch(this.editingMatch().id, payload, true)
       : this.matchService.createMatch(payload, true);
 
     request.subscribe({
       next: (res: any) => {
+        this.isSaving.set(false);
+        this.initialSnapshot = this.buildMatchSnapshot();
         this.toast.show(this.i18n.pick('Zapisano mecz', 'Match saved'));
         this.savedOut.emit(res?.id || this.editingMatch()?.id);
       },
       error: (err) => {
+        this.isSaving.set(false);
         const message = err?.error?.message || this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');
         this.matchFormError.set(message);
         this.toast.show(message, 'error');

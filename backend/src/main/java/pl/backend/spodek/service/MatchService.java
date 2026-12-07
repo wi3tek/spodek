@@ -10,6 +10,7 @@ import pl.backend.spodek.mapper.MatchMapper;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.SportType;
@@ -48,7 +49,7 @@ public class MatchService {
     public Match createMatch(Match match) {
         validateMatchHeader(match);
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
-        validateMatchSides(match, resolveMaxPlayersPerSide(leagueId));
+        validateMatchSides(match, leagueId);
         validatePlayersAvailability(match, null);
         match.setId(null);
         match.setLeagueId(leagueId);
@@ -277,7 +278,7 @@ public class MatchService {
     public Match updateMatch(String matchId, Match matchDetails) {
         validateMatchHeader(matchDetails);
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
-        validateMatchSides(matchDetails, resolveMaxPlayersPerSide(existingMatch.getLeagueId()));
+        validateMatchSides(matchDetails, existingMatch.getLeagueId());
         validatePlayersAvailability(matchDetails, matchId);
 
         if (existingMatch.isFinished()) {
@@ -292,10 +293,9 @@ public class MatchService {
                 formatCommentsWithAuthor(matchDetails.getComments(), existingMatch.getComments(), existingMatch.getLeagueId())
         );
 
+        clearLiveRatings(existingMatch);
         if (!matchDetails.isFinished()) {
             ratingHistoryService.enrichMatchWithLiveRating(existingMatch);
-        } else {
-            clearLiveRatings(existingMatch);
         }
 
         existingMatch.setFinished(matchDetails.isFinished());
@@ -528,18 +528,30 @@ public class MatchService {
         }
     }
 
-    private int resolveMaxPlayersPerSide(String leagueId) {
+    private record SideBounds(int minPlayers, int maxPlayers, String formatLabel) {}
+
+    private SideBounds resolveSideBounds(String leagueId) {
         if (leagueId == null || leagueId.isBlank()) {
-            return SportType.DEFAULT.getMaxPlayersPerSide();
+            return resolveSideBounds(SportType.DEFAULT, LeagueMatchFormat.DEFAULT);
         }
         return leagueRepository.findById(leagueId)
-                .map(l -> l.getEffectiveSportType().getMaxPlayersPerSide())
-                .orElse(SportType.DEFAULT.getMaxPlayersPerSide());
+                .map(l -> resolveSideBounds(l.getEffectiveSportType(), l.getEffectiveMatchFormat()))
+                .orElseGet(() -> resolveSideBounds(SportType.DEFAULT, LeagueMatchFormat.DEFAULT));
     }
 
-    private void validateMatchSides(Match match, int maxPlayersPerSide) {
-        sanitizeSide(match.getHomeSide(), maxPlayersPerSide);
-        sanitizeSide(match.getAwaySide(), maxPlayersPerSide);
+    private SideBounds resolveSideBounds(SportType sportType, LeagueMatchFormat matchFormat) {
+        int sportMax = sportType.getMaxPlayersPerSide();
+        return switch (matchFormat) {
+            case ONE_VS_ONE -> new SideBounds(1, 1, "1v1");
+            case TWO_VS_TWO -> new SideBounds(Math.min(2, sportMax), Math.min(2, sportMax), "2v2");
+            case MIXED -> new SideBounds(1, sportMax, "MIXED");
+        };
+    }
+
+    private void validateMatchSides(Match match, String leagueId) {
+        SideBounds bounds = resolveSideBounds(leagueId);
+        sanitizeSide(match.getHomeSide(), bounds);
+        sanitizeSide(match.getAwaySide(), bounds);
 
         Set<String> seen = new HashSet<>();
         for (Match.MatchSide side : List.of(match.getHomeSide(), match.getAwaySide())) {
@@ -547,22 +559,35 @@ public class MatchService {
                 continue;
             }
             for (Match.PlayerStats ps : side.getPlayers()) {
-                if (ps.getPlayerId() != null && !seen.add(ps.getPlayerId())) {
+                if (ps.getPlayerId() == null || ps.getPlayerId().isBlank()) {
+                    throw new IllegalArgumentException("Identyfikator gracza jest wymagany.");
+                }
+                if (!seen.add(ps.getPlayerId())) {
                     throw new IllegalArgumentException("Ten sam gracz nie może wystąpić w meczu więcej niż raz.");
                 }
             }
         }
     }
 
-    private void sanitizeSide(Match.MatchSide side, int maxPlayersPerSide) {
+    private void sanitizeSide(Match.MatchSide side, SideBounds bounds) {
         if (side == null) {
             throw new IllegalArgumentException("Brak danych strony meczu.");
         }
         side.setGoals(Math.clamp(side.getGoals(), 0, 99));
+        int playerCount = side.getPlayers() != null ? side.getPlayers().size() : 0;
+        if (bounds.minPlayers() == bounds.maxPlayers() && playerCount != bounds.minPlayers()) {
+            String playerNoun = bounds.minPlayers() == 1 ? "gracza" : "graczy";
+            throw new IllegalArgumentException(
+                    "Format ligi " + bounds.formatLabel() + " wymaga dokładnie " + bounds.minPlayers() + " " + playerNoun + " w każdej drużynie."
+            );
+        }
+        if (playerCount < bounds.minPlayers()) {
+            throw new IllegalArgumentException("Wymagany jest co najmniej " + bounds.minPlayers() + " gracz na drużynę.");
+        }
+        if (playerCount > bounds.maxPlayers()) {
+            throw new IllegalArgumentException("Maksymalnie " + bounds.maxPlayers() + " graczy na jedną drużynę.");
+        }
         if (side.getPlayers() != null) {
-            if (side.getPlayers().size() > maxPlayersPerSide) {
-                throw new IllegalArgumentException("Maksymalnie " + maxPlayersPerSide + " graczy na jedną drużynę.");
-            }
             for (Match.PlayerStats ps : side.getPlayers()) {
                 ps.setGoals(Math.clamp(ps.getGoals(), 0, 99));
                 ps.setOwnGoals(Math.clamp(ps.getOwnGoals(), 0, 20));
