@@ -23,8 +23,8 @@ import java.util.Set;
 public class AppUser implements UserDetails {
 
     public static final String ROLE_USER = "ROLE_USER";
-    public static final String ROLE_PLAYER = "ROLE_PLAYER";
     public static final String ROLE_ADMIN = "ROLE_ADMIN";
+    private static final String LEGACY_ROLE_PLAYER = "ROLE_PLAYER";
 
     public static final String PLAN_FREE = "FREE";
     public static final String PLAN_PRO = "PRO";
@@ -37,7 +37,7 @@ public class AppUser implements UserDetails {
     private String password;
     @Indexed(unique = true)
     private String name;
-    private String role; // "ROLE_USER" | "ROLE_PLAYER" | "ROLE_ADMIN"
+    private String role; // "ROLE_USER" | "ROLE_ADMIN" (historycznie również "ROLE_PLAYER")
     private String plan; // "FREE" | "PRO" (null traktowane jako "FREE")
 
     private Boolean onboardingCompleted;
@@ -56,7 +56,14 @@ public class AppUser implements UserDetails {
     private LocalDateTime createdAt;
 
     public String getEffectiveRole() {
-        return (role != null && !role.isBlank()) ? role : ROLE_USER;
+        if (role == null || role.isBlank() || hasLegacyPlayerRole()) {
+            return ROLE_USER;
+        }
+        return ROLE_ADMIN.equalsIgnoreCase(role.trim()) ? ROLE_ADMIN : ROLE_USER;
+    }
+
+    public boolean hasLegacyPlayerRole() {
+        return role != null && LEGACY_ROLE_PLAYER.equalsIgnoreCase(role.trim());
     }
 
     public String getEffectivePlan() {
@@ -64,7 +71,8 @@ public class AppUser implements UserDetails {
     }
 
     public boolean isOnboardingDone() {
-        return Boolean.TRUE.equals(onboardingCompleted);
+        return Boolean.TRUE.equals(onboardingCompleted)
+                || (onboardingCompleted == null && hasLegacyPlayerRole());
     }
 
     public Set<String> getWatchedLeagueIdsSafe() {

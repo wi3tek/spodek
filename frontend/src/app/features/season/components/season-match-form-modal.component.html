@@ -27,10 +27,10 @@
           >
             <div class="ms-crest" [class.ms-crest--empty]="!newMatch.homeSide.teamId">
               @if (newMatch.homeSide.teamId) {
-                <img
-                  [src]="commonService.getTeamCrestUrl(newMatch.homeSide.assetId, newMatch.homeSide.logoUrl)"
-                  (error)="commonService.onImageError($event)"
-                  alt=""
+                <app-team-crest
+                  [team]="newMatch.homeSide"
+                  [teamName]="newMatch.homeSide.teamName"
+                  [size]="30"
                 />
               } @else {
                 <app-spoda-icon name="shield" [size]="17" />
@@ -61,10 +61,10 @@
           >
             <div class="ms-crest" [class.ms-crest--empty]="!newMatch.awaySide.teamId">
               @if (newMatch.awaySide.teamId) {
-                <img
-                  [src]="commonService.getTeamCrestUrl(newMatch.awaySide.assetId, newMatch.awaySide.logoUrl)"
-                  (error)="commonService.onImageError($event)"
-                  alt=""
+                <app-team-crest
+                  [team]="newMatch.awaySide"
+                  [teamName]="newMatch.awaySide.teamName"
+                  [size]="30"
                 />
               } @else {
                 <app-spoda-icon name="shield" [size]="17" />
@@ -205,7 +205,7 @@
                       }
                     </div>
                   }
-                  @if (permissions().canManageLeague || permissions().canEditMatches || authService.isAdmin()) {
+                  @if (permissions().canManageLeague || permissions().canEditMatches) {
                     <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 8px;" (click)="openRosterUserModal(null)">
                       {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
                     </button>
@@ -350,18 +350,18 @@
               <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" [title]="i18n.pick('Przeglądaj listę drużyn', 'Browse team list')">
                 <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Lista', 'List') }}
               </button>
-              @if (showHomeTeamDropdown() && (homeTeamSuggestions().length > 0 || (searchHomeTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
+              @if (showHomeTeamDropdown() && (homeTeamSuggestions().length > 0 || (searchHomeTeam().trim().length >= 2 && permissions().canManageLeague))) {
                 <div class="suggestions">
                   @for (t of homeTeamSuggestions(); track t.id; let i = $index) {
                     <div class="s-item"
                          [class.keyboard-active]="activeHomeTeamIndex() === i"
                          (mouseenter)="activeHomeTeamIndex.set(i)"
                          (click)="selectTeam('home', t)">
-                      <img [src]="commonService.getTeamCrestUrl(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" width="20">
+                      <app-team-crest [team]="t" [teamName]="getTeamDisplayName(t)" [size]="20" />
                       <span>{{ getTeamDisplayName(t) }}</span>
                     </div>
                   }
-                  @if (permissions().canManageLeague || authService.isAdmin()) {
+                  @if (permissions().canManageLeague) {
                     <div class="s-item s-item--add" (mousedown)="openQuickTeamModal('home')">
                       + {{ i18n.pick('Dodaj brakujący klub', 'Add missing club') }}{{ searchHomeTeam().trim() ? ' "' + searchHomeTeam().trim() + '"' : '' }}
                     </div>
@@ -372,11 +372,11 @@
           } @else {
             <div class="locked-team">
               <div class="team-info">
-                <img [src]="commonService.getTeamCrestUrl(newMatch.homeSide.assetId, newMatch.homeSide.logoUrl)" (error)="commonService.onImageError($event)">
+                <app-team-crest [team]="newMatch.homeSide" [teamName]="newMatch.homeSide.teamName" [size]="24" />
                 <strong>{{ newMatch.homeSide.teamName }}</strong>
               </div>
               <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
-                @if (permissions().canManageLeague || authService.isAdmin()) {
+                @if (permissions().canManageLeague) {
                   <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
                 }
                 <button type="button" class="btn-change-team" (click)="clearTeam('home')">{{ i18n.pick('Zmień', 'Change') }}</button>
@@ -524,12 +524,12 @@
                 }
               </div>
               <div class="side-roster-actions">
-                @if (permissions().canManageLeague || permissions().canEditMatches || authService.isAdmin()) {
+                @if (permissions().canManageLeague || permissions().canEditMatches) {
                   <button type="button" class="btn btn--secondary btn--sm" (click)="openRosterUserModal('home')">
                     {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
                   </button>
                 }
-                @if (permissions().canManageLeague || authService.isAdmin()) {
+                @if (permissions().canManageLeague) {
                   <button type="button" class="btn btn--secondary btn--sm" (click)="showQuickPlayerModal.set(true)">
                     {{ i18n.pick('+ Nowy gracz w lidze', '+ New player in league') }}
                   </button>
@@ -570,18 +570,18 @@
               <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" [title]="i18n.pick('Przeglądaj listę drużyn', 'Browse team list')">
                 <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Lista', 'List') }}
               </button>
-              @if (showAwayTeamDropdown() && (awayTeamSuggestions().length > 0 || (searchAwayTeam().trim().length >= 2 && (permissions().canManageLeague || authService.isAdmin())))) {
+              @if (showAwayTeamDropdown() && (awayTeamSuggestions().length > 0 || (searchAwayTeam().trim().length >= 2 && permissions().canManageLeague))) {
                 <div class="suggestions">
                   @for (t of awayTeamSuggestions(); track t.id; let i = $index) {
                     <div class="s-item"
                          [class.keyboard-active]="activeAwayTeamIndex() === i"
                          (mouseenter)="activeAwayTeamIndex.set(i)"
                          (click)="selectTeam('away', t)">
-                      <img [src]="commonService.getTeamCrestUrl(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" width="20">
+                      <app-team-crest [team]="t" [teamName]="getTeamDisplayName(t)" [size]="20" />
                       <span>{{ getTeamDisplayName(t) }}</span>
                     </div>
                   }
-                  @if (permissions().canManageLeague || authService.isAdmin()) {
+                  @if (permissions().canManageLeague) {
                     <div class="s-item s-item--add" (mousedown)="openQuickTeamModal('away')">
                       + {{ i18n.pick('Dodaj brakujący klub', 'Add missing club') }}{{ searchAwayTeam().trim() ? ' "' + searchAwayTeam().trim() + '"' : '' }}
                     </div>
@@ -592,11 +592,11 @@
           } @else {
             <div class="locked-team">
               <div class="team-info">
-                <img [src]="commonService.getTeamCrestUrl(newMatch.awaySide.assetId, newMatch.awaySide.logoUrl)" (error)="commonService.onImageError($event)">
+                <app-team-crest [team]="newMatch.awaySide" [teamName]="newMatch.awaySide.teamName" [size]="24" />
                 <strong>{{ newMatch.awaySide.teamName }}</strong>
               </div>
               <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
-                @if (permissions().canManageLeague || authService.isAdmin()) {
+                @if (permissions().canManageLeague) {
                   <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
                 }
                 <button type="button" class="btn-change-team" (click)="clearTeam('away')">{{ i18n.pick('Zmień', 'Change') }}</button>
@@ -743,7 +743,7 @@
                   </div>
                 }
               </div>
-              @if (permissions().canManageLeague || permissions().canEditMatches || authService.isAdmin()) {
+              @if (permissions().canManageLeague || permissions().canEditMatches) {
                 <div class="side-roster-actions">
                   <button type="button" class="btn btn--secondary btn--sm" (click)="openRosterUserModal('away')">
                     {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
@@ -1013,7 +1013,7 @@
           <div class="team-browser-list">
             @for (t of browsableTeams(); track t.id) {
               <button type="button" class="team-browser-item" (click)="pickTeamFromBrowser(t)">
-                <img [src]="commonService.getTeamCrestUrl(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" alt="" />
+                <app-team-crest [team]="t" [teamName]="getTeamDisplayName(t)" [size]="26" />
                 <div class="team-browser-meta">
                   <strong>{{ getTeamDisplayName(t) }}</strong>
                   @if (t.country) {

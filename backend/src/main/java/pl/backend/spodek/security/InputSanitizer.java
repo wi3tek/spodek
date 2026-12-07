@@ -82,22 +82,17 @@ public final class InputSanitizer {
     }
 
     private static boolean isPrivateOrLoopbackLiteral(String host) {
-        String lower = host.toLowerCase();
-        if ("localhost".equals(lower) || lower.endsWith(".local") || lower.endsWith(".internal")) {
+        if (SsrfGuard.isForbiddenHostName(host)) {
             return true;
         }
+        String lower = host.toLowerCase();
         // Sprawdzamy literały IPv4 / IPv6 bez blokującego zapytania DNS podczas prostego zapisu URL
         boolean looksLikeIpLiteral = lower.matches("^\\d{1,3}(\\.\\d{1,3}){3}$") || lower.contains(":");
         if (!looksLikeIpLiteral) {
             return false;
         }
         try {
-            InetAddress addr = InetAddress.getByName(host);
-            return addr.isAnyLocalAddress()
-                    || addr.isLoopbackAddress()
-                    || addr.isLinkLocalAddress()
-                    || addr.isSiteLocalAddress()
-                    || addr.isMulticastAddress();
+            return SsrfGuard.isBlockedAddress(InetAddress.getByName(host));
         } catch (UnknownHostException ex) {
             return true;
         }

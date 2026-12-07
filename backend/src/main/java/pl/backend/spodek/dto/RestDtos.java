@@ -123,6 +123,14 @@ public final class RestDtos {
             LocalDateTime updatedAt
     ) {}
 
+    public record MatchweekResponse(
+            String id,
+            String seasonId,
+            int matchweek,
+            List<String> presentPlayerIds,
+            boolean finished
+    ) {}
+
     // ================= PLAYERS =================
     public record PlayerUpsertRequest(
             @NotBlank @Size(max = 40) String alias,
@@ -202,12 +210,15 @@ public final class RestDtos {
             String tertiaryColor,
             String quaternaryColor,
             String quinaryColor,
-            String shapeType,
-            String patternType,
-            String topElement,
-            String centerElement,
+            @Size(max = 32) String shapeType,
+            @Size(max = 32) String patternType,
+            @Size(max = 32) String topElement,
+            @Size(max = 32) String centerElement,
             String topElementColor,
-            String centerElementColor
+            String centerElementColor,
+            @Size(max = 3) String centerText,
+            @Size(max = 20) String borderStyle,
+            @Min(1) @Max(10) Integer shieldVersion
     ) {}
 
     public record QuickTeamCreateRequest(
@@ -248,6 +259,9 @@ public final class RestDtos {
             String topElement,
             String centerElement,
             String topElementColor,
-            String centerElementColor
+            String centerElementColor,
+            String centerText,
+            String borderStyle,
+            Integer shieldVersion
     ) {}
 }

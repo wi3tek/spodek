@@ -43,6 +43,9 @@ public class Team extends BaseDocument {
     private String centerElement;
     private String topElementColor;
     private String centerElementColor;
+    private String centerText;
+    private String borderStyle;
+    private Integer shieldVersion;
 
     public TeamType getEffectiveType() {
         return TeamType.fromCode(type);

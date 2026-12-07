@@ -3,6 +3,7 @@ import {
   Input,
   OnChanges,
   SimpleChanges,
+  effect,
   inject,
   signal,
   AfterViewInit,
@@ -14,6 +15,8 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { TeamStatsResponse, TeamStatsService } from '../../core/services/team-stats.service';
 import { CommonService } from '../../core/services/common.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
+import { TeamCrestComponent } from '../../shared/components/team-crest/team-crest.component';
+import { buildTeamShieldSvgHtml } from '../../shared/components/team-shield/team-shield-svg.util';
 import { I18nService } from '../../core/services/i18n.service';
 import * as L from 'leaflet';
 import { Router } from '@angular/router';
@@ -21,7 +24,7 @@ import { Router } from '@angular/router';
 @Component({
   selector: 'app-team-stats',
   standalone: true,
-  imports: [CommonModule, SpodaLoaderComponent],
+  imports: [CommonModule, SpodaLoaderComponent, TeamCrestComponent],
   providers: [DecimalPipe],
   templateUrl: './team-stats.component.html',
   styleUrls: ['./team-stats.component.scss'],
@@ -57,6 +60,12 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   constructor() {
     document.addEventListener('visibilitychange', this.visibilityHandler);
+    effect(() => {
+      this.commonService.useTeamShield();
+      if (this.statsData() && this.mapContainer?.nativeElement) {
+        setTimeout(() => this.initMap(), 0);
+      }
+    });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -175,7 +184,10 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
             const conceded = teamStats ? teamStats.avgConceded.toFixed(1) : '0.0';
 
             const safeAlias = this.escapeHtml(point.alias);
-            const safeCrestUrl = this.escapeHtml(this.getTeamCrest(point.assetId, point.logoUrl));
+            const useShield = this.commonService.useTeamShield() && Boolean(point.shield);
+            const markerGraphicHtml = useShield
+              ? buildTeamShieldSvgHtml(point.shield!, point.alias, 24, `map-${point.teamId}`)
+              : `<img src="${this.escapeHtml(this.getTeamCrest(point.assetId, point.logoUrl))}" style="width: 30px; height: 30px; object-fit: contain;">`;
 
             const customIcon = L.divIcon({
               className: 'custom-leaflet-marker',
@@ -190,8 +202,7 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
                   align-items: center;
                   box-shadow: 0 2px 6px rgba(0,0,0,0.15);
                 ">
-                  <img src="${safeCrestUrl}"
-                       style="width: 30px; height: 30px; object-fit: contain;">
+                  ${markerGraphicHtml}
                 </div>
               `,
               iconSize: [38, 38],

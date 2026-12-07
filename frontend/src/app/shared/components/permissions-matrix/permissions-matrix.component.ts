@@ -31,10 +31,10 @@ interface PlanLimitRow {
             <tr>
               <th>{{ i18n.pick('Uprawnienie / Akcja', 'Permission / Action') }}</th>
               <th>{{ i18n.pick('Oczekujący', 'Pending') }}</th>
-              <th>{{ i18n.pick('Gracz', 'Player') }}</th>
+              <th>{{ i18n.pick('Użytkownik (ROLE_USER)', 'User (ROLE_USER)') }}</th>
               <th>{{ i18n.pick('Edytor sezonu', 'Season Editor') }}</th>
               <th>{{ i18n.pick('Właściciel ligi', 'League Owner') }}</th>
-              <th>{{ i18n.pick('Administrator', 'Administrator') }}</th>
+              <th>{{ i18n.pick('Admin (ROLE_ADMIN)', 'Admin (ROLE_ADMIN)') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -84,12 +84,12 @@ interface PlanLimitRow {
       <p class="matrix-legend">
         @if (i18n.lang() === 'en') {
           <strong><app-spoda-icon name="info" [size]="14" /> Tip:</strong> A new account starts as <strong>Pending</strong>.
-          Once verified by an Administrator and linked to a player profile, the role automatically changes to
-          <strong>Player</strong> and that player's leagues appear in <em>Your Leagues</em>.
+          After onboarding it becomes an active <strong>User (ROLE_USER)</strong> and can create leagues, organize seasons,
+          or link a 1:1 player profile. <strong>Administrator (ROLE_ADMIN)</strong> is a purely technical moderation role separated from gameplay.
         } @else {
           <strong><app-spoda-icon name="info" [size]="14" /> Wskazówka:</strong> Nowe konto zaczyna jako <strong>Oczekujący</strong>.
-          Po weryfikacji przez Administratora i podpięciu profilu gracza rola zmienia się automatycznie na
-          <strong>Gracz</strong>, a ligi tego gracza pojawiają się w <em>Twoich ligach</em>.
+          Po zakończeniu pierwszych kroków działa jako aktywny <strong>Użytkownik (ROLE_USER)</strong> — może tworzyć ligi, prowadzić sezony lub powiązać profil gracza 1:1.
+          <strong>Administrator (ROLE_ADMIN)</strong> to rola czysto techniczna, odseparowana od rozgrywki.
         }
       </p>
     </div>
@@ -250,22 +250,22 @@ export class PermissionsMatrixComponent {
       admin: '✅ Tak',
     },
     {
-      action: 'Przeglądanie swoich lig i statystyk',
-      hint: 'Ligi, w których gra Twój gracz, ligi publiczne lub obserwowane',
+      action: 'Przeglądanie lig i statystyk',
+      hint: 'Ligi, w których grasz, ligi publiczne lub obserwowane; Admin widzi wyłącznie publiczne',
       pending: '⚠️ Publiczne',
       player: '✅ Tak',
       editor: '✅ Tak',
       owner: '✅ Tak',
-      admin: '✅ Tak',
+      admin: '⚠️ Publiczne',
     },
     {
-      action: 'Tworzenie własnego gracza (Wolny Strzelec)',
-      hint: 'Usuwanie możliwe wyłącznie, gdy gracz nie ma rozegranych meczów',
+      action: 'Własny profil gracza (zasada 1:1)',
+      hint: 'Jeden profil gracza powiązany z kontem użytkownika',
       pending: '❌ Nie',
-      player: '✅ Wg planu',
-      editor: '✅ Wg planu',
-      owner: '✅ Wg planu',
-      admin: '✅ Tak',
+      player: '✅ Tak',
+      editor: '✅ Tak',
+      owner: '✅ Tak',
+      admin: '❌ Nie',
     },
     {
       action: 'Komentarze w lidze oraz zapraszanie znajomych',
@@ -274,7 +274,7 @@ export class PermissionsMatrixComponent {
       player: '✅ Tak',
       editor: '✅ Tak',
       owner: '✅ Tak',
-      admin: '✅ Tak',
+      admin: '❌ Nie',
     },
     {
       action: 'Dodawanie, edycja i usuwanie meczów oraz obecności',
@@ -283,7 +283,7 @@ export class PermissionsMatrixComponent {
       player: '❌ Nie',
       editor: '✅ Sezon',
       owner: '✅ Liga',
-      admin: '✅ Wszędzie',
+      admin: '❌ Nie',
     },
     {
       action: 'Dodawanie i edycja gości kanapowych (bez konta)',
@@ -292,16 +292,16 @@ export class PermissionsMatrixComponent {
       player: '❌ Nie',
       editor: '⚠️ Właśni',
       owner: '✅ Liga',
-      admin: '✅ Wszędzie',
+      admin: '⚠️ Osieroceni',
     },
     {
       action: 'Tworzenie ligi i nowych sezonów',
-      hint: 'Wymaga Konta PRO; twórca ligi zostaje automatycznie jej właścicielem',
+      hint: 'Plan FREE: 1 liga i 3 sezony; twórca ligi zostaje automatycznie jej właścicielem',
       pending: '❌ Nie',
-      player: '⚠️ Konto PRO',
-      editor: '❌ Nie',
-      owner: '✅ Tak',
-      admin: '✅ Tak',
+      player: '✅ Wg planu',
+      editor: '✅ Wg planu',
+      owner: '✅ Wg planu',
+      admin: '❌ Nie',
     },
     {
       action: 'Nadawanie roli Edytora sezonu i własne drużyny/aliasy',
@@ -309,10 +309,10 @@ export class PermissionsMatrixComponent {
       player: '❌ Nie',
       editor: '❌ Nie',
       owner: '✅ Liga',
-      admin: '✅ Wszędzie',
+      admin: '❌ Nie',
     },
     {
-      action: 'Panel Administratora: wiązanie kont, globalne drużyny, migracje',
+      action: 'Panel Administratora: wiązanie kont, globalne drużyny, zgłoszenia',
       pending: '❌ Nie',
       player: '❌ Nie',
       editor: '❌ Nie',
@@ -323,14 +323,19 @@ export class PermissionsMatrixComponent {
 
   private readonly planRowsPl: PlanLimitRow[] = [
     {
-      feature: 'Liczba własnych graczy (Wolny Strzelec)',
-      free: '⚠️ Maks. 1 gracz',
-      pro: '✅ Bez limitu',
+      feature: 'Własny profil gracza (zasada 1:1)',
+      free: '✅ 1 profil',
+      pro: '✅ 1 profil',
     },
     {
       feature: 'Tworzenie własnych lig i prowadzenie sezonów',
-      free: '❌ Niedostępne',
-      pro: '✅ Tak',
+      free: '⚠️ 1 liga / 3 sezony',
+      pro: '✅ Rozszerzone',
+    },
+    {
+      feature: 'Zarządzanie gośćmi bez konta',
+      free: '⚠️ Maks. 10 gości',
+      pro: '✅ Maks. 100 gości',
     },
     {
       feature: 'Gra w ligach innych osób, statystyki, znajomi i rola Edytora sezonu',
@@ -350,22 +355,22 @@ export class PermissionsMatrixComponent {
       admin: '✅ Yes',
     },
     {
-      action: 'Viewing your leagues and stats',
-      hint: 'Leagues your player is in, public leagues, or followed leagues',
+      action: 'Viewing leagues and stats',
+      hint: 'Leagues you participate in, public or followed leagues; Admin sees public only',
       pending: '⚠️ Public',
       player: '✅ Yes',
       editor: '✅ Yes',
       owner: '✅ Yes',
-      admin: '✅ Yes',
+      admin: '⚠️ Public',
     },
     {
-      action: 'Creating your own player',
-      hint: 'Deletion is only possible when the player has no played matches',
+      action: 'Own player profile (1:1 rule)',
+      hint: 'One player profile linked to your user account',
       pending: '❌ No',
-      player: '✅ By plan',
-      editor: '✅ By plan',
-      owner: '✅ By plan',
-      admin: '✅ Yes',
+      player: '✅ Yes',
+      editor: '✅ Yes',
+      owner: '✅ Yes',
+      admin: '❌ No',
     },
     {
       action: 'League comments & inviting friends',
@@ -374,7 +379,7 @@ export class PermissionsMatrixComponent {
       player: '✅ Yes',
       editor: '✅ Yes',
       owner: '✅ Yes',
-      admin: '✅ Yes',
+      admin: '❌ No',
     },
     {
       action: 'Adding, editing & deleting matches and attendance',
@@ -383,7 +388,7 @@ export class PermissionsMatrixComponent {
       player: '❌ No',
       editor: '✅ Season',
       owner: '✅ League',
-      admin: '✅ All',
+      admin: '❌ No',
     },
     {
       action: 'Adding & editing couch guests (no account)',
@@ -392,16 +397,16 @@ export class PermissionsMatrixComponent {
       player: '❌ No',
       editor: '⚠️ Own',
       owner: '✅ League',
-      admin: '✅ All',
+      admin: '⚠️ Orphans',
     },
     {
       action: 'Creating a league and new seasons',
-      hint: 'Requires a PRO Account; creator automatically becomes League Owner',
+      hint: 'FREE plan: 1 league and 3 seasons; creator automatically becomes League Owner',
       pending: '❌ No',
-      player: '⚠️ PRO Account',
-      editor: '❌ No',
-      owner: '✅ Yes',
-      admin: '✅ Yes',
+      player: '✅ By plan',
+      editor: '✅ By plan',
+      owner: '✅ By plan',
+      admin: '❌ No',
     },
     {
       action: 'Assigning Season Editors & custom team aliases',
@@ -409,10 +414,10 @@ export class PermissionsMatrixComponent {
       player: '❌ No',
       editor: '❌ No',
       owner: '✅ League',
-      admin: '✅ All',
+      admin: '❌ No',
     },
     {
-      action: 'Admin Panel: linking accounts, global teams, migrations',
+      action: 'Admin Panel: linking accounts, global teams, support inbox',
       pending: '❌ No',
       player: '❌ No',
       editor: '❌ No',
@@ -423,14 +428,19 @@ export class PermissionsMatrixComponent {
 
   private readonly planRowsEn: PlanLimitRow[] = [
     {
-      feature: 'Number of own players',
-      free: '⚠️ Max 1 player',
-      pro: '✅ Unlimited',
+      feature: 'Own player profile (1:1 rule)',
+      free: '✅ 1 profile',
+      pro: '✅ 1 profile',
     },
     {
       feature: 'Creating own leagues and running seasons',
-      free: '❌ Unavailable',
-      pro: '✅ Yes',
+      free: '⚠️ 1 league / 3 seasons',
+      pro: '✅ Extended',
+    },
+    {
+      feature: 'Managing couch guests (no account)',
+      free: '⚠️ Max 10 guests',
+      pro: '✅ Max 100 guests',
     },
     {
       feature: 'Playing in others’ leagues, stats, friends & Season Editor role',

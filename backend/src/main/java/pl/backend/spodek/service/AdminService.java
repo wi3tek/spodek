@@ -32,6 +32,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -125,7 +126,7 @@ public class AdminService {
             return new ScopedPlayersResult(scoped, isAdmin, canManage);
         }
 
-        if (!accessService.isPlayerOrAdmin(currentUser)) {
+        if (!isAdmin && !accessService.canPlayOrOrganize(currentUser)) {
             throw new AccessDeniedException("Brak uprawnień do przeglądania bazy graczy");
         }
 
@@ -182,6 +183,8 @@ public class AdminService {
         boolean isOwnPlayer = currentUserId != null && currentUserId.equals(player.getUserId());
         boolean exposeUserId = exposeUserIdForValidation || isOwnPlayer;
         String managerId = player.getManagedByUserId();
+        boolean exposeManagerId = exposeUserIdForValidation
+                || (currentUserId != null && currentUserId.equals(managerId));
         String managedByAlias = (managerId != null && !managerId.isBlank()) ? managerAliases.get(managerId) : null;
         return new RestDtos.PlayerResponse(
                 base.id(),
@@ -190,7 +193,7 @@ public class AdminService {
                 base.leagueId(),
                 exposeUserId ? base.userId() : null,
                 base.verifiedAccount(),
-                managerId,
+                exposeManagerId ? managerId : null,
                 managedByAlias,
                 base.inheritedGuest(),
                 base.createdAt(),
@@ -235,6 +238,17 @@ public class AdminService {
         }
 
         String rosterLeagueId = player.getLeagueId();
+        League targetRosterLeague = null;
+        if (rosterLeagueId != null && !rosterLeagueId.isBlank()) {
+            targetRosterLeague = leagueRepository.findById(rosterLeagueId).orElse(null);
+            if (targetRosterLeague != null
+                    && (accessService.canManageLeague(currentUser, targetRosterLeague)
+                            || accessService.getEditorLeagueIds(currentUser.getId()).contains(rosterLeagueId))) {
+                accessService.assertNewRosterAddition(targetRosterLeague, currentUser);
+            } else {
+                targetRosterLeague = null;
+            }
+        }
 
         player.setAlias(cleanAlias);
         player.syncAliasNormalized();
@@ -251,15 +265,8 @@ public class AdminService {
         assertAliasUnique(cleanAlias, player);
         log.info("🧹 [CACHE EVICT] Zmiana w graczach - czyszczę cache.");
         Player saved = playerRepository.save(player);
-        if (rosterLeagueId != null && !rosterLeagueId.isBlank()) {
-            leagueRepository.findById(rosterLeagueId).ifPresent(league -> {
-                if (accessService.canManageLeague(currentUser, league)
-                        || accessService.getEditorLeagueIds(currentUser.getId()).contains(rosterLeagueId)) {
-                    if (league.getRosterPlayerIdsSafe().add(saved.getId())) {
-                        leagueRepository.save(league);
-                    }
-                }
-            });
+        if (targetRosterLeague != null && targetRosterLeague.getRosterPlayerIdsSafe().add(saved.getId())) {
+            leagueRepository.save(targetRosterLeague);
         }
         return saved;
     }
@@ -375,8 +382,22 @@ public class AdminService {
         team.setQuinaryColor(InputSanitizer.normalizeHexColor(team.getQuinaryColor()));
         team.setTopElementColor(InputSanitizer.normalizeHexColor(team.getTopElementColor()));
         team.setCenterElementColor(InputSanitizer.normalizeHexColor(team.getCenterElementColor()));
+        team.setShapeType(normalizeEnumToken(team.getShapeType(), "Kształt tarczy", 32));
+        team.setPatternType(normalizeEnumToken(team.getPatternType(), "Wzór tarczy", 32));
+        team.setTopElement(normalizeEnumToken(team.getTopElement(), "Zwieńczenie herbu", 32));
+        team.setCenterElement(normalizeEnumToken(team.getCenterElement(), "Element centralny herbu", 32));
+        team.setCenterText(normalizeEnumToken(team.getCenterText(), "Tekst w środku herbu", 3));
+        team.setBorderStyle(normalizeEnumToken(team.getBorderStyle(), "Styl obramowania", 20));
+        if (team.getShieldVersion() != null) {
+            team.setShieldVersion(Math.clamp(team.getShieldVersion(), 1, 10));
+        }
         log.info("🧹 [CACHE EVICT] Zmiana w drużynach - czyszczę cache.");
         return teamRepository.save(team);
+    }
+
+    private String normalizeEnumToken(String raw, String fieldLabel, int maxLength) {
+        String trimmed = InputSanitizer.trimBounded(raw, fieldLabel, maxLength, false);
+        return trimmed != null ? trimmed.toUpperCase(Locale.ROOT) : null;
     }
 
     @CacheEvict(value = { "teamsCache", "liveResponse", "stats", "teamStats" }, allEntries = true)

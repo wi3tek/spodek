@@ -29,6 +29,8 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
 import { PlayerModalComponent } from '../../admin/player-modal/player-modal.component';
 import { QuickTeamModalComponent } from '../../../shared/components/quick-team-modal/quick-team-modal.component';
 import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
+import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
+import { extractTeamShield } from '../../../shared/components/team-shield/team-shield-svg.util';
 
 @Component({
   selector: 'app-season-match-form-modal',
@@ -42,6 +44,7 @@ import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/sp
     PlayerModalComponent,
     QuickTeamModalComponent,
     SpodaIconComponent,
+    TeamCrestComponent,
   ],
   templateUrl: './season-match-form-modal.component.html',
   styleUrls: ['./season-match-form-modal.component.scss'],
@@ -155,8 +158,8 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   newMatch: any = {
     matchweek: 1,
-    homeSide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
-    awaySide: { teamId: '', assetId: '', logoUrl: null, teamName: '', goals: 0, players: [] },
+    homeSide: { teamId: '', assetId: '', logoUrl: null, shield: null, teamName: '', goals: 0, players: [] },
+    awaySide: { teamId: '', assetId: '', logoUrl: null, shield: null, teamName: '', goals: 0, players: [] },
     finished: false,
     comments: [],
   };
@@ -740,6 +743,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
     targetSide.teamId = team.id;
     targetSide.assetId = team.assetId ?? 0;
     targetSide.logoUrl = team.logoUrl || null;
+    targetSide.shield = extractTeamShield(team);
     targetSide.teamName = this.getTeamDisplayName(team);
     side === 'home' ? this.searchHomeTeam.set('') : this.searchAwayTeam.set('');
     this.editingAliasSide.set(null);
@@ -751,6 +755,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
     targetSide.teamId = '';
     targetSide.assetId = '';
     targetSide.logoUrl = null;
+    targetSide.shield = null;
     targetSide.teamName = '';
     if (this.editingAliasSide() === side) this.editingAliasSide.set(null);
     this.matchStateTrigger.update((v) => v + 1);

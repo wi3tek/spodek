@@ -258,6 +258,21 @@ export class LeagueSeasonsComponent implements OnInit {
     );
   }
 
+  openAddSeasonModal() {
+    const maxSeasons = this.league()?.maxSeasonsPerLeague;
+    if (maxSeasons && this.seasons().length >= maxSeasons) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto limit ${maxSeasons} sezonów w tej lidze.`,
+          `Reached limit of ${maxSeasons} seasons in this league.`,
+        ),
+        'error',
+      );
+      return;
+    }
+    this.showAddForm.set(true);
+  }
+
   saveSeason() {
     const id = this.leagueId();
     const name = this.newSeasonName().trim();
@@ -348,8 +363,25 @@ export class LeagueSeasonsComponent implements OnInit {
     return (season.editorUserIds || []).includes(userId);
   }
 
+  isEditorLimitReached(season: Season): boolean {
+    const maxEditors = this.league()?.maxEditorsPerSeason;
+    if (!maxEditors) return false;
+    return (season.editorUserIds || []).length >= maxEditors;
+  }
+
   toggleEditor(season: Season, userId: string, checked: boolean) {
     const set = new Set(season.editorUserIds || []);
+    const maxEditors = this.league()?.maxEditorsPerSeason;
+    if (checked && maxEditors && !set.has(userId) && set.size >= maxEditors) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto limit ${maxEditors} edytorów na sezon.`,
+          `Reached limit of ${maxEditors} editors per season.`,
+        ),
+        'error',
+      );
+      return;
+    }
     if (checked) {
       set.add(userId);
     } else {
@@ -408,7 +440,24 @@ export class LeagueSeasonsComponent implements OnInit {
     }
   }
 
+  isRosterLimitReached(): boolean {
+    const l = this.league();
+    if (!l?.maxLeagueRoster) return false;
+    return (l.rosterCount ?? 0) >= l.maxLeagueRoster;
+  }
+
   openRosterUserModal() {
+    const l = this.league();
+    if (l?.maxLeagueRoster && (l.rosterCount ?? 0) >= l.maxLeagueRoster) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto limit ${l.maxLeagueRoster} graczy w kadrze tej ligi.`,
+          `Reached limit of ${l.maxLeagueRoster} players in this league roster.`,
+        ),
+        'error',
+      );
+      return;
+    }
     this.rosterSearchQuery.set('');
     this.showRosterUserModal.set(true);
     this.searchRosterCandidates();
@@ -452,6 +501,7 @@ export class LeagueSeasonsComponent implements OnInit {
           ),
         );
         this.toast.show(`${this.i18n.pick('Dodano do ligi:', 'Added to league:')} ${added.alias}`);
+        this.league.update((curr) => (curr ? { ...curr, rosterCount: (curr.rosterCount ?? 0) + 1 } : curr));
         this.loadLeaguePlayers(id, 0);
       },
       error: (err) => {

@@ -25,6 +25,8 @@ public class AdminLogoProxyController {
         LogoProxyService.ProxiedImage image = logoProxyService.fetchImage(url);
         return ResponseEntity.ok()
                 .contentType(image.contentType())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .cacheControl(CacheControl.maxAge(10, TimeUnit.MINUTES).cachePrivate())
                 .body(image.bytes());
     }

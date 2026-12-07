@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { TeamShieldStyle } from '../models/team.model';
 export interface FunFact {
   title: string;
   description: string;
@@ -63,9 +64,11 @@ export interface Leaderboards {
 }
 
 export interface FavoriteTeam {
+  teamId?: string;
   teamName: string;
   assetId: number;
   logoUrl?: string | null;
+  shield?: TeamShieldStyle | null;
   matches: number;
   wins: number;
   goalsScored: number;

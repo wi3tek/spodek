@@ -56,6 +56,7 @@ public class AuthService {
     private final CacheManager cacheManager;
     private final AliasPolicyService aliasPolicyService;
     private final LeagueAccessService leagueAccessService;
+    private final AppSettingsService appSettingsService;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -84,7 +85,7 @@ public class AuthService {
     private List<String> allowedOrigins;
 
     public AuthConfigResponse getAuthConfig() {
-        return new AuthConfigResponse(googleClientId, localLoginEnabled);
+        return new AuthConfigResponse(googleClientId, localLoginEnabled, appSettingsService.isUseTeamShield());
     }
 
     public void validateCsrfRequest(HttpServletRequest request) {
@@ -217,8 +218,8 @@ public class AuthService {
     public LoginResponse completeOnboarding(OnboardingRequest request, HttpServletResponse response) {
         AppUser user = leagueAccessService.getCurrentUser();
         user.setOnboardingCompleted(true);
-        if (AppUser.ROLE_USER.equals(user.getEffectiveRole())) {
-            user.setRole(AppUser.ROLE_PLAYER);
+        if (user.hasLegacyPlayerRole() || user.getRole() == null || user.getRole().isBlank()) {
+            user.setRole(AppUser.ROLE_USER);
         }
 
         AppUser saved = userRepository.save(user);
@@ -264,12 +265,14 @@ public class AuthService {
             existing.setAvatarUrl(googleUser.pictureUrl());
             changed = true;
         }
-        if (shouldBeAdmin && !"ROLE_ADMIN".equals(existing.getRole())) {
-            existing.setRole("ROLE_ADMIN");
+        if (shouldBeAdmin && !AppUser.ROLE_ADMIN.equals(existing.getRole())) {
+            existing.setRole(AppUser.ROLE_ADMIN);
             changed = true;
-        }
-        if (existing.getRole() == null || existing.getRole().isBlank()) {
-            existing.setRole(shouldBeAdmin ? "ROLE_ADMIN" : "ROLE_USER");
+        } else if (!shouldBeAdmin && (existing.getRole() == null || existing.getRole().isBlank() || existing.hasLegacyPlayerRole())) {
+            if (existing.hasLegacyPlayerRole() && existing.getOnboardingCompleted() == null) {
+                existing.setOnboardingCompleted(true);
+            }
+            existing.setRole(AppUser.ROLE_USER);
             changed = true;
         }
 

@@ -24,6 +24,12 @@ export interface League {
   activeSeasonsCount?: number;
   totalSeasonsCount?: number;
   playerEloEnabled?: boolean;
+  rosterCount?: number;
+  maxLeagueRoster?: number;
+  maxSeasonsPerLeague?: number;
+  maxEditorsPerSeason?: number;
+  maxMatchesPerDay?: number;
+  todayMatchesCount?: number;
 }
 
 export interface LeaguePlayerEntry {

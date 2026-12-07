@@ -316,7 +316,7 @@
                         <tr>
                           <td>
                             <div style="display: flex; align-items: center; gap: 8px;">
-                              <img [src]="commonService.getTeamCrestUrl(team.assetId, team.logoUrl)" (error)="commonService.onImageError($event)" width="20" style="object-fit: contain;">
+                              <app-team-crest [team]="team" [teamName]="team.teamName" [size]="20" />
                               <strong>{{ team.teamName }}</strong>
                             </div>
                           </td>

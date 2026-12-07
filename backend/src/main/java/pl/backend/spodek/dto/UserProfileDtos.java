@@ -47,4 +47,18 @@ public final class UserProfileDtos {
             LeagueAction leagueAction,
             Map<String, String> transferTargets
     ) {}
+
+    public record AccountLimitsResponse(
+            String plan,
+            boolean unlimited,
+            int maxOwnedLeagues,
+            long ownedLeaguesCount,
+            int maxSeasonsPerLeague,
+            int maxLeagueRoster,
+            int maxGuests,
+            long managedGuestsCount,
+            long inheritedGuestsCount,
+            int maxEditorsPerSeason,
+            int maxMatchesPerDay
+    ) {}
 }

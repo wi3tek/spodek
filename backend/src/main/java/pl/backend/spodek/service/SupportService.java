@@ -207,8 +207,10 @@ public class SupportService {
                 ? player
                 : playerLinkService.linkToUser(player, userId, "ADMIN");
 
-        if (AppUser.ROLE_USER.equals(targetUser.getEffectiveRole())) {
-            targetUser.setRole(AppUser.ROLE_PLAYER);
+        if (!targetUser.isOnboardingDone() || targetUser.hasLegacyPlayerRole()) {
+            if (targetUser.hasLegacyPlayerRole()) {
+                targetUser.setRole(AppUser.ROLE_USER);
+            }
             targetUser.setOnboardingCompleted(true);
             userRepository.save(targetUser);
             evictUserDetailsCache(targetUser);

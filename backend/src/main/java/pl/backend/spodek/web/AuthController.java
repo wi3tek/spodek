@@ -70,6 +70,11 @@ public class AuthController {
         return accountService.updateMyProfile(request, response);
     }
 
+    @GetMapping("/limits")
+    public UserProfileDtos.AccountLimitsResponse getAccountLimits() {
+        return accountService.getAccountLimits();
+    }
+
     @GetMapping("/me/delete-preview")
     public UserProfileDtos.DeleteAccountPreviewResponse getDeletePreview() {
         return accountService.getDeletePreview();

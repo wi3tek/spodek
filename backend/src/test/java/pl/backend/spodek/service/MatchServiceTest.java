@@ -7,7 +7,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.event.LiveEventPublisher;
 import pl.backend.spodek.mapper.MatchMapper;
 import pl.backend.spodek.model.AppNotification;
@@ -61,6 +63,8 @@ class MatchServiceTest {
     private NotificationService notificationService;
     @Mock
     private MatchweekRepository matchweekRepository;
+    @Spy
+    private LimitsProperties limitsProperties = new LimitsProperties();
 
     @InjectMocks
     private MatchService matchService;

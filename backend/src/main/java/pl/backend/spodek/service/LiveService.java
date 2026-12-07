@@ -9,6 +9,7 @@ import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.Season;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -23,8 +24,28 @@ public class LiveService {
         Season season = seasonService.getBySeasonCode( seasonCode );
         List<MatchDTO> matchesBySeason = matchService.getMatchesBySeason( season.getId() );
         List<SeasonTableEntryDTO> seasonTable = seasonService.getSeasonTable( season.getId() );
+        RestDtos.SeasonResponse base = restEntityMapper.toSeasonResponse(season);
+        RestDtos.SeasonResponse sanitizedSeason = new RestDtos.SeasonResponse(
+                base.id(),
+                base.name(),
+                base.leagueId(),
+                base.status(),
+                base.liveCode(),
+                base.startDate(),
+                base.endDate(),
+                base.image(),
+                base.uniqueTeams(),
+                base.minPlayerMatchAmount(),
+                base.leagueSeasonCount(),
+                base.logoUrl(),
+                base.matchmakingMode(),
+                Set.of(),
+                base.createdAt(),
+                base.updatedAt(),
+                base.lastMatchAt()
+        );
 
-        return new LiveResponse(restEntityMapper.toSeasonResponse(season), matchesBySeason, seasonTable);
+        return new LiveResponse(sanitizedSeason, matchesBySeason, seasonTable);
     }
 
     // Metoda do wyrzucania starych danych po golu!

@@ -99,11 +99,16 @@
     <section class="card seasons-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2><app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony', 'Seasons') }}</h2>
+          <h2>
+            <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony', 'Seasons') }}
+            @if (league()?.maxSeasonsPerLeague; as maxSeasons) {
+              <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
+            }
+          </h2>
           <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę sezonu, aby przejść do meczów, tabeli i statystyk', 'Click a season card to open matches, standings, and stats') }}</p>
         </div>
         @if (canManageLeague()) {
-          <button type="button" class="btn btn--primary btn--sm" (click)="showAddForm.set(true)">
+          <button type="button" class="btn btn--primary btn--sm" (click)="openAddSeasonModal()">
             <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
           </button>
         }
@@ -192,7 +197,14 @@
     <section class="card stats-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2><app-spoda-icon name="users" [size]="18" /> {{ i18n.pick('Gracze w tej lidze', 'League players') }} ({{ playersTotalElements() }})</h2>
+          <h2>
+            <app-spoda-icon name="users" [size]="18" /> {{ i18n.pick('Gracze w tej lidze', 'League players') }} ({{ playersTotalElements() }})
+            @if (league()?.maxLeagueRoster; as maxRoster) {
+              <span class="spoda-badge" [class.spoda-badge--warn]="isRosterLimitReached()" style="margin-left: 6px;">
+                {{ i18n.pick('Kadra:', 'Roster:') }} {{ league()?.rosterCount ?? playersTotalElements() }}/{{ maxRoster }}
+              </span>
+            }
+          </h2>
           <p class="panel-subtitle">{{ i18n.pick('Aktywność i powiązane konta w ramach tej ligi', 'Activity and linked accounts within this league') }}</p>
         </div>
         <div class="players-header-controls">
@@ -471,13 +483,19 @@
 
         @if (editorCandidates().length > 0) {
           <div class="spoda-field">
-            <span class="spoda-label"><app-spoda-icon name="edit" [size]="13" /> {{ i18n.pick('Edytorzy sezonu (mogą dodawać i edytować mecze)', 'Season editors (can add & edit matches)') }}</span>
+            <span class="spoda-label">
+              <app-spoda-icon name="edit" [size]="13" /> {{ i18n.pick('Edytorzy sezonu (mogą dodawać i edytować mecze)', 'Season editors (can add & edit matches)') }}
+              @if (league()?.maxEditorsPerSeason; as maxEditors) {
+                <span class="spoda-badge" style="margin-left: 6px;">{{ (editSeason.editorUserIds || []).length }}/{{ maxEditors }}</span>
+              }
+            </span>
             <div class="spoda-editor-chips">
               @for (u of editorCandidates(); track u.id) {
                 <label class="spoda-editor-chip">
                   <input
                     type="checkbox"
                     [ngModel]="isEditorSelected(editSeason, u.id)"
+                    [disabled]="!isEditorSelected(editSeason, u.id) && isEditorLimitReached(editSeason)"
                     (ngModelChange)="toggleEditor(editSeason, u.id, $event)"
                   />
                   <span>{{ u.name }}</span>

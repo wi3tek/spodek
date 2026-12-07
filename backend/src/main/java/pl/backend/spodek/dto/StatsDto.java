@@ -59,7 +59,7 @@ public class StatsDto {
     }
 
     // Zastąp odpowiednie linijki na samym dole pliku StatsDto.java:
-    public record FavoriteTeam(String teamName, Integer assetId, String logoUrl, int matches, int wins, int goalsScored, int goalsConceded) {}
+    public record FavoriteTeam(String teamId, String teamName, Integer assetId, String logoUrl, TeamShieldDto shield, int matches, int wins, int goalsScored, int goalsConceded) {}
     public record PlayerRelations(String playerId, String alias, List<Relation> playedWith,
                                   List<Relation> playedAgainst, List<FavoriteTeam> favoriteTeams) {
     }

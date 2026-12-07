@@ -2,6 +2,8 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { CommonService } from '../../../core/services/common.service';
 import { I18nService } from '../../../core/services/i18n.service';
+import { TeamShieldStyle } from '../../../core/models/team.model';
+import { TeamCrestComponent } from '../team-crest/team-crest.component';
 
 export interface TeamTooltipDetails {
   name: string;
@@ -11,7 +13,7 @@ export interface TeamTooltipDetails {
 @Component({
   selector: 'app-match-banner',
   standalone: true,
-  imports: [CommonModule, DatePipe],
+  imports: [CommonModule, DatePipe, TeamCrestComponent],
   template: `
     <div class="spoda-banner" [class.is-live]="!isFinished()" [class.spoda-banner--compact]="compact()">
       <!-- Górny pasek meta: Emblemat sezonu + Data i godzina -->
@@ -45,11 +47,13 @@ export interface TeamTooltipDetails {
           (click)="onTeamClick('home', $event)"
         >
           <span class="crest-plate">
-            <img
-              [src]="commonService.getTeamCrestUrl(homeAssetId(), homeLogoUrl())"
-              (error)="commonService.onImageError($event)"
-              [alt]="homeTeamName()"
-              class="crest-img"
+            <app-team-crest
+              [shield]="homeShield()"
+              [assetId]="homeAssetId()"
+              [logoUrl]="homeLogoUrl()"
+              [teamName]="homeTeamName()"
+              [teamId]="homeTeamId() || 'banner-home'"
+              [size]="28"
             />
           </span>
           <span class="team-label" [title]="homeTeamName()">{{ homeTeamName() }}</span>
@@ -84,11 +88,13 @@ export interface TeamTooltipDetails {
         >
           <span class="team-label" [title]="awayTeamName()">{{ awayTeamName() }}</span>
           <span class="crest-plate">
-            <img
-              [src]="commonService.getTeamCrestUrl(awayAssetId(), awayLogoUrl())"
-              (error)="commonService.onImageError($event)"
-              [alt]="awayTeamName()"
-              class="crest-img"
+            <app-team-crest
+              [shield]="awayShield()"
+              [assetId]="awayAssetId()"
+              [logoUrl]="awayLogoUrl()"
+              [teamName]="awayTeamName()"
+              [teamId]="awayTeamId() || 'banner-away'"
+              [size]="28"
             />
           </span>
 
@@ -466,6 +472,10 @@ export class MatchBannerComponent {
   awayAssetId = input<string | number | null | undefined>(null);
   homeLogoUrl = input<string | null | undefined>(null);
   awayLogoUrl = input<string | null | undefined>(null);
+  homeShield = input<TeamShieldStyle | null | undefined>(null);
+  awayShield = input<TeamShieldStyle | null | undefined>(null);
+  homeTeamId = input<string | null | undefined>(null);
+  awayTeamId = input<string | null | undefined>(null);
   homeGoals = input.required<number>();
   awayGoals = input.required<number>();
   matchDate = input<string | Date | null | undefined>(null);

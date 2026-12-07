@@ -92,8 +92,10 @@ public class PlayerSelfService {
         Player saved = playerRepository.save(player);
         aliasPolicyService.syncUserName(currentUser, cleanAlias);
 
-        if (AppUser.ROLE_USER.equals(currentUser.getEffectiveRole())) {
-            currentUser.setRole(AppUser.ROLE_PLAYER);
+        if (!currentUser.isOnboardingDone() || currentUser.hasLegacyPlayerRole()) {
+            if (currentUser.hasLegacyPlayerRole()) {
+                currentUser.setRole(AppUser.ROLE_USER);
+            }
             currentUser.setOnboardingCompleted(true);
             userRepository.save(currentUser);
             supportService.evictUserDetailsCache(currentUser);

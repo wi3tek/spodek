@@ -13,7 +13,9 @@ import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -54,16 +56,69 @@ public class DataInitializer implements CommandLineRunner {
             ensureAdminUser(email, fallbackName);
             index++;
         }
+
+        reconcileRolesAndDemoteFormerAdmins(targetEmails);
+    }
+
+    private void reconcileRolesAndDemoteFormerAdmins(Set<String> targetEmails) {
+        Set<String> targetEmailsLower = targetEmails.stream()
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+
+        List<AppUser> allUsers = userRepository.findAll();
+        long adminCount = allUsers.stream()
+                .filter(u -> AppUser.ROLE_ADMIN.equals(u.getEffectiveRole()))
+                .count();
+
+        for (AppUser user : allUsers) {
+            boolean changed = false;
+
+            if (user.hasLegacyPlayerRole()) {
+                user.setRole(AppUser.ROLE_USER);
+                if (user.getOnboardingCompleted() == null) {
+                    user.setOnboardingCompleted(true);
+                }
+                changed = true;
+            }
+
+            if (AppUser.ROLE_ADMIN.equals(user.getEffectiveRole()) && !targetEmailsLower.isEmpty()) {
+                String emailLower = user.getEmail() != null ? user.getEmail().trim().toLowerCase() : "";
+                if (!targetEmailsLower.contains(emailLower)) {
+                    if (adminCount > 1) {
+                        user.setRole(AppUser.ROLE_USER);
+                        user.setPlan(AppUser.PLAN_PRO);
+                        user.setOnboardingCompleted(true);
+                        adminCount--;
+                        changed = true;
+                        log.info(">>> Degraded former admin {} to ROLE_USER + PLAN_PRO (preserving player & leagues)", user.getEmail());
+                    } else {
+                        log.warn(">>> Skipping demotion of {} — no other ROLE_ADMIN account exists", user.getEmail());
+                    }
+                }
+            }
+
+            if (changed) {
+                userRepository.save(user);
+            }
+        }
     }
 
     private void ensureAdminUser(String email, String preferredName) {
         var existingByEmail = userRepository.findByEmailIgnoreCase(email);
         if (existingByEmail.isPresent()) {
             AppUser existing = existingByEmail.get();
-            if (!"ROLE_ADMIN".equals(existing.getRole())) {
-                existing.setRole("ROLE_ADMIN");
-                userRepository.save(existing);
+            boolean changed = false;
+            if (!AppUser.ROLE_ADMIN.equals(existing.getRole())) {
+                existing.setRole(AppUser.ROLE_ADMIN);
+                changed = true;
                 log.info(">>> Promoted existing user {} to ROLE_ADMIN", email);
+            }
+            if (!existing.isOnboardingDone()) {
+                existing.setOnboardingCompleted(true);
+                changed = true;
+            }
+            if (changed) {
+                userRepository.save(existing);
             }
             return;
         }
@@ -80,7 +135,8 @@ public class DataInitializer implements CommandLineRunner {
         admin.setEmail(email);
         admin.setName(preferredName);
         admin.setPassword(passwordEncoder.encode(rawPassword));
-        admin.setRole("ROLE_ADMIN");
+        admin.setRole(AppUser.ROLE_ADMIN);
+        admin.setOnboardingCompleted(true);
 
         userRepository.save(admin);
         log.info(">>> Predefined admin ensured: {}", email);

@@ -96,6 +96,9 @@ public class FriendService {
         if (query.length() < 2) {
             return List.of();
         }
+        if (query.length() > 60) {
+            query = query.substring(0, 60);
+        }
 
         Set<String> excludedIds = new HashSet<>();
         excludedIds.add(me.getId());

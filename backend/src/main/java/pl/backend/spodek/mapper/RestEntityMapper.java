@@ -6,6 +6,7 @@ import org.mapstruct.ReportingPolicy;
 import pl.backend.spodek.dto.RestDtos.*;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
+import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.Team;
@@ -43,6 +44,8 @@ public interface RestEntityMapper {
     Match.PlayerStats toPlayerStats(MatchPlayerInput input);
 
     MatchResponse toMatchResponse(Match match);
+
+    MatchweekResponse toMatchweekResponse(Matchweek matchweek);
 
     // ---- Player ----
     @Mapping(target = "id", ignore = true)

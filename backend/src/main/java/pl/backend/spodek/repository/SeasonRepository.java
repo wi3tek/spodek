@@ -14,6 +14,8 @@ public interface SeasonRepository extends MongoRepository<Season, String> {
 
     List<Season> findByLeagueIdIn(Collection<String> leagueIds);
 
+    long countByLeagueId(String leagueId);
+
     long countByLeagueIdIn(Collection<String> leagueIds);
 
     @Query(value = "{ '_id': ?0 }", fields = "{ 'leagueId' : 1, '_id' : 0 }")

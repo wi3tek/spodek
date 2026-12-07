@@ -8,6 +8,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.LeaguePlayerAlias;
@@ -20,6 +21,7 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.repository.UserRepository;
 
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -35,6 +37,7 @@ public class LeagueAccessService {
     private final PlayerRepository playerRepository;
     private final LeaguePlayerAliasRepository leaguePlayerAliasRepository;
     private final MongoTemplate mongoTemplate;
+    private final LimitsProperties limitsProperties;
 
     public AppUser getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -57,12 +60,59 @@ public class LeagueAccessService {
         return user != null && AppUser.ROLE_ADMIN.equals(user.getEffectiveRole());
     }
 
-    public boolean isPlayerOrAdmin(AppUser user) {
-        return user != null && (isAdmin(user) || AppUser.ROLE_PLAYER.equals(user.getEffectiveRole()));
+    public boolean canPlayOrOrganize(AppUser user) {
+        return user != null && user.isOnboardingDone() && !isAdmin(user);
     }
 
     public boolean isProOrAdmin(AppUser user) {
         return user != null && (isAdmin(user) || AppUser.PLAN_PRO.equals(user.getEffectivePlan()));
+    }
+
+    public String resolveOwnerPlan(League league, AppUser fallbackUser) {
+        if (league != null && league.getOwnerId() != null && !league.getOwnerId().isBlank()) {
+            if (fallbackUser != null && league.getOwnerId().equals(fallbackUser.getId())) {
+                return fallbackUser.getEffectivePlan();
+            }
+            return userRepository.findById(league.getOwnerId())
+                    .map(AppUser::getEffectivePlan)
+                    .orElse(AppUser.PLAN_FREE);
+        }
+        return fallbackUser != null ? fallbackUser.getEffectivePlan() : AppUser.PLAN_FREE;
+    }
+
+    public LimitsProperties.PlanLimits resolveLeagueLimits(League league, AppUser fallbackUser) {
+        return limitsProperties.forPlan(resolveOwnerPlan(league, fallbackUser));
+    }
+
+    public void assertNewRosterAddition(League league, AppUser fallbackUser) {
+        if (league == null) return;
+        String ownerPlan = resolveOwnerPlan(league, fallbackUser);
+        int maxRoster = limitsProperties.forPlan(ownerPlan).maxLeagueRoster();
+        if (league.getRosterPlayerIdsSafe().size() >= maxRoster) {
+            throw new IllegalStateException("Osiągnięto limit " + maxRoster + " graczy w kadrze ligi dla planu "
+                    + ownerPlan + (AppUser.PLAN_FREE.equals(ownerPlan) ? ". Przejdź na plan PRO, aby powiększyć kadrę." : "."));
+        }
+    }
+
+    public void assertLeagueRosterLimit(League league, Collection<String> candidatePlayerIds, AppUser fallbackUser) {
+        if (league == null || candidatePlayerIds == null || candidatePlayerIds.isEmpty()) {
+            return;
+        }
+        Set<String> currentRoster = league.getRosterPlayerIdsSafe();
+        long newAdditions = candidatePlayerIds.stream()
+                .filter(id -> id != null && !id.isBlank())
+                .distinct()
+                .filter(id -> !currentRoster.contains(id))
+                .count();
+        if (newAdditions == 0) {
+            return;
+        }
+        String ownerPlan = resolveOwnerPlan(league, fallbackUser);
+        int maxRoster = limitsProperties.forPlan(ownerPlan).maxLeagueRoster();
+        if (currentRoster.size() + newAdditions > maxRoster) {
+            throw new IllegalStateException("Osiągnięto limit " + maxRoster + " graczy w kadrze ligi dla planu "
+                    + ownerPlan + (AppUser.PLAN_FREE.equals(ownerPlan) ? ". Przejdź na plan PRO, aby powiększyć kadrę." : "."));
+        }
     }
 
     public Set<String> getMemberLeagueIds(String userId) {
@@ -104,8 +154,8 @@ public class LeagueAccessService {
     }
 
     public boolean canManageLeague(AppUser user, League league) {
-        if (user == null || league == null) return false;
-        return isAdmin(user) || user.getId().equals(league.getOwnerId());
+        if (user == null || league == null || user.getId() == null) return false;
+        return !isAdmin(user) && user.getId().equals(league.getOwnerId());
     }
 
     public boolean canViewLeague(AppUser user, League league, Set<String> memberLeagueIds, Set<String> editorLeagueIds) {
@@ -166,7 +216,7 @@ public class LeagueAccessService {
         AppUser user = getCurrentUser();
         Season season = getSeasonOrThrow(seasonId);
         League league = getLeagueOrThrow(season.getLeagueId());
-        if (canManageLeague(user, league) || season.getEditorUserIdsSafe().contains(user.getId())) {
+        if (!isAdmin(user) && (canManageLeague(user, league) || season.getEditorUserIdsSafe().contains(user.getId()))) {
             return season;
         }
         throw new AccessDeniedException("Brak uprawnień do edycji meczów w tym sezonie");
@@ -195,8 +245,8 @@ public class LeagueAccessService {
 
     public void assertCanCommentInSeason(String seasonId) {
         AppUser user = getCurrentUser();
-        if (!isPlayerOrAdmin(user)) {
-            throw new AccessDeniedException("Tylko zalogowani zweryfikowani gracze mogą komentować mecze");
+        if (!canPlayOrOrganize(user)) {
+            throw new AccessDeniedException("Konto administratora lub nieaktywne konto nie może komentować meczów");
         }
         Season season = getSeasonOrThrow(seasonId);
         if (Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus())) {

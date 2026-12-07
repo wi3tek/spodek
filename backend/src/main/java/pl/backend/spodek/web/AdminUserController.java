@@ -6,13 +6,17 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.AdminUserDtos;
 import pl.backend.spodek.dto.GuestDtos;
+import pl.backend.spodek.dto.RestDtos;
 import pl.backend.spodek.dto.SupportDtos;
+import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
+import pl.backend.spodek.service.AdminService;
+import pl.backend.spodek.service.AppSettingsService;
 import pl.backend.spodek.service.GuestManagementService;
 import pl.backend.spodek.service.SupportService;
 
@@ -33,6 +37,9 @@ public class AdminUserController {
     private final PlayerRepository playerRepository;
     private final SupportService supportService;
     private final GuestManagementService guestManagementService;
+    private final AdminService adminService;
+    private final AppSettingsService appSettingsService;
+    private final RestEntityMapper mapper;
 
     @GetMapping("/users")
     public List<AdminUserDtos.UserSummaryResponse> getAllUsers() {
@@ -72,10 +79,9 @@ public class AdminUserController {
             String nextPlan = AppUser.PLAN_PRO.equalsIgnoreCase(request.plan()) ? AppUser.PLAN_PRO : AppUser.PLAN_FREE;
             user.setPlan(nextPlan);
         } else {
-            String nextRole = switch (request.role().toUpperCase()) {
-                case AppUser.ROLE_PLAYER, "PLAYER" -> AppUser.ROLE_PLAYER;
-                case AppUser.ROLE_USER, "USER" -> AppUser.ROLE_USER;
-                default -> throw new IllegalArgumentException("Nieprawidłowa rola (dozwolone: ROLE_USER, ROLE_PLAYER)");
+            String nextRole = switch (request.role().trim().toUpperCase()) {
+                case AppUser.ROLE_USER, "USER", "ROLE_PLAYER", "PLAYER" -> AppUser.ROLE_USER;
+                default -> throw new IllegalArgumentException("Nieprawidłowa rola (dozwolone: ROLE_USER)");
             };
             String nextPlan = AppUser.PLAN_PRO.equalsIgnoreCase(request.plan()) ? AppUser.PLAN_PRO : AppUser.PLAN_FREE;
             user.setRole(nextRole);
@@ -133,8 +139,9 @@ public class AdminUserController {
     }
 
     @PostMapping("/users/link-player")
-    public Player linkUserToPlayer(@Valid @RequestBody AdminUserDtos.LinkPlayerRequest request) {
-        return supportService.linkUserToPlayer(request.userId(), request.playerId());
+    public RestDtos.PlayerResponse linkUserToPlayer(@Valid @RequestBody AdminUserDtos.LinkPlayerRequest request) {
+        Player linked = supportService.linkUserToPlayer(request.userId(), request.playerId());
+        return adminService.toPlayerResponse(linked, mapper);
     }
 
     @GetMapping("/players/orphans")
@@ -201,5 +208,18 @@ public class AdminUserController {
     @PostMapping("/support/threads/{threadId}/close")
     public SupportDtos.SupportThreadResponse closeThread(@PathVariable String threadId) {
         return supportService.closeThreadAsAdmin(threadId);
+    }
+
+    @GetMapping("/settings/team-shield")
+    public AdminUserDtos.TeamShieldSettingsResponse getTeamShieldSettings() {
+        return new AdminUserDtos.TeamShieldSettingsResponse(appSettingsService.isUseTeamShield());
+    }
+
+    @PutMapping("/settings/team-shield")
+    public AdminUserDtos.TeamShieldSettingsResponse updateTeamShieldSettings(
+            @RequestBody AdminUserDtos.UpdateTeamShieldRequest request
+    ) {
+        boolean updated = appSettingsService.updateUseTeamShield(request.useTeamShield());
+        return new AdminUserDtos.TeamShieldSettingsResponse(updated);
     }
 }

@@ -57,8 +57,8 @@ public final class SocialDtos {
     ) {}
 
     public record SendFriendRequestBody(
-            String targetUserId,
-            String targetPlayerId
+            @jakarta.validation.constraints.Size(max = 64) String targetUserId,
+            @jakarta.validation.constraints.Size(max = 64) String targetPlayerId
     ) {}
 
     public record PushConfigResponse(

@@ -166,7 +166,7 @@ import { Player } from '../../../core/models/player.model';
               </div>
 
               <div class="member-cell member-role">
-                <span class="member-badge" [class.admin]="u.role === 'ROLE_ADMIN'" [class.player]="u.role === 'ROLE_PLAYER'">
+                <span class="member-badge" [class.admin]="u.role === 'ROLE_ADMIN'" [class.player]="u.role !== 'ROLE_ADMIN' && u.onboardingCompleted">
                   {{ formatRole(u.role) }}
                 </span>
               </div>
@@ -341,21 +341,11 @@ import { Player } from '../../../core/models/player.model';
             <div class="spoda-form-grid">
               <div class="spoda-field">
                 <label class="spoda-label" for="editMemberRole">{{ i18n.pick('Rola', 'Role') }}</label>
-                @if (u.role === 'ROLE_ADMIN') {
-                  <div class="static-role-box">
-                    <span class="member-badge admin">ADMIN (ROLE_ADMIN)</span>
-                  </div>
-                } @else {
-                  <select
-                    id="editMemberRole"
-                    class="spoda-control"
-                    [ngModel]="editRole()"
-                    (ngModelChange)="editRole.set($event)"
-                  >
-                    <option value="ROLE_USER">ROLE_USER ({{ i18n.pick('Użytkownik', 'User') }})</option>
-                    <option value="ROLE_PLAYER">ROLE_PLAYER ({{ i18n.pick('Gracz', 'Player') }})</option>
-                  </select>
-                }
+                <div class="static-role-box">
+                  <span class="member-badge" [class.admin]="u.role === 'ROLE_ADMIN'" [class.player]="u.role !== 'ROLE_ADMIN' && u.onboardingCompleted">
+                    {{ u.role === 'ROLE_ADMIN' ? 'ADMIN (ROLE_ADMIN)' : 'USER (ROLE_USER)' }}
+                  </span>
+                </div>
               </div>
 
               <div class="spoda-field">
@@ -1028,14 +1018,7 @@ export class AdminUsersComponent implements OnInit {
   }
 
   formatRole(role: string): string {
-    switch (role) {
-      case 'ROLE_ADMIN':
-        return 'Admin';
-      case 'ROLE_PLAYER':
-        return this.i18n.pick('Gracz', 'Player');
-      default:
-        return this.i18n.pick('Użytkownik', 'User');
-    }
+    return role === 'ROLE_ADMIN' ? 'Admin' : this.i18n.pick('Użytkownik', 'User');
   }
 
   guestStatusLabel(player: Player): string {
@@ -1078,7 +1061,7 @@ export class AdminUsersComponent implements OnInit {
 
   openEditModal(user: AdminUserSummary) {
     this.editingUserId.set(user.id);
-    this.editRole.set(user.role);
+    this.editRole.set(user.role === 'ROLE_ADMIN' ? 'ROLE_ADMIN' : 'ROLE_USER');
     this.editPlan.set(user.plan);
   }
 

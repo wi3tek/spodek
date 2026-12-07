@@ -41,5 +41,7 @@ public interface MatchRepository extends MongoRepository<Match, String> {
 
     boolean existsBySeasonId(String seasonId);
 
+    long countByLeagueIdAndCreatedAtGreaterThanEqual(String leagueId, LocalDateTime since);
+
     void deleteByLeagueId(String leagueId);
 }

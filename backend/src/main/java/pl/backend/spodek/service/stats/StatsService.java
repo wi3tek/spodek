@@ -2,9 +2,11 @@ package pl.backend.spodek.service.stats;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.FunFact;
 import pl.backend.spodek.dto.StatsDto;
+import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
@@ -80,6 +82,18 @@ public class StatsService {
         List<Match> leagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
+
+        boolean inLeagueMatches = leagueMatches.stream().anyMatch(m -> findPlayerInMatch(m, playerId) != null);
+        if (!inLeagueMatches) {
+            boolean inLeagueRoster = leagueRepository.findById(leagueId)
+                    .map(l -> l.getRosterPlayerIdsSafe().contains(playerId))
+                    .orElse(false);
+            boolean isOwnProfile = currentUser != null && currentUser.getId() != null
+                    && currentUser.getId().equals(player.getUserId());
+            if (!inLeagueRoster && !isOwnProfile) {
+                throw new AccessDeniedException("Gracz nie należy do tej ligi");
+            }
+        }
 
         List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId);
         BigDecimal currentElo = ratingHistory.stream()
@@ -256,14 +270,13 @@ public class StatsService {
     }
 
     private Map<String, League> resolveVisibleLeaguesMap(AppUser currentUser) {
-        boolean isAdmin = currentUser != null && accessService.isAdmin(currentUser);
         Set<String> memberLeagueIds = currentUser != null ? accessService.getMemberLeagueIds(currentUser.getId()) : Set.of();
         Set<String> editorLeagueIds = currentUser != null ? accessService.getEditorLeagueIds(currentUser.getId()) : Set.of();
 
         Map<String, League> visibleLeaguesMap = new LinkedHashMap<>();
         for (League l : leagueRepository.findAll()) {
             boolean visible = currentUser != null
-                    ? (isAdmin || accessService.canViewLeague(currentUser, l, memberLeagueIds, editorLeagueIds))
+                    ? accessService.canViewLeague(currentUser, l, memberLeagueIds, editorLeagueIds)
                     : League.VISIBILITY_PUBLIC.equalsIgnoreCase(l.getEffectiveVisibility());
             if (visible) {
                 visibleLeaguesMap.put(l.getId(), l);
@@ -307,7 +320,7 @@ public class StatsService {
         }
 
         boolean ownedByCurrentUser = currentUser != null && currentUser.getId().equals(player.getUserId());
-        boolean isAdmin = accessService.isAdmin(currentUser);
+        boolean managedByCurrentUser = currentUser != null && currentUser.getId().equals(player.getManagedByUserId());
 
         Map<String, League> visibleLeaguesMap = resolveVisibleLeaguesMap(currentUser);
 
@@ -316,6 +329,12 @@ public class StatsService {
                 .filter(m -> m.getLeagueId() != null && visibleLeaguesMap.containsKey(m.getLeagueId()))
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
+
+        boolean inVisibleRoster = visibleLeaguesMap.values().stream()
+                .anyMatch(l -> l.getRosterPlayerIdsSafe().contains(playerId));
+        if (!ownedByCurrentUser && !managedByCurrentUser && finishedMatches.isEmpty() && !inVisibleRoster) {
+            throw new AccessDeniedException("Brak dostępu do profilu tego gracza");
+        }
 
         if (finishedMatches.isEmpty()) {
             return new StatsDto.PlayerCareerStatsResponse(
@@ -813,11 +832,13 @@ public class StatsService {
                     List<StatsDto.FavoriteTeam> favTeams = clubPerformanceMap.getOrDefault(pId, Map.of()).entrySet().stream()
                             .map(e -> {
                                 Team t = teamsMap.get(e.getKey());
+                                String tId = t != null ? t.getId() : e.getKey();
                                 String tName = t != null ? LeagueTeamAliasService.resolveDisplayName(t, leagueAliases) : "Nieznana";
                                 Integer aId = t != null ? t.getAssetId() : null;
                                 String lUrl = t != null ? t.getLogoUrl() : null;
+                                TeamShieldDto shield = TeamShieldDto.fromTeam(t);
                                 MatchTracker tr = e.getValue();
-                                return new StatsDto.FavoriteTeam(tName, aId, lUrl, tr.getMatches(), tr.getWins(), tr.getGoalsFor(), tr.getGoalsAgainst());
+                                return new StatsDto.FavoriteTeam(tId, tName, aId, lUrl, shield, tr.getMatches(), tr.getWins(), tr.getGoalsFor(), tr.getGoalsAgainst());
                             })
                             .filter(ft -> !ft.teamName().toLowerCase().contains("nieznan"))
                             .sorted(Comparator.comparingInt(StatsDto.FavoriteTeam::matches).reversed())

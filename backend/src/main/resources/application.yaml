@@ -16,8 +16,18 @@ server:
 
 app:
   limits:
+    free-max-owned-leagues: ${APP_LIMITS_FREE_MAX_OWNED_LEAGUES:1}
+    pro-max-owned-leagues: ${APP_LIMITS_PRO_MAX_OWNED_LEAGUES:20}
+    free-max-seasons-per-league: ${APP_LIMITS_FREE_MAX_SEASONS_PER_LEAGUE:3}
+    pro-max-seasons-per-league: ${APP_LIMITS_PRO_MAX_SEASONS_PER_LEAGUE:50}
+    free-max-league-roster: ${APP_LIMITS_FREE_MAX_LEAGUE_ROSTER:16}
+    pro-max-league-roster: ${APP_LIMITS_PRO_MAX_LEAGUE_ROSTER:100}
     free-max-guests: ${APP_LIMITS_FREE_MAX_GUESTS:10}
     pro-max-guests: ${APP_LIMITS_PRO_MAX_GUESTS:100}
+    free-max-editors-per-season: ${APP_LIMITS_FREE_MAX_EDITORS_PER_SEASON:1}
+    pro-max-editors-per-season: ${APP_LIMITS_PRO_MAX_EDITORS_PER_SEASON:10}
+    free-max-matches-per-day: ${APP_LIMITS_FREE_MAX_MATCHES_PER_DAY:30}
+    pro-max-matches-per-day: ${APP_LIMITS_PRO_MAX_MATCHES_PER_DAY:200}
   migration:
     player-user:
       enabled: ${PLAYER_USER_MIGRATION_ENABLED:false}
@@ -127,8 +137,8 @@ app:
     cookie-secure: true
     cookie-domain: ${AUTH_COOKIE_DOMAIN:.spoda.top}
   admin:
-    email: ${ADMIN_EMAIL:patrykwieteskapw@gmail.com}
-    emails: ${ADMIN_EMAILS:patrykwieteskapw@gmail.com,pwietdev@gmail.com}
+    email: ${ADMIN_EMAIL:pwietdev@gmail.com}
+    emails: ${ADMIN_EMAILS:pwietdev@gmail.com}
     password: ${ADMIN_PASSWORD:}
     name: ${ADMIN_NAME:admin}
   cors:

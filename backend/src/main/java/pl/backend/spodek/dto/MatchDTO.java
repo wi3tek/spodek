@@ -20,6 +20,7 @@ public record MatchDTO(
             String teamId,
             String teamName,
             String logoUrl,
+            TeamShieldDto shield,
             int goals,
             List<PlayerInfoDTO> players
     ) {}

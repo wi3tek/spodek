@@ -15,6 +15,7 @@ import { LoadingSpinnerComponent } from './features/loading-spinner/loading-spin
 import { HeaderComponent } from './shared/components/header/header.component';
 import { HeaderService } from './core/services/header.service';
 import { ThemeService } from './core/services/theme.service';
+import { AuthService } from './core/services/auth.service';
 import { LoadingService } from './core/services/loading.service';
 import { ToastContainerComponent } from './shared/components/toast-container/toast-container.component';
 import { ConfirmDialogComponent } from './shared/components/confirm-dialog/confirm-dialog.component';
@@ -46,9 +47,11 @@ export class App implements OnInit {
   private router = inject(Router);
   private loadingService = inject(LoadingService);
   protected headerService = inject(HeaderService);
+  private authService = inject(AuthService);
   private _themeService = inject(ThemeService); // Inicjalizacja motywu przy starcie
 
   ngOnInit() {
+    this.authService.getAuthConfig().subscribe({ error: () => {} });
     let routeLoadingActive = false;
     this.router.events.subscribe((evt) => {
       if (evt instanceof NavigationStart) {

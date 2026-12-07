@@ -84,6 +84,9 @@ public class TeamController {
                     existing.setCenterElement(request.centerElement());
                     existing.setTopElementColor(request.topElementColor());
                     existing.setCenterElementColor(request.centerElementColor());
+                    existing.setCenterText(request.centerText());
+                    existing.setBorderStyle(request.borderStyle());
+                    existing.setShieldVersion(request.shieldVersion());
                     return mapper.toTeamResponse(adminService.saveTeam(existing));
                 })
                 .orElseThrow(() -> new NoSuchElementException("Drużyna nie istnieje"));

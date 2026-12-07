@@ -43,6 +43,19 @@ import { ClaimsPanelComponent } from './claims-panel.component';
             </div>
           </div>
 
+          @if (authService.accountLimits(); as limits) {
+            @if (!limits.unlimited) {
+              <div class="plan-limits-box" style="margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: rgba(15,23,42,0.04); font-size: 0.85rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 12px;">
+                <div>{{ i18n.pick('Własne ligi:', 'Owned leagues:') }} <strong>{{ limits.ownedLeaguesCount }}/{{ limits.maxOwnedLeagues }}</strong></div>
+                <div>{{ i18n.pick('Goście kanapowi:', 'Guests:') }} <strong>{{ limits.managedGuestsCount }}/{{ limits.maxGuests }}</strong></div>
+                <div>{{ i18n.pick('Sezony / liga:', 'Seasons / league:') }} <strong>{{ limits.maxSeasonsPerLeague }}</strong></div>
+                <div>{{ i18n.pick('Kadra ligi:', 'League roster:') }} <strong>{{ limits.maxLeagueRoster }}</strong></div>
+                <div>{{ i18n.pick('Edytorzy / sezon:', 'Editors / season:') }} <strong>{{ limits.maxEditorsPerSeason }}</strong></div>
+                <div>{{ i18n.pick('Mecze / dobę:', 'Matches / day:') }} <strong>{{ limits.maxMatchesPerDay }}</strong></div>
+              </div>
+            }
+          }
+
           <div class="form-col">
             <label for="profileName">{{ i18n.pick('Wyświetlana nazwa', 'Display name') }}</label>
             <input
@@ -98,12 +111,13 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           </div>
         </section>
 
-        <!-- SEKCJA: MOI GOŚCIE -->
-        <app-guest-management />
-        <app-claims-panel />
+        @if (authService.canPlayOrOrganize()) {
+          <!-- SEKCJA: MOI GOŚCIE -->
+          <app-guest-management />
+          <app-claims-panel />
 
-        <!-- SEKCJA: MÓJ PROFIL GRACZA (1:1) -->
-        <section class="card my-players-card">
+          <!-- SEKCJA: MÓJ PROFIL GRACZA (1:1) -->
+          <section class="card my-players-card">
           <div class="players-card-head">
             <div>
               <h2>🎮 {{ i18n.pick('Mój profil gracza', 'My player profile') }}</h2>
@@ -206,7 +220,8 @@ import { ClaimsPanelComponent } from './claims-panel.component';
               </div>
             }
           }
-        </section>
+          </section>
+        }
 
         <section class="card danger-card">
           <h2><span aria-hidden="true">⚠️</span> {{ i18n.pick('Strefa bezpieczeństwa', 'Danger zone') }}</h2>
@@ -1013,6 +1028,7 @@ export class ProfileComponent implements OnInit {
     });
     this.name.set(this.authService.userName() || '');
     this.avatarUrl.set(this.authService.userAvatarUrl() || '');
+    this.authService.loadAccountLimits();
     this.loadMyPlayers();
   }
 

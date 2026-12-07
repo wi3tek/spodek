@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.MatchDTO;
 import pl.backend.spodek.event.LiveEventPublisher;
 import pl.backend.spodek.mapper.MatchMapper;
@@ -23,6 +24,7 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -44,6 +46,7 @@ public class MatchService {
     private final LeagueTeamAliasService leagueTeamAliasService;
     private final NotificationService notificationService;
     private final MatchweekRepository matchweekRepository;
+    private final LimitsProperties limitsProperties;
 
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match createMatch(Match match) {
@@ -51,6 +54,7 @@ public class MatchService {
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
         validateMatchSides(match, leagueId);
         validatePlayersAvailability(match, null);
+        assertDailyMatchAndRosterLimits(leagueId, match, true);
         match.setId(null);
         match.setLeagueId(leagueId);
         match.setComments(formatCommentsWithAuthor(match.getComments(), null, leagueId));
@@ -280,6 +284,7 @@ public class MatchService {
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
         validateMatchSides(matchDetails, existingMatch.getLeagueId());
         validatePlayersAvailability(matchDetails, matchId);
+        assertDailyMatchAndRosterLimits(existingMatch.getLeagueId(), matchDetails, false);
 
         if (existingMatch.isFinished()) {
             log.warn("🚫 Odmowa edycji: Mecz {} jest już zakończony!", matchId);
@@ -428,6 +433,36 @@ public class MatchService {
         }
 
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
+    }
+
+    private void assertDailyMatchAndRosterLimits(String leagueId, Match match, boolean checkDailyMatchLimit) {
+        if (leagueId == null || leagueId.isBlank()) {
+            return;
+        }
+        League league = leagueRepository.findById(leagueId).orElse(null);
+        if (league == null) {
+            return;
+        }
+        AppUser currentUser = null;
+        try {
+            currentUser = accessService.getCurrentUser();
+        } catch (Exception ignored) {
+            // Brak kontekstu sesji (np. wywołanie systemowe/testowe)
+        }
+        if (checkDailyMatchLimit) {
+            String ownerPlan = accessService.resolveOwnerPlan(league, currentUser);
+            int maxMatchesPerDay = limitsProperties.forPlan(ownerPlan).maxMatchesPerDay();
+            long todayMatches = matchRepository.countByLeagueIdAndCreatedAtGreaterThanEqual(
+                    leagueId, LocalDate.now().atStartOfDay());
+            if (todayMatches >= maxMatchesPerDay) {
+                String hint = AppUser.PLAN_FREE.equals(ownerPlan)
+                        ? " Przejdź na plan PRO, aby dodawać więcej meczów."
+                        : "";
+                throw new IllegalStateException("Osiągnięto dzienny limit " + maxMatchesPerDay
+                        + " meczów w tej lidze dla planu " + ownerPlan + "." + hint);
+            }
+        }
+        accessService.assertLeagueRosterLimit(league, extractMatchPlayerIds(match), currentUser);
     }
 
     private LocalDateTime resolveMatchActivityAt(Match match) {

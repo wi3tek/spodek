@@ -62,10 +62,12 @@
             <app-spoda-icon class="nav-ico" name="stadium" [size]="15" />
             <span class="nav-text">{{ i18n.t('nav.leagues') }}</span>
           </a>
-          <a class="btn-nav" routerLink="/friends" routerLinkActive="active">
-            <app-spoda-icon class="nav-ico" name="users" [size]="15" />
-            <span class="nav-text">{{ i18n.t('nav.friends') }}</span>
-          </a>
+          @if (authService.canPlayOrOrganize()) {
+            <a class="btn-nav" routerLink="/friends" routerLinkActive="active">
+              <app-spoda-icon class="nav-ico" name="users" [size]="15" />
+              <span class="nav-text">{{ i18n.t('nav.friends') }}</span>
+            </a>
+          }
           <a class="btn-nav" routerLink="/messages" routerLinkActive="active">
             <app-spoda-icon class="nav-ico" name="mail" [size]="15" />
             <span class="nav-text">{{ i18n.t('nav.messages') }}</span>
@@ -170,9 +172,11 @@
               <a class="dropdown-item" routerLink="/profile" (click)="closeUserMenu()">
                 <app-spoda-icon name="user" [size]="15" /> {{ i18n.t('nav.profile') }}
               </a>
-              <a class="dropdown-item" routerLink="/friends" (click)="closeUserMenu()">
-                <app-spoda-icon name="users" [size]="15" /> {{ i18n.t('nav.friends') }}
-              </a>
+              @if (authService.canPlayOrOrganize()) {
+                <a class="dropdown-item" routerLink="/friends" (click)="closeUserMenu()">
+                  <app-spoda-icon name="users" [size]="15" /> {{ i18n.t('nav.friends') }}
+                </a>
+              }
               <a class="dropdown-item" routerLink="/messages" (click)="closeUserMenu()">
                 <app-spoda-icon name="mail" [size]="15" /> {{ i18n.t('nav.messages') }}
               </a>
@@ -283,9 +287,11 @@
       <a class="drawer-link" routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()">
         <app-spoda-icon name="stadium" [size]="17" /> {{ i18n.t('nav.leaguesHub') }}
       </a>
-      <a class="drawer-link" routerLink="/friends" routerLinkActive="active" (click)="closeMobileMenu()">
-        <app-spoda-icon name="users" [size]="17" /> {{ i18n.t('nav.friends') }}
-      </a>
+      @if (authService.canPlayOrOrganize()) {
+        <a class="drawer-link" routerLink="/friends" routerLinkActive="active" (click)="closeMobileMenu()">
+          <app-spoda-icon name="users" [size]="17" /> {{ i18n.t('nav.friends') }}
+        </a>
+      }
       <a class="drawer-link" routerLink="/messages" routerLinkActive="active" (click)="closeMobileMenu()">
         <app-spoda-icon name="mail" [size]="17" /> {{ i18n.t('nav.messages') }}
       </a>

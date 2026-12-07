@@ -41,7 +41,7 @@ class AuthServiceOnboardingTest {
     @InjectMocks private AuthService authService;
 
     @Test
-    @DisplayName("completeOnboarding z playedBefore=true ustawia tylko flagę i rolę, bez wątku/aliasu")
+    @DisplayName("completeOnboarding z playedBefore=true ustawia tylko flagę i zachowuje ROLE_USER, bez wątku/aliasu")
     void playedBeforeIsIgnored() {
         AppUser user = new AppUser();
         user.setId("u1");
@@ -54,7 +54,7 @@ class AuthServiceOnboardingTest {
         authService.completeOnboarding(new OnboardingRequest(true, "Stary", "opis"), response);
 
         assertTrue(user.isOnboardingDone());
-        assertEquals(AppUser.ROLE_PLAYER, user.getRole());
+        assertEquals(AppUser.ROLE_USER, user.getEffectiveRole());
         verify(userRepository).save(user);
         verifyNoInteractions(aliasPolicyService);
     }

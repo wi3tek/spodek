@@ -6,6 +6,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
@@ -34,8 +35,6 @@ import java.util.stream.Collectors;
 @Slf4j
 public class SeasonService {
 
-    private static final int FREE_MAX_SEASONS_TOTAL = 3;
-
     private final MatchRepository matchRepository;
     private final MatchweekRepository matchweekRepository;
     private final AdminService adminService;
@@ -43,6 +42,7 @@ public class SeasonService {
     private final LeagueRepository leagueRepository;
     private final PlayerRatingHistoryRepository ratingHistoryRepository;
     private final LeagueAccessService accessService;
+    private final LimitsProperties limitsProperties;
 
     private static final String ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private final SecureRandom secureRandom = new SecureRandom();
@@ -84,16 +84,17 @@ public class SeasonService {
     }
 
     public Season createSeason(Season season) {
-        accessService.assertCanManageLeague(season.getLeagueId());
+        League league = accessService.assertCanManageLeague(season.getLeagueId());
         AppUser user = accessService.getCurrentUser();
+        String ownerPlan = accessService.resolveOwnerPlan(league, user);
+        LimitsProperties.PlanLimits planLimits = limitsProperties.forPlan(ownerPlan);
 
-        if (!accessService.isProOrAdmin(user)) {
-            List<String> ownedLeagueIds = leagueRepository.findByOwnerId(user.getId()).stream()
-                    .map(League::getId)
-                    .toList();
-            if (!ownedLeagueIds.isEmpty() && seasonRepository.countByLeagueIdIn(ownedLeagueIds) >= FREE_MAX_SEASONS_TOTAL) {
-                throw new IllegalStateException("Plan FREE pozwala utworzyć maksymalnie 3 sezony łącznie. Poproś administratora o plan PRO.");
-            }
+        if (seasonRepository.countByLeagueId(league.getId()) >= planLimits.maxSeasonsPerLeague()) {
+            String hint = AppUser.PLAN_FREE.equals(ownerPlan)
+                    ? " Przejdź na plan PRO, aby tworzyć więcej sezonów."
+                    : "";
+            throw new IllegalStateException("Osiągnięto limit " + planLimits.maxSeasonsPerLeague()
+                    + " sezonów w tej lidze dla planu " + ownerPlan + "." + hint);
         }
 
         if (season.getStatus() == null) {
@@ -109,12 +110,7 @@ public class SeasonService {
         season.setMatchmakingMode(normalizeMatchmakingMode(season.getMatchmakingMode()));
         season.setMinPlayerMatchAmount(season.getMinPlayerMatchAmount() == null ? 0 : Math.clamp(season.getMinPlayerMatchAmount(), 0, 200));
         if (season.getEditorUserIds() != null) {
-            season.setEditorUserIds(season.getEditorUserIds().stream()
-                    .filter(Objects::nonNull)
-                    .map(String::trim)
-                    .filter(s -> !s.isBlank())
-                    .limit(50)
-                    .collect(Collectors.toSet()));
+            season.setEditorUserIds(normalizeAndValidateEditors(season.getEditorUserIds(), ownerPlan, planLimits.maxEditorsPerSeason()));
         }
 
         season.setStartDate(LocalDateTime.now());
@@ -130,7 +126,11 @@ public class SeasonService {
     public Season updateSeason(String id, Season season) {
         return seasonRepository.findById(id)
                 .map(existing -> {
-                    accessService.assertCanManageLeague(existing.getLeagueId());
+                    League league = accessService.assertCanManageLeague(existing.getLeagueId());
+                    AppUser user = accessService.getCurrentUser();
+                    String ownerPlan = accessService.resolveOwnerPlan(league, user);
+                    LimitsProperties.PlanLimits planLimits = limitsProperties.forPlan(ownerPlan);
+
                     String normalizedStatus = "FINISHED".equalsIgnoreCase(season.getStatus()) ? "FINISHED" : "ACTIVE";
                     boolean transitioningToFinished = !"FINISHED".equalsIgnoreCase(existing.getStatus())
                             && "FINISHED".equalsIgnoreCase(normalizedStatus);
@@ -145,12 +145,7 @@ public class SeasonService {
                         existing.setMatchmakingMode(normalizeMatchmakingMode(season.getMatchmakingMode()));
                     }
                     if (season.getEditorUserIds() != null) {
-                        existing.setEditorUserIds(season.getEditorUserIds().stream()
-                                .filter(Objects::nonNull)
-                                .map(String::trim)
-                                .filter(s -> !s.isBlank())
-                                .limit(50)
-                                .collect(Collectors.toSet()));
+                        existing.setEditorUserIds(normalizeAndValidateEditors(season.getEditorUserIds(), ownerPlan, planLimits.maxEditorsPerSeason()));
                     }
 
                     if ("FINISHED".equalsIgnoreCase(season.getStatus())
@@ -181,6 +176,22 @@ public class SeasonService {
         matchweekRepository.deleteBySeasonId(seasonId);
         seasonRepository.delete(existing);
         log.info("🗑️ Usunięto pusty sezon {} z ligi {}", seasonId, existing.getLeagueId());
+    }
+
+    private Set<String> normalizeAndValidateEditors(Set<String> rawEditorIds, String ownerPlan, int maxEditors) {
+        Set<String> cleaned = rawEditorIds.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (cleaned.size() > maxEditors) {
+            String hint = AppUser.PLAN_FREE.equals(ownerPlan)
+                    ? " Przejdź na plan PRO, aby dodać więcej edytorów."
+                    : "";
+            throw new IllegalStateException("Osiągnięto limit " + maxEditors
+                    + " edytorów na sezon w planie " + ownerPlan + "." + hint);
+        }
+        return cleaned;
     }
 
     private LocalDateTime resolveSeasonEndDate(String seasonId) {

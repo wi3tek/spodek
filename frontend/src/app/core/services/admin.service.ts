@@ -8,10 +8,12 @@ import {
   SelfPlayerUpsertRequest,
 } from '../models/player.model';
 import { Observable, shareReplay, tap } from 'rxjs';
+import { CommonService } from './common.service';
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private http = inject(HttpClient);
+  private commonService = inject(CommonService);
   private playersUrl = `${environment.apiUrl}/players`;
   private teamsUrl = `${environment.apiUrl}/teams`;
 
@@ -76,8 +78,14 @@ export class AdminService {
     return this.http.post(this.teamsUrl, team).pipe(tap(() => this.loadTeams(true)));
   }
 
-  updateTeam(team: any): Observable<any> {
-    return this.http.put(`${this.teamsUrl}/${team.id}`, team).pipe(tap(() => this.loadTeams(true)));
+  updateTeam(team: any, refreshList = true): Observable<any> {
+    return this.http.put(`${this.teamsUrl}/${team.id}`, team).pipe(
+      tap(() => {
+        if (refreshList) {
+          this.loadTeams(true);
+        }
+      }),
+    );
   }
 
   getTeams(): Observable<any[]> {
@@ -106,5 +114,19 @@ export class AdminService {
     return this.http
       .post<any>(`${this.teamsUrl}/league/${encodeURIComponent(leagueId)}/quick`, payload)
       .pipe(tap(() => this.loadTeams(true)));
+  }
+
+  getTeamShieldSetting(): Observable<{ useTeamShield: boolean }> {
+    return this.http
+      .get<{ useTeamShield: boolean }>(`${environment.apiUrl}/admin/settings/team-shield`)
+      .pipe(tap((res) => this.commonService.useTeamShield.set(Boolean(res?.useTeamShield))));
+  }
+
+  updateTeamShieldSetting(useTeamShield: boolean): Observable<{ useTeamShield: boolean }> {
+    return this.http
+      .put<{ useTeamShield: boolean }>(`${environment.apiUrl}/admin/settings/team-shield`, {
+        useTeamShield,
+      })
+      .pipe(tap((res) => this.commonService.useTeamShield.set(Boolean(res?.useTeamShield))));
   }
 }

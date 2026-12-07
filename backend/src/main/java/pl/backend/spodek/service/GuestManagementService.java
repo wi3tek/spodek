@@ -60,10 +60,7 @@ public class GuestManagementService {
         if (isUnlimitedGuests(user)) {
             return 0;
         }
-        if (AppUser.PLAN_PRO.equals(user.getEffectivePlan())) {
-            return limitsProperties.getProMaxGuests();
-        }
-        return limitsProperties.getFreeMaxGuests();
+        return limitsProperties.forPlan(user.getEffectivePlan()).maxGuests();
     }
 
     /** Limit dotyczy wyłącznie tworzenia nowych gości i przyjmowania transferów nieodziedziczonych; ADMIN bez limitu. */

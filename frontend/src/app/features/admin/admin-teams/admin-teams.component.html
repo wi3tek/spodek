@@ -7,40 +7,204 @@
     <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
       <input type="text" class="search-input" [placeholder]="i18n.pick('Szukaj drużyny...', 'Search team...')"
              (input)="teamSearchTerm.set($any($event.target).value); teamCurrentPage.set(1)">
-      <button class="btn btn--primary btn--sm" (click)="openModal(null)">{{ i18n.pick('+ Dodaj Drużynę', '+ Add Team') }}</button>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="toggleBatchPanel()" [disabled]="batchRunning()">
+        🪄 {{ i18n.pick('Przelicz masowo herby', 'Batch recalculate crests') }}
+      </button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="openModal(null)">{{ i18n.pick('+ Dodaj Drużynę', '+ Add Team') }}</button>
     </div>
   </div>
+
+  <!-- GLOBALNY PRZEŁĄCZNIK TRYBU HERBÓW -->
+  <div class="shield-mode-bar">
+    <div class="shield-mode-copy">
+      <strong>{{ i18n.pick('Tryb wyświetlania herbów w aplikacji:', 'App crest display mode:') }}</strong>
+      <span class="shield-mode-hint">
+        {{
+          commonService.useTeamShield()
+            ? i18n.pick('Aktywne: wektorowe herby TeamShield SVG (także LIVE/Kiosk).', 'Active: vector TeamShield SVG crests (including LIVE/Kiosk).')
+            : i18n.pick('Aktywne: oryginalne logo (URL / zasoby PNG).', 'Active: original logo (URL / PNG assets).')
+        }}
+      </span>
+    </div>
+    <div class="shield-mode-switch" role="group" [attr.aria-label]="i18n.pick('Tryb wyświetlania herbów w aplikacji', 'App crest display mode')">
+      <button
+        type="button"
+        class="mode-pill"
+        [class.active]="!commonService.useTeamShield()"
+        [disabled]="isTogglingShieldMode()"
+        (click)="setGlobalShieldMode(false)"
+      >
+        {{ i18n.pick('Oryginalne logo (URL)', 'Original logo (URL)') }}
+      </button>
+      <button
+        type="button"
+        class="mode-pill"
+        [class.active]="commonService.useTeamShield()"
+        [disabled]="isTogglingShieldMode()"
+        (click)="setGlobalShieldMode(true)"
+      >
+        TeamShield SVG
+      </button>
+    </div>
+  </div>
+
+  <!-- NARZĘDZIE MASOWEGO PRZELICZANIA HERBÓW V2 -->
+  @if (showBatchPanel()) {
+    <div class="batch-shield-panel">
+      <div class="batch-header">
+        <div>
+          <h3>🪄 {{ i18n.pick('Masowe przeliczanie herbów TeamShield v2', 'Batch TeamShield v2 recalculation') }}</h3>
+          <p class="batch-subtitle">
+            {{ i18n.pick('Skanuje źródła logo, generuje herby SVG v2 i zapisuje przez PUT /api/teams/{id} bez usuwania logoUrl.', 'Scans logo sources, generates v2 SVG shields, and saves via PUT /api/teams/{id} while keeping logoUrl.') }}
+          </p>
+        </div>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="toggleBatchPanel()" [disabled]="batchRunning()">
+          {{ i18n.t('common.close') }}
+        </button>
+      </div>
+
+      <div class="batch-controls">
+        <label class="batch-scope-label">
+          <span>{{ i18n.pick('Zakres:', 'Scope:') }}</span>
+          <select
+            class="standard-input"
+            [ngModel]="batchScope()"
+            (ngModelChange)="batchScope.set($event)"
+            [disabled]="batchRunning()"
+          >
+            <option value="missing_or_v1">{{ i18n.pick('Brakujące lub starsze niż v2', 'Missing or older than v2') }}</option>
+            <option value="all_with_source">{{ i18n.pick('Wszystkie ze źródłem grafiki (przelicz od nowa)', 'All with image source (recalculate all)') }}</option>
+          </select>
+        </label>
+
+        <span class="batch-candidates-pill">
+          {{ i18n.pick('Do przetworzenia:', 'To process:') }} <strong>{{ batchCandidates().length }}</strong>
+        </span>
+
+        @if (!batchRunning()) {
+          <button
+            type="button"
+            class="btn btn--primary btn--sm"
+            (click)="startBatchMigration()"
+            [disabled]="batchCandidates().length === 0"
+          >
+            ▶ {{ i18n.pick('Uruchom przeliczanie', 'Start batch') }}
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn--danger btn--sm"
+            (click)="stopBatchMigration()"
+            [disabled]="batchStopping()"
+          >
+            ■ {{ batchStopping() ? i18n.pick('Zatrzymywanie...', 'Stopping...') : i18n.pick('Zatrzymaj', 'Stop') }}
+          </button>
+        }
+      </div>
+
+      @if (batchTotal() > 0) {
+        <div class="batch-progress-block">
+          <div class="batch-progress-meta">
+            <span>{{ i18n.pick('Postęp:', 'Progress:') }} <strong>{{ batchProcessed() }} / {{ batchTotal() }}</strong> ({{ batchProgressPercent() }}%)</span>
+            <span>
+              ✅ {{ batchSavedCount() }}
+              @if (batchErrorCount() > 0) {
+                · ⚠️ {{ batchErrorCount() }}
+              }
+            </span>
+          </div>
+          <div class="batch-progress-track">
+            <div class="batch-progress-fill" [style.width.%]="batchProgressPercent()"></div>
+          </div>
+        </div>
+      }
+
+      @if (batchResults().length > 0) {
+        <div class="batch-filter-row">
+          <button type="button" class="mode-pill" [class.active]="batchFilter() === 'all'" (click)="batchFilter.set('all')">
+            {{ i18n.pick('Wszystkie', 'All') }} ({{ batchResults().length }})
+          </button>
+          <button type="button" class="mode-pill" [class.active]="batchFilter() === 'saved'" (click)="batchFilter.set('saved')">
+            {{ i18n.pick('Zapisane', 'Saved') }} ({{ batchSavedCount() }})
+          </button>
+          <button type="button" class="mode-pill" [class.active]="batchFilter() === 'error'" (click)="batchFilter.set('error')">
+            {{ i18n.pick('Błędy', 'Errors') }} ({{ batchErrorCount() }})
+          </button>
+        </div>
+
+        <div class="batch-comparison-grid">
+          @for (item of filteredBatchResults(); track item.team.id) {
+            <div class="batch-compare-card" [class.is-error]="item.status === 'error'">
+              <div class="batch-compare-top">
+                <strong class="batch-team-name">{{ item.team.alias || item.team.name }}</strong>
+                <span class="batch-status-badge" [class.error]="item.status === 'error'">
+                  @if (item.status === 'saved') {
+                    {{ item.sourceKind === 'fallback' ? 'Fallback v2' : 'SVG v2' }}
+                  } @else {
+                    {{ i18n.pick('Błąd', 'Error') }}
+                  }
+                </span>
+              </div>
+
+              <div class="batch-compare-visuals">
+                <div class="compare-slot">
+                  <span class="compare-label">{{ i18n.pick('Oryginał', 'Original') }}</span>
+                  @if (item.previewSrc) {
+                    <img [src]="item.previewSrc" (error)="commonService.onImageError($event)" class="compare-orig-img" alt="" />
+                  } @else {
+                    <span class="compare-empty">—</span>
+                  }
+                </div>
+                <span class="compare-arrow">➔</span>
+                <div class="compare-slot">
+                  <span class="compare-label">TeamShield v2</span>
+                  <app-team-shield
+                    [teamId]="'batch-' + item.team.id"
+                    [shape]="item.updatedTeam.shapeType"
+                    [pattern]="item.updatedTeam.patternType"
+                    [topElement]="item.updatedTeam.topElement || 'NONE'"
+                    [centerElement]="item.updatedTeam.centerElement || 'NONE'"
+                    [initial]="(item.updatedTeam.alias || item.updatedTeam.name || '').charAt(0).toUpperCase()"
+                    [centerText]="item.updatedTeam.centerText || null"
+                    [borderStyle]="item.updatedTeam.borderStyle || 'DOUBLE'"
+                    [color1]="item.updatedTeam.primaryColor"
+                    [color2]="item.updatedTeam.secondaryColor"
+                    [color3]="item.updatedTeam.tertiaryColor"
+                    [color4]="item.updatedTeam.quaternaryColor"
+                    [color5]="item.updatedTeam.quinaryColor"
+                    [topColor]="item.updatedTeam.topElementColor"
+                    [centerColor]="item.updatedTeam.centerElementColor"
+                    [size]="36"
+                  />
+                </div>
+              </div>
+
+              @if (item.errorMessage) {
+                <p class="batch-error-text">{{ item.errorMessage }}</p>
+              }
+
+              <div class="batch-compare-actions">
+                <button type="button" class="btn btn--secondary btn--xs" (click)="openModal(item.updatedTeam)" [disabled]="batchRunning()">
+                  ✏️ {{ i18n.pick('Edytuj', 'Edit') }}
+                </button>
+                <button type="button" class="btn btn--secondary btn--xs" (click)="retryBatchItem(item)" [disabled]="batchRunning()">
+                  ↻ {{ i18n.pick('Ponów', 'Retry') }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
 
   <div class="list-container">
     @for (team of paginatedTeams(); track team.id) {
       <div class="team-row card-clickable" tabindex="0" (click)="openModal(team)" (keydown.enter)="openModal(team)">
         <div class="team-left-group" style="align-items: center;">
-
-          <!-- LOGIKA WYŚWIETLANIA HERBU -->
-          @if (team.logoUrl) {
-            <img [src]="team.logoUrl" class="logo-small" alt="" style="margin-right: 15px; width: 40px; height: 40px; border-radius: 4px; object-fit: contain;">
-          } @else if (team.primaryColor && team.shapeType) {
-            <div style="margin-right: 15px;">
-              <app-team-shield
-                [teamId]="'list-' + team.id"
-                [shape]="team.shapeType"
-                [pattern]="team.patternType"
-                [topElement]="team.topElement || 'NONE'"
-                [centerElement]="team.centerElement || 'NONE'"
-                [initial]="team.alias ? team.alias.charAt(0).toUpperCase() : (team.name ? team.name.charAt(0).toUpperCase() : null)"
-                [color1]="team.primaryColor"
-                [color2]="team.secondaryColor"
-                [color3]="team.tertiaryColor"
-                [color4]="team.quaternaryColor"
-                [color5]="team.quinaryColor"
-                [topColor]="team.topElementColor"
-                [centerColor]="team.centerElementColor"
-                size="40">
-              </app-team-shield>
-            </div>
-          } @else {
-            <img [src]="commonService.getTeamCrestUrl(team.assetId, team.logoUrl)" (error)="commonService.onImageError($event)" class="logo-small" alt="" style="margin-right: 15px; width: 40px; height: 40px; object-fit: contain;">
-          }
+          <div style="margin-right: 15px; flex-shrink: 0;">
+            <app-team-crest [team]="team" [teamName]="team.alias || team.name" [size]="40" />
+          </div>
 
           <div class="team-names">
             <div class="info">
@@ -53,19 +217,19 @@
           <div class="ratings tabular-nums" title="Ocena ogólna (ATK - OBR)">
             {{team.overallRating}} ({{team.attackRating}} - {{team.defenseRating}})
           </div>
-          <button class="btn btn--icon" (click)="openModal(team)" title="Edytuj (Otwiera Kreator)">✏️</button>
+          <button type="button" class="btn btn--icon" (click)="openModal(team)" title="Edytuj (Otwiera Kreator)">✏️</button>
         </div>
       </div>
     }
   </div>
 
   <div class="pagination" *ngIf="totalTeamPages() > 1">
-    <button class="btn-page" [disabled]="teamCurrentPage() === 1" (click)="teamCurrentPage.set(teamCurrentPage() - 1)">«</button>
+    <button type="button" class="btn-page" [disabled]="teamCurrentPage() === 1" (click)="teamCurrentPage.set(teamCurrentPage() - 1)">«</button>
     <div class="page-jumper">
       <input type="number" [value]="teamCurrentPage()" (change)="goToPage($event)" class="page-input">
       <span>z {{ totalTeamPages() }}</span>
     </div>
-    <button class="btn-page" [disabled]="teamCurrentPage() === totalTeamPages()" (click)="teamCurrentPage.set(teamCurrentPage() + 1)">»</button>
+    <button type="button" class="btn-page" [disabled]="teamCurrentPage() === totalTeamPages()" (click)="teamCurrentPage.set(teamCurrentPage() + 1)">»</button>
   </div>
 </section>
 

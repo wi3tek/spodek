@@ -2,12 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { TeamShieldStyle } from '../models/team.model';
 
 export interface TeamStatEntry {
   teamId: string;
   alias: string;
   assetId: number;
   logoUrl?: string | null;
+  shield?: TeamShieldStyle | null;
   type?: number;
   matches: number;
   wins: number;
@@ -23,6 +25,7 @@ export interface TeamMapPoint {
   alias: string;
   assetId: number;
   logoUrl?: string | null;
+  shield?: TeamShieldStyle | null;
   lat: number;
   lng: number;
 }

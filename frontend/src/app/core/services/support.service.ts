@@ -48,7 +48,7 @@ export interface AdminUserSummary {
   id: string;
   email: string;
   name: string;
-  role: 'ROLE_USER' | 'ROLE_PLAYER' | 'ROLE_ADMIN';
+  role: 'ROLE_USER' | 'ROLE_ADMIN';
   plan: 'FREE' | 'PRO';
   onboardingCompleted: boolean;
   avatarUrl?: string | null;

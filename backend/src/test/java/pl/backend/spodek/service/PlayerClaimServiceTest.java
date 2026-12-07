@@ -75,7 +75,7 @@ class PlayerClaimServiceTest {
     @BeforeEach
     void setUp() {
         manager = AppUser.builder().id(MANAGER).name("Opiekun").build();
-        claimant = AppUser.builder().id(CLAIMANT).name("Znajomy").role(AppUser.ROLE_PLAYER).build();
+        claimant = AppUser.builder().id(CLAIMANT).name("Znajomy").role(AppUser.ROLE_USER).onboardingCompleted(true).build();
         guest = guest("A", MANAGER);
 
         when(playerRepository.findById("A")).thenAnswer(inv -> Optional.of(guest));
@@ -352,9 +352,10 @@ class PlayerClaimServiceTest {
     }
 
     @Test
-    @DisplayName("accept: konto ROLE_USER dostaje ROLE_PLAYER po przejęciu")
+    @DisplayName("accept: konto ROLE_USER dostaje onboardingCompleted=true po przejęciu")
     void acceptGrantsPlayerRole() {
         claimant.setRole(AppUser.ROLE_USER);
+        claimant.setOnboardingCompleted(false);
         as(claimant);
         PlayerClaimRequest req = request("req1", PlayerClaimRequest.DIRECTION_PUSH, PlayerClaimRequest.STATUS_PENDING, 5);
         when(claimRepository.findById("req1")).thenReturn(Optional.of(req));
@@ -363,7 +364,8 @@ class PlayerClaimServiceTest {
 
         service.accept("req1", null);
 
-        assertEquals(AppUser.ROLE_PLAYER, claimant.getRole());
+        assertEquals(AppUser.ROLE_USER, claimant.getEffectiveRole());
+        assertTrue(claimant.isOnboardingDone());
         verify(userRepository).save(claimant);
     }
 

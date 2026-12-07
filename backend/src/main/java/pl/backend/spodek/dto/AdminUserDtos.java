@@ -52,4 +52,12 @@ public final class AdminUserDtos {
             LocalDateTime unlinkedAt,
             LocalDateTime createdAt
     ) {}
+
+    public record UpdateTeamShieldRequest(
+            boolean useTeamShield
+    ) {}
+
+    public record TeamShieldSettingsResponse(
+            boolean useTeamShield
+    ) {}
 }

@@ -1,47 +1,49 @@
 <div class="spoda-modal-overlay" (click)="close()">
   <div
     class="spoda-modal-card modern-team-modal animate-in"
+    [class.drag-active]="isDragOver()"
     role="dialog"
     aria-modal="true"
     (click)="$event.stopPropagation()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDropFile($event)"
   >
-
     <button type="button" class="btn btn--icon close-btn" (click)="close()" title="Zamknij">✕</button>
 
     <!-- WIZYTÓWKA (Sticky na górze) -->
     <div class="modal-sticky-header">
-
-      <!-- HERBY (PORÓWNANIE: ORYGINAŁ -> WEKTOR) -->
-      <div class="shield-showcase" style="display: flex; align-items: center; gap: 12px; filter: none;">
-
-        <!-- Pokaż oryginał, tylko jeśli jest wgrany -->
-        @if (formData().logoUrl && !corsError()) {
-          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
-            <span style="font-size: 9px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Oryginał</span>
+      <!-- HERBY (PORÓWNANIE: ORYGINAŁ W PAMIĘCI -> TEAMSHIELD SVG) -->
+      <div class="shield-showcase comparison-showcase">
+        @if (previewImage(); as imgSrc) {
+          <div class="preview-column">
+            <span class="preview-tag">Oryginał (w pamięci)</span>
             <img
-              [src]="formData().logoUrl"
-              crossorigin="anonymous"
-              style="width: 70px; height: 70px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));"
-              alt="Oryginał"
-            >
+              [src]="imgSrc"
+              [attr.crossorigin]="imgSrc.startsWith('blob:') || imgSrc.startsWith('data:') ? null : 'anonymous'"
+              (error)="onPreviewImgError()"
+              class="memory-preview-img"
+              alt="Podgląd źródła"
+            />
           </div>
 
-          <div style="color: #cbd5e1; font-size: 16px; font-weight: bold; margin-top: 14px;">➔</div>
+          <div class="comparison-arrow">➔</div>
         }
 
-        <!-- Wektor (Wynik) -->
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
-          @if (formData().logoUrl && !corsError()) {
-            <span style="font-size: 9px; font-weight: 800; color: var(--primary-brown); text-transform: uppercase; letter-spacing: 0.5px;">Wektor</span>
+        <div class="preview-column">
+          @if (previewImage()) {
+            <span class="preview-tag accent">TeamShield v2</span>
           }
-          <div style="filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));">
+          <div class="shield-preview-wrap">
             <app-team-shield
               teamId="preview-shield"
               [shape]="formData().shapeType"
               [pattern]="formData().patternType"
               [topElement]="formData().topElement"
               [centerElement]="formData().centerElement"
-              [initial]="formData().alias ? formData().alias.charAt(0).toUpperCase() : (formData().name ? formData().name.charAt(0).toUpperCase() : '')"
+              [initial]="autoInitial()"
+              [centerText]="formData().centerText"
+              [borderStyle]="formData().borderStyle"
               [color1]="formData().primaryColor"
               [color2]="formData().secondaryColor"
               [color3]="formData().tertiaryColor"
@@ -49,7 +51,8 @@
               [color5]="formData().quinaryColor"
               [topColor]="formData().topElementColor"
               [centerColor]="formData().centerElementColor"
-              size="90">
+              size="92"
+            >
             </app-team-shield>
           </div>
         </div>
@@ -57,7 +60,6 @@
 
       <!-- NAZWA, ALIAS I SZYBKIE AKCJE -->
       <div class="identity-container">
-        <!-- Inline Edit -->
         <input
           [ngModel]="formData().name"
           (ngModelChange)="updateField('name', $event)"
@@ -71,38 +73,75 @@
           placeholder="Wewnętrzna nazwa dla ekipy (np. Orły Orlika)..."
         />
 
-        <!-- Narzędzia Magiczne -->
         <div class="magic-tools">
-          <label class="tool-btn" title="Wgraj obrazek">
-            📂 Wgraj z dysku
+          <label class="tool-btn" title="Wczytaj plik graficzny wyłącznie w pamięci przeglądarki do podglądu i analizy">
+            📂 Wczytaj z pliku
             <input type="file" (change)="onFileUpload($event)" accept="image/*" hidden />
           </label>
-          <button class="tool-btn" (click)="shuffleColors()" title="Przetasuj kolory herbu">
-            🔀 Przetasuj kolory
+          <button
+            type="button"
+            class="tool-btn"
+            (click)="swapPrimarySecondary()"
+            title="Zamień miejscami kolor główny C1 i wtórny C2"
+          >
+            ⇄ Zamień C1 ↔ C2
           </button>
+          <button
+            type="button"
+            class="tool-btn"
+            (click)="shuffleColors()"
+            title="Przetasuj paletę C1–C5"
+          >
+            🔀 Przetasuj
+          </button>
+          @if (localPreviewUrl()) {
+            <button
+              type="button"
+              class="tool-btn"
+              (click)="clearMemoryPreview()"
+              title="Zamknij tymczasowy podgląd pliku"
+            >
+              ✕ Podgląd
+            </button>
+          }
         </div>
 
+        @if (isScanning()) {
+          <div class="scan-status-msg">⏳ Analizuję kontur, wzór i barwy herbu...</div>
+        }
         @if (corsError()) {
-          <div class="error-msg">⚠️ Zewnętrzny URL blokowany (CORS). Zapisz i wgraj z dysku.</div>
+          <div class="error-msg">⚠️ Nie udało się pobrać obrazka z URL (CORS/błąd). Upuść plik lub wczytaj go z dysku (działa wyłącznie w pamięci).</div>
         }
       </div>
     </div>
 
     <!-- EDYTOR (Scrollowany) -->
     <div class="modal-scroll-body">
-
-      <!-- SKANER URL -->
+      <!-- SKANER URL (z zachowaniem dotychczasowego logoUrl) -->
       <div class="form-group inline-url">
-        <span class="group-label">🌐 Zaciągnij kolory z URL (Inteligentny Skaner)</span>
-        <input
-          [ngModel]="formData().logoUrl"
-          (ngModelChange)="onLogoUrlChange($event)"
-          class="standard-input"
-          placeholder="Wklej publiczny URL obrazka..."
-        />
+        <span class="group-label">🌐 URL obrazka / Skaner (opcjonalnie lub przeciągnij plik na okno)</span>
+        <div class="url-scanner-row">
+          <input
+            [ngModel]="formData().logoUrl"
+            (ngModelChange)="onLogoUrlChange($event)"
+            class="standard-input"
+            placeholder="Wklej publiczny https://... URL lub wczytaj plik z dysku powyżej"
+          />
+          @if (formData().logoUrl) {
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              (click)="analyzeLogoUrl()"
+              [disabled]="isScanning()"
+              title="Przeskanuj ponownie obrazek z URL"
+            >
+              🔍 Skanuj
+            </button>
+          }
+        </div>
       </div>
 
-      <div class="form-group" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+      <div class="form-group team-meta-grid">
         <div>
           <span class="group-label">🏷️ Kategoria</span>
           <select
@@ -151,7 +190,7 @@
         <span class="group-label">🎨 Barwy klubowe</span>
         <div class="color-bubbles-grid">
           <div class="color-bubble">
-            <label class="color-label">C1</label>
+            <label class="color-label">C1 Główny</label>
             <input
               type="color"
               [ngModel]="formData().primaryColor"
@@ -160,7 +199,7 @@
             />
           </div>
           <div class="color-bubble">
-            <label class="color-label">C2</label>
+            <label class="color-label">C2 Wtórny</label>
             <input
               type="color"
               [ngModel]="formData().secondaryColor"
@@ -169,7 +208,7 @@
             />
           </div>
           <div class="color-bubble">
-            <label class="color-label">C3</label>
+            <label class="color-label">C3 Obrys</label>
             <input
               type="color"
               [ngModel]="formData().tertiaryColor"
@@ -178,7 +217,7 @@
             />
           </div>
           <div class="color-bubble">
-            <label class="color-label">C4</label>
+            <label class="color-label">C4 Ramka</label>
             <input
               type="color"
               [ngModel]="formData().quaternaryColor"
@@ -187,7 +226,7 @@
             />
           </div>
           <div class="color-bubble">
-            <label class="color-label">C5</label>
+            <label class="color-label">C5 Akcent</label>
             <input
               type="color"
               [ngModel]="formData().quinaryColor"
@@ -204,65 +243,184 @@
         <div class="tiles-grid">
           @for (shape of shapes; track shape.value) {
             <button
+              type="button"
               class="tile-btn"
               [class.active]="formData().shapeType === shape.value"
-              (click)="updateField('shapeType', shape.value)">
-              <span class="icon">{{ shape.icon }}</span>
+              (click)="updateField('shapeType', shape.value)"
+            >
+              <svg viewBox="0 0 32 36" class="mini-shape-svg" aria-hidden="true">
+                <path
+                  [attr.d]="shape.svgPath"
+                  [attr.fill]="formData().shapeType === shape.value ? formData().primaryColor : 'currentColor'"
+                  [attr.fill-opacity]="formData().shapeType === shape.value ? 0.85 : 0.2"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                />
+              </svg>
               <span class="label">{{ shape.label }}</span>
             </button>
+          }
+          @if (legacyShapeLabel(); as legacyLabel) {
+            <span class="tile-btn active" title="Wsteczna kompatybilność kształtu v1">
+              {{ legacyLabel }}
+            </span>
           }
         </div>
       </div>
 
       <!-- SEKCJA: WZÓR -->
       <div class="form-group">
-        <span class="group-label">🖌️ Wypełnienie</span>
+        <span class="group-label">🖌️ Wzór wypełnienia</span>
         <div class="tiles-grid">
           @for (pattern of patterns; track pattern.value) {
             <button
-              class="tile-btn text-only"
+              type="button"
+              class="tile-btn"
               [class.active]="formData().patternType === pattern.value"
-              (click)="updateField('patternType', pattern.value)">
-              {{ pattern.label }}
+              (click)="updateField('patternType', pattern.value)"
+            >
+              <svg viewBox="0 0 20 20" class="mini-pattern-svg" aria-hidden="true">
+                <rect x="0" y="0" width="20" height="20" rx="4" [attr.fill]="formData().primaryColor" />
+                @switch (pattern.value) {
+                  @case ('HALVES_V') {
+                    <rect x="10" y="0" width="10" height="20" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('HALVES_H') {
+                    <rect x="0" y="10" width="20" height="10" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('QUARTERS') {
+                    <rect x="10" y="0" width="10" height="10" [attr.fill]="formData().secondaryColor" />
+                    <rect x="0" y="10" width="10" height="10" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('STRIPES_V') {
+                    <rect x="4" y="0" width="3" height="20" [attr.fill]="formData().secondaryColor" />
+                    <rect x="13" y="0" width="3" height="20" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('STRIPES_H') {
+                    <rect x="0" y="4" width="20" height="3" [attr.fill]="formData().secondaryColor" />
+                    <rect x="0" y="13" width="20" height="3" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('SASH') {
+                    <polygon points="-2,18 18,-2 22,2 2,22" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('CENTER_BAND') {
+                    <rect x="7" y="0" width="6" height="20" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('CENTER_HOOP') {
+                    <rect x="0" y="7" width="20" height="6" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('RING') {
+                    <circle cx="10" cy="10" r="5" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('CROSS') {
+                    <rect x="8" y="0" width="4" height="20" [attr.fill]="formData().secondaryColor" />
+                    <rect x="0" y="8" width="20" height="4" [attr.fill]="formData().secondaryColor" />
+                  }
+                  @case ('CHECKER') {
+                    <rect x="0" y="0" width="6.6" height="6.6" [attr.fill]="formData().secondaryColor" />
+                    <rect x="13.2" y="0" width="6.8" height="6.6" [attr.fill]="formData().secondaryColor" />
+                    <rect x="6.6" y="6.6" width="6.6" height="6.6" [attr.fill]="formData().secondaryColor" />
+                    <rect x="0" y="13.2" width="6.6" height="6.8" [attr.fill]="formData().secondaryColor" />
+                    <rect x="13.2" y="13.2" width="6.8" height="6.8" [attr.fill]="formData().secondaryColor" />
+                  }
+                }
+                <rect x="0.5" y="0.5" width="19" height="19" rx="3.5" fill="none" stroke="currentColor" stroke-opacity="0.3" />
+              </svg>
+              <span class="label">{{ pattern.label }}</span>
             </button>
           }
         </div>
       </div>
 
-      <!-- SEKCJA: DODATKI -->
+      <!-- SEKCJA: DODATKI I RAMKA -->
       <div class="form-group dual-row">
         <div class="half-col">
           <span class="group-label">👑 Zwieńczenie</span>
           <div class="select-color-row">
-            <select [ngModel]="formData().topElement" (ngModelChange)="updateField('topElement', $event)" class="standard-input select">
+            <select
+              [ngModel]="formData().topElement"
+              (ngModelChange)="updateField('topElement', $event)"
+              class="standard-input select"
+            >
               <option value="NONE">Brak</option>
-              <option value="STAR">Gwiazda</option>
-              <option value="CROWN">Korona</option>
+              <option value="STAR_1">1 Gwiazda ★</option>
+              <option value="STAR_2">2 Gwiazdy ★★</option>
+              <option value="STAR_3">3 Gwiazdy ★★★</option>
+              <option value="CROWN">Korona 👑</option>
             </select>
-            <input type="color" [ngModel]="formData().topElementColor" (ngModelChange)="updateField('topElementColor', $event)" class="native-color-picker small" />
+            <input
+              type="color"
+              [ngModel]="formData().topElementColor"
+              (ngModelChange)="updateField('topElementColor', $event)"
+              class="native-color-picker small"
+            />
           </div>
         </div>
 
         <div class="half-col">
           <span class="group-label">⚽ Środek (Centrum)</span>
           <div class="select-color-row">
-            <select [ngModel]="formData().centerElement" (ngModelChange)="updateField('centerElement', $event)" class="standard-input select">
+            <select
+              [ngModel]="formData().centerElement"
+              (ngModelChange)="updateField('centerElement', $event)"
+              class="standard-input select"
+            >
               <option value="NONE">Brak</option>
-              <option value="BALL">Piłka (Telstar)</option>
-              <option value="INITIAL">Inicjał (Litera)</option>
+              <option value="BALL">Piłka</option>
+              <option value="INITIAL">Monogram / Inicjał</option>
+              <option value="MINI_SHIELD">Mała tarcza</option>
+              <option value="STRIPES_BADGE">Odznaka w pasy</option>
             </select>
-            <input type="color" [ngModel]="formData().centerElementColor" (ngModelChange)="updateField('centerElementColor', $event)" class="native-color-picker small" />
+            <input
+              type="color"
+              [ngModel]="formData().centerElementColor"
+              (ngModelChange)="updateField('centerElementColor', $event)"
+              class="native-color-picker small"
+            />
           </div>
         </div>
       </div>
 
+      <div class="form-group dual-row">
+        @if (formData().centerElement === 'INITIAL') {
+          <div class="half-col">
+            <span class="group-label">🔤 Monogram (1–3 litery)</span>
+            <input
+              [ngModel]="formData().centerText"
+              (ngModelChange)="updateField('centerText', $event)"
+              maxlength="3"
+              class="standard-input"
+              [placeholder]="'Domyślnie: ' + (autoInitial() || 'A')"
+              style="text-transform: uppercase; font-weight: 700; letter-spacing: 1px;"
+            />
+          </div>
+        }
+
+        <div class="half-col">
+          <span class="group-label">🖼️ Styl obramowania</span>
+          <div class="tiles-grid">
+            @for (bs of borderStyles; track bs.value) {
+              <button
+                type="button"
+                class="tile-btn text-only"
+                [class.active]="formData().borderStyle === bs.value"
+                (click)="updateField('borderStyle', bs.value)"
+              >
+                {{ bs.label }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- STOPKA AKCJI -->
     <div class="spoda-modal-footer">
       <button type="button" class="btn btn--secondary btn--sm" (click)="close()">Anuluj</button>
-      <button type="button" class="btn btn--primary btn--sm" (click)="save()">{{ isEditMode() ? 'Zapisz Zmiany' : 'Stwórz Drużynę' }}</button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="save()">
+        {{ isEditMode() ? 'Zapisz Zmiany' : 'Stwórz Drużynę' }}
+      </button>
     </div>
-
   </div>
 </div>

@@ -99,6 +99,9 @@ export class DashboardComponent implements OnInit {
     }
 
     this.loadLeagues();
+    if (this.authService.canPlayOrOrganize()) {
+      this.authService.loadAccountLimits();
+    }
   }
 
   loadLeagues() {
@@ -240,13 +243,31 @@ export class DashboardComponent implements OnInit {
     this.leagueService.deleteLeague(league.id).subscribe({
       next: () => {
         this.loadLeagues();
+        this.authService.loadAccountLimits();
         this.toast.show(this.i18n.pick('Usunięto ligę', 'League deleted'));
       },
       error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć tej ligi.', 'Cannot delete this league.'), 'error'),
     });
   }
 
+  ownedLimitReached = computed(() => {
+    const limits = this.authService.accountLimits();
+    if (!limits || limits.unlimited) return false;
+    return limits.ownedLeaguesCount >= limits.maxOwnedLeagues;
+  });
+
   openCreateLeagueModal() {
+    const limits = this.authService.accountLimits();
+    if (limits && !limits.unlimited && limits.ownedLeaguesCount >= limits.maxOwnedLeagues) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto limit ${limits.maxOwnedLeagues} własnych lig w planie ${limits.plan}.`,
+          `Reached limit of ${limits.maxOwnedLeagues} owned leagues on ${limits.plan} plan.`,
+        ),
+        'error',
+      );
+      return;
+    }
     this.editingLeague.set(null);
     this.showLeagueModal.set(true);
   }
@@ -265,6 +286,7 @@ export class DashboardComponent implements OnInit {
     const wasEdit = Boolean(this.editingLeague()?.id);
     this.closeLeagueModal();
     this.loadLeagues();
+    this.authService.loadAccountLimits();
     this.toast.show(
       wasEdit
         ? this.i18n.pick('Zapisano ustawienia ligi', 'League settings saved')

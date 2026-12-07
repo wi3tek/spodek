@@ -36,7 +36,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             @Nonnull HttpServletResponse response,
             @Nonnull FilterChain filterChain
     ) throws ServletException, IOException {
-        String path = request.getRequestURI();
+        String path = normalizePath(request.getRequestURI());
+        String method = request.getMethod();
         String clientIp = extractClientIp(request);
 
         if (("/api/auth/login".equals(path) || "/api/auth/google".equals(path))
@@ -72,20 +73,51 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (("POST".equalsIgnoreCase(request.getMethod()) && path.startsWith("/api/support/threads"))
+        if ("POST".equalsIgnoreCase(method) && path.startsWith("/api/support/threads")
                 && isRateLimited(publicCounters, "sup:" + clientIp, 15)) {
             writeTooManyRequests(response);
             return;
         }
 
-        if (("POST".equalsIgnoreCase(request.getMethod()) && path.matches("^/api/matches/[^/]+/comments$"))
+        if ("POST".equalsIgnoreCase(method) && path.matches("^/api/matches/[^/]+/comments$")
                 && isRateLimited(publicCounters, "cmt:" + clientIp, 30)) {
             writeTooManyRequests(response);
             return;
         }
 
-        if (("POST".equalsIgnoreCase(request.getMethod()) && path.matches("^/api/teams/league/[^/]+/quick$"))
+        if ("POST".equalsIgnoreCase(method) && path.matches("^/api/teams/league/[^/]+/quick$")
                 && isRateLimited(publicCounters, "teamq:" + clientIp, 10)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("GET".equalsIgnoreCase(method) && "/api/friends/search".equals(path)
+                && isRateLimited(publicCounters, "fsearch:" + clientIp, 30)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("POST".equalsIgnoreCase(method) && "/api/friends/requests".equals(path)
+                && isRateLimited(publicCounters, "freq:" + clientIp, 20)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("GET".equalsIgnoreCase(method) && path.matches("^/api/leagues/[^/]+/candidate-users$")
+                && isRateLimited(publicCounters, "lcand:" + clientIp, 30)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("POST".equalsIgnoreCase(method)
+                && ("/api/player-claims/push".equals(path) || "/api/player-claims/pull".equals(path))
+                && isRateLimited(publicCounters, "claim:" + clientIp, 20)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("GET".equalsIgnoreCase(method) && "/api/admin/logo-proxy".equals(path)
+                && isRateLimited(publicCounters, "lproxy:" + clientIp, 30)) {
             writeTooManyRequests(response);
             return;
         }
@@ -96,6 +128,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static String normalizePath(String rawUri) {
+        if (rawUri == null || rawUri.isEmpty()) {
+            return "/";
+        }
+        int semicolonIdx = rawUri.indexOf(';');
+        String cleaned = semicolonIdx >= 0 ? rawUri.substring(0, semicolonIdx) : rawUri;
+        cleaned = cleaned.replaceAll("/+", "/");
+        if (cleaned.length() > 1 && cleaned.endsWith("/")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 1);
+        }
+        return cleaned;
     }
 
     private boolean isRateLimited(Cache<String, AtomicInteger> cache, String key, int maxPerMinute) {
@@ -119,9 +164,23 @@ public class RateLimitFilter extends OncePerRequestFilter {
             }
             String forwarded = request.getHeader("X-Forwarded-For");
             if (forwarded != null && !forwarded.isBlank()) {
-                String firstHop = forwarded.split(",")[0].trim();
-                if (isPlausibleIpLiteral(firstHop)) {
-                    return remote + "|" + firstHop;
+                // Idąc od prawej pomijamy kolejne zaufane proxy, aby uodpornić się na spoofing początku X-Forwarded-For
+                String[] hops = forwarded.split(",");
+                String fallback = null;
+                for (int i = hops.length - 1; i >= 0; i--) {
+                    String hop = hops[i].trim();
+                    if (!isPlausibleIpLiteral(hop)) {
+                        continue;
+                    }
+                    if (fallback == null) {
+                        fallback = hop;
+                    }
+                    if (!isTrustedProxy(hop)) {
+                        return remote + "|" + hop;
+                    }
+                }
+                if (fallback != null) {
+                    return remote + "|" + fallback;
                 }
             }
         }

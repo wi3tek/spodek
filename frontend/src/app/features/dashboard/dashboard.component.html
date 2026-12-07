@@ -11,12 +11,24 @@
       <div class="masthead-pills">
         <span class="masthead-pill"><app-spoda-icon name="stadium" [size]="14" /> {{ i18n.pick('Twoje ligi:', 'Your leagues:') }} {{ myLeagues().length }}</span>
         <span class="masthead-pill"><app-spoda-icon name="star" [size]="14" /> {{ i18n.pick('Obserwowane:', 'Followed:') }} {{ watchedLeagues().length }}</span>
+        @if (authService.accountLimits(); as limits) {
+          @if (!limits.unlimited) {
+            <span class="masthead-pill" [title]="i18n.pick('Limit własnych lig w Twoim planie', 'Owned leagues limit on your plan')">
+              {{ i18n.pick('Własne ligi:', 'Owned:') }} {{ limits.ownedLeaguesCount }}/{{ limits.maxOwnedLeagues }} ({{ limits.plan }})
+            </span>
+          }
+        }
       </div>
     </div>
 
     <div class="masthead-actions">
-      @if (authService.isPlayer()) {
-        <button type="button" class="btn-glass btn-glass--accent" (click)="openCreateLeagueModal()">
+      @if (authService.canPlayOrOrganize()) {
+        <button
+          type="button"
+          class="btn-glass btn-glass--accent"
+          [class.is-limit-reached]="ownedLimitReached()"
+          (click)="openCreateLeagueModal()"
+        >
           <app-spoda-icon name="plus" [size]="15" /> {{ i18n.pick('Nowa liga', 'New league') }}
         </button>
       }
@@ -33,7 +45,16 @@
         </div>
       </div>
 
-      @if (!authService.isPlayer()) {
+      @if (authService.isAdmin()) {
+        <div class="pending-banner">
+          <app-spoda-icon name="settings" [size]="15" />
+          @if (i18n.lang() === 'en') {
+            Technical <strong>Administrator</strong> account does not participate in leagues. Manage users, global teams, and support threads in the <a routerLink="/admin">Admin Panel</a> or <a routerLink="/messages">Messages</a>.
+          } @else {
+            Techniczne konto <strong>Administratora</strong> nie uczestniczy w rozgrywce. Zarządzaj użytkownikami, globalnymi drużynami i zgłoszeniami w <a routerLink="/admin">Panelu Administratora</a> lub w <a routerLink="/messages">Wiadomościach</a>.
+          }
+        </div>
+      } @else if (!authService.canPlayOrOrganize()) {
         <div class="pending-banner">
           <app-spoda-icon name="clock" [size]="15" />
           @if (i18n.lang() === 'en') {
@@ -141,7 +162,7 @@
           <div class="empty-box">
             <span class="empty-icon"><app-spoda-icon name="stadium" [size]="28" /></span>
             <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi.', 'You are not in any league yet.') }}</p>
-            @if (authService.isPlayer()) {
+            @if (authService.canPlayOrOrganize()) {
               <button type="button" class="btn btn--primary btn--sm" (click)="openCreateLeagueModal()">
                 <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz pierwszą ligę', 'Create your first league') }}
               </button>

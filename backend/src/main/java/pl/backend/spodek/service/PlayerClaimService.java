@@ -280,7 +280,7 @@ public class PlayerClaimService {
     private ClaimResponse finish(PlayerClaimRequest req, String actorId) {
         mergeService.execute(req.getResolution(), req.getPlayerId(), req.getPlayerBId(),
                 req.getRecalcFrom(), req.getClaimantUserId(), req.getChosenAlias());
-        grantPlayerRole(req.getClaimantUserId());
+        ensureOnboardingCompleted(req.getClaimantUserId());
 
         close(req, PlayerClaimRequest.STATUS_ACCEPTED);
         claimRepository.findByPlayerIdAndStatus(req.getPlayerId(), PlayerClaimRequest.STATUS_PENDING)
@@ -298,10 +298,12 @@ public class PlayerClaimService {
         claimRepository.save(req);
     }
 
-    private void grantPlayerRole(String userId) {
+    private void ensureOnboardingCompleted(String userId) {
         userRepository.findById(userId).ifPresent(user -> {
-            if (AppUser.ROLE_USER.equals(user.getEffectiveRole())) {
-                user.setRole(AppUser.ROLE_PLAYER);
+            if (!user.isOnboardingDone() || user.hasLegacyPlayerRole()) {
+                if (user.hasLegacyPlayerRole()) {
+                    user.setRole(AppUser.ROLE_USER);
+                }
                 user.setOnboardingCompleted(true);
                 userRepository.save(user);
                 playerLinkService.evictCaches();

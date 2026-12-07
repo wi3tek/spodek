@@ -27,7 +27,7 @@
               @for (t of statsData()!.leaderboards.highestWinRatio; track t.teamId; let i = $index) {
                 <li [class.top-three]="i < 3">
                   <span class="rank">{{ i + 1 }}.</span>
-                  <img class="crest" [src]="getTeamCrest(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" />
+                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
                  <span class="name" [title]="t.alias">
   {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
 </span>
@@ -44,7 +44,7 @@
               @for (t of statsData()!.leaderboards.lowestWinRatio; track t.teamId; let i = $index) {
                 <li [class.top-three]="i < 3">
                   <span class="rank">{{ i + 1 }}.</span>
-                  <img class="crest" [src]="getTeamCrest(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" />
+                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
                  <span class="name" [title]="t.alias">
   {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
 </span>
@@ -61,7 +61,7 @@
               @for (t of statsData()!.leaderboards.highestAvgScored; track t.teamId; let i = $index) {
                 <li>
                   <span class="rank">{{ i + 1 }}.</span>
-                  <img class="crest" [src]="getTeamCrest(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" />
+                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
                  <span class="name" [title]="t.alias">
   {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
 </span>
@@ -78,7 +78,7 @@
               @for (t of statsData()!.leaderboards.lowestAvgConceded; track t.teamId; let i = $index) {
                 <li>
                   <span class="rank">{{ i + 1 }}.</span>
-                  <img class="crest" [src]="getTeamCrest(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" />
+                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
                  <span class="name" [title]="t.alias">
   {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
 </span>
@@ -95,7 +95,7 @@
               @for (t of statsData()!.leaderboards.highestAvgConceded; track t.teamId; let i = $index) {
                 <li>
                   <span class="rank">{{ i + 1 }}.</span>
-                  <img class="crest" [src]="getTeamCrest(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" />
+                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
                  <span class="name" [title]="t.alias">
   {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
 </span>
@@ -112,7 +112,7 @@
               @for (t of statsData()!.leaderboards.mostDraws; track t.teamId; let i = $index) {
                 <li>
                   <span class="rank">{{ i + 1 }}.</span>
-                  <img class="crest" [src]="getTeamCrest(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" />
+                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
                  <span class="name" [title]="t.alias">
   {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
 </span>
@@ -129,7 +129,7 @@
               @for (t of statsData()!.leaderboards.mostPlayed; track t.teamId; let i = $index) {
                 <li>
                   <span class="rank">{{ i + 1 }}.</span>
-                  <img class="crest" [src]="getTeamCrest(t.assetId, t.logoUrl)" (error)="commonService.onImageError($event)" />
+                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
                  <span class="name" [title]="t.alias">
   {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
 </span>

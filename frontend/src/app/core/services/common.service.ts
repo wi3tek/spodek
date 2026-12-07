@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
 @Injectable({
   providedIn: 'root',
@@ -6,6 +6,7 @@ import { Injectable } from '@angular/core';
 export class CommonService {
   private readonly unsafeUrlChars = /[\s"'()<>\\`]/;
   private readonly failedImageUrls = new Set<string>();
+  public readonly useTeamShield = signal<boolean>(false);
 
   isSafeImageUrl(url: string | null | undefined): boolean {
     if (!url) return false;

@@ -3,6 +3,7 @@ package pl.backend.spodek.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.dto.TeamStatsDto;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Team;
@@ -53,6 +54,7 @@ public class TeamStatsService {
                             LeagueTeamAliasService.resolveDisplayName(t, leagueAliases),
                             t.getAssetId(),
                             t.getLogoUrl(),
+                            TeamShieldDto.fromTeam(t),
                             t.getEffectiveType().getCode(),
                             tr.matches,
                             tr.wins,
@@ -95,6 +97,7 @@ public class TeamStatsService {
                         LeagueTeamAliasService.resolveDisplayName(t, leagueAliases),
                         t.getAssetId(),
                         t.getLogoUrl(),
+                        TeamShieldDto.fromTeam(t),
                         t.getLatitude(),
                         t.getLongitude()
                 ))

@@ -24,6 +24,7 @@ public class TeamStatsDto {
             String alias,
             Integer assetId,
             String logoUrl,
+            TeamShieldDto shield,
             Integer type,
             int matches,
             int wins,
@@ -39,6 +40,7 @@ public class TeamStatsDto {
             String alias,
             Integer assetId,
             String logoUrl,
+            TeamShieldDto shield,
             Double lat,
             Double lng
     ) {}

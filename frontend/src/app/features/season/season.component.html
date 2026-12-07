@@ -38,6 +38,11 @@
         @if (season()?.minPlayerMatchAmount) {
           <span class="masthead-pill masthead-pill--gold"><app-spoda-icon name="target" [size]="14" /> {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
         }
+        @if (!isReadOnly() && canEdit() && league()?.maxMatchesPerDay) {
+          <span class="masthead-pill" [title]="i18n.pick('Dzienny limit meczów w lidze', 'Daily league matches limit')">
+            <app-spoda-icon name="football" [size]="14" /> {{ i18n.pick('Mecze dziś:', 'Matches today:') }} {{ league()?.todayMatchesCount ?? 0 }}/{{ league()?.maxMatchesPerDay }}
+          </span>
+        }
       </div>
     </div>
 
@@ -201,6 +206,10 @@
             [awayAssetId]="viewingMatch().awaySide.assetId"
             [homeLogoUrl]="viewingMatch().homeSide.logoUrl"
             [awayLogoUrl]="viewingMatch().awaySide.logoUrl"
+            [homeShield]="viewingMatch().homeSide.shield"
+            [awayShield]="viewingMatch().awaySide.shield"
+            [homeTeamId]="viewingMatch().homeSide.teamId"
+            [awayTeamId]="viewingMatch().awaySide.teamId"
             [homeGoals]="viewingMatch().homeSide.goals"
             [awayGoals]="viewingMatch().awaySide.goals"
             [matchDate]="viewingMatch().createdAt"

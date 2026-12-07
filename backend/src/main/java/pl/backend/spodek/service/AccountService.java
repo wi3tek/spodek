@@ -9,6 +9,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.LoginResponse;
 import pl.backend.spodek.dto.UserProfileDtos;
 import pl.backend.spodek.model.AppNotification;
@@ -60,6 +61,31 @@ public class AccountService {
     private final AliasPolicyService aliasPolicyService;
     private final LeaguePlayerAliasRepository leaguePlayerAliasRepository;
     private final NotificationService notificationService;
+    private final LimitsProperties limitsProperties;
+    private final GuestManagementService guestManagementService;
+
+    public UserProfileDtos.AccountLimitsResponse getAccountLimits() {
+        AppUser currentUser = accessService.getCurrentUser();
+        boolean unlimited = accessService.isAdmin(currentUser);
+        String plan = currentUser.getEffectivePlan();
+        LimitsProperties.PlanLimits limits = limitsProperties.forPlan(plan);
+        long ownedLeaguesCount = leagueRepository.countByOwnerId(currentUser.getId());
+        long managedGuestsCount = guestManagementService.countManagedNonInherited(currentUser.getId());
+        long inheritedGuestsCount = guestManagementService.countInherited(currentUser.getId());
+        return new UserProfileDtos.AccountLimitsResponse(
+                plan,
+                unlimited,
+                limits.maxOwnedLeagues(),
+                ownedLeaguesCount,
+                limits.maxSeasonsPerLeague(),
+                limits.maxLeagueRoster(),
+                unlimited ? 0 : limits.maxGuests(),
+                managedGuestsCount,
+                inheritedGuestsCount,
+                limits.maxEditorsPerSeason(),
+                limits.maxMatchesPerDay()
+        );
+    }
 
     public LoginResponse updateMyProfile(UserProfileDtos.UpdateProfileRequest request, HttpServletResponse response) {
         AppUser currentUser = accessService.getCurrentUser();
@@ -172,8 +198,10 @@ public class AccountService {
                     league.setOwnerId(newOwner.getId());
                     leagueRepository.save(league);
 
-                    if (AppUser.ROLE_USER.equals(newOwner.getEffectiveRole())) {
-                        newOwner.setRole(AppUser.ROLE_PLAYER);
+                    if (!newOwner.isOnboardingDone() || newOwner.hasLegacyPlayerRole()) {
+                        if (newOwner.hasLegacyPlayerRole()) {
+                            newOwner.setRole(AppUser.ROLE_USER);
+                        }
                         newOwner.setOnboardingCompleted(true);
                         userRepository.save(newOwner);
                         authService.evictUserCache(newOwner);

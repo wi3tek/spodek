@@ -106,14 +106,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
   });
 
   isSeasonFinished = computed(() => this.season()?.status === 'FINISHED');
-  canEdit = computed(
-    () => !this.isReadOnly() && (this.authService.isAdmin() || this.permissions().canEditMatches),
-  );
+  canEdit = computed(() => !this.isReadOnly() && this.permissions().canEditMatches);
   canComment = computed(
-    () =>
-      !this.isReadOnly() &&
-      !this.isSeasonFinished() &&
-      (this.authService.isAdmin() || this.permissions().canComment),
+    () => !this.isReadOnly() && !this.isSeasonFinished() && this.permissions().canComment,
   );
 
   liveUrl = computed(() => {
@@ -307,6 +302,17 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   async addNewMatch() {
+    const l = this.league();
+    if (l?.maxMatchesPerDay && (l.todayMatchesCount ?? 0) >= l.maxMatchesPerDay) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto dzienny limit ${l.maxMatchesPerDay} meczów w tej lidze.`,
+          `Reached daily limit of ${l.maxMatchesPerDay} matches in this league.`,
+        ),
+        'error',
+      );
+      return;
+    }
     const week = this.activeMatchweek();
     const matchesInWeek = this.matches().filter((m) => m.matchweek === week);
     if (matchesInWeek.length > 0 && week < this.maxAllowedMatchweek()) {
@@ -347,6 +353,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.closeForm();
     if (this.seasonId()) {
       this.refreshMatchesAndTableSilently(this.seasonId()!, savedMatchId ?? null);
+    }
+    const leagueId = this.league()?.id;
+    if (leagueId) {
+      this.leagueService.getLeagueById(leagueId).subscribe((l) => this.league.set(l));
     }
     this.statsRefreshTrigger.update((v) => v + 1);
   }

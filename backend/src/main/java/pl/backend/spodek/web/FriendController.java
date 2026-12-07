@@ -1,5 +1,6 @@
 package pl.backend.spodek.web;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,7 +30,7 @@ public class FriendController {
     }
 
     @PostMapping("/requests")
-    public ResponseEntity<FriendUserSummary> sendRequest(@RequestBody SendFriendRequestBody body) {
+    public ResponseEntity<FriendUserSummary> sendRequest(@Valid @RequestBody SendFriendRequestBody body) {
         return ResponseEntity.ok(friendService.sendRequest(body));
     }
 

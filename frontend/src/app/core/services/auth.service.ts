@@ -16,6 +16,7 @@ import {
 import { environment } from '../../../environments/environment';
 import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 import { ToastService } from './toast.service';
+import { CommonService } from './common.service';
 
 export interface AuthResponse {
   token: string;
@@ -63,6 +64,21 @@ export interface DeleteAccountPayload {
 export interface AuthConfig {
   googleClientId: string;
   localLoginEnabled: boolean;
+  useTeamShield: boolean;
+}
+
+export interface AccountLimits {
+  plan: 'FREE' | 'PRO';
+  unlimited: boolean;
+  maxOwnedLeagues: number;
+  ownedLeaguesCount: number;
+  maxSeasonsPerLeague: number;
+  maxLeagueRoster: number;
+  maxGuests: number;
+  managedGuestsCount: number;
+  inheritedGuestsCount: number;
+  maxEditorsPerSeason: number;
+  maxMatchesPerDay: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -70,6 +86,7 @@ export class AuthService implements OnDestroy {
   private http = inject(HttpClient);
   private router = inject(Router);
   private toast = inject(ToastService);
+  private commonService = inject(CommonService);
   private apiUrl = environment.apiUrl;
 
   private readonly tokenExpiryBufferMs = 10_000;
@@ -84,12 +101,15 @@ export class AuthService implements OnDestroy {
   public onboardingCompleted = signal<boolean>(true);
   public watchedLeagueIds = signal<string[]>([]);
   public userAvatarUrl = signal<string | null>(null);
+  public accountLimits = signal<AccountLimits | null>(null);
 
   public isAdmin = computed(() => this.userRole() === 'ROLE_ADMIN');
-  public isPlayer = computed(
-    () => this.userRole() === 'ROLE_PLAYER' || this.userRole() === 'ROLE_ADMIN',
+  public canPlayOrOrganize = computed(
+    () => this.onboardingCompleted() && !this.isAdmin(),
   );
-  public isPro = computed(() => this.userPlan() === 'PRO' || this.isAdmin());
+  /** @deprecated Użyj canPlayOrOrganize() — zachowane dla kompatybilności wywołań. */
+  public isPlayer = this.canPlayOrOrganize;
+  public isPro = computed(() => this.userPlan() === 'PRO');
 
   public sessionTimeLeft = signal<number | null>(null);
   public showSessionWarning = signal<boolean>(false);
@@ -142,13 +162,28 @@ export class AuthService implements OnDestroy {
     }
   };
 
+  public loadAccountLimits(): void {
+    if (!this.accessToken()) return;
+    this.http
+      .get<AccountLimits>(`${this.apiUrl}/auth/limits`, {
+        context: new HttpContext().set(SKIP_LOADING, true),
+      })
+      .subscribe({
+        next: (limits) => this.accountLimits.set(limits),
+        error: () => {},
+      });
+  }
+
   public getAuthConfig(): Observable<AuthConfig> {
     if (!this.authConfig$) {
       this.authConfig$ = this.http
         .get<AuthConfig>(`${this.apiUrl}/auth/config`, {
           context: new HttpContext().set(SKIP_LOADING, true),
         })
-        .pipe(shareReplay(1));
+        .pipe(
+          tap((cfg) => this.commonService.useTeamShield.set(Boolean(cfg?.useTeamShield))),
+          shareReplay(1),
+        );
     }
     return this.authConfig$;
   }
@@ -296,7 +331,8 @@ export class AuthService implements OnDestroy {
     this.userId.set(res.userId ?? null);
     this.userEmail.set(res.email);
     this.userName.set(res.name);
-    this.userRole.set(res.role || 'ROLE_USER');
+    const normalizedRole = res.role === 'ROLE_PLAYER' ? 'ROLE_USER' : res.role || 'ROLE_USER';
+    this.userRole.set(normalizedRole);
     this.userPlan.set(res.plan === 'PRO' ? 'PRO' : 'FREE');
     this.onboardingCompleted.set(res.onboardingCompleted ?? true);
     this.watchedLeagueIds.set(res.watchedLeagueIds || []);

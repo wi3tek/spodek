@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import pl.backend.spodek.migration.MigrationService;
 import pl.backend.spodek.migration.dto.LeagueMigrationDto;
+import pl.backend.spodek.security.SsrfGuard;
 import tools.jackson.databind.ObjectMapper;
 
 import javax.imageio.ImageIO;
@@ -17,7 +18,6 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -94,21 +94,8 @@ public class MigrationController {
                     }
 
                     try {
-                        URI uri = URI.create(flagUrl);
-                        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-                            log.warn("Pominięto niedozwolony URL (wymagany https): {}", flagUrl);
-                            errorCount++;
-                            continue;
-                        }
-
-                        InetAddress address = InetAddress.getByName(uri.getHost());
-                        if (address.isAnyLocalAddress() || address.isLoopbackAddress()
-                                || address.isSiteLocalAddress() || address.isLinkLocalAddress()
-                                || address.isMulticastAddress()) {
-                            log.warn("Zablokowano próbę dostępu do adresu wewnętrznego: {}", uri.getHost());
-                            errorCount++;
-                            continue;
-                        }
+                        URI uri = SsrfGuard.validateExternalHttpsUri(flagUrl);
+                        SsrfGuard.resolveAndValidateAddresses(uri.getHost());
 
                         Path currentImgPath = targetDir.resolve(assetId + ".png").normalize();
                         Path backupImgPath = targetDir.resolve(assetId + "_notFlag.png").normalize();

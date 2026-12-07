@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeagueCandidateUser;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
 import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
@@ -32,6 +33,7 @@ import pl.backend.spodek.repository.FriendshipRepository;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.LeagueTeamAliasRepository;
 import pl.backend.spodek.repository.LeaguePlayerAliasRepository;
+import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
@@ -41,6 +43,7 @@ import pl.backend.spodek.security.LeagueAccessService;
 
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
@@ -52,7 +55,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class LeagueService {
 
-    private static final int FREE_MAX_OWNED_LEAGUES = 1;
     private static final int MAX_PLAYERS_PAGE_SIZE = 10;
     private static final int SHARE_CODE_LENGTH = 8;
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -65,6 +67,7 @@ public class LeagueService {
 
     private final LeagueRepository leagueRepository;
     private final SeasonRepository seasonRepository;
+    private final MatchRepository matchRepository;
     private final MatchweekRepository matchweekRepository;
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
@@ -76,6 +79,7 @@ public class LeagueService {
     private final LeagueAccessService accessService;
     private final CacheManager cacheManager;
     private final MongoTemplate mongoTemplate;
+    private final LimitsProperties limitsProperties;
 
     public List<LeagueViewResponse> getVisibleLeagues() {
         AppUser user = accessService.getCurrentUser();
@@ -112,6 +116,8 @@ public class LeagueService {
             }
         }
 
+        Map<String, String> ownerPlans = resolveOwnerPlans(visible);
+
         return visible.stream()
                 .map(league -> toViewResponse(
                         league,
@@ -120,7 +126,9 @@ public class LeagueService {
                         editorLeagueIds,
                         seasonsByLeague.getOrDefault(league.getId(), List.of()),
                         seasonIdsWithMatches,
-                        effectiveLastMatchMap.get(league.getId())
+                        effectiveLastMatchMap.get(league.getId()),
+                        ownerPlans.getOrDefault(league.getOwnerId(), AppUser.PLAN_FREE),
+                        0L
                 ))
                 .toList();
     }
@@ -361,9 +369,13 @@ public class LeagueService {
         AppUser targetUser = userRepository.findById(userId)
                 .orElseThrow(() -> new NoSuchElementException("Użytkownik nie istnieje"));
 
-        Player player = playerRepository.findFirstByUserId(targetUser.getId())
-                .orElseGet(() -> createLazyPlayerForUser(targetUser));
+        Player existingPlayer = playerRepository.findFirstByUserId(targetUser.getId()).orElse(null);
+        if (existingPlayer != null && league.getRosterPlayerIdsSafe().contains(existingPlayer.getId())) {
+            return existingPlayer;
+        }
+        accessService.assertNewRosterAddition(league, currentUser);
 
+        Player player = existingPlayer != null ? existingPlayer : createLazyPlayerForUser(targetUser);
         if (league.getRosterPlayerIdsSafe().add(player.getId())) {
             leagueRepository.save(league);
         }
@@ -396,8 +408,10 @@ public class LeagueService {
         created.setInheritedGuest(false);
         Player saved = playerRepository.save(created);
 
-        if (AppUser.ROLE_USER.equals(targetUser.getEffectiveRole())) {
-            targetUser.setRole(AppUser.ROLE_PLAYER);
+        if (!targetUser.isOnboardingDone() || targetUser.hasLegacyPlayerRole()) {
+            if (targetUser.hasLegacyPlayerRole()) {
+                targetUser.setRole(AppUser.ROLE_USER);
+            }
             targetUser.setOnboardingCompleted(true);
             userRepository.save(targetUser);
             Cache userCache = cacheManager.getCache("userDetailsCache");
@@ -504,12 +518,20 @@ public class LeagueService {
 
     public LeagueViewResponse createLeague(League league) {
         AppUser user = accessService.getCurrentUser();
-        if (!accessService.isPlayerOrAdmin(user)) {
-            throw new AccessDeniedException("Twoje konto oczekuje na aktywację lub powiązanie gracza przed utworzeniem ligi.");
+        if (accessService.isAdmin(user)) {
+            throw new AccessDeniedException("Techniczne konto administratora nie może tworzyć własnych lig.");
+        }
+        if (!accessService.canPlayOrOrganize(user)) {
+            throw new AccessDeniedException("Twoje konto oczekuje na aktywację przed utworzeniem ligi.");
         }
 
-        if (!accessService.isProOrAdmin(user) && leagueRepository.countByOwnerId(user.getId()) >= FREE_MAX_OWNED_LEAGUES) {
-            throw new IllegalStateException("Plan FREE pozwala utworzyć maksymalnie 1 własną ligę. Poproś administratora o plan PRO.");
+        int maxOwnedLeagues = limitsProperties.forPlan(user.getEffectivePlan()).maxOwnedLeagues();
+        if (leagueRepository.countByOwnerId(user.getId()) >= maxOwnedLeagues) {
+            String hint = AppUser.PLAN_FREE.equals(user.getEffectivePlan())
+                    ? " Przejdź na plan PRO, aby tworzyć więcej lig."
+                    : "";
+            throw new IllegalStateException("Osiągnięto limit " + maxOwnedLeagues
+                    + " własnych lig w planie " + user.getEffectivePlan() + "." + hint);
         }
 
         League sanitized = League.builder()
@@ -528,7 +550,7 @@ public class LeagueService {
                 .build();
 
         League saved = leagueRepository.save(sanitized);
-        return toViewResponse(saved, user, Set.of(), Set.of(), List.of(), Set.of(), saved.getLastMatchAt());
+        return toViewResponse(saved, user, Set.of(), Set.of(), List.of(), Set.of(), saved.getLastMatchAt(), user.getEffectivePlan(), 0L);
     }
 
     public LeagueViewResponse updateLeague(String leagueId, League update) {
@@ -596,6 +618,9 @@ public class LeagueService {
         Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
         List<Season> seasons = seasonRepository.findByLeagueId(league.getId());
         LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
+        long todayMatchesCount = matchRepository.countByLeagueIdAndCreatedAtGreaterThanEqual(
+                league.getId(), LocalDate.now().atStartOfDay());
+        String ownerPlan = accessService.resolveOwnerPlan(league, user);
         return toViewResponse(
                 league,
                 user,
@@ -603,7 +628,9 @@ public class LeagueService {
                 editorLeagueIds,
                 seasons,
                 getSeasonIdsWithMatches(seasons),
-                effectiveLastMatchAt
+                effectiveLastMatchAt,
+                ownerPlan,
+                todayMatchesCount
         );
     }
 
@@ -691,6 +718,19 @@ public class LeagueService {
         return new HashSet<>(mongoTemplate.findDistinct(q, FIELD_SEASON_ID, Match.class, String.class));
     }
 
+    private Map<String, String> resolveOwnerPlans(List<League> leagues) {
+        Set<String> ownerIds = leagues.stream()
+                .map(League::getOwnerId)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(Collectors.toSet());
+        if (ownerIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> plans = new HashMap<>();
+        userRepository.findAllById(ownerIds).forEach(u -> plans.put(u.getId(), u.getEffectivePlan()));
+        return plans;
+    }
+
     private LeagueViewResponse toViewResponse(
             League league,
             AppUser user,
@@ -698,7 +738,9 @@ public class LeagueService {
             Set<String> editorLeagueIds,
             List<Season> seasons,
             Set<String> seasonIdsWithMatches,
-            LocalDateTime effectiveLastMatchAt
+            LocalDateTime effectiveLastMatchAt,
+            String ownerPlan,
+            long todayMatchesCount
     ) {
         boolean isOwner = user.getId().equals(league.getOwnerId());
         boolean canManage = accessService.canManageLeague(user, league);
@@ -716,6 +758,7 @@ public class LeagueService {
         int activeSeasonsCount = (int) seasons.stream()
                 .filter(s -> !"FINISHED".equalsIgnoreCase(s.getStatus()))
                 .count();
+        LimitsProperties.PlanLimits planLimits = limitsProperties.forPlan(ownerPlan);
 
         return new LeagueViewResponse(
                 league.getId(),
@@ -740,7 +783,13 @@ public class LeagueService {
                 league.getEffectiveMatchFormat().name(),
                 activeSeasonsCount,
                 totalSeasonsCount,
-                league.getEffectiveSportType().isPlayerEloEnabled()
+                league.getEffectiveSportType().isPlayerEloEnabled(),
+                league.getRosterPlayerIdsSafe().size(),
+                planLimits.maxLeagueRoster(),
+                planLimits.maxSeasonsPerLeague(),
+                planLimits.maxEditorsPerSeason(),
+                planLimits.maxMatchesPerDay(),
+                todayMatchesCount
         );
     }
 

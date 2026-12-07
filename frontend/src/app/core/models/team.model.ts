@@ -13,7 +13,7 @@ export interface Team {
   midfieldRating: number;
   defenseRating: number;
   assetId: string | number;
-  // Nowe pola kolorów i stylu herbu:
+  // Pola kolorów i stylu herbu (v1 + v2):
   primaryColor?: string;
   secondaryColor?: string;
   tertiaryColor?: string;
@@ -21,6 +21,13 @@ export interface Team {
   quinaryColor?: string;
   shapeType?: BadgeShape;
   patternType?: PatternType;
+  topElement?: TopElement;
+  centerElement?: CenterElement;
+  topElementColor?: string;
+  centerElementColor?: string;
+  centerText?: string | null;
+  borderStyle?: BorderStyle;
+  shieldVersion?: number;
 }
 
 export const TEAM_TYPE_OPTIONS: { code: number; label: string; isNational: boolean }[] = [
@@ -32,13 +39,53 @@ export const TEAM_TYPE_OPTIONS: { code: number; label: string; isNational: boole
 
 export type BadgeShape =
   | 'SHIELD'
-  | 'SQUARE'
+  | 'OVAL_SHIELD'
   | 'CIRCLE'
+  | 'DIAMOND'
+  | 'BULGED_SHIELD'
+  | 'CREST_WITH_RIBBON'
+  | 'SCALLOPED_SHIELD'
+  | 'PENTAGON'
+  // Wsteczna kompatybilność (v1):
+  | 'SQUARE'
   | 'TRIANGLE'
   | 'WIDE_TRIANGLE'
-  | 'DIAMOND'
   | 'FLAG'
-  | 'CREST_WITH_RIBBON'
-  | 'OVAL_SHIELD'
   | 'ELLIPSE';
-export type PatternType = 'PLAIN' | 'SASH' | 'STRIPES_V' | 'STRIPES_H' | 'CHECKER';
+
+export type PatternType =
+  | 'PLAIN'
+  | 'HALVES_V'
+  | 'HALVES_H'
+  | 'QUARTERS'
+  | 'STRIPES_V'
+  | 'STRIPES_H'
+  | 'SASH'
+  | 'CENTER_BAND'
+  | 'CENTER_HOOP'
+  | 'RING'
+  | 'CROSS'
+  | 'CHECKER';
+
+export type TopElement = 'NONE' | 'STAR' | 'STAR_1' | 'STAR_2' | 'STAR_3' | 'CROWN';
+
+export type CenterElement = 'NONE' | 'BALL' | 'INITIAL' | 'MINI_SHIELD' | 'STRIPES_BADGE';
+
+export type BorderStyle = 'SINGLE' | 'DOUBLE' | 'GLOW';
+
+export interface TeamShieldStyle {
+  primaryColor?: string | null;
+  secondaryColor?: string | null;
+  tertiaryColor?: string | null;
+  quaternaryColor?: string | null;
+  quinaryColor?: string | null;
+  shapeType?: BadgeShape | string | null;
+  patternType?: PatternType | string | null;
+  topElement?: TopElement | string | null;
+  centerElement?: CenterElement | string | null;
+  topElementColor?: string | null;
+  centerElementColor?: string | null;
+  centerText?: string | null;
+  borderStyle?: BorderStyle | string | null;
+  shieldVersion?: number | null;
+}

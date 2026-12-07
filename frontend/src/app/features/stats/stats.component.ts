@@ -26,6 +26,7 @@ import { Chart, ChartConfiguration } from 'chart.js';
 import { Router } from '@angular/router';
 import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
 import { I18nService } from '../../core/services/i18n.service';
+import { TeamCrestComponent } from '../../shared/components/team-crest/team-crest.component';
 
 ensureLineChartRegistered();
 
@@ -42,7 +43,7 @@ type TeamSortKey = 'matches' | 'winRatio' | 'avgScored' | 'avgConceded';
 @Component({
   selector: 'app-stats',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaLoaderComponent, PlayerProfileModalComponent],
+  imports: [CommonModule, FormsModule, SpodaLoaderComponent, PlayerProfileModalComponent, TeamCrestComponent],
   templateUrl: './stats.component.html',
   styleUrls: ['./stats.component.scss'],
 })

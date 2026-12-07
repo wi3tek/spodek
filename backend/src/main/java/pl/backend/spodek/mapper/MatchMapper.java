@@ -4,6 +4,7 @@ import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import pl.backend.spodek.dto.MatchDTO;
+import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Team;
@@ -45,7 +46,7 @@ public interface MatchMapper {
             @Context Map<String, String> leagueAliases
     ) {
         if (side == null) {
-            return new MatchDTO.SideDTO(null, null, null, null, 0, List.of());
+            return new MatchDTO.SideDTO(null, null, null, null, null, 0, List.of());
         }
 
         Team team = side.getTeamId() != null ? teamMap.get(side.getTeamId()) : null;
@@ -55,13 +56,14 @@ public interface MatchMapper {
         String assetId = team != null && team.getAssetId() != null ? team.getAssetId().toString() : null;
         String teamId = team != null ? team.getId() : side.getTeamId();
         String logoUrl = team != null ? team.getLogoUrl() : null;
+        TeamShieldDto shield = TeamShieldDto.fromTeam(team);
 
         List<Match.PlayerStats> rawPlayers = side.getPlayers() != null ? side.getPlayers() : List.of();
         List<MatchDTO.PlayerInfoDTO> players = rawPlayers.stream()
                 .map(p -> toPlayerInfoDto(p, playerMap))
                 .toList();
 
-        return new MatchDTO.SideDTO(assetId, teamId, teamName, logoUrl, side.getGoals(), players);
+        return new MatchDTO.SideDTO(assetId, teamId, teamName, logoUrl, shield, side.getGoals(), players);
     }
 
     @Mapping(target = "playerId", expression = "java(resolvePlayerId(stats, playerMap))")

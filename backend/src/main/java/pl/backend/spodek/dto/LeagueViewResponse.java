@@ -25,5 +25,11 @@ public record LeagueViewResponse(
         String matchFormat,
         int activeSeasonsCount,
         int totalSeasonsCount,
-        boolean playerEloEnabled
+        boolean playerEloEnabled,
+        int rosterCount,
+        int maxLeagueRoster,
+        int maxSeasonsPerLeague,
+        int maxEditorsPerSeason,
+        int maxMatchesPerDay,
+        long todayMatchesCount
 ) {}

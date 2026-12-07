@@ -79,7 +79,7 @@ class AccountServiceDeleteTest {
     @Test
     @DisplayName("Usunięcie konta: goście trafiają do jednoznacznego ownera ligi jako inheritedGuest")
     void guestsTransferredAndOwnProfileUnlinked() {
-        AppUser me = AppUser.builder().id("u1").email("a@b.c").name("Ja").role(AppUser.ROLE_PLAYER).build();
+        AppUser me = AppUser.builder().id("u1").email("a@b.c").name("Ja").role(AppUser.ROLE_USER).onboardingCompleted(true).build();
         Player guest = new Player();
         guest.setId("g1");
         guest.setAlias("Gosc");
@@ -111,7 +111,7 @@ class AccountServiceDeleteTest {
     @Test
     @DisplayName("Usunięcie konta: konflikt/brak ligi -> osieroceni goście (null) i powiadomienie do ROLE_ADMIN")
     void orphanGuestsNotifyAdmins() {
-        AppUser me = AppUser.builder().id("u1").email("a@b.c").name("Ja").role(AppUser.ROLE_PLAYER).build();
+        AppUser me = AppUser.builder().id("u1").email("a@b.c").name("Ja").role(AppUser.ROLE_USER).onboardingCompleted(true).build();
         AppUser admin = AppUser.builder().id("adm1").email("adm@b.c").role(AppUser.ROLE_ADMIN).build();
         Player own = new Player();
         own.setId("p1");

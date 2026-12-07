@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.SocialDtos.NotificationItem;
 import pl.backend.spodek.model.PushSubscription;
 import pl.backend.spodek.repository.PushSubscriptionRepository;
+import pl.backend.spodek.security.SsrfGuard;
 
 import java.net.InetAddress;
 import java.net.URI;
@@ -98,8 +99,11 @@ public class WebPushService {
         if (!"https".equals(scheme)) {
             throw new IllegalArgumentException("Adres subskrypcji Push musi używać protokołu HTTPS");
         }
+        if (uri.getUserInfo() != null && !uri.getUserInfo().isBlank()) {
+            throw new IllegalArgumentException("Adres subskrypcji Push nie może zawierać poświadczeń");
+        }
         String host = uri.getHost();
-        if (host == null || host.isBlank()) {
+        if (host == null || host.isBlank() || SsrfGuard.isForbiddenHostName(host)) {
             throw new IllegalArgumentException("Nieprawidłowy host subskrypcji Push");
         }
         try {
@@ -108,7 +112,7 @@ public class WebPushService {
                 throw new IllegalArgumentException("Nie można rozwiązać hosta subskrypcji Push");
             }
             for (InetAddress address : addresses) {
-                if (isBlockedAddress(address)) {
+                if (SsrfGuard.isBlockedAddress(address)) {
                     throw new IllegalArgumentException("Niedozwolony adres subskrypcji Push");
                 }
             }
@@ -118,26 +122,6 @@ public class WebPushService {
             throw new IllegalArgumentException("Nie udało się zweryfikować hosta subskrypcji Push");
         }
         return uri;
-    }
-
-    private boolean isBlockedAddress(InetAddress address) {
-        if (address.isAnyLocalAddress()
-                || address.isLoopbackAddress()
-                || address.isLinkLocalAddress()
-                || address.isSiteLocalAddress()
-                || address.isMulticastAddress()) {
-            return true;
-        }
-        byte[] bytes = address.getAddress();
-        if (bytes.length == 4) {
-            int first = bytes[0] & 0xFF;
-            int second = bytes[1] & 0xFF;
-            return first == 100 && second >= 64 && second <= 127;
-        }
-        if (bytes.length == 16) {
-            return (bytes[0] & 0xFE) == 0xFC;
-        }
-        return false;
     }
 
     public void removeSubscription(String userId, String endpoint) {
