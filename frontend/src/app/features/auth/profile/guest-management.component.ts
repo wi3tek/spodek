@@ -6,11 +6,12 @@ import { PlayerClaimService } from '../../../core/services/player-claim.service'
 import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { ManagedGuest } from '../../../core/models/player-claim.model';
+import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 
 @Component({
   selector: 'app-guest-management',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SpodaIconComponent],
   template: `
     <section class="card guest-management-card">
       <div class="card-header">
@@ -23,6 +24,17 @@ import { ManagedGuest } from '../../../core/models/player-claim.model';
           </span>
         }
       </div>
+
+      @if (guests().length > 0) {
+        <p class="guest-legend muted">
+          {{
+            i18n.pick(
+              'Oddaj graczowi = znajomy przejmuje gościa na swoje konto • Zmień opiekuna = przekazujesz zarządzanie gościem.',
+              'Assign user = friend claims guest as own account • Manager = transfer guest management.'
+            )
+          }}
+        </p>
+      }
 
       @if (loading()) {
         <p class="muted">{{ i18n.pick('Ładowanie…', 'Loading…') }}</p>
@@ -55,39 +67,67 @@ import { ManagedGuest } from '../../../core/models/player-claim.model';
       }
 
       <ng-template #guestRowTpl let-guest>
-        <li class="guest-row">
-          <div class="guest-info">
-            <div class="guest-name-line">
-              <strong>{{ guest.alias }}</strong>
-              @if (guest.inheritedGuest) {
-                <span class="inherited-badge">{{ i18n.pick('Odziedziczony (nie zużywa limitu)', 'Inherited (excluded from limit)') }}</span>
-              }
-            </div>
-            <span class="muted">{{ guest.matchesCount }} {{ i18n.pick('meczów', 'matches') }}</span>
-          </div>
-          <div class="guest-actions">
-            @if (transferId() === guest.id) {
-              <select [ngModel]="transferTo()" (ngModelChange)="transferTo.set($event)" class="guest-select">
-                <option value="">{{ i18n.pick('Wybierz znajomego', 'Pick a friend') }}</option>
-                @for (friend of friends(); track friend.userId) {
-                  <option [value]="friend.userId">{{ friend.userName }}</option>
+        <li class="guest-row" [class.guest-row--editing]="transferId() === guest.id">
+          <div class="guest-main-line">
+            <div class="guest-info">
+              <div class="guest-name-line">
+                <strong>{{ guest.alias }}</strong>
+                @if (guest.inheritedGuest) {
+                  <span class="inherited-badge">{{ i18n.pick('Odziedziczony', 'Inherited') }}</span>
                 }
-              </select>
-              <button type="button" class="btn-primary btn-sm" [disabled]="!transferTo() || busy()" (click)="confirmTransfer(guest)">
-                {{ transferMode() === 'invite' ? i18n.pick('Zaproś', 'Invite') : i18n.pick('Przekaż', 'Transfer') }}
-              </button>
-              <button type="button" class="btn-secondary btn-sm" (click)="transferId.set(null)">
-                {{ i18n.pick('Anuluj', 'Cancel') }}
-              </button>
-            } @else {
-              <button type="button" class="btn-secondary btn-sm" (click)="startTransfer(guest, 'invite')">
-                {{ i18n.pick('Zaproś do przejęcia', 'Invite to claim') }}
-              </button>
-              <button type="button" class="btn-secondary btn-sm" (click)="startTransfer(guest, 'transfer')">
-                {{ i18n.pick('Przekaż opiekę', 'Transfer management') }}
-              </button>
+              </div>
+              <span class="guest-matches muted">{{ matchesLabel(guest.matchesCount) }}</span>
+            </div>
+
+            @if (transferId() !== guest.id) {
+              <div class="guest-actions">
+                <button
+                  type="button"
+                  class="guest-action-btn guest-action-btn--claim"
+                  (click)="startTransfer(guest, 'invite')"
+                  [title]="i18n.pick('Oddaj profil znajomemu, który ma już konto (gość stanie się jego kontem gracza)', 'Assign profile to a friend who already has an account')"
+                >
+                  <app-spoda-icon name="handshake" [size]="13" />
+                  <span>{{ i18n.pick('Oddaj graczowi', 'Assign user') }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="guest-action-btn"
+                  (click)="startTransfer(guest, 'transfer')"
+                  [title]="i18n.pick('Przekaż opiekę nad tym gościem innemu znajomemu (nadal pozostaje gościem)', 'Transfer guest management to another friend')"
+                >
+                  <app-spoda-icon name="users" [size]="13" />
+                  <span>{{ i18n.pick('Zmień opiekuna', 'Manager') }}</span>
+                </button>
+              </div>
             }
           </div>
+
+          @if (transferId() === guest.id) {
+            <div class="guest-transfer-bar">
+              <span class="transfer-hint">
+                {{
+                  transferMode() === 'invite'
+                    ? i18n.pick('Oddaj profil na konto znajomego (gość stanie się jego graczem):', 'Assign profile to friend account:')
+                    : i18n.pick('Przekaż zarządzanie tym gościem znajomemu:', 'Transfer management of this guest to:')
+                }}
+              </span>
+              <div class="transfer-controls">
+                <select [ngModel]="transferTo()" (ngModelChange)="transferTo.set($event)" class="guest-select">
+                  <option value="">{{ i18n.pick('Wybierz znajomego', 'Pick a friend') }}</option>
+                  @for (friend of friends(); track friend.userId) {
+                    <option [value]="friend.userId">{{ friend.userName }}</option>
+                  }
+                </select>
+                <button type="button" class="btn-primary btn-sm" [disabled]="!transferTo() || busy()" (click)="confirmTransfer(guest)">
+                  {{ transferMode() === 'invite' ? i18n.pick('Wyślij', 'Send') : i18n.pick('Przekaż', 'Transfer') }}
+                </button>
+                <button type="button" class="btn-secondary btn-sm" (click)="transferId.set(null)">
+                  {{ i18n.pick('Anuluj', 'Cancel') }}
+                </button>
+              </div>
+            </div>
+          }
         </li>
       </ng-template>
 
@@ -101,12 +141,33 @@ import { ManagedGuest } from '../../../core/models/player-claim.model';
   `,
   styles: [`
     .card-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-    .guest-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: flex; flex-direction: column; gap: 0.5rem; }
-    .guest-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
-    .guest-info { display: flex; flex-direction: column; gap: 0.15rem; }
-    .guest-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
-    .guest-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-    .guest-select { min-width: 160px; padding: 0.35rem; }
+    .guest-legend { margin: 0.45rem 0 0; font-size: 0.75rem; line-height: 1.35; }
+    .guest-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: flex; flex-direction: column; }
+    .guest-row { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem 0.25rem; border-bottom: 1px solid var(--border-color, rgba(0, 0, 0, 0.08)); }
+    .guest-row:last-child { border-bottom: none; }
+    .guest-main-line { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; }
+    .guest-info { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1 1 auto; }
+    .guest-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem; min-width: 0; }
+    .guest-name-line strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .guest-matches { font-size: 0.76rem; }
+    .guest-actions { display: inline-flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+    .guest-action-btn {
+      display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px;
+      border-radius: 8px; border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+      background: var(--surface-bg, rgba(0, 0, 0, 0.04)); color: var(--text-dark, inherit);
+      font-size: 0.72rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+    }
+    .guest-action-btn--claim {
+      background: var(--beer-gold-soft, rgba(245, 158, 11, 0.14));
+      border-color: rgba(217, 119, 6, 0.32);
+    }
+    @media (max-width: 390px) {
+      .guest-action-btn { padding: 4px 6px; font-size: 0.69rem; }
+    }
+    .guest-transfer-bar { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem; border-radius: 8px; background: var(--surface-bg, rgba(0, 0, 0, 0.03)); }
+    .transfer-hint { font-size: 0.76rem; color: var(--text-muted); }
+    .transfer-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    .guest-select { min-width: 160px; flex: 1 1 160px; padding: 0.35rem; }
     .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
     .limit-badge { font-size: 0.85rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: rgba(255,255,255,0.08); font-variant-numeric: tabular-nums; }
     .limit-badge.limit-reached { background: rgba(255,80,80,0.2); color: #ff8080; }
@@ -153,6 +214,19 @@ export class GuestManagementComponent implements OnInit {
     this.friendService.getOverview().subscribe({
       next: (ov) => this.friends.set(ov.friends),
     });
+  }
+
+  matchesLabel(count: number): string {
+    if (this.i18n.lang() === 'en') {
+      return count === 1 ? '1 match' : `${count} matches`;
+    }
+    if (count === 1) return '1 mecz';
+    const mod10 = count % 10;
+    const mod100 = count % 100;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return `${count} mecze`;
+    }
+    return `${count} meczów`;
   }
 
   startTransfer(guest: ManagedGuest, mode: 'transfer' | 'invite'): void {

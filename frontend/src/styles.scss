@@ -385,8 +385,8 @@ app-header {
       border-top: 1px solid rgba(255, 255, 255, 0.14);
 
       .btn-glass:not(.btn-glass--icon) {
-        flex: 1 1 0;
-        min-width: 0;
+        flex: 1 1 auto;
+        min-width: fit-content;
       }
 
       .btn-glass--icon {
@@ -399,17 +399,18 @@ app-header {
       padding-top: 9px;
 
       .btn-glass {
-        height: 34px;
-        min-height: 34px;
-        padding: 0 10px;
-        font-size: 0.76rem;
+        height: 36px;
+        min-height: 36px;
+        padding: 0 11px;
+        font-size: 0.78rem;
         border-radius: 9px;
+        max-width: 100%;
       }
 
       .btn-glass--icon {
-        flex: 0 0 34px;
-        width: 34px;
-        min-width: 34px;
+        flex: 0 0 36px;
+        width: 36px;
+        min-width: 36px;
         padding: 0;
       }
     }

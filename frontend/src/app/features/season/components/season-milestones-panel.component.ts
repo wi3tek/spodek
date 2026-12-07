@@ -382,6 +382,25 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
         border: 1px solid var(--border-color);
       }
 
+      @media (max-width: 600px) {
+        .milestone-row {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 8px;
+          padding: 10px 12px;
+
+          .row-left {
+            width: 100%;
+          }
+
+          .row-right {
+            width: 100%;
+            justify-content: space-between;
+            flex-wrap: wrap;
+          }
+        }
+      }
+
       .upcoming-row {
         flex-direction: column;
         align-items: stretch;

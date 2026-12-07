@@ -20,17 +20,7 @@
         </span>
         <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Sezony:', 'Seasons:') }} {{ league()?.activeSeasonsCount ?? seasons().length }} / {{ league()?.totalSeasonsCount ?? seasons().length }}</span>
         <span class="masthead-pill"><app-spoda-icon name="users" [size]="14" /> {{ i18n.pick('Gracze:', 'Players:') }} {{ playersTotalElements() }}</span>
-        @if (canManageLeague()) {
-        <button
-          type="button"
-          class="btn-glass"
-          (click)="showLeagueEditModal.set(true)"
-          [title]="i18n.pick('Edytuj ustawienia ligi', 'Edit league settings')"
-        >
-          <app-spoda-icon name="edit" [size]="15" /> {{ i18n.pick('Edytuj ligę', 'Edit league') }}
-        </button>
-      }
-      @if (league()?.shareCode) {
+        @if (league()?.shareCode) {
           <button
             type="button"
             class="masthead-pill masthead-pill--code"
