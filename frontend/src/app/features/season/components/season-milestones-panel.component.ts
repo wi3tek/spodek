@@ -1,0 +1,762 @@
+import {
+  Component,
+  OnDestroy,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import {
+  ActiveStreak,
+  LeagueAnniversary,
+  LeagueMilestonesResponse,
+  MilestoneCategory,
+  StatsService,
+  StreakType,
+} from '../../../core/services/stats.service';
+import { I18nService } from '../../../core/services/i18n.service';
+import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
+import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
+import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
+
+type UpcomingFilter = 'ALL' | MilestoneCategory;
+
+@Component({
+  selector: 'app-season-milestones-panel',
+  standalone: true,
+  imports: [CommonModule, SpodaIconComponent, PlayerAvatarComponent, SpodaLoaderComponent],
+  template: `
+    <div class="milestones-wrap animate-in">
+      @if (isLoading() && !data()) {
+        <div class="card milestones-loader">
+          <spoda-loader></spoda-loader>
+        </div>
+      } @else if (error()) {
+        <section class="card empty-box">
+          <span class="empty-icon"><app-spoda-icon name="alert" [size]="28" /></span>
+          <p>{{ i18n.pick('Nie udało się pobrać jubileuszy ligowych.', 'Failed to load league milestones.') }}</p>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="loadMilestones(true)">
+            <app-spoda-icon name="refresh" [size]="14" /> {{ i18n.pick('Spróbuj ponownie', 'Retry') }}
+          </button>
+        </section>
+      } @else if (data(); as m) {
+        <div class="milestones-grid">
+          <!-- 1. TUŻ PRZED JUBILEUSZEM -->
+          <section class="card milestone-card">
+            <div class="milestone-card-header">
+              <div class="milestone-title-group">
+                <h3><app-spoda-icon name="target" [size]="17" /> {{ i18n.pick('Tuż przed jubileuszem', 'Approaching Milestones') }}</h3>
+                <p class="milestone-subtitle">
+                  {{ i18n.pick('Gracze najbliżej kolejnego progu w lidze', 'Players closest to the next league threshold') }}
+                </p>
+              </div>
+              @if (m.upcoming.length > 0) {
+                <span class="count-pill">{{ filteredUpcoming().length }}</span>
+              }
+            </div>
+
+            @if (m.upcoming.length > 0) {
+              <div class="filter-pills" role="group" [attr.aria-label]="i18n.pick('Filtruj kategorię', 'Filter category')">
+                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'ALL'" (click)="upcomingFilter.set('ALL')">
+                  {{ i18n.pick('Wszystkie', 'All') }}
+                </button>
+                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'MATCHES'" (click)="upcomingFilter.set('MATCHES')">
+                  {{ i18n.pick('Mecze', 'Matches') }}
+                </button>
+                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'WINS'" (click)="upcomingFilter.set('WINS')">
+                  {{ i18n.pick('Wygrane', 'Wins') }}
+                </button>
+                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'GOALS'" (click)="upcomingFilter.set('GOALS')">
+                  {{ i18n.pick('Gole', 'Goals') }}
+                </button>
+                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'ASSISTS'" (click)="upcomingFilter.set('ASSISTS')">
+                  {{ i18n.pick('Asysty', 'Assists') }}
+                </button>
+              </div>
+            }
+
+            <div class="milestone-list">
+              @for (item of filteredUpcoming(); track item.playerId + '-' + item.category + '-' + item.nextThreshold) {
+                <div class="upcoming-row" [class.upcoming-row--imminent]="item.remaining === 1">
+                  <div class="upcoming-top">
+                    <button
+                      type="button"
+                      class="clickable-player-btn"
+                      [disabled]="isReadOnly()"
+                      (click)="playerClickOut.emit(item.playerId)"
+                    >
+                      <app-player-avatar [alias]="item.playerAlias" [imageUrl]="item.imageUrl" fontSize="0.9rem" />
+                    </button>
+
+                    <div class="upcoming-badges">
+                      <span class="cat-badge" [attr.data-cat]="item.category">
+                        <app-spoda-icon [name]="categoryIcon(item.category)" [size]="12" />
+                        {{ categoryTargetLabel(item.category, item.nextThreshold) }}
+                      </span>
+                      <span class="remaining-pill" [class.remaining-pill--hot]="item.remaining === 1">
+                        {{ remainingLabel(item.remaining) }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="progress-track-row">
+                    <div class="progress-track" [attr.aria-label]="item.currentValue + ' / ' + item.nextThreshold">
+                      <div class="progress-fill" [class.progress-fill--hot]="item.remaining === 1" [style.width.%]="item.progressPercent"></div>
+                    </div>
+                    <span class="progress-numbers">
+                      <strong>{{ item.currentValue }}</strong> / {{ item.nextThreshold }}
+                    </span>
+                  </div>
+                </div>
+              } @empty {
+                <div class="empty-inline">
+                  <app-spoda-icon name="target" [size]="20" />
+                  <span>{{ i18n.pick('Brak graczy tuż przed progiem w wybranej kategorii.', 'No players close to a milestone in this category.') }}</span>
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- 2. ZDOBYTE W TYM SEZONIE -->
+          <section class="card milestone-card">
+            <div class="milestone-card-header">
+              <div class="milestone-title-group">
+                <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Zdobyte w tym sezonie', 'Achieved This Season') }}</h3>
+                <p class="milestone-subtitle">
+                  {{ i18n.pick('Kamienie milowe osiągnięte podczas obecnego sezonu', 'League milestones reached during the current season') }}
+                </p>
+              </div>
+              @if (m.achievedInSeason.length > 0) {
+                <span class="count-pill count-pill--gold">{{ m.achievedInSeason.length }}</span>
+              }
+            </div>
+
+            <div class="milestone-list">
+              @for (item of m.achievedInSeason; track item.matchId + '-' + item.playerId + '-' + item.category + '-' + item.threshold) {
+                <div class="milestone-row">
+                  <div class="row-left">
+                    <button
+                      type="button"
+                      class="clickable-player-btn"
+                      [disabled]="isReadOnly()"
+                      (click)="playerClickOut.emit(item.playerId)"
+                    >
+                      <app-player-avatar [alias]="item.playerAlias" [imageUrl]="item.imageUrl" fontSize="0.9rem" />
+                    </button>
+                  </div>
+                  <div class="row-right">
+                    <span class="achieved-pill">
+                      <app-spoda-icon [name]="categoryIcon(item.category)" [size]="12" />
+                      {{ achievedLabel(item.category, item.threshold) }}
+                    </span>
+                    @if (item.achievedAt) {
+                      <time class="meta-date">{{ item.achievedAt | date:'dd.MM.yyyy' }}</time>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <div class="empty-inline">
+                  <app-spoda-icon name="trophy" [size]="20" />
+                  <span>{{ i18n.pick('W tym sezonie nie osiągnięto jeszcze żadnego progu.', 'No milestones reached in this season yet.') }}</span>
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- 3. AKTYWNE SERIE -->
+          <section class="card milestone-card">
+            <div class="milestone-card-header">
+              <div class="milestone-title-group">
+                <h3><app-spoda-icon name="flame" [size]="17" /> {{ i18n.pick('Aktywne serie', 'Active Streaks') }}</h3>
+                <p class="milestone-subtitle">
+                  {{ i18n.pick('Trwające passy w lidze (min. 3 wygrane, 5 bez porażki, 3 z golem)', 'Ongoing league runs (3+ wins, 5+ unbeaten, 3+ scoring)') }}
+                </p>
+              </div>
+              @if (m.activeStreaks.length > 0) {
+                <span class="count-pill">{{ m.activeStreaks.length }}</span>
+              }
+            </div>
+
+            <div class="milestone-list">
+              @for (streak of m.activeStreaks; track streak.playerId + '-' + streak.type) {
+                <div class="milestone-row">
+                  <div class="row-left">
+                    <button
+                      type="button"
+                      class="clickable-player-btn"
+                      [disabled]="isReadOnly()"
+                      (click)="playerClickOut.emit(streak.playerId)"
+                    >
+                      <app-player-avatar [alias]="streak.playerAlias" [imageUrl]="streak.imageUrl" fontSize="0.9rem" />
+                    </button>
+                  </div>
+                  <div class="row-right">
+                    <span class="streak-pill" [attr.data-streak]="streak.type">
+                      <app-spoda-icon [name]="streakIcon(streak.type)" [size]="12" />
+                      {{ streakLabel(streak) }}
+                    </span>
+                    <span class="streak-count">{{ streak.count }}</span>
+                  </div>
+                </div>
+              } @empty {
+                <div class="empty-inline">
+                  <app-spoda-icon name="flame" [size]="20" />
+                  <span>{{ i18n.pick('Brak aktywnych serii spełniających próg.', 'No active streaks meeting the threshold.') }}</span>
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- 4. ROCZNICE W LIDZE -->
+          <section class="card milestone-card">
+            <div class="milestone-card-header">
+              <div class="milestone-title-group">
+                <h3><app-spoda-icon name="calendar" [size]="17" /> {{ i18n.pick('Rocznice w lidze', 'League Anniversaries') }}</h3>
+                <p class="milestone-subtitle">
+                  {{ i18n.pick('Okrągłe lata od debiutu w lidze (±14 dni)', 'Full years since league debut (±14 days)') }}
+                </p>
+              </div>
+              @if (m.anniversaries.length > 0) {
+                <span class="count-pill count-pill--teal">{{ m.anniversaries.length }}</span>
+              }
+            </div>
+
+            <div class="milestone-list">
+              @for (ann of m.anniversaries; track ann.playerId + '-' + ann.years) {
+                <div class="milestone-row" [class.milestone-row--today]="ann.daysOffset === 0">
+                  <div class="row-left row-left--col">
+                    <button
+                      type="button"
+                      class="clickable-player-btn"
+                      [disabled]="isReadOnly()"
+                      (click)="playerClickOut.emit(ann.playerId)"
+                    >
+                      <app-player-avatar [alias]="ann.playerAlias" [imageUrl]="ann.imageUrl" fontSize="0.9rem" />
+                    </button>
+                    <span class="ann-meta">
+                      {{ i18n.pick('Debiut:', 'Debut:') }} {{ ann.firstMatchDate | date:'dd.MM.yyyy' }} · {{ ann.matchesPlayed }} {{ i18n.pick('m.', 'MP') }}
+                    </span>
+                  </div>
+                  <div class="row-right">
+                    <span class="ann-years-pill" [class.ann-years-pill--today]="ann.daysOffset === 0">
+                      {{ yearsLabel(ann.years) }}
+                    </span>
+                    <span class="ann-offset" [class.ann-offset--today]="ann.daysOffset === 0">
+                      {{ offsetLabel(ann) }}
+                    </span>
+                  </div>
+                </div>
+              } @empty {
+                <div class="empty-inline">
+                  <app-spoda-icon name="calendar" [size]="20" />
+                  <span>{{ i18n.pick('Brak rocznic debiutu w najbliższych tygodniach.', 'No debut anniversaries within ±14 days.') }}</span>
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+      }
+    </div>
+  `,
+  styles: [
+    `
+      .milestones-wrap {
+        width: 100%;
+      }
+
+      .milestones-loader {
+        padding: 40px 20px;
+        display: flex;
+        justify-content: center;
+      }
+
+      .milestones-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 18px;
+        align-items: start;
+
+        @media (min-width: 920px) {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .milestone-card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+      }
+
+      .milestone-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+
+        h3 {
+          margin: 0;
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 1rem;
+          color: var(--text-dark);
+        }
+      }
+
+      .milestone-subtitle {
+        margin: 3px 0 0;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+      }
+
+      .count-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        background: var(--surface-bg);
+        color: var(--text-dark);
+        border: 1px solid var(--border-color);
+        flex-shrink: 0;
+
+        &--gold {
+          background: var(--beer-gold-soft);
+          border-color: rgba(217, 119, 6, 0.35);
+          color: #92400e;
+        }
+
+        &--teal {
+          background: rgba(13, 148, 136, 0.12);
+          border-color: rgba(13, 148, 136, 0.3);
+          color: #0f766e;
+        }
+      }
+
+      .filter-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .filter-pill {
+        border: 1px solid var(--border-color);
+        background: var(--surface-bg);
+        color: var(--text-muted);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        cursor: pointer;
+
+        &.active {
+          background: var(--header-gradient);
+          color: #ffffff;
+          border-color: transparent;
+        }
+      }
+
+      .milestone-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .upcoming-row,
+      .milestone-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 11px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+      }
+
+      .upcoming-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+
+        &--imminent {
+          border-color: rgba(217, 119, 6, 0.45);
+          background: linear-gradient(135deg, var(--beer-gold-soft), var(--surface-bg) 70%);
+        }
+      }
+
+      .milestone-row--today {
+        border-color: rgba(217, 119, 6, 0.45);
+        background: linear-gradient(135deg, var(--beer-gold-soft), var(--surface-bg) 75%);
+      }
+
+      .upcoming-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .upcoming-badges {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .cat-badge,
+      .achieved-pill,
+      .streak-pill,
+      .ann-years-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border-radius: 8px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        color: var(--text-dark);
+      }
+
+      .achieved-pill {
+        background: var(--beer-gold-soft);
+        border-color: rgba(217, 119, 6, 0.3);
+        color: #92400e;
+      }
+
+      .streak-pill[data-streak='WIN'] {
+        background: rgba(34, 197, 94, 0.12);
+        border-color: rgba(34, 197, 94, 0.3);
+        color: #15803d;
+      }
+
+      .streak-pill[data-streak='UNBEATEN'] {
+        background: rgba(59, 130, 246, 0.12);
+        border-color: rgba(59, 130, 246, 0.3);
+        color: #1d4ed8;
+      }
+
+      .streak-pill[data-streak='SCORING'] {
+        background: rgba(249, 115, 22, 0.12);
+        border-color: rgba(249, 115, 22, 0.3);
+        color: #c2410c;
+      }
+
+      .remaining-pill {
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(100, 116, 139, 0.12);
+        color: var(--text-muted);
+
+        &--hot {
+          background: #d97706;
+          color: #ffffff;
+        }
+      }
+
+      .progress-track-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .progress-track {
+        flex: 1;
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.24);
+        overflow: hidden;
+      }
+
+      .progress-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--header-gradient);
+        transition: width 0.3s ease;
+
+        &--hot {
+          background: linear-gradient(90deg, #d97706, #f59e0b);
+        }
+      }
+
+      .progress-numbers {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+        min-width: 58px;
+        text-align: right;
+
+        strong {
+          color: var(--text-dark);
+        }
+      }
+
+      .row-left {
+        min-width: 0;
+        display: flex;
+        align-items: center;
+
+        &--col {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 3px;
+        }
+      }
+
+      .row-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .meta-date,
+      .ann-meta,
+      .ann-offset {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .ann-years-pill--today {
+        background: #d97706;
+        border-color: transparent;
+        color: #ffffff;
+      }
+
+      .ann-offset--today {
+        color: #b45309;
+        font-weight: 800;
+      }
+
+      .streak-count {
+        min-width: 28px;
+        text-align: center;
+        font-size: 0.95rem;
+        font-weight: 900;
+        color: var(--text-dark);
+      }
+
+      .clickable-player-btn {
+        display: inline-flex;
+        align-items: center;
+        max-width: 100%;
+        background: transparent;
+        border: none;
+        padding: 2px 4px;
+        margin: -2px -4px;
+        border-radius: 8px;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+
+        &:not(:disabled):hover {
+          background: var(--beer-gold-soft);
+        }
+
+        &:disabled {
+          cursor: default;
+        }
+      }
+
+      .empty-inline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 14px 12px;
+        border-radius: 10px;
+        background: var(--surface-bg);
+        border: 1px dashed var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.82rem;
+      }
+    `,
+  ],
+})
+export class SeasonMilestonesPanelComponent implements OnDestroy {
+  leagueId = input<string | null | undefined>(null);
+  seasonId = input<string | null | undefined>(null);
+  seasonCode = input<string | null | undefined>(null);
+  isReadOnly = input<boolean>(false);
+  refreshTrigger = input<number>(0);
+
+  playerClickOut = output<string>();
+
+  private statsService = inject(StatsService);
+  public i18n = inject(I18nService);
+
+  isLoading = signal(false);
+  error = signal(false);
+  data = signal<LeagueMilestonesResponse | null>(null);
+  upcomingFilter = signal<UpcomingFilter>('ALL');
+
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastContextKey = '';
+  private lastRefreshTrigger = 0;
+
+  filteredUpcoming = computed(() => {
+    const items = this.data()?.upcoming ?? [];
+    const filter = this.upcomingFilter();
+    if (filter === 'ALL') return items;
+    return items.filter((item) => item.category === filter);
+  });
+
+  constructor() {
+    effect(() => {
+      const lId = this.leagueId();
+      const sId = this.seasonId();
+      const code = this.seasonCode();
+      const readOnly = this.isReadOnly();
+      const trigger = this.refreshTrigger();
+
+      if (!lId) return;
+      if (readOnly && !code) return;
+
+      const contextKey = `${lId}|${sId ?? ''}|${code ?? ''}|${readOnly}`;
+      if (contextKey !== this.lastContextKey) {
+        this.lastContextKey = contextKey;
+        this.lastRefreshTrigger = trigger;
+        this.loadMilestones(false);
+        return;
+      }
+
+      if (trigger !== this.lastRefreshTrigger) {
+        this.lastRefreshTrigger = trigger;
+        if (this.refreshTimer) clearTimeout(this.refreshTimer);
+        const jitterMs = readOnly ? Math.floor(Math.random() * 2000) : 0;
+        this.refreshTimer = setTimeout(() => this.loadMilestones(true), jitterMs);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+  }
+
+  loadMilestones(silent: boolean): void {
+    const lId = this.leagueId();
+    if (!lId) return;
+    if (!silent || !this.data()) {
+      this.isLoading.set(true);
+    }
+    this.error.set(false);
+
+    this.statsService
+      .getLeagueMilestones(lId, this.seasonId(), this.isReadOnly(), this.seasonCode())
+      .subscribe({
+        next: (res) => {
+          this.data.set(res);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.error.set(true);
+          this.isLoading.set(false);
+        },
+      });
+  }
+
+  categoryIcon(category: MilestoneCategory): SpodaIconName {
+    switch (category) {
+      case 'MATCHES':
+        return 'football';
+      case 'WINS':
+        return 'trophy';
+      case 'GOALS':
+        return 'target';
+      case 'ASSISTS':
+        return 'assist';
+    }
+  }
+
+  categoryTargetLabel(category: MilestoneCategory, threshold: number): string {
+    switch (category) {
+      case 'MATCHES':
+        return this.i18n.pick(`${threshold}. mecz`, `${threshold}th match`);
+      case 'WINS':
+        return this.i18n.pick(`${threshold}. wygrana`, `${threshold}th win`);
+      case 'GOALS':
+        return this.i18n.pick(`${threshold}. gol`, `${threshold}th goal`);
+      case 'ASSISTS':
+        return this.i18n.pick(`${threshold}. asysta`, `${threshold}th assist`);
+    }
+  }
+
+  achievedLabel(category: MilestoneCategory, threshold: number): string {
+    return this.categoryTargetLabel(category, threshold);
+  }
+
+  remainingLabel(remaining: number): string {
+    if (remaining === 1) {
+      return this.i18n.pick('Brakuje 1!', '1 to go!');
+    }
+    if (this.i18n.lang() === 'en') {
+      return `${remaining} to go`;
+    }
+    return `Brakuje ${remaining}`;
+  }
+
+  streakIcon(type: StreakType): SpodaIconName {
+    switch (type) {
+      case 'WIN':
+        return 'flame';
+      case 'UNBEATEN':
+        return 'shield';
+      case 'SCORING':
+        return 'football';
+    }
+  }
+
+  streakLabel(streak: ActiveStreak): string {
+    switch (streak.type) {
+      case 'WIN':
+        return this.i18n.pick('Wygrane z rzędu', 'Win streak');
+      case 'UNBEATEN':
+        return this.i18n.pick('Bez porażki', 'Unbeaten');
+      case 'SCORING':
+        return this.i18n.pick('Mecze z golem', 'Scoring streak');
+    }
+  }
+
+  yearsLabel(years: number): string {
+    if (this.i18n.lang() === 'en') {
+      return years === 1 ? '1 year' : `${years} years`;
+    }
+    if (years === 1) return '1 rok';
+    const mod10 = years % 10;
+    const mod100 = years % 100;
+    if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+      return `${years} lata`;
+    }
+    return `${years} lat`;
+  }
+
+  offsetLabel(ann: LeagueAnniversary): string {
+    if (ann.daysOffset === 0) {
+      return this.i18n.pick('Dziś!', 'Today!');
+    }
+    const abs = Math.abs(ann.daysOffset);
+    const formattedDate = ann.anniversaryDate
+      ? ann.anniversaryDate.slice(8, 10) + '.' + ann.anniversaryDate.slice(5, 7)
+      : '';
+    if (ann.daysOffset > 0) {
+      const unit = this.i18n.lang() === 'en' ? (abs === 1 ? 'day' : 'days') : abs === 1 ? 'dzień' : 'dni';
+      return this.i18n.pick(`Za ${abs} ${unit} (${formattedDate})`, `In ${abs} ${unit} (${formattedDate})`);
+    }
+    const unit = this.i18n.lang() === 'en' ? (abs === 1 ? 'day' : 'days') : abs === 1 ? 'dzień' : 'dni';
+    return this.i18n.pick(`${abs} ${unit} temu (${formattedDate})`, `${abs} ${unit} ago (${formattedDate})`);
+  }
+}

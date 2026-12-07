@@ -106,7 +106,16 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
                 </div>
               }
               <div class="kpi-tile">
-                <small style="display:inline-flex;align-items:center;gap:4px;">{{ i18n.pick('Kartki', 'Cards') }} <app-spoda-icon name="card-yellow" [size]="12" />/<app-spoda-icon name="card-red" [size]="12" /></small>
+                <small class="kpi-label-with-info">
+                  <span style="display:inline-flex;align-items:center;gap:4px;">{{ i18n.pick('Kartki', 'Cards') }} <app-spoda-icon name="card-yellow" [size]="12" />/<app-spoda-icon name="card-red" [size]="12" /></span>
+                  <button
+                    type="button"
+                    class="info-dot-btn"
+                    (click)="showSinceNote.set(!showSinceNote())"
+                    [title]="sinceNoteText()"
+                    [attr.aria-label]="sinceNoteText()"
+                  >ⓘ</button>
+                </small>
                 <strong>{{ p.yellowCards }} / {{ p.redCards }}</strong>
               </div>
             </div>
@@ -396,8 +405,8 @@ export class PlayerProfileModalComponent implements OnInit {
 
   sinceNoteText(): string {
     return this.i18n.pick(
-      `Indywidualne gole i asysty graczy są zliczane od daty ${this.individualStatsSince}.`,
-      `Individual player goals and assists have been tracked since ${this.individualStatsSince}.`,
+      `Wszystkie indywidualne statystyki gracza (gole, asysty, kartki, serie itd.) są zliczane od daty ${this.individualStatsSince}.`,
+      `All individual player statistics (goals, assists, cards, streaks, etc.) have been tracked since ${this.individualStatsSince}.`,
     );
   }
 

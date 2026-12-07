@@ -40,8 +40,8 @@ public class MatchController {
     @PostMapping
     public ResponseEntity<MatchResponse> createMatch(@Valid @RequestBody MatchUpsertRequest request) {
         accessService.assertCanEditSeasonMatches(request.seasonId());
-        Match savedMatch = matchService.createMatch(mapper.toMatch(request));
-        return ResponseEntity.ok(mapper.toMatchResponse(savedMatch));
+        MatchService.MatchSaveResult result = matchService.createMatchWithMilestones(mapper.toMatch(request));
+        return ResponseEntity.ok(mapper.toMatchResponse(result.match(), result.milestones()));
     }
 
     @PutMapping("/{id}")
@@ -51,7 +51,8 @@ public class MatchController {
         accessService.assertCanEditSeasonMatches(existing.getSeasonId());
         Match mapped = mapper.toMatch(request);
         mapped.setSeasonId(existing.getSeasonId());
-        return ResponseEntity.ok(mapper.toMatchResponse(matchService.updateMatch(id, mapped)));
+        MatchService.MatchSaveResult result = matchService.updateMatchWithMilestones(id, mapped);
+        return ResponseEntity.ok(mapper.toMatchResponse(result.match(), result.milestones()));
     }
 
     @PostMapping("/{id}/comments")

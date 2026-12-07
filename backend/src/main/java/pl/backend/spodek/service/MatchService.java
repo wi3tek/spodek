@@ -6,6 +6,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.MatchDTO;
+import pl.backend.spodek.dto.MilestoneEventDto;
 import pl.backend.spodek.event.LiveEventPublisher;
 import pl.backend.spodek.mapper.MatchMapper;
 import pl.backend.spodek.model.AppNotification;
@@ -27,6 +28,7 @@ import pl.backend.spodek.security.LeagueAccessService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 @RequiredArgsConstructor
@@ -48,8 +50,18 @@ public class MatchService {
     private final MatchweekRepository matchweekRepository;
     private final LimitsProperties limitsProperties;
 
+    private static final long RECENT_MILESTONE_TTL_MINUTES = 5;
+    private final Map<String, List<MilestoneEventDto>> recentSeasonMilestones = new ConcurrentHashMap<>();
+
+    public record MatchSaveResult(Match match, List<MilestoneEventDto> milestones) {}
+
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match createMatch(Match match) {
+        return createMatchWithMilestones(match).match();
+    }
+
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
+    public MatchSaveResult createMatchWithMilestones(Match match) {
         validateMatchHeader(match);
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
         validateMatchSides(match, leagueId);
@@ -64,14 +76,16 @@ public class MatchService {
         updateLeagueOnMatchSave(leagueId, activityAt, savedMatch);
         updateSeasonLastMatchAt(savedMatch.getSeasonId(), activityAt);
 
+        List<MilestoneEventDto> detectedMilestones = List.of();
         if (savedMatch.isFinished()) {
             ratingHistoryService.applyMatchRating(savedMatch);
-            notifyLeagueMilestonesIfReached(savedMatch, leagueId);
+            detectedMilestones = notifyLeagueMilestonesIfReached(savedMatch, leagueId);
+            recordRecentMilestones(savedMatch.getSeasonId(), detectedMilestones);
         }
 
         liveEventPublisher.publishEvent(match.getSeasonId(), match.getLeagueId());
         notifyMatchParticipants(savedMatch, leagueId);
-        return savedMatch;
+        return new MatchSaveResult(savedMatch, detectedMilestones);
     }
 
     private void notifyMatchParticipants(Match savedMatch, String leagueId) {
@@ -119,12 +133,13 @@ public class MatchService {
         }
     }
 
-    private static final Set<Integer> MILESTONE_THRESHOLDS = Set.of(10, 25, 50, 100, 150, 200, 250, 300, 500, 1000);
+    public static final NavigableSet<Integer> MILESTONE_THRESHOLDS =
+            Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(10, 25, 50, 100, 150, 200, 250, 300, 500, 1000)));
 
-    private void notifyLeagueMilestonesIfReached(Match finishedMatch, String leagueId) {
+    public List<MilestoneEventDto> notifyLeagueMilestonesIfReached(Match finishedMatch, String leagueId) {
         try {
             if (finishedMatch == null || leagueId == null) {
-                return;
+                return List.of();
             }
             List<Match> finishedLeagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
             League league = leagueRepository.findById(leagueId).orElse(null);
@@ -138,51 +153,53 @@ public class MatchService {
             }
             leaguePlayerIds.addAll(extractMatchPlayerIds(finishedMatch));
             if (leaguePlayerIds.isEmpty()) {
-                return;
+                return List.of();
             }
 
             List<Player> leaguePlayers = playerRepository.findAllById(new ArrayList<>(leaguePlayerIds));
             if (leaguePlayers.isEmpty()) {
-                return;
+                return List.of();
             }
+            Map<String, Player> playersById = new HashMap<>();
             Map<String, String> playerAliases = new HashMap<>();
             Set<String> recipientUserIds = new LinkedHashSet<>();
             for (Player p : leaguePlayers) {
+                playersById.put(p.getId(), p);
                 playerAliases.put(p.getId(), p.getAlias());
                 if (p.getUserId() != null && !p.getUserId().isBlank()) {
                     recipientUserIds.add(p.getUserId());
                 }
             }
-            if (recipientUserIds.isEmpty()) {
-                return;
-            }
 
             String leagueName = league != null && league.getName() != null ? league.getName() : "Liga";
+            LocalDateTime achievedAt = resolveMatchActivityAt(finishedMatch);
+            String matchId = finishedMatch.getId() != null ? finishedMatch.getId() : "unknown";
 
             List<String> milestoneMessages = new ArrayList<>();
-            collectSideMilestones(finishedMatch.getHomeSide(), finishedMatch.getAwaySide(), finishedLeagueMatches, playerAliases, milestoneMessages);
-            collectSideMilestones(finishedMatch.getAwaySide(), finishedMatch.getHomeSide(), finishedLeagueMatches, playerAliases, milestoneMessages);
+            List<MilestoneEventDto> milestoneEvents = new ArrayList<>();
+            collectSideMilestones(finishedMatch.getHomeSide(), finishedMatch.getAwaySide(), finishedLeagueMatches, playersById, playerAliases, matchId, achievedAt, milestoneMessages, milestoneEvents);
+            collectSideMilestones(finishedMatch.getAwaySide(), finishedMatch.getHomeSide(), finishedLeagueMatches, playersById, playerAliases, matchId, achievedAt, milestoneMessages, milestoneEvents);
 
-            if (milestoneMessages.isEmpty()) {
-                return;
-            }
-
-            String link = "/season/" + finishedMatch.getSeasonId();
-            for (String text : milestoneMessages) {
-                for (String uid : recipientUserIds) {
-                    notificationService.createAndPush(
-                            uid,
-                            AppNotification.TYPE_MILESTONE,
-                            "🏆 Kamień milowy — " + leagueName,
-                            text,
-                            leagueId,
-                            finishedMatch.getSeasonId(),
-                            link
-                    );
+            if (!recipientUserIds.isEmpty() && !milestoneMessages.isEmpty()) {
+                String link = "/season/" + finishedMatch.getSeasonId();
+                for (String text : milestoneMessages) {
+                    for (String uid : recipientUserIds) {
+                        notificationService.createAndPush(
+                                uid,
+                                AppNotification.TYPE_MILESTONE,
+                                "🏆 Kamień milowy — " + leagueName,
+                                text,
+                                leagueId,
+                                finishedMatch.getSeasonId(),
+                                link
+                        );
+                    }
                 }
             }
+            return Collections.unmodifiableList(milestoneEvents);
         } catch (Exception ex) {
             log.warn("Nie udało się sprawdzić kamieni milowych dla meczu {}: {}", finishedMatch.getId(), ex.getMessage());
+            return List.of();
         }
     }
 
@@ -190,8 +207,12 @@ public class MatchService {
             Match.MatchSide side,
             Match.MatchSide opponentSide,
             List<Match> finishedLeagueMatches,
+            Map<String, Player> playersById,
             Map<String, String> playerAliases,
-            List<String> outMessages
+            String matchId,
+            LocalDateTime achievedAt,
+            List<String> outMessages,
+            List<MilestoneEventDto> outEvents
     ) {
         if (side == null || side.getPlayers() == null || side.getPlayers().isEmpty()) {
             return;
@@ -229,21 +250,26 @@ public class MatchService {
                 }
             }
 
+            Player player = playersById.get(playerId);
             String alias = playerAliases.getOrDefault(playerId, "Gracz");
+            String imageUrl = player != null ? player.getImageUrl() : null;
             List<String> achievements = new ArrayList<>();
+
             if (MILESTONE_THRESHOLDS.contains(totalMatches)) {
                 achievements.add(totalMatches + ". mecz");
+                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "MATCHES", totalMatches, achievedAt));
             }
             if (wonThisMatch && MILESTONE_THRESHOLDS.contains(totalWins)) {
                 achievements.add(totalWins + ". wygrana");
+                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "WINS", totalWins, achievedAt));
             }
-            Integer crossedGoals = crossedThreshold(totalGoals - ps.getGoals(), totalGoals);
-            if (crossedGoals != null) {
+            for (Integer crossedGoals : crossedThresholds(totalGoals - ps.getGoals(), totalGoals)) {
                 achievements.add(crossedGoals + ". gol");
+                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "GOALS", crossedGoals, achievedAt));
             }
-            Integer crossedAssists = crossedThreshold(totalAssists - ps.getAssists(), totalAssists);
-            if (crossedAssists != null) {
+            for (Integer crossedAssists : crossedThresholds(totalAssists - ps.getAssists(), totalAssists)) {
                 achievements.add(crossedAssists + ". asysta");
+                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "ASSISTS", crossedAssists, achievedAt));
             }
             if (ps.getGoals() >= 3) {
                 achievements.add("hattrick (" + ps.getGoals() + " gole)");
@@ -252,6 +278,26 @@ public class MatchService {
                 outMessages.add(alias + ": " + String.join(", ", achievements) + " w lidze!");
             }
         }
+    }
+
+    private MilestoneEventDto buildMilestoneEvent(
+            String matchId,
+            String playerId,
+            String alias,
+            String imageUrl,
+            String category,
+            int threshold,
+            LocalDateTime achievedAt
+    ) {
+        String id = matchId + ":" + playerId + ":" + category + ":" + threshold;
+        String message = switch (category) {
+            case "MATCHES" -> alias + " rozegrał " + threshold + ". mecz w lidze!";
+            case "WINS" -> alias + " odniósł " + threshold + ". wygraną w lidze!";
+            case "GOALS" -> alias + " strzelił " + threshold + ". gola w lidze!";
+            case "ASSISTS" -> alias + " zaliczył " + threshold + ". asystę w lidze!";
+            default -> alias + " osiągnął kamień milowy (" + threshold + ")!";
+        };
+        return new MilestoneEventDto(id, playerId, alias, imageUrl, category, threshold, message, achievedAt);
     }
 
     private Match.PlayerStats findPlayerInSide(Match.MatchSide side, String playerId) {
@@ -266,20 +312,80 @@ public class MatchService {
         return null;
     }
 
-    private Integer crossedThreshold(int before, int after) {
+    private List<Integer> crossedThresholds(int before, int after) {
         if (after <= before) {
-            return null;
+            return List.of();
         }
+        List<Integer> crossed = new ArrayList<>();
         for (Integer threshold : MILESTONE_THRESHOLDS) {
             if (before < threshold && after >= threshold) {
-                return threshold;
+                crossed.add(threshold);
             }
         }
-        return null;
+        return crossed;
+    }
+
+    public List<MilestoneEventDto> getRecentMilestonesForSeason(String seasonId) {
+        if (seasonId == null || seasonId.isBlank()) {
+            return List.of();
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(RECENT_MILESTONE_TTL_MINUTES);
+        List<MilestoneEventDto> events = recentSeasonMilestones.get(seasonId);
+        if (events == null || events.isEmpty()) {
+            return List.of();
+        }
+        List<MilestoneEventDto> active = events.stream()
+                .filter(e -> e.achievedAt() != null && !e.achievedAt().isBefore(cutoff))
+                .toList();
+        if (active.isEmpty()) {
+            recentSeasonMilestones.remove(seasonId);
+        } else if (active.size() != events.size()) {
+            recentSeasonMilestones.put(seasonId, new ArrayList<>(active));
+        }
+        return active;
+    }
+
+    private void recordRecentMilestones(String seasonId, List<MilestoneEventDto> events) {
+        if (seasonId == null || seasonId.isBlank() || events == null || events.isEmpty()) {
+            return;
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(RECENT_MILESTONE_TTL_MINUTES);
+        recentSeasonMilestones.compute(seasonId, (key, existing) -> {
+            Map<String, MilestoneEventDto> merged = new LinkedHashMap<>();
+            if (existing != null) {
+                for (MilestoneEventDto item : existing) {
+                    if (item.achievedAt() != null && !item.achievedAt().isBefore(cutoff)) {
+                        merged.put(item.id(), item);
+                    }
+                }
+            }
+            for (MilestoneEventDto item : events) {
+                merged.put(item.id(), item);
+            }
+            return new ArrayList<>(merged.values());
+        });
+    }
+
+    private void removeRecentMilestonesForMatch(String seasonId, String matchId) {
+        if (seasonId == null || matchId == null) {
+            return;
+        }
+        String prefix = matchId + ":";
+        recentSeasonMilestones.computeIfPresent(seasonId, (key, existing) -> {
+            List<MilestoneEventDto> remaining = existing.stream()
+                    .filter(e -> e.id() == null || !e.id().startsWith(prefix))
+                    .toList();
+            return remaining.isEmpty() ? null : new ArrayList<>(remaining);
+        });
     }
 
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public Match updateMatch(String matchId, Match matchDetails) {
+        return updateMatchWithMilestones(matchId, matchDetails).match();
+    }
+
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
+    public MatchSaveResult updateMatchWithMilestones(String matchId, Match matchDetails) {
         validateMatchHeader(matchDetails);
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
         validateMatchSides(matchDetails, existingMatch.getLeagueId());
@@ -291,6 +397,7 @@ public class MatchService {
             throw new IllegalArgumentException("Nie można edytować zakończonego meczu.");
         }
 
+        boolean wasFinished = existingMatch.isFinished();
         existingMatch.setMatchweek(matchDetails.getMatchweek());
         existingMatch.setHomeSide(matchDetails.getHomeSide());
         existingMatch.setAwaySide(matchDetails.getAwaySide());
@@ -310,13 +417,15 @@ public class MatchService {
         updateLeagueOnMatchSave(updatedMatch.getLeagueId(), activityAt, updatedMatch);
         updateSeasonLastMatchAt(updatedMatch.getSeasonId(), activityAt);
 
-        if (updatedMatch.isFinished()) {
+        List<MilestoneEventDto> detectedMilestones = List.of();
+        if (!wasFinished && updatedMatch.isFinished()) {
             ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
-            notifyLeagueMilestonesIfReached(updatedMatch, updatedMatch.getLeagueId());
+            detectedMilestones = notifyLeagueMilestonesIfReached(updatedMatch, updatedMatch.getLeagueId());
+            recordRecentMilestones(updatedMatch.getSeasonId(), detectedMilestones);
         }
 
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
-        return updatedMatch;
+        return new MatchSaveResult(updatedMatch, detectedMilestones);
     }
 
     public List<MatchDTO> getMatchesBySeason(String seasonId) {
@@ -429,6 +538,7 @@ public class MatchService {
 
         if (existingMatch.isFinished()) {
             log.info("🗑️ Usunięto zakończony mecz {}. Uruchamiam przeliczanie wsteczne ELO.", matchId);
+            removeRecentMilestonesForMatch(seasonId, matchId);
             ratingHistoryService.recalculateHistoryFromMatch(leagueId, existingMatch.getCreatedAt());
         }
 

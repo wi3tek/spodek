@@ -45,7 +45,8 @@ public class LiveService {
                 base.lastMatchAt()
         );
 
-        return new LiveResponse(sanitizedSeason, matchesBySeason, seasonTable);
+        List<MilestoneEventDto> recentMilestones = matchService.getRecentMilestonesForSeason(season.getId());
+        return new LiveResponse(sanitizedSeason, matchesBySeason, seasonTable, recentMilestones);
     }
 
     // Metoda do wyrzucania starych danych po golu!

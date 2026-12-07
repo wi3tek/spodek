@@ -47,6 +47,17 @@ public class SeasonService {
     private static final String ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private final SecureRandom secureRandom = new SecureRandom();
 
+    public static final Comparator<SeasonTableEntryDTO> SEASON_TABLE_PERFORMANCE_COMPARATOR =
+            Comparator.comparing(
+                            (SeasonTableEntryDTO e) -> e.getWinRatio() != null ? e.getWinRatio() : BigDecimal.ZERO,
+                            Comparator.reverseOrder()
+                    )
+                    .thenComparing(Comparator.comparingInt(SeasonTableEntryDTO::getPoints).reversed())
+                    .thenComparing(Comparator.comparingInt(SeasonTableEntryDTO::getGoalDifference).reversed())
+                    .thenComparing(Comparator.comparingInt(SeasonTableEntryDTO::getGoalsScored).reversed())
+                    .thenComparing(e -> e.getAlias() != null ? e.getAlias() : "", String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(e -> e.getPlayerId() != null ? e.getPlayerId() : "");
+
     public List<Season> getSeasonsByLeague(String leagueId) {
         accessService.assertCanViewLeague(leagueId);
         List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
@@ -209,6 +220,10 @@ public class SeasonService {
             return Collections.emptyList();
         }
 
+        Season season = seasonRepository.findById(seasonId).orElse(null);
+        int minMatchesRequired = resolveMinMatchesRequired(season);
+        boolean seasonFinished = season != null && Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus());
+
         String leagueId = matches.get(0).getLeagueId();
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
 
@@ -235,8 +250,8 @@ public class SeasonService {
         int globalMatchIndex = 0;
         for (Match match : matches) {
             globalMatchIndex++;
-            processMatchSide(statsMap, match, true, playersMap, eloByMatch, currentEloMap, globalMatchIndex);
-            processMatchSide(statsMap, match, false, playersMap, eloByMatch, currentEloMap, globalMatchIndex);
+            processMatchSide(statsMap, match, true, playersMap, eloByMatch, currentEloMap, globalMatchIndex, true);
+            processMatchSide(statsMap, match, false, playersMap, eloByMatch, currentEloMap, globalMatchIndex, true);
         }
 
         for (SeasonTableEntryDTO entry : statsMap.values()) {
@@ -252,23 +267,86 @@ public class SeasonService {
             entry.setGoalDifference(entry.getGoalsScored() - entry.getGoalsLost());
         }
 
-        return statsMap.values().stream()
-                .sorted(Comparator.comparing(SeasonTableEntryDTO::getWinRatio)
-                        .thenComparingInt(SeasonTableEntryDTO::getPoints)
-                        .thenComparingInt(SeasonTableEntryDTO::getGoalDifference)
-                        .thenComparingInt(SeasonTableEntryDTO::getGoalsScored)
-                        .reversed())
-                .collect(Collectors.toList());
+        return rankAndSortSeasonTable(statsMap.values(), minMatchesRequired, seasonFinished);
     }
 
-    private void processMatchSide(
+    public static int resolveMinMatchesRequired(Season season) {
+        if (season == null || season.getMinPlayerMatchAmount() == null || season.getMinPlayerMatchAmount() <= 0) {
+            return 0;
+        }
+        return season.getMinPlayerMatchAmount();
+    }
+
+    public static List<SeasonTableEntryDTO> computeRankedStandings(
+            List<Match> matches,
+            Map<String, Player> playersMap,
+            int minMatchesRequired,
+            boolean seasonFinished
+    ) {
+        if (matches == null || matches.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Match> sortedMatches = matches.stream()
+                .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        Map<String, SeasonTableEntryDTO> statsMap = new HashMap<>();
+        int globalMatchIndex = 0;
+        for (Match match : sortedMatches) {
+            globalMatchIndex++;
+            processMatchSide(statsMap, match, true, playersMap, null, null, globalMatchIndex, false);
+            processMatchSide(statsMap, match, false, playersMap, null, null, globalMatchIndex, false);
+        }
+
+        for (SeasonTableEntryDTO entry : statsMap.values()) {
+            entry.setGoalDifference(entry.getGoalsScored() - entry.getGoalsLost());
+        }
+
+        return rankAndSortSeasonTable(statsMap.values(), minMatchesRequired, seasonFinished);
+    }
+
+    public static List<SeasonTableEntryDTO> rankAndSortSeasonTable(
+            Collection<SeasonTableEntryDTO> entries,
+            int minMatchesRequired,
+            boolean seasonFinished
+    ) {
+        if (entries == null || entries.isEmpty()) {
+            return Collections.emptyList();
+        }
+        int effectiveMin = Math.max(0, minMatchesRequired);
+        for (SeasonTableEntryDTO entry : entries) {
+            entry.setQualified(effectiveMin <= 0 || entry.getMatchesPlayed() >= effectiveMin);
+        }
+
+        Comparator<SeasonTableEntryDTO> comparator = seasonFinished && effectiveMin > 0
+                ? Comparator.comparing(SeasonTableEntryDTO::isQualified).reversed()
+                        .thenComparing(SEASON_TABLE_PERFORMANCE_COMPARATOR)
+                : SEASON_TABLE_PERFORMANCE_COMPARATOR;
+
+        List<SeasonTableEntryDTO> sorted = entries.stream()
+                .sorted(comparator)
+                .collect(Collectors.toList());
+
+        int nextRank = 1;
+        for (SeasonTableEntryDTO entry : sorted) {
+            if (seasonFinished && !entry.isQualified()) {
+                entry.setRank(null);
+            } else {
+                entry.setRank(nextRank++);
+            }
+        }
+        return sorted;
+    }
+
+    private static void processMatchSide(
             Map<String, SeasonTableEntryDTO> statsMap,
             Match match,
             boolean isHome,
             Map<String, Player> playersMap,
             Map<String, Map<String, BigDecimal>> eloByMatch,
             Map<String, BigDecimal> currentEloMap,
-            int globalMatchIndex
+            int globalMatchIndex,
+            boolean includeSnapshots
     ) {
         var currentSide = isHome ? match.getHomeSide() : match.getAwaySide();
         var opponentSide = isHome ? match.getAwaySide() : match.getHomeSide();
@@ -296,7 +374,7 @@ public class SeasonService {
             statsMap.computeIfAbsent(pId, id -> {
                 SeasonTableEntryDTO dto = new SeasonTableEntryDTO();
                 dto.setPlayerId(id);
-                Player p = playersMap.get(id);
+                Player p = playersMap != null ? playersMap.get(id) : null;
                 dto.setAlias(p != null ? p.getAlias() : "Nieznany");
                 dto.setImageUrl(p != null ? p.getImageUrl() : null);
                 dto.setWinRatio(BigDecimal.ZERO);
@@ -323,20 +401,22 @@ public class SeasonService {
                 s.setWinRatio(ratio);
             }
 
-            BigDecimal eloAfter = currentEloMap.getOrDefault(pId, BigDecimal.valueOf(1000));
-            if (eloByMatch.containsKey(match.getId()) && eloByMatch.get(match.getId()).containsKey(pId)) {
-                eloAfter = eloByMatch.get(match.getId()).get(pId);
-                currentEloMap.put(pId, eloAfter);
-            }
+            if (includeSnapshots && currentEloMap != null && eloByMatch != null) {
+                BigDecimal eloAfter = currentEloMap.getOrDefault(pId, BigDecimal.valueOf(1000));
+                if (eloByMatch.containsKey(match.getId()) && eloByMatch.get(match.getId()).containsKey(pId)) {
+                    eloAfter = eloByMatch.get(match.getId()).get(pId);
+                    currentEloMap.put(pId, eloAfter);
+                }
 
-            SeasonTableEntryDTO.PlayerMatchSnapshot snap = new SeasonTableEntryDTO.PlayerMatchSnapshot(
-                    match.getMatchweek(),
-                    globalMatchIndex,
-                    s.getPoints(),
-                    s.getWinRatio(),
-                    eloAfter
-            );
-            s.getHistory().add(snap);
+                SeasonTableEntryDTO.PlayerMatchSnapshot snap = new SeasonTableEntryDTO.PlayerMatchSnapshot(
+                        match.getMatchweek(),
+                        globalMatchIndex,
+                        s.getPoints(),
+                        s.getWinRatio(),
+                        eloAfter
+                );
+                s.getHistory().add(snap);
+            }
         }
     }
 

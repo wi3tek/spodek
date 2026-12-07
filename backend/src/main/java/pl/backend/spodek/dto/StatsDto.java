@@ -1,6 +1,7 @@
 package pl.backend.spodek.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -159,7 +160,10 @@ public class StatsDto {
             int redCards,
             double winRatio,
             double winPercentage,
-            BigDecimal endElo
+            BigDecimal endElo,
+            Integer rank,
+            boolean qualified,
+            int minMatchesRequired
     ) {}
 
     public record PlayerLeagueCareerStats(
@@ -177,6 +181,9 @@ public class StatsDto {
             int redCards,
             double winRatio,
             double winPercentage,
+            int titlesCount,
+            int runnerUpCount,
+            int thirdPlaceCount,
             List<PlayerSeasonCareerStats> seasons
     ) {}
 
@@ -194,7 +201,10 @@ public class StatsDto {
             int redCards,
             double winRatio,
             double winPercentage,
-            BigDecimal highestCurrentElo
+            BigDecimal highestCurrentElo,
+            int titlesCount,
+            int runnerUpCount,
+            int thirdPlaceCount
     ) {}
 
     public record PlayerCareerStatsResponse(
@@ -206,5 +216,66 @@ public class StatsDto {
             List<PlayerLeagueCareerStats> leagues,
             List<PlayerRecentMatchDto> recentMatches,
             List<FunFact> funFacts
+    ) {}
+
+    public enum MilestoneCategory {
+        MATCHES,
+        WINS,
+        GOALS,
+        ASSISTS
+    }
+
+    public enum StreakType {
+        WIN,
+        UNBEATEN,
+        SCORING
+    }
+
+    public record UpcomingMilestone(
+            String playerId,
+            String playerAlias,
+            String imageUrl,
+            MilestoneCategory category,
+            int currentValue,
+            int nextThreshold,
+            int remaining,
+            double progressPercent
+    ) {}
+
+    public record AchievedMilestone(
+            String playerId,
+            String playerAlias,
+            String imageUrl,
+            MilestoneCategory category,
+            int threshold,
+            LocalDateTime achievedAt,
+            String matchId
+    ) {}
+
+    public record ActiveStreak(
+            String playerId,
+            String playerAlias,
+            String imageUrl,
+            StreakType type,
+            int count,
+            LocalDateTime lastMatchAt
+    ) {}
+
+    public record LeagueAnniversary(
+            String playerId,
+            String playerAlias,
+            String imageUrl,
+            int years,
+            LocalDate firstMatchDate,
+            LocalDate anniversaryDate,
+            int daysOffset,
+            int matchesPlayed
+    ) {}
+
+    public record LeagueMilestonesResponse(
+            List<UpcomingMilestone> upcoming,
+            List<AchievedMilestone> achievedInSeason,
+            List<ActiveStreak> activeStreaks,
+            List<LeagueAnniversary> anniversaries
     ) {}
 }

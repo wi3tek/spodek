@@ -46,9 +46,27 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
               </div>
             </div>
             <div class="masthead-pills">
-              <span class="masthead-pill">🏆 {{ i18n.pick('Ligi:', 'Leagues:') }} {{ c.totals.leaguesCount }}</span>
+              <span class="masthead-pill">🏟️ {{ i18n.pick('Ligi:', 'Leagues:') }} {{ c.totals.leaguesCount }}</span>
               <span class="masthead-pill">📅 {{ i18n.pick('Sezony:', 'Seasons:') }} {{ c.totals.seasonsCount }}</span>
               <span class="masthead-pill masthead-pill--gold">⭐ Max ELO: {{ c.totals.highestCurrentElo | number: '1.0-0' }}</span>
+              @if (c.totals.titlesCount > 0) {
+                <span
+                  class="masthead-pill trophy-pill trophy-pill--gold"
+                  [title]="i18n.pick('Mistrzostwo', 'Championship')"
+                >🏆 ×{{ c.totals.titlesCount }}</span>
+              }
+              @if (c.totals.runnerUpCount > 0) {
+                <span
+                  class="masthead-pill trophy-pill trophy-pill--silver"
+                  [title]="i18n.pick('2. miejsce', '2nd place')"
+                >🥈 ×{{ c.totals.runnerUpCount }}</span>
+              }
+              @if (c.totals.thirdPlaceCount > 0) {
+                <span
+                  class="masthead-pill trophy-pill trophy-pill--bronze"
+                  [title]="i18n.pick('3. miejsce', '3rd place')"
+                >🥉 ×{{ c.totals.thirdPlaceCount }}</span>
+              }
             </div>
           </div>
 
@@ -69,7 +87,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
               [attr.aria-label]="sinceNoteText()"
             >
               <span aria-hidden="true">ⓘ</span>
-              {{ i18n.pick('Gole i asysty od', 'Goals & assists since') }}: <strong>{{ individualStatsSince }}</strong>
+              {{ i18n.pick('Statystyki indywidualne od', 'Individual stats since') }}: <strong>{{ individualStatsSince }}</strong>
             </button>
           </div>
           @if (showSinceNote()) {
@@ -103,7 +121,10 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
               <strong>{{ c.totals.assists }} 👟</strong>
             </div>
             <div class="kpi-tile">
-              <small>{{ i18n.pick('Kartki', 'Cards') }} 🟨 / 🟥</small>
+              <small class="kpi-with-info">
+                {{ i18n.pick('Kartki', 'Cards') }} 🟨 / 🟥
+                <span class="info-hint-ico" [title]="sinceNoteText()">ⓘ</span>
+              </small>
               <strong>{{ c.totals.yellowCards }} / {{ c.totals.redCards }}</strong>
             </div>
           </div>
@@ -151,6 +172,24 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                     <span class="mini-pill">⚽ <strong>{{ l.goals }}</strong></span>
                     <span class="mini-pill">👟 <strong>{{ l.assists }}</strong></span>
                     <span class="mini-pill mini-pill--gold">ELO: <strong>{{ l.currentElo | number: '1.0-0' }}</strong></span>
+                    @if (l.titlesCount > 0) {
+                      <span
+                        class="mini-pill trophy-pill trophy-pill--gold"
+                        [title]="i18n.pick('Mistrzostwo', 'Championship')"
+                      >🏆 <strong>×{{ l.titlesCount }}</strong></span>
+                    }
+                    @if (l.runnerUpCount > 0) {
+                      <span
+                        class="mini-pill trophy-pill trophy-pill--silver"
+                        [title]="i18n.pick('2. miejsce', '2nd place')"
+                      >🥈 <strong>×{{ l.runnerUpCount }}</strong></span>
+                    }
+                    @if (l.thirdPlaceCount > 0) {
+                      <span
+                        class="mini-pill trophy-pill trophy-pill--bronze"
+                        [title]="i18n.pick('3. miejsce', '3rd place')"
+                      >🥉 <strong>×{{ l.thirdPlaceCount }}</strong></span>
+                    }
                   </div>
                 </div>
                 <span class="win-badge tabular-nums">{{ l.winRatio | number: '1.2-2' }} ({{ l.winPercentage }}%)</span>
@@ -161,6 +200,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                   <thead>
                     <tr>
                       <th>{{ i18n.pick('Sezon', 'Season') }}</th>
+                      <th>{{ i18n.pick('Miejsce', 'Place') }}</th>
                       <th>{{ i18n.pick('M', 'P') }}</th>
                       <th>{{ i18n.pick('Z / R / P', 'W / D / L') }}</th>
                       <th>⚽</th>
@@ -181,6 +221,49 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                             {{ s.status === 'FINISHED' ? i18n.pick('Zakończony', 'Finished') : i18n.pick('Aktywny', 'Active') }}
                             @if (s.startDate) { • {{ s.startDate | date: 'MM.yyyy' }} }
                           </small>
+                        </td>
+                        <td>
+                          @if (s.status === 'FINISHED') {
+                            @if (s.qualified && s.rank != null) {
+                              @if (s.rank === 1) {
+                                <span class="rank-badge rank-badge--gold" [title]="i18n.pick('Mistrzostwo', 'Championship')">🏆 1.</span>
+                              } @else if (s.rank === 2) {
+                                <span class="rank-badge rank-badge--silver" [title]="i18n.pick('2. miejsce', '2nd place')">🥈 2.</span>
+                              } @else if (s.rank === 3) {
+                                <span class="rank-badge rank-badge--bronze" [title]="i18n.pick('3. miejsce', '3rd place')">🥉 3.</span>
+                              } @else {
+                                <span class="rank-plain">{{ s.rank }}.</span>
+                              }
+                            } @else {
+                              <span
+                                class="rank-unqualified"
+                                [title]="i18n.pick(
+                                  'Rozegrano za mało meczów w sezonie (' + s.matchesPlayed + ' / min. ' + s.minMatchesRequired + ')',
+                                  'Too few matches played in season (' + s.matchesPlayed + ' / min. ' + s.minMatchesRequired + ')'
+                                )"
+                              >
+                                — <span class="unqualified-ico" aria-hidden="true">(!)</span>
+                              </span>
+                            }
+                          } @else {
+                            <span class="rank-active">
+                              @if (s.rank != null) {
+                                <strong>{{ s.rank }}.</strong>
+                              } @else {
+                                <strong>—</strong>
+                              }
+                              <span class="rank-live-tag">{{ i18n.pick('w trakcie', 'in progress') }}</span>
+                              @if (!s.qualified && s.minMatchesRequired > 0) {
+                                <span
+                                  class="unqualified-ico"
+                                  [title]="i18n.pick(
+                                    'Poniżej minimum meczów (' + s.matchesPlayed + ' / min. ' + s.minMatchesRequired + ')',
+                                    'Below minimum matches (' + s.matchesPlayed + ' / min. ' + s.minMatchesRequired + ')'
+                                  )"
+                                >(!)</span>
+                              }
+                            </span>
+                          }
                         </td>
                         <td>{{ s.matchesPlayed }}</td>
                         <td>{{ s.wins }} / {{ s.draws }} / {{ s.losses }}</td>
@@ -496,6 +579,82 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
         font-weight: 800;
         cursor: help;
       }
+      .trophy-pill {
+        font-weight: 800;
+
+        &--gold {
+          border-color: #eab308;
+          background: color-mix(in srgb, #eab308 18%, var(--surface-bg));
+        }
+
+        &--silver {
+          border-color: #94a3b8;
+          background: color-mix(in srgb, #94a3b8 18%, var(--surface-bg));
+        }
+
+        &--bronze {
+          border-color: #d97706;
+          background: color-mix(in srgb, #d97706 16%, var(--surface-bg));
+        }
+      }
+      .rank-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 0.8rem;
+
+        &--gold {
+          background: color-mix(in srgb, #eab308 20%, transparent);
+          border: 1px solid color-mix(in srgb, #eab308 60%, transparent);
+          color: #a16207;
+        }
+
+        &--silver {
+          background: color-mix(in srgb, #94a3b8 20%, transparent);
+          border: 1px solid color-mix(in srgb, #94a3b8 55%, transparent);
+          color: var(--text-dark);
+        }
+
+        &--bronze {
+          background: color-mix(in srgb, #d97706 18%, transparent);
+          border: 1px solid color-mix(in srgb, #d97706 55%, transparent);
+          color: #9a3412;
+        }
+      }
+      .rank-plain {
+        font-weight: 700;
+        color: var(--heading-color);
+      }
+      .rank-unqualified {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--text-muted);
+        cursor: help;
+      }
+      .unqualified-ico {
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: #d97706;
+        cursor: help;
+      }
+      .rank-active {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .rank-live-tag {
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: color-mix(in srgb, #22c55e 14%, transparent);
+        border: 1px solid color-mix(in srgb, #22c55e 40%, transparent);
+        color: #15803d;
+        font-size: 0.7rem;
+        font-weight: 700;
+      }
     `,
   ],
 })
@@ -514,8 +673,8 @@ export class PlayerCareerStatsComponent implements OnInit {
 
   sinceNoteText(): string {
     return this.i18n.pick(
-      `Indywidualne gole i asysty graczy są liczone od daty ${this.individualStatsSince}.`,
-      `Individual player goals and assists are counted from ${this.individualStatsSince}.`,
+      `Wszystkie indywidualne statystyki gracza (gole, asysty, kartki, serie itd.) są liczone od daty ${this.individualStatsSince}.`,
+      `All individual player statistics (goals, assists, cards, streaks, etc.) are counted from ${this.individualStatsSince}.`,
     );
   }
 

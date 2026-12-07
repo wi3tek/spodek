@@ -15,4 +15,8 @@ export interface SeasonTableEntry {
   yellowCards: number;
   redCards: number;
   winRatio: number;
+  currentElo?: number;
+  eloDifference?: number;
+  rank?: number | null;
+  qualified?: boolean;
 }

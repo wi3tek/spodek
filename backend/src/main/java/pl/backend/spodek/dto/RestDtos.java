@@ -120,7 +120,8 @@ public final class RestDtos {
             boolean finished,
             List<String> comments,
             LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime updatedAt,
+            List<MilestoneEventDto> milestones
     ) {}
 
     public record MatchweekResponse(

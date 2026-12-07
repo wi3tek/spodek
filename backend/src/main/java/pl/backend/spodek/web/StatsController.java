@@ -50,4 +50,19 @@ public class StatsController {
         AppUser currentUser = accessService.getCurrentUser();
         return ResponseEntity.ok(statsService.generatePlayerCareerStats(playerId, currentUser));
     }
+
+    @GetMapping("/league/{leagueId}/milestones")
+    public ResponseEntity<StatsDto.LeagueMilestonesResponse> getLeagueMilestones(
+            @PathVariable String leagueId,
+            @RequestParam(required = false) String seasonId
+    ) {
+        accessService.assertCanViewLeague(leagueId);
+        if (seasonId != null && !seasonId.isBlank()) {
+            Season season = accessService.getSeasonOrThrow(seasonId);
+            if (!leagueId.equals(season.getLeagueId())) {
+                throw new AccessDeniedException("Wskazany sezon nie należy do tej ligi");
+            }
+        }
+        return ResponseEntity.ok(statsService.generateLeagueMilestones(leagueId, seasonId));
+    }
 }

@@ -17,6 +17,8 @@ import pl.backend.spodek.service.SeasonService;
 import pl.backend.spodek.service.TeamStatsService;
 import pl.backend.spodek.service.stats.StatsService;
 
+import java.time.LocalDateTime;
+
 @RequestMapping("/api/public/live")
 @RestController
 @RequiredArgsConstructor
@@ -40,7 +42,9 @@ public class LiveController {
     @GetMapping("/{seasonCode}")
     public ResponseEntity<LiveResponse> getSeasonsByLeague(@PathVariable String seasonCode) {
         try {
-            return ResponseEntity.ok(liveService.getLiveResults(seasonCode));
+            LiveResponse response = liveService.getLiveResults(seasonCode)
+                    .withFreshMilestonesOnly(LocalDateTime.now().minusMinutes(5));
+            return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
         }
@@ -60,5 +64,11 @@ public class LiveController {
         Season season = seasonService.getBySeasonCode(seasonCode);
         String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
         return ResponseEntity.ok(statsService.generateFullStats(season.getLeagueId(), season.getId(), normalizedScope));
+    }
+
+    @GetMapping("/milestones/code/{seasonCode}")
+    public ResponseEntity<StatsDto.LeagueMilestonesResponse> getMilestonesByCode(@PathVariable String seasonCode) {
+        Season season = seasonService.getBySeasonCode(seasonCode);
+        return ResponseEntity.ok(statsService.generateLeagueMilestones(season.getLeagueId(), season.getId()));
     }
 }

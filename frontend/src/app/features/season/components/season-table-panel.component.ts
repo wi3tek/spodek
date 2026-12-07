@@ -96,8 +96,20 @@ ensureLineChartRegistered();
           </thead>
           <tbody>
             @for (row of sortedTable(); track row.playerId; let i = $index) {
-              <tr>
-                <td>{{ i + 1 }}</td>
+              <tr
+                [class.row--unqualified-finished]="isFinishedSeason() && !isQualified(row)"
+                [class.row--unqualified-active]="!isFinishedSeason() && !isQualified(row)"
+              >
+                <td class="pos-cell">
+                  @if (!isQualified(row)) {
+                    <span class="pos-unqualified" [title]="unqualifiedTooltip(row)">
+                      <span class="pos-val">{{ isFinishedSeason() ? '—' : displayPosition(row, i) }}</span>
+                      <span class="unqualified-ico" aria-hidden="true">(!)</span>
+                    </span>
+                  } @else {
+                    {{ displayPosition(row, i) }}
+                  }
+                </td>
                 <td>
                   <button
                     type="button"
@@ -375,7 +387,7 @@ ensureLineChartRegistered();
 
             th:nth-child(1),
             td:nth-child(1) {
-              width: 26px;
+              width: 36px;
               text-align: center;
             }
 
@@ -501,8 +513,8 @@ ensureLineChartRegistered();
           position: sticky;
           left: 0;
           z-index: 2;
-          width: 32px;
-          min-width: 32px;
+          width: 44px;
+          min-width: 44px;
           text-align: center;
           font-weight: 800;
           color: var(--text-muted);
@@ -511,13 +523,61 @@ ensureLineChartRegistered();
         th:nth-child(2),
         td:nth-child(2) {
           position: sticky;
-          left: 32px;
+          left: 44px;
           z-index: 2;
           box-shadow: 4px 0 10px -4px rgba(0, 0, 0, 0.12);
         }
 
         tbody tr:hover td {
           background-color: var(--surface-bg);
+        }
+
+        .pos-unqualified {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
+          cursor: help;
+        }
+
+        .unqualified-ico {
+          font-size: 0.66rem;
+          font-weight: 800;
+          color: #d97706;
+          opacity: 0.9;
+          line-height: 1;
+        }
+
+        tbody tr.row--unqualified-finished {
+          td {
+            background: color-mix(in srgb, var(--surface-bg) 85%, var(--card-bg));
+            color: var(--text-muted) !important;
+          }
+
+          .clickable-player-btn {
+            opacity: 0.52;
+            filter: grayscale(0.85);
+          }
+
+          td:nth-child(n + 3) {
+            opacity: 0.52;
+            filter: grayscale(0.85);
+          }
+
+          .unqualified-ico {
+            color: var(--text-muted);
+            opacity: 0.85;
+          }
+        }
+
+        tbody tr.row--unqualified-active {
+          .clickable-player-btn {
+            opacity: 0.78;
+          }
+
+          td:nth-child(n + 3) {
+            opacity: 0.78;
+          }
         }
       }
 
@@ -705,21 +765,86 @@ export class SeasonTablePanelComponent implements OnDestroy {
     this.tableData().some((row) => (row.ownGoals || 0) > 0),
   );
 
+  minRequiredMatches = computed(() =>
+    Math.max(0, Number(this.season()?.minPlayerMatchAmount ?? 0)),
+  );
+  isFinishedSeason = computed(() => this.season()?.status === 'FINISHED');
+
+  isQualified(row: any): boolean {
+    const min = this.minRequiredMatches();
+    if (min <= 0) return true;
+    if (typeof row?.qualified === 'boolean') return row.qualified;
+    return (row?.matchesPlayed ?? 0) >= min;
+  }
+
+  displayPosition(row: any, index: number): string | number {
+    if (this.isFinishedSeason()) {
+      return row?.rank ?? index + 1;
+    }
+    if (this.sortKey() === 'winRatio' && this.sortDirection() === 'desc' && !this.filterByMinMatches()) {
+      return row?.rank ?? index + 1;
+    }
+    return index + 1;
+  }
+
+  unqualifiedTooltip(row: any): string {
+    const played = row?.matchesPlayed ?? 0;
+    const min = this.minRequiredMatches();
+    if (this.isFinishedSeason()) {
+      return this.i18n.pick(
+        `Rozegrano za mało meczów do klasyfikacji (${played} / min. ${min})`,
+        `Too few matches played to qualify (${played} / min. ${min})`,
+      );
+    }
+    const missing = Math.max(0, min - played);
+    return this.i18n.pick(
+      missing === 1
+        ? `Brakuje 1 meczu do klasyfikacji (${played} / min. ${min})`
+        : `Brakuje ${missing} meczów do klasyfikacji (${played} / min. ${min})`,
+      missing === 1
+        ? `1 more match needed to qualify (${played} / min. ${min})`
+        : `${missing} more matches needed to qualify (${played} / min. ${min})`,
+    );
+  }
+
   sortedTable = computed(() => {
     let data = [...this.tableData()];
     const key = this.sortKey();
     const dir = this.sortDirection();
-    const currentSeason = this.season();
+    const min = this.minRequiredMatches();
+    const isFinished = this.isFinishedSeason();
 
-    if (this.filterByMinMatches() && currentSeason?.minPlayerMatchAmount) {
-      data = data.filter((row) => row.matchesPlayed >= currentSeason.minPlayerMatchAmount);
+    if (this.filterByMinMatches() && min > 0) {
+      data = data.filter((row) => this.isQualified(row));
     }
 
     return data.sort((a, b) => {
-      const valA = a[key];
-      const valB = b[key];
-      if (valA === valB) return b.points - a.points;
-      return dir === 'asc' ? valA - valB : valB - valA;
+      if (isFinished && min > 0 && key === 'winRatio' && dir === 'desc') {
+        const qA = this.isQualified(a);
+        const qB = this.isQualified(b);
+        if (qA !== qB) return qA ? -1 : 1;
+      }
+
+      if (key === 'alias') {
+        const cmp = String(a.alias ?? '').localeCompare(String(b.alias ?? ''), 'pl', {
+          sensitivity: 'base',
+        });
+        return dir === 'asc' ? cmp : -cmp;
+      }
+
+      const valA = Number(a[key] ?? 0);
+      const valB = Number(b[key] ?? 0);
+      if (valA !== valB) {
+        return dir === 'asc' ? valA - valB : valB - valA;
+      }
+
+      if (b.winRatio !== a.winRatio) return b.winRatio - a.winRatio;
+      if (b.points !== a.points) return b.points - a.points;
+      if (b.goalDifference !== a.goalDifference) return b.goalDifference - a.goalDifference;
+      if (b.goalsScored !== a.goalsScored) return b.goalsScored - a.goalsScored;
+      return String(a.alias ?? '').localeCompare(String(b.alias ?? ''), 'pl', {
+        sensitivity: 'base',
+      });
     });
   });
 
@@ -829,7 +954,7 @@ export class SeasonTablePanelComponent implements OnDestroy {
 
   private initFilterToggle(status: string) {
     if (status === 'FINISHED') {
-      this.filterByMinMatches.set(true);
+      this.filterByMinMatches.set(false);
       return;
     }
     const saved = localStorage.getItem('season_table_filter');
@@ -842,7 +967,9 @@ export class SeasonTablePanelComponent implements OnDestroy {
 
   onFilterToggleChange(val: boolean) {
     this.filterByMinMatches.set(val);
-    localStorage.setItem('season_table_filter', String(val));
+    if (!this.isFinishedSeason()) {
+      localStorage.setItem('season_table_filter', String(val));
+    }
     setTimeout(() => this.updateBumpChart(false), 0);
   }
 

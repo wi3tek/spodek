@@ -198,6 +198,9 @@ export interface PlayerSeasonCareerStats {
   winRatio: number;
   winPercentage: number;
   endElo: number;
+  rank?: number | null;
+  qualified: boolean;
+  minMatchesRequired: number;
 }
 
 export interface PlayerLeagueCareerStats {
@@ -215,6 +218,9 @@ export interface PlayerLeagueCareerStats {
   redCards: number;
   winRatio: number;
   winPercentage: number;
+  titlesCount: number;
+  runnerUpCount: number;
+  thirdPlaceCount: number;
   seasons: PlayerSeasonCareerStats[];
 }
 
@@ -233,6 +239,9 @@ export interface PlayerCareerTotals {
   winRatio: number;
   winPercentage: number;
   highestCurrentElo: number;
+  titlesCount: number;
+  runnerUpCount: number;
+  thirdPlaceCount: number;
 }
 
 export interface PlayerCareerStatsResponse {
@@ -244,6 +253,68 @@ export interface PlayerCareerStatsResponse {
   leagues: PlayerLeagueCareerStats[];
   recentMatches: PlayerRecentMatch[];
   funFacts: FunFact[];
+}
+
+export type MilestoneCategory = 'MATCHES' | 'WINS' | 'GOALS' | 'ASSISTS';
+export type StreakType = 'WIN' | 'UNBEATEN' | 'SCORING';
+
+export interface UpcomingMilestone {
+  playerId: string;
+  playerAlias: string;
+  imageUrl?: string | null;
+  category: MilestoneCategory;
+  currentValue: number;
+  nextThreshold: number;
+  remaining: number;
+  progressPercent: number;
+}
+
+export interface AchievedMilestone {
+  playerId: string;
+  playerAlias: string;
+  imageUrl?: string | null;
+  category: MilestoneCategory;
+  threshold: number;
+  achievedAt: string;
+  matchId: string;
+}
+
+export interface ActiveStreak {
+  playerId: string;
+  playerAlias: string;
+  imageUrl?: string | null;
+  type: StreakType;
+  count: number;
+  lastMatchAt?: string | null;
+}
+
+export interface LeagueAnniversary {
+  playerId: string;
+  playerAlias: string;
+  imageUrl?: string | null;
+  years: number;
+  firstMatchDate: string;
+  anniversaryDate: string;
+  daysOffset: number;
+  matchesPlayed: number;
+}
+
+export interface LeagueMilestonesResponse {
+  upcoming: UpcomingMilestone[];
+  achievedInSeason: AchievedMilestone[];
+  activeStreaks: ActiveStreak[];
+  anniversaries: LeagueAnniversary[];
+}
+
+export interface MilestoneEvent {
+  id: string;
+  playerId: string;
+  playerAlias: string;
+  imageUrl?: string | null;
+  category: MilestoneCategory | string;
+  threshold: number;
+  message: string;
+  achievedAt: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -276,6 +347,23 @@ export class StatsService {
   getPlayerCareerStats(playerId: string): Observable<PlayerCareerStatsResponse> {
     return this.http.get<PlayerCareerStatsResponse>(
       `${environment.apiUrl}/stats/player/${encodeURIComponent(playerId)}/career`,
+    );
+  }
+
+  getLeagueMilestones(
+    leagueId: string,
+    seasonId?: string | null,
+    isReadOnly = false,
+    seasonCode?: string | null,
+  ): Observable<LeagueMilestonesResponse> {
+    if (isReadOnly && seasonCode) {
+      return this.http.get<LeagueMilestonesResponse>(
+        `${environment.apiUrl}/public/live/milestones/code/${encodeURIComponent(seasonCode)}`,
+      );
+    }
+    const query = seasonId ? `?seasonId=${encodeURIComponent(seasonId)}` : '';
+    return this.http.get<LeagueMilestonesResponse>(
+      `${environment.apiUrl}/stats/league/${encodeURIComponent(leagueId)}/milestones${query}`,
     );
   }
 }

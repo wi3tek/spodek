@@ -105,6 +105,7 @@
       (matchweekChangeOut)="activeMatchweek.set($event)"
       (autoSavedOut)="onAutoSavedGoal($event)"
       (savedOut)="onMatchFormSaved($event)"
+      (milestonesOut)="onMilestonesDetected($event)"
       (playersUpdatedOut)="allPlayers.set($event)"
       (teamsUpdatedOut)="allTeams.set($event)"
       (aliasesUpdatedOut)="onAliasesUpdated($event)">
@@ -117,6 +118,7 @@
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')"><app-spoda-icon name="football" [size]="14" /> {{ i18n.t('season.matches') }}</button>
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')"><app-spoda-icon name="table" [size]="14" /> {{ i18n.t('season.standings') }}</button>
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')"><app-spoda-icon name="chart" [size]="14" /> {{ i18n.t('season.stats') }}</button>
+      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'milestones'" (click)="setActiveTab('milestones')"><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Jubileusze', 'Milestones') }}</button>
     </div>
 
     <div class="grid-layout">
@@ -174,6 +176,24 @@
         <div class="card empty-box">
           <span class="empty-icon"><app-spoda-icon name="chart" [size]="28" /></span>
           <p>{{ i18n.pick('Statystyki są niedostępne — nie załadowano jeszcze sezonu lub brak rozegranych spotkań.', 'Stats are unavailable — season is not loaded or no matches played yet.') }}</p>
+        </div>
+      }
+    }
+
+    @if (activeTab() === 'milestones') {
+      @if (season()?.leagueId) {
+        <app-season-milestones-panel
+          [leagueId]="season()?.leagueId"
+          [seasonId]="seasonId()"
+          [seasonCode]="season()?.liveCode"
+          [isReadOnly]="isReadOnly()"
+          [refreshTrigger]="statsRefreshTrigger()"
+          (playerClickOut)="openPlayerProfile($event)"
+        ></app-season-milestones-panel>
+      } @else {
+        <div class="card empty-box">
+          <span class="empty-icon"><app-spoda-icon name="trophy" [size]="28" /></span>
+          <p>{{ i18n.pick('Jubileusze będą dostępne po załadowaniu sezonu.', 'Milestones will be available once the season loads.') }}</p>
         </div>
       }
     }
@@ -415,4 +435,11 @@
     [playerId]="selectedProfilePlayerId()!"
     (closeOut)="selectedProfilePlayerId.set(null)">
   </app-player-profile-modal>
+}
+
+@if (activeMilestones().length > 0) {
+  <app-milestone-confetti-modal
+    [events]="activeMilestones()"
+    (closeOut)="closeMilestoneModal()">
+  </app-milestone-confetti-modal>
 }

@@ -26,6 +26,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
 import { LeagueService } from '../../core/services/league.service';
 import { League } from '../../core/models/league.model';
 import { I18nService } from '../../core/services/i18n.service';
+import { MilestoneEvent } from '../../core/services/stats.service';
 
 import { StatsComponent } from '../stats/stats.component';
 import { TeamStatsComponent } from '../team-stats/team-stats.component';
@@ -34,7 +35,9 @@ import { MatchBannerComponent } from '../../shared/components/match-banner/match
 import { SeasonMatchesPanelComponent } from './components/season-matches-panel.component';
 import { SeasonTablePanelComponent } from './components/season-table-panel.component';
 import { SeasonMatchFormModalComponent } from './components/season-match-form-modal.component';
+import { SeasonMilestonesPanelComponent } from './components/season-milestones-panel.component';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
+import { MilestoneConfettiModalComponent } from '../../shared/components/milestone-confetti-modal/milestone-confetti-modal.component';
 
 @Component({
   selector: 'app-season',
@@ -51,7 +54,9 @@ import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-ico
     SeasonMatchesPanelComponent,
     SeasonTablePanelComponent,
     SeasonMatchFormModalComponent,
+    SeasonMilestonesPanelComponent,
     SpodaIconComponent,
+    MilestoneConfettiModalComponent,
   ],
   templateUrl: './season.component.html',
   styleUrls: ['./season.component.scss'],
@@ -71,6 +76,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private confirmDialog = inject(ConfirmDialogService);
 
   private liveSubscription?: Subscription;
+  private readonly seenMilestonesStorageKey = 'spoda_seen_milestones';
+  private readonly seenMilestoneIds = new Set<string>(this.loadSeenMilestoneIds());
+  private milestoneQueue: MilestoneEvent[][] = [];
 
   seasonId = signal<string | null>(null);
   season = signal<any>(null);
@@ -81,7 +89,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   tableData = signal<any[]>([]);
   leagueTeamAliases = signal<Record<string, string>>({});
 
-  activeTab = signal<'all' | 'matches' | 'table' | 'stats'>('all');
+  activeTab = signal<'all' | 'matches' | 'table' | 'stats' | 'milestones'>('all');
   activeMatchweek = signal<number>(1);
   isReadOnly = signal<boolean>(false);
   liveError = signal<string | null>(null);
@@ -98,6 +106,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   modalCommentText = signal('');
   activeTooltip = signal<string | null>(null);
   linkCopied = signal(false);
+  activeMilestones = signal<MilestoneEvent[]>([]);
 
   permissions = signal<SeasonPermissions>({
     canManageLeague: false,
@@ -173,7 +182,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscapeKey() {
-    if (this.selectedProfilePlayerId()) {
+    if (this.activeMilestones().length > 0) {
+      this.closeMilestoneModal();
+    } else if (this.selectedProfilePlayerId()) {
       this.selectedProfilePlayerId.set(null);
     } else if (this.showRulesPopover()) {
       this.showRulesPopover.set(false);
@@ -222,6 +233,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (sorted.length > 0) this.activeMatchweek.set(sorted[0].matchweek);
     this.tableData.set(res.table);
     this.statsRefreshTrigger.update((v) => v + 1);
+    if (Array.isArray(res?.recentMilestones) && res.recentMilestones.length > 0) {
+      this.enqueueMilestones(res.recentMilestones);
+    }
   }
 
   loadSeasonData(id: string) {
@@ -273,7 +287,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
   }
 
-  setActiveTab(tab: 'all' | 'matches' | 'table' | 'stats') {
+  setActiveTab(tab: 'all' | 'matches' | 'table' | 'stats' | 'milestones') {
     this.activeTab.set(tab);
   }
 
@@ -347,6 +361,56 @@ export class SeasonComponent implements OnInit, OnDestroy {
   closeForm() {
     this.showMatchForm.set(false);
     this.editingMatch.set(null);
+  }
+
+  onMilestonesDetected(events: MilestoneEvent[]) {
+    this.enqueueMilestones(events);
+  }
+
+  closeMilestoneModal() {
+    const nextBatch = this.milestoneQueue.shift();
+    this.activeMilestones.set(nextBatch ?? []);
+  }
+
+  private enqueueMilestones(events: MilestoneEvent[] | undefined | null) {
+    if (!Array.isArray(events) || events.length === 0) return;
+    const fresh: MilestoneEvent[] = [];
+    for (const ev of events) {
+      if (!ev?.id || this.seenMilestoneIds.has(ev.id)) {
+        continue;
+      }
+      this.seenMilestoneIds.add(ev.id);
+      fresh.push(ev);
+    }
+    if (fresh.length === 0) return;
+
+    this.persistSeenMilestoneIds();
+    if (this.activeMilestones().length === 0) {
+      this.activeMilestones.set(fresh);
+    } else {
+      this.milestoneQueue.push(fresh);
+    }
+  }
+
+  private loadSeenMilestoneIds(): string[] {
+    try {
+      if (typeof sessionStorage === 'undefined') return [];
+      const raw = sessionStorage.getItem(this.seenMilestonesStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private persistSeenMilestoneIds() {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const items = Array.from(this.seenMilestoneIds).slice(-200);
+      sessionStorage.setItem(this.seenMilestonesStorageKey, JSON.stringify(items));
+    } catch {
+      // Ignorujemy brak dostępu do sessionStorage (np. tryb prywatny)
+    }
   }
 
   onMatchFormSaved(savedMatchId?: string) {

@@ -65,6 +65,10 @@
       text-align: center;
       overflow: hidden;
       text-overflow: ellipsis;
+
+      &:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
     }
   }
 }

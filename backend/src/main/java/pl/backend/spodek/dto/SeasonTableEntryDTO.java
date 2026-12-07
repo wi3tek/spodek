@@ -30,6 +30,8 @@ public class SeasonTableEntryDTO {
     private BigDecimal winRatio;
     private BigDecimal currentElo;
     private BigDecimal eloDifference;
+    private Integer rank;
+    private boolean qualified = true;
 
     private List<PlayerMatchSnapshot> history = new ArrayList<>();
 

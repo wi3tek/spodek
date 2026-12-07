@@ -43,7 +43,25 @@ public interface RestEntityMapper {
     @Mapping(target = "liveRatingDifference", ignore = true)
     Match.PlayerStats toPlayerStats(MatchPlayerInput input);
 
+    @org.mapstruct.Mapping(target = "milestones", expression = "java(java.util.List.of())")
     MatchResponse toMatchResponse(Match match);
+
+    default MatchResponse toMatchResponse(Match match, java.util.List<pl.backend.spodek.dto.MilestoneEventDto> milestones) {
+        MatchResponse base = toMatchResponse(match);
+        return new MatchResponse(
+                base.id(),
+                base.seasonId(),
+                base.leagueId(),
+                base.matchweek(),
+                base.homeSide(),
+                base.awaySide(),
+                base.finished(),
+                base.comments(),
+                base.createdAt(),
+                base.updatedAt(),
+                milestones == null ? java.util.List.of() : java.util.List.copyOf(milestones)
+        );
+    }
 
     MatchweekResponse toMatchweekResponse(Matchweek matchweek);
 

@@ -23,6 +23,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { SeasonPermissions } from '../../../core/services/season.service';
+import { MilestoneEvent } from '../../../core/services/stats.service';
 import { League, LeagueCandidateUser, LeagueMatchFormat } from '../../../core/models/league.model';
 import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
@@ -81,6 +82,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   closeOut = output<void>();
   matchweekChangeOut = output<number>();
   savedOut = output<string | undefined>();
+  milestonesOut = output<MilestoneEvent[]>();
   autoSavedOut = output<{ matchId: string; homeGoals: number; awayGoals: number }>();
   playersUpdatedOut = output<any[]>();
   teamsUpdatedOut = output<any[]>();
@@ -999,6 +1001,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
         this.isSaving.set(false);
         this.initialSnapshot = this.buildMatchSnapshot();
         this.toast.show(this.i18n.pick('Zapisano mecz', 'Match saved'));
+        if (Array.isArray(res?.milestones) && res.milestones.length > 0) {
+          this.milestonesOut.emit(res.milestones);
+        }
         this.savedOut.emit(res?.id || this.editingMatch()?.id);
       },
       error: (err) => {

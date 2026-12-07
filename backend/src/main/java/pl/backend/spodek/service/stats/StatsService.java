@@ -5,6 +5,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.FunFact;
+import pl.backend.spodek.dto.SeasonTableEntryDTO;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.model.AppUser;
@@ -21,11 +22,15 @@ import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.AdminService;
 import pl.backend.spodek.service.LeagueTeamAliasService;
+import pl.backend.spodek.service.MatchService;
+import pl.backend.spodek.service.SeasonService;
 import pl.backend.spodek.service.stats.model.MatchTracker;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -66,6 +71,248 @@ public class StatsService {
         List<Match> targetMatches = "ALL_TIME".equalsIgnoreCase(scope) ? leagueMatches : seasonMatches;
 
         return buildScopeStats(targetMatches, playersMap, teamsMap, leagueAliases, ratingHistory, activePlayerIds);
+    }
+
+    @Cacheable(value = "stats", key = "'milestones-' + #leagueId + '-' + (#seasonId != null && !#seasonId.isBlank() ? #seasonId : 'all')")
+    public StatsDto.LeagueMilestonesResponse generateLeagueMilestones(String leagueId, String seasonId) {
+        Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
+        List<Match> finishedMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
+        if (finishedMatches.isEmpty()) {
+            return new StatsDto.LeagueMilestonesResponse(List.of(), List.of(), List.of(), List.of());
+        }
+
+        List<Match> sortedMatches = finishedMatches.stream()
+                .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        Map<String, MilestonePlayerState> states = new LinkedHashMap<>();
+        List<StatsDto.AchievedMilestone> achievedInSeason = new ArrayList<>();
+        boolean filterSeason = seasonId != null && !seasonId.isBlank();
+
+        for (Match m : sortedMatches) {
+            boolean inTargetSeason = filterSeason && seasonId.equals(m.getSeasonId());
+            int homeGoals = m.getHomeSide() != null ? m.getHomeSide().getGoals() : 0;
+            int awayGoals = m.getAwaySide() != null ? m.getAwaySide().getGoals() : 0;
+
+            processMilestoneSide(m.getHomeSide(), homeGoals > awayGoals, homeGoals == awayGoals, m, inTargetSeason, playersMap, states, achievedInSeason);
+            processMilestoneSide(m.getAwaySide(), awayGoals > homeGoals, homeGoals == awayGoals, m, inTargetSeason, playersMap, states, achievedInSeason);
+        }
+
+        achievedInSeason.sort(
+                Comparator.comparing(StatsDto.AchievedMilestone::achievedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Comparator.comparingInt(StatsDto.AchievedMilestone::threshold).reversed())
+                        .thenComparing(StatsDto.AchievedMilestone::playerAlias, String.CASE_INSENSITIVE_ORDER)
+        );
+
+        List<StatsDto.UpcomingMilestone> allCandidates = new ArrayList<>();
+        List<StatsDto.ActiveStreak> activeStreaks = new ArrayList<>();
+        List<StatsDto.LeagueAnniversary> anniversaries = new ArrayList<>();
+        LocalDate today = LocalDate.now();
+
+        for (Map.Entry<String, MilestonePlayerState> entry : states.entrySet()) {
+            String playerId = entry.getKey();
+            Player player = playersMap.get(playerId);
+            if (player == null) {
+                continue;
+            }
+            MilestonePlayerState st = entry.getValue();
+            String alias = player.getAlias() != null ? player.getAlias() : "Nieznany";
+            String imageUrl = player.getImageUrl();
+
+            addUpcomingIfEligible(StatsDto.MilestoneCategory.MATCHES, st.matches, playerId, alias, imageUrl, allCandidates);
+            addUpcomingIfEligible(StatsDto.MilestoneCategory.WINS, st.wins, playerId, alias, imageUrl, allCandidates);
+            addUpcomingIfEligible(StatsDto.MilestoneCategory.GOALS, st.goals, playerId, alias, imageUrl, allCandidates);
+            addUpcomingIfEligible(StatsDto.MilestoneCategory.ASSISTS, st.assists, playerId, alias, imageUrl, allCandidates);
+
+            if (st.curWin >= 3) {
+                activeStreaks.add(new StatsDto.ActiveStreak(playerId, alias, imageUrl, StatsDto.StreakType.WIN, st.curWin, st.lastMatchAt));
+            }
+            if (st.curUnbeaten >= 5) {
+                activeStreaks.add(new StatsDto.ActiveStreak(playerId, alias, imageUrl, StatsDto.StreakType.UNBEATEN, st.curUnbeaten, st.lastMatchAt));
+            }
+            if (st.curScoring >= 3) {
+                activeStreaks.add(new StatsDto.ActiveStreak(playerId, alias, imageUrl, StatsDto.StreakType.SCORING, st.curScoring, st.lastMatchAt));
+            }
+
+            if (st.firstMatchAt != null) {
+                LocalDate firstDate = st.firstMatchAt.toLocalDate();
+                for (int y = today.getYear() - 1; y <= today.getYear() + 1; y++) {
+                    int years = y - firstDate.getYear();
+                    if (years < 1) {
+                        continue;
+                    }
+                    LocalDate annDate = firstDate.withYear(y);
+                    long diff = ChronoUnit.DAYS.between(today, annDate);
+                    if (Math.abs(diff) <= 14) {
+                        anniversaries.add(new StatsDto.LeagueAnniversary(
+                                playerId, alias, imageUrl, years, firstDate, annDate, (int) diff, st.matches
+                        ));
+                        break;
+                    }
+                }
+            }
+        }
+
+        Comparator<StatsDto.UpcomingMilestone> upcomingComparator = Comparator
+                .comparingInt(StatsDto.UpcomingMilestone::remaining)
+                .thenComparing(Comparator.comparingDouble(StatsDto.UpcomingMilestone::progressPercent).reversed())
+                .thenComparing(Comparator.comparingInt(StatsDto.UpcomingMilestone::nextThreshold).reversed())
+                .thenComparing(StatsDto.UpcomingMilestone::playerAlias, String.CASE_INSENSITIVE_ORDER);
+
+        List<StatsDto.UpcomingMilestone> upcoming = allCandidates.stream()
+                .filter(u -> u.remaining() <= 3 || (u.nextThreshold() >= 50 && u.remaining() <= 5) || u.progressPercent() >= 90.0)
+                .sorted(upcomingComparator)
+                .limit(20)
+                .toList();
+
+        if (upcoming.isEmpty()) {
+            upcoming = allCandidates.stream()
+                    .filter(u -> u.progressPercent() >= 50.0)
+                    .sorted(upcomingComparator)
+                    .limit(8)
+                    .toList();
+        }
+
+        activeStreaks.sort(
+                Comparator.comparingInt(StatsDto.ActiveStreak::count).reversed()
+                        .thenComparing(StatsDto.ActiveStreak::lastMatchAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(StatsDto.ActiveStreak::playerAlias, String.CASE_INSENSITIVE_ORDER)
+        );
+
+        anniversaries.sort(
+                Comparator.comparingInt((StatsDto.LeagueAnniversary a) -> Math.abs(a.daysOffset()))
+                        .thenComparing(Comparator.comparingInt(StatsDto.LeagueAnniversary::years).reversed())
+                        .thenComparing(StatsDto.LeagueAnniversary::playerAlias, String.CASE_INSENSITIVE_ORDER)
+        );
+
+        return new StatsDto.LeagueMilestonesResponse(upcoming, achievedInSeason, activeStreaks, anniversaries);
+    }
+
+    private void processMilestoneSide(
+            Match.MatchSide side,
+            boolean isWin,
+            boolean isDraw,
+            Match match,
+            boolean inTargetSeason,
+            Map<String, Player> playersMap,
+            Map<String, MilestonePlayerState> states,
+            List<StatsDto.AchievedMilestone> achievedOut
+    ) {
+        if (side == null || side.getPlayers() == null) {
+            return;
+        }
+        LocalDateTime matchAt = match.getCreatedAt();
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            String playerId = ps.getPlayerId();
+            if (playerId == null || playerId.isBlank()) {
+                continue;
+            }
+            MilestonePlayerState st = states.computeIfAbsent(playerId, k -> new MilestonePlayerState());
+            if (matchAt != null) {
+                if (st.firstMatchAt == null) {
+                    st.firstMatchAt = matchAt;
+                }
+                st.lastMatchAt = matchAt;
+            }
+
+            int beforeMatches = st.matches;
+            int afterMatches = beforeMatches + 1;
+            st.matches = afterMatches;
+
+            int beforeWins = st.wins;
+            int afterWins = beforeWins + (isWin ? 1 : 0);
+            st.wins = afterWins;
+
+            int beforeGoals = st.goals;
+            int afterGoals = beforeGoals + ps.getGoals();
+            st.goals = afterGoals;
+
+            int beforeAssists = st.assists;
+            int afterAssists = beforeAssists + ps.getAssists();
+            st.assists = afterAssists;
+
+            if (isWin) {
+                st.curWin++;
+                st.curUnbeaten++;
+            } else if (isDraw) {
+                st.curWin = 0;
+                st.curUnbeaten++;
+            } else {
+                st.curWin = 0;
+                st.curUnbeaten = 0;
+            }
+            st.curScoring = ps.getGoals() >= 1 ? st.curScoring + 1 : 0;
+
+            if (inTargetSeason) {
+                Player player = playersMap.get(playerId);
+                String alias = player != null && player.getAlias() != null ? player.getAlias() : "Nieznany";
+                String imageUrl = player != null ? player.getImageUrl() : null;
+                collectCrossedMilestones(beforeMatches, afterMatches, StatsDto.MilestoneCategory.MATCHES, playerId, alias, imageUrl, matchAt, match.getId(), achievedOut);
+                collectCrossedMilestones(beforeWins, afterWins, StatsDto.MilestoneCategory.WINS, playerId, alias, imageUrl, matchAt, match.getId(), achievedOut);
+                collectCrossedMilestones(beforeGoals, afterGoals, StatsDto.MilestoneCategory.GOALS, playerId, alias, imageUrl, matchAt, match.getId(), achievedOut);
+                collectCrossedMilestones(beforeAssists, afterAssists, StatsDto.MilestoneCategory.ASSISTS, playerId, alias, imageUrl, matchAt, match.getId(), achievedOut);
+            }
+        }
+    }
+
+    private void collectCrossedMilestones(
+            int before,
+            int after,
+            StatsDto.MilestoneCategory category,
+            String playerId,
+            String alias,
+            String imageUrl,
+            LocalDateTime achievedAt,
+            String matchId,
+            List<StatsDto.AchievedMilestone> out
+    ) {
+        if (after <= before) {
+            return;
+        }
+        for (Integer threshold : MatchService.MILESTONE_THRESHOLDS) {
+            if (before < threshold && after >= threshold) {
+                out.add(new StatsDto.AchievedMilestone(
+                        playerId, alias, imageUrl, category, threshold, achievedAt, matchId
+                ));
+            }
+        }
+    }
+
+    private void addUpcomingIfEligible(
+            StatsDto.MilestoneCategory category,
+            int currentValue,
+            String playerId,
+            String alias,
+            String imageUrl,
+            List<StatsDto.UpcomingMilestone> out
+    ) {
+        if (currentValue <= 0) {
+            return;
+        }
+        Integer next = MatchService.MILESTONE_THRESHOLDS.higher(currentValue);
+        if (next == null) {
+            return;
+        }
+        int remaining = next - currentValue;
+        double progress = BigDecimal.valueOf(currentValue * 100.0 / next)
+                .setScale(1, RoundingMode.HALF_UP)
+                .doubleValue();
+        out.add(new StatsDto.UpcomingMilestone(
+                playerId, alias, imageUrl, category, currentValue, next, remaining, progress
+        ));
+    }
+
+    private static class MilestonePlayerState {
+        int matches;
+        int wins;
+        int goals;
+        int assists;
+        int curWin;
+        int curUnbeaten;
+        int curScoring;
+        LocalDateTime firstMatchAt;
+        LocalDateTime lastMatchAt;
     }
 
     public StatsDto.PlayerProfileStatsResponse generatePlayerProfileStats(String leagueId, String playerId) {
@@ -342,7 +589,7 @@ public class StatsService {
                     player.getAlias(),
                     player.getImageUrl(),
                     ownedByCurrentUser,
-                    new StatsDto.PlayerCareerTotals(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000)),
+                    new StatsDto.PlayerCareerTotals(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000), 0, 0, 0),
                     List.of(),
                     List.of(),
                     List.of()
@@ -439,12 +686,21 @@ public class StatsService {
         }
 
         List<StatsDto.PlayerLeagueCareerStats> leaguesList = new ArrayList<>();
+        Map<String, List<SeasonTableEntryDTO>> seasonStandingsCache = new HashMap<>();
         int totalSeasonsCount = 0;
+        int totalTitlesCount = 0;
+        int totalRunnerUpCount = 0;
+        int totalThirdPlaceCount = 0;
         for (Map.Entry<String, CareerAccumulator> entry : leagueTotals.entrySet()) {
             String lId = entry.getKey();
             CareerAccumulator lAcc = entry.getValue();
             League league = visibleLeaguesMap.get(lId);
             String leagueName = league != null ? league.getName() : "Liga";
+            Map<String, Player> leaguePlayersMap = adminService.getPlayersMapForLeague(lId);
+
+            int leagueTitles = 0;
+            int leagueRunnerUps = 0;
+            int leagueThirdPlaces = 0;
 
             List<StatsDto.PlayerSeasonCareerStats> seasonStatsList = new ArrayList<>();
             Map<String, CareerAccumulator> bySeason = seasonTotals.getOrDefault(lId, Map.of());
@@ -452,10 +708,43 @@ public class StatsService {
                 String sId = sEntry.getKey();
                 CareerAccumulator sAcc = sEntry.getValue();
                 Season season = seasonsMap.get(sId);
+                String seasonStatus = season != null && season.getStatus() != null
+                        ? season.getStatus()
+                        : Season.STATUS_FINISHED;
+                boolean seasonFinished = Season.STATUS_FINISHED.equalsIgnoreCase(seasonStatus);
+                int minMatchesRequired = SeasonService.resolveMinMatchesRequired(season);
+
+                Integer rank = null;
+                boolean qualified = minMatchesRequired <= 0;
+                if (!"unknown".equals(sId)) {
+                    List<SeasonTableEntryDTO> standings = seasonStandingsCache.computeIfAbsent(sId, id ->
+                            SeasonService.computeRankedStandings(
+                                    matchRepository.findBySeasonIdAndFinished(id, true),
+                                    leaguePlayersMap,
+                                    minMatchesRequired,
+                                    seasonFinished
+                            )
+                    );
+                    SeasonTableEntryDTO playerRow = standings.stream()
+                            .filter(row -> playerId.equals(row.getPlayerId()))
+                            .findFirst()
+                            .orElse(null);
+                    if (playerRow != null) {
+                        rank = playerRow.getRank();
+                        qualified = playerRow.isQualified();
+                    }
+                }
+
+                if (seasonFinished && qualified && rank != null) {
+                    if (rank == 1) leagueTitles++;
+                    else if (rank == 2) leagueRunnerUps++;
+                    else if (rank == 3) leagueThirdPlaces++;
+                }
+
                 seasonStatsList.add(new StatsDto.PlayerSeasonCareerStats(
                         sId,
                         season != null ? season.getName() : "Sezon",
-                        season != null ? season.getStatus() : "FINISHED",
+                        seasonStatus,
                         season != null ? season.getStartDate() : null,
                         season != null ? season.getEndDate() : null,
                         sAcc.matches,
@@ -469,12 +758,18 @@ public class StatsService {
                         sAcc.redCards,
                         computeWinRatio(sAcc.wins, sAcc.draws, sAcc.matches),
                         computeWinPercentage(sAcc.wins, sAcc.matches),
-                        seasonEndElo.getOrDefault(sId, currentEloByLeague.getOrDefault(lId, BigDecimal.valueOf(1000)))
+                        seasonEndElo.getOrDefault(sId, currentEloByLeague.getOrDefault(lId, BigDecimal.valueOf(1000))),
+                        rank,
+                        qualified,
+                        minMatchesRequired
                 ));
             }
             seasonStatsList.sort(Comparator.comparing(StatsDto.PlayerSeasonCareerStats::startDate,
                     Comparator.nullsLast(Comparator.reverseOrder())));
             totalSeasonsCount += seasonStatsList.size();
+            totalTitlesCount += leagueTitles;
+            totalRunnerUpCount += leagueRunnerUps;
+            totalThirdPlaceCount += leagueThirdPlaces;
 
             leaguesList.add(new StatsDto.PlayerLeagueCareerStats(
                     lId,
@@ -491,6 +786,9 @@ public class StatsService {
                     lAcc.redCards,
                     computeWinRatio(lAcc.wins, lAcc.draws, lAcc.matches),
                     computeWinPercentage(lAcc.wins, lAcc.matches),
+                    leagueTitles,
+                    leagueRunnerUps,
+                    leagueThirdPlaces,
                     seasonStatsList
             ));
         }
@@ -586,7 +884,10 @@ public class StatsService {
                         totalRed,
                         computeWinRatio(totalWins, totalDraws, totalMatches),
                         computeWinPercentage(totalWins, totalMatches),
-                        highestElo
+                        highestElo,
+                        totalTitlesCount,
+                        totalRunnerUpCount,
+                        totalThirdPlaceCount
                 ),
                 leaguesList,
                 recentMatches,

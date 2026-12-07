@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { LeagueMilestonesResponse } from './stats.service';
 
 @Injectable({ providedIn: 'root' })
 export class LiveService {
@@ -9,6 +10,12 @@ export class LiveService {
 
   getLiveResults(seasonCode: string): Observable<any> {
     return this.http.get<any>(`${environment.apiUrl}/public/live/${seasonCode}`);
+  }
+
+  getLiveMilestones(seasonCode: string): Observable<LeagueMilestonesResponse> {
+    return this.http.get<LeagueMilestonesResponse>(
+      `${environment.apiUrl}/public/live/milestones/code/${encodeURIComponent(seasonCode)}`,
+    );
   }
 
   streamLiveResults(seasonCode: string): Observable<any> {
