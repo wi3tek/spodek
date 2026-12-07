@@ -35,6 +35,7 @@ import pl.backend.spodek.security.LeagueAccessService;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -58,6 +59,7 @@ public class AccountService {
     private final PlayerLinkService playerLinkService;
     private final AliasPolicyService aliasPolicyService;
     private final LeaguePlayerAliasRepository leaguePlayerAliasRepository;
+    private final NotificationService notificationService;
 
     public LoginResponse updateMyProfile(UserProfileDtos.UpdateProfileRequest request, HttpServletResponse response) {
         AppUser currentUser = accessService.getCurrentUser();
@@ -118,8 +120,9 @@ public class AccountService {
 
     public void deleteMyAccount(UserProfileDtos.DeleteAccountRequest request, HttpServletResponse response) {
         AppUser currentUser = accessService.getCurrentUser();
+        List<AppUser> allUsers = userRepository.findAll();
         if (AppUser.ROLE_ADMIN.equals(currentUser.getEffectiveRole())) {
-            long adminCount = userRepository.findAll().stream()
+            long adminCount = allUsers.stream()
                     .filter(u -> AppUser.ROLE_ADMIN.equals(u.getEffectiveRole()))
                     .count();
             if (adminCount <= 1) {
@@ -127,17 +130,9 @@ public class AccountService {
             }
         }
 
-        // Opiekunów wyznaczamy przed obsługą lig (mecze i ligi jeszcze istnieją)
         String currentUserId = currentUser.getId();
         List<Player> managedGuests = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUserId);
         List<Player> linkedPlayers = playerRepository.findByUserId(currentUserId);
-        Map<String, String> newManagers = new HashMap<>();
-        for (Player p : managedGuests) {
-            newManagers.put(p.getId(), playerLinkService.resolveFallbackManager(p.getId(), currentUserId));
-        }
-        for (Player p : linkedPlayers) {
-            newManagers.put(p.getId(), playerLinkService.resolveFallbackManager(p.getId(), currentUserId));
-        }
 
         List<League> ownedLeagues = leagueRepository.findByOwnerId(currentUserId);
         UserProfileDtos.LeagueAction action = request != null && request.leagueAction() != null
@@ -147,11 +142,15 @@ public class AccountService {
                 ? request.transferTargets()
                 : Map.of();
 
-        String fallbackAdminId = userRepository.findAll().stream()
-                .filter(u -> AppUser.ROLE_ADMIN.equals(u.getEffectiveRole()) && !u.getId().equals(currentUser.getId()))
+        List<String> otherAdminIds = allUsers.stream()
+                .filter(u -> AppUser.ROLE_ADMIN.equals(u.getEffectiveRole()) && !u.getId().equals(currentUserId))
                 .map(AppUser::getId)
-                .findFirst()
-                .orElse(null);
+                .toList();
+        String fallbackAdminId = otherAdminIds.isEmpty() ? null : otherAdminIds.get(0);
+        Set<String> activeOtherUserIds = allUsers.stream()
+                .map(AppUser::getId)
+                .filter(id -> id != null && !id.equals(currentUserId))
+                .collect(Collectors.toSet());
 
         for (League league : ownedLeagues) {
             List<Season> seasons = seasonRepository.findByLeagueId(league.getId());
@@ -165,7 +164,7 @@ public class AccountService {
                 case ARCHIVE_PUBLIC -> archiveLeaguePublic(league, seasons, fallbackAdminId);
                 case TRANSFER_OWNER -> {
                     String targetUserId = transferTargets.get(league.getId());
-                    if (targetUserId == null || targetUserId.isBlank() || targetUserId.equals(currentUser.getId())) {
+                    if (targetUserId == null || targetUserId.isBlank() || targetUserId.equals(currentUserId)) {
                         throw new IllegalArgumentException("Wybierz nowego właściciela dla ligi: " + league.getName());
                     }
                     AppUser newOwner = userRepository.findById(targetUserId)
@@ -183,20 +182,51 @@ public class AccountService {
             }
         }
 
-        // Goście przechodzą na właściciela ligi (fallback: brak opiekuna - widoczni dla admina jako osieroceni)
+        // Dziedziczenie po usunięciu konta: 1 jednoznaczny aktywny właściciel ligi -> przejmuje jako inheritedGuest;
+        // konflikt >=2 lig lub 0 lig -> managedByUserId = null (osierocony) + powiadomienie do ROLE_ADMIN.
+        LocalDateTime now = LocalDateTime.now();
+        List<String> orphanAliases = new ArrayList<>();
+
         for (Player guest : managedGuests) {
-            String newManagerId = newManagers.get(guest.getId());
+            String newManagerId = playerLinkService.resolveSingleActiveLeagueOwner(
+                    guest.getId(), currentUserId, activeOtherUserIds::contains);
             if (newManagerId == null) {
-                log.warn("Gość {} ({}) traci opiekuna bez następcy (konto {})", guest.getAlias(), guest.getId(), currentUserId);
+                orphanAliases.add(guest.getAlias() != null ? guest.getAlias() : guest.getId());
+                log.warn("Gość {} ({}) staje się osierocony po usunięciu konta {}", guest.getAlias(), guest.getId(), currentUserId);
             }
             guest.setPreviousManagedByUserId(currentUserId);
             guest.setManagedByUserId(newManagerId);
+            guest.setInheritedGuest(true);
+            guest.setUnlinkedAt(now);
             playerRepository.save(guest);
         }
 
-        // Własny profil zostaje jako gość (bez usuwania meczów ani ELO!)
+        // Własny profil zostaje jako gość odziedziczony (bez usuwania meczów ani ELO!)
         for (Player player : linkedPlayers) {
-            playerLinkService.unlinkToGuest(player, newManagers.get(player.getId()));
+            String newManagerId = playerLinkService.resolveSingleActiveLeagueOwner(
+                    player.getId(), currentUserId, activeOtherUserIds::contains);
+            if (newManagerId == null) {
+                orphanAliases.add(player.getAlias() != null ? player.getAlias() : player.getId());
+            }
+            playerLinkService.unlinkToInheritedGuest(player, newManagerId);
+        }
+
+        if (!orphanAliases.isEmpty() && !otherAdminIds.isEmpty()) {
+            String summary = String.join(", ", orphanAliases);
+            String title = "Osieroceni goście do przypisania";
+            String message = "Po usunięciu konta (" + currentUser.getName() + ") bez opiekuna pozostali gracze: "
+                    + summary + ". Przypisz opiekuna w panelu administratora.";
+            for (String adminId : otherAdminIds) {
+                notificationService.createAndPush(
+                        adminId,
+                        AppNotification.TYPE_PLAYER_TRANSFER,
+                        title,
+                        message,
+                        null,
+                        null,
+                        "/admin"
+                );
+            }
         }
 
         refreshTokenRepository.deleteByUserId(currentUser.getId());

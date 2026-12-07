@@ -55,7 +55,6 @@ class PlayerUserMigrationServiceTest {
         Player p = new Player();
         p.setId(id);
         p.setAlias(alias);
-        p.setName(alias);
         p.syncAliasNormalized();
         p.setUserId(userId);
         p.setCreatedBy(createdBy);

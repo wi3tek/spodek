@@ -124,7 +124,6 @@ public final class RestDtos {
 
     // ================= PLAYERS =================
     public record PlayerUpsertRequest(
-            @NotBlank @Size(max = 80) String name,
             @NotBlank @Size(max = 40) String alias,
             @Size(max = 1024) String imageUrl,
             String leagueId
@@ -132,17 +131,19 @@ public final class RestDtos {
 
     public record PlayerResponse(
             String id,
-            String name,
             String alias,
             String imageUrl,
             String leagueId,
             String userId,
+            boolean verifiedAccount,
+            String managedByUserId,
+            String managedByAlias,
+            boolean inheritedGuest,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {}
 
     public record SelfPlayerUpsertRequest(
-            @NotBlank @Size(max = 80) String name,
             @NotBlank @Size(max = 40) String alias,
             @Size(max = 1024) String imageUrl
     ) {}
@@ -156,7 +157,6 @@ public final class RestDtos {
 
     public record MyPlayerResponse(
             String id,
-            String name,
             String alias,
             String imageUrl,
             long matchesCount,
@@ -165,7 +165,6 @@ public final class RestDtos {
             int losses,
             int goals,
             int assists,
-            boolean canDelete,
             List<MyPlayerLeagueBadge> leagues
     ) {}
 
@@ -174,6 +173,9 @@ public final class RestDtos {
             boolean unlimited,
             boolean canCreateMore,
             String plan,
+            int maxManagedGuests,
+            long managedGuestsCount,
+            long inheritedGuestsCount,
             List<MyPlayerResponse> players
     ) {}
 

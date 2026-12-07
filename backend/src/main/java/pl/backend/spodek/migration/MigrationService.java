@@ -334,7 +334,6 @@ public class MigrationService {
                         Player p = new Player();
                         p.setAlias(cleanedAlias);
                         p.syncAliasNormalized();
-                        p.setName(cleanedAlias);
                         playerRepository.save(p);
 
                         // Daty audytowe dla nowego gracza

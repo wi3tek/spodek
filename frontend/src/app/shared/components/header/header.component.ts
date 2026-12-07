@@ -149,6 +149,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     if (type === 'MATCH_ADDED') return 'football';
     if (type === 'ACCOUNT_LINKED') return 'check';
     if (type === 'MILESTONE') return 'trophy';
+    if (type === 'PLAYER_TRANSFER') return 'users';
     if (type.startsWith('PLAYER_CLAIM')) return 'handshake';
     return 'bell';
   }

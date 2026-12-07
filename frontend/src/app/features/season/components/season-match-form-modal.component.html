@@ -166,6 +166,14 @@
                         [imageUrl]="p.imageUrl"
                         fontSize="0.85rem">
                       </app-player-avatar>
+                      <span
+                        class="player-kind-pill"
+                        [class.player-kind-pill--verified]="p.verifiedAccount"
+                        [class.player-kind-pill--guest]="!p.verifiedAccount"
+                        [title]="getPlayerKindLabel(p)"
+                      >
+                        {{ getPlayerShortKindLabel(p) }}
+                      </span>
                     </label>
                   } @empty {
                     <div class="empty-state-mini">{{ i18n.pick('Brak graczy. Wyszukaj i dodaj z bazy!', 'No players yet. Search and add from database!') }}</div>
@@ -184,14 +192,22 @@
                   @if (showAttendanceDropdown() && attendanceSuggestions().length > 0) {
                     <div class="suggestions">
                       @for (s of attendanceSuggestions(); track s.id; let i = $index) {
-                        <div class="s-item"
+                        <div class="s-item s-item--with-meta"
                              [class.keyboard-active]="activeAttendanceIndex() === i"
                              (mouseenter)="activeAttendanceIndex.set(i)"
                              (click)="addPlayerToAttendanceAndSave(s)">
-                          {{ s.alias }}
+                          <span>{{ s.alias }}</span>
+                          <span class="player-kind-pill" [class.player-kind-pill--verified]="s.verifiedAccount" [class.player-kind-pill--guest]="!s.verifiedAccount">
+                            {{ getPlayerKindLabel(s) }}
+                          </span>
                         </div>
                       }
                     </div>
+                  }
+                  @if (permissions().canManageLeague || permissions().canEditMatches || authService.isAdmin()) {
+                    <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 8px;" (click)="openRosterUserModal(null)">
+                      {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
+                    </button>
                   }
                 </div>
               }
@@ -375,7 +391,14 @@
             @for (p of newMatch.homeSide.players; track p.playerId) {
               <div class="player-card-edit">
                 <div class="player-header">
-                  <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
+                  <div class="player-header-main">
+                    <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
+                    @if (getPlayerById(p.playerId); as meta) {
+                      <span class="player-kind-pill" [class.player-kind-pill--verified]="meta.verifiedAccount" [class.player-kind-pill--guest]="!meta.verifiedAccount">
+                        {{ getPlayerKindLabel(meta) }}
+                      </span>
+                    }
+                  </div>
                   <span class="remove-btn" (click)="removePlayer('home', p.playerId)"><app-spoda-icon name="x" [size]="14" /></span>
                 </div>
                 <div class="player-stats-inputs">
@@ -422,7 +445,7 @@
                 </div>
               </div>
             }
-            @if (newMatch.homeSide.players.length < 2) {
+            @if (newMatch.homeSide.players.length < maxPlayersPerSide()) {
               <div class="input-group">
                 <input class="search-input" type="text"
                        [ngModel]="searchHomePlayerQuery()"
@@ -434,21 +457,31 @@
                 @if (showHomePlayerDropdown() && homePlayerSuggestions().length > 0) {
                   <div class="suggestions">
                     @for (p of homePlayerSuggestions(); track p.id; let i = $index) {
-                      <div class="s-item"
+                      <div class="s-item s-item--with-meta"
                            [class.keyboard-active]="activeHomePlayerIndex() === i"
                            (mouseenter)="activeHomePlayerIndex.set(i)"
                            (click)="addPlayerToSide('home', p); searchHomePlayerQuery.set('')">
-                        {{ p.alias }}
+                        <span>{{ p.alias }}</span>
+                        <span class="player-kind-pill" [class.player-kind-pill--verified]="p.verifiedAccount" [class.player-kind-pill--guest]="!p.verifiedAccount">
+                          {{ getPlayerKindLabel(p) }}
+                        </span>
                       </div>
                     }
                   </div>
                 }
               </div>
-              @if (permissions().canManageLeague || authService.isAdmin()) {
-                <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 6px;" (click)="showQuickPlayerModal.set(true)">
-                  {{ i18n.pick('+ Nowy gracz w lidze', '+ New player in league') }}
-                </button>
-              }
+              <div class="side-roster-actions">
+                @if (permissions().canManageLeague || permissions().canEditMatches || authService.isAdmin()) {
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="openRosterUserModal('home')">
+                    {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
+                  </button>
+                }
+                @if (permissions().canManageLeague || authService.isAdmin()) {
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="showQuickPlayerModal.set(true)">
+                    {{ i18n.pick('+ Nowy gracz w lidze', '+ New player in league') }}
+                  </button>
+                }
+              </div>
             }
           </div>
         </div>
@@ -526,7 +559,14 @@
             @for (p of newMatch.awaySide.players; track p.playerId) {
               <div class="player-card-edit">
                 <div class="player-header">
-                  <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
+                  <div class="player-header-main">
+                    <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
+                    @if (getPlayerById(p.playerId); as meta) {
+                      <span class="player-kind-pill" [class.player-kind-pill--verified]="meta.verifiedAccount" [class.player-kind-pill--guest]="!meta.verifiedAccount">
+                        {{ getPlayerKindLabel(meta) }}
+                      </span>
+                    }
+                  </div>
                   <span class="remove-btn" (click)="removePlayer('away', p.playerId)"><app-spoda-icon name="x" [size]="14" /></span>
                 </div>
                 <div class="player-stats-inputs">
@@ -573,7 +613,7 @@
                 </div>
               </div>
             }
-            @if (newMatch.awaySide.players.length < 2) {
+            @if (newMatch.awaySide.players.length < maxPlayersPerSide()) {
               <div class="input-group">
                 <input class="search-input" type="text"
                        [ngModel]="searchAwayPlayerQuery()"
@@ -585,16 +625,26 @@
                 @if (showAwayPlayerDropdown() && awayPlayerSuggestions().length > 0) {
                   <div class="suggestions">
                     @for (p of awayPlayerSuggestions(); track p.id; let i = $index) {
-                      <div class="s-item"
+                      <div class="s-item s-item--with-meta"
                            [class.keyboard-active]="activeAwayPlayerIndex() === i"
                            (mouseenter)="activeAwayPlayerIndex.set(i)"
                            (click)="addPlayerToSide('away', p); searchAwayPlayerQuery.set('')">
-                        {{ p.alias }}
+                        <span>{{ p.alias }}</span>
+                        <span class="player-kind-pill" [class.player-kind-pill--verified]="p.verifiedAccount" [class.player-kind-pill--guest]="!p.verifiedAccount">
+                          {{ getPlayerKindLabel(p) }}
+                        </span>
                       </div>
                     }
                   </div>
                 }
               </div>
+              @if (permissions().canManageLeague || permissions().canEditMatches || authService.isAdmin()) {
+                <div class="side-roster-actions">
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="openRosterUserModal('away')">
+                    {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
+                  </button>
+                </div>
+              }
             }
           </div>
         </div>
@@ -736,6 +786,68 @@
     (closeOut)="showQuickPlayerModal.set(false)"
     (savedOut)="onQuickPlayerSaved()">
   </app-player-modal>
+}
+
+@if (showRosterUserModal()) {
+  <div class="spoda-modal-overlay" (click)="closeRosterUserModal()">
+    <div
+      class="spoda-modal-card animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Dodaj gracza z kontem do ligi', 'Add account player to league')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3><app-spoda-icon name="users" [size]="18" /> {{ i18n.pick('Dodaj gracza z kontem do ligi', 'Add account player to league') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="closeRosterUserModal()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
+      </div>
+      <div class="spoda-modal-body">
+        <input
+          type="text"
+          class="search-input"
+          style="width: 100%; box-sizing: border-box; margin-bottom: 12px;"
+          [ngModel]="rosterSearchQuery()"
+          (ngModelChange)="rosterSearchQuery.set($event); searchRosterCandidates()"
+          [placeholder]="i18n.pick('Szukaj znajomego lub dokładnej nazwy konta...', 'Search friend or exact account name...')"
+        />
+        <div class="roster-candidates-list">
+          @if (isLoadingRosterCandidates()) {
+            <p class="empty-hint">{{ i18n.pick('Wyszukiwanie użytkowników...', 'Searching users...') }}</p>
+          } @else {
+            @for (c of rosterCandidates(); track c.userId) {
+              <div class="roster-candidate-row">
+                <div class="roster-candidate-info">
+                  <strong>{{ c.name }}</strong>
+                  <div class="roster-candidate-meta">
+                    @if (c.friend) {
+                      <span class="player-kind-pill player-kind-pill--verified">{{ i18n.pick('Znajomy', 'Friend') }}</span>
+                    }
+                    @if (!c.hasPlayer) {
+                      <small>{{ i18n.pick('Utworzy profil gracza przy dodaniu', 'Will create player profile on add') }}</small>
+                    }
+                  </div>
+                </div>
+                @if (c.alreadyInLeague) {
+                  <span class="player-kind-pill player-kind-pill--verified">✓ {{ i18n.pick('Już w lidze', 'Already in league') }}</span>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--sm"
+                    [disabled]="addingRosterUserId() === c.userId"
+                    (click)="addCandidateToLeague(c)"
+                  >
+                    {{ addingRosterUserId() === c.userId ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj do ligi', 'Add to league') }}
+                  </button>
+                }
+              </div>
+            } @empty {
+              <p class="empty-hint">{{ i18n.pick('Brak pasujących użytkowników. Wpisz dokładną nazwę konta lub zaproś znajomego.', 'No matching users. Enter exact account name or add a friend.') }}</p>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  </div>
 }
 
 @if (quickTeamTargetSide() && season()?.leagueId) {

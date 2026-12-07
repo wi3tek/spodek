@@ -1,0 +1,23 @@
+# Dependencies & Build outputs
+node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/public/icons/
+frontend/public/logos/
+backend/target/
+backend/.mvn/
+*.jar
+*.war
+
+# Lockfiles & Generated trees
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+tree.txt
+
+# IDE, Env, Logs & VCS
+.idea/
+.vscode/
+.github/
+.env*
+*.log

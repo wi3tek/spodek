@@ -11,9 +11,7 @@ public final class AdminUserDtos {
 
     public record LinkedPlayerSummary(
             String playerId,
-            String alias,
-            String leagueId,
-            String leagueName
+            String alias
     ) {}
 
     public record UserSummaryResponse(
@@ -42,5 +40,16 @@ public final class AdminUserDtos {
     public record UserLookupResponse(
             String id,
             String name
+    ) {}
+
+    public record OrphanGuestResponse(
+            String id,
+            String alias,
+            String imageUrl,
+            long matchesCount,
+            boolean inheritedGuest,
+            String previousUserId,
+            LocalDateTime unlinkedAt,
+            LocalDateTime createdAt
     ) {}
 }

@@ -1,0 +1,11 @@
+# Backend Guidelines (`pl.backend.spodek`)
+- **Stack:** Java 25, Spring Boot 4.2.0, Spring WebMVC, Spring Data MongoDB, Spring Security + OAuth2 JOSE / JJWT, Caffeine Cache, Web-Push, Validation, Lombok, MapStruct.
+- **Package Map (`src/main/java/pl/backend/spodek`):**
+  - `web/` (REST controllers) -> `service/` (incl. `stats/funfacts`), `rating/service/`, `matchmaking/` (`rules/`, `model/`) -> `repository/` (MongoDB).
+  - `model/` (Mongo documents), `dto/` & `rating/model/{enums,request,response}` (API payloads), `mapper/` (MapStruct), `event/`, `migration/`, `config/`, `security/`.
+  - Config: `src/main/resources/application.yaml`.
+- **Conventions:**
+  - Use constructor injection via Lombok (`@RequiredArgsConstructor`).
+  - Use Java `record` for DTOs and MapStruct interfaces in `mapper/` for object mapping (never write manual boilerplate mappers; explicitly ignore unmapped entity audit/system fields like `id` when mapping DTOs to Mongo documents).
+  - Do not generate getters/setters or full import lists unless adding new types.
+  - When tests are requested, use Spring Boot 4 test starters (`webmvc-test`, `data-mongodb-test`, `security-test`).

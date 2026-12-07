@@ -1,10 +1,13 @@
 export interface Player {
   id?: string;
-  name: string;
   alias: string;
   imageUrl?: string;
   leagueId?: string | null;
   userId?: string | null;
+  verifiedAccount?: boolean;
+  managedByUserId?: string | null;
+  managedByAlias?: string | null;
+  inheritedGuest?: boolean;
 }
 
 export interface MyPlayerLeagueBadge {
@@ -16,7 +19,6 @@ export interface MyPlayerLeagueBadge {
 
 export interface MyPlayer {
   id: string;
-  name: string;
   alias: string;
   imageUrl?: string | null;
   matchesCount: number;
@@ -25,7 +27,6 @@ export interface MyPlayer {
   losses: number;
   goals: number;
   assists: number;
-  canDelete: boolean;
   leagues: MyPlayerLeagueBadge[];
 }
 
@@ -34,11 +35,13 @@ export interface MyPlayersOverview {
   unlimited: boolean;
   canCreateMore: boolean;
   plan: string;
+  maxManagedGuests: number;
+  managedGuestsCount: number;
+  inheritedGuestsCount: number;
   players: MyPlayer[];
 }
 
 export interface SelfPlayerUpsertRequest {
-  name: string;
   alias: string;
   imageUrl?: string | null;
 }

@@ -37,8 +37,6 @@ public class AdminUserController {
     @GetMapping("/users")
     public List<AdminUserDtos.UserSummaryResponse> getAllUsers() {
         List<AppUser> users = userRepository.findAll();
-        Map<String, String> leagueNames = leagueRepository.findAll().stream()
-                .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
 
         Map<String, Long> ownedCounts = leagueRepository.findAll().stream()
                 .filter(l -> l.getOwnerId() != null)
@@ -48,7 +46,7 @@ public class AdminUserController {
         for (Player p : playerRepository.findAll()) {
             if (p.getUserId() != null && !p.getUserId().isBlank()) {
                 linkedByUser.computeIfAbsent(p.getUserId(), ignored -> new ArrayList<>())
-                        .add(new AdminUserDtos.LinkedPlayerSummary(p.getId(), p.getAlias(), null, "Wolny strzelec"));
+                        .add(new AdminUserDtos.LinkedPlayerSummary(p.getId(), p.getAlias()));
             }
         }
 
@@ -91,9 +89,7 @@ public class AdminUserController {
         List<AdminUserDtos.LinkedPlayerSummary> linked = playerRepository.findByUserId(saved.getId()).stream()
                 .map(p -> new AdminUserDtos.LinkedPlayerSummary(
                         p.getId(),
-                        p.getAlias(),
-                        null,
-                        "Wolny strzelec"
+                        p.getAlias()
                 ))
                 .toList();
 
@@ -142,8 +138,30 @@ public class AdminUserController {
     }
 
     @GetMapping("/players/orphans")
-    public List<GuestDtos.ManagedGuestResponse> getOrphanGuests() {
-        return guestManagementService.listOrphans();
+    public List<AdminUserDtos.OrphanGuestResponse> getOrphanGuests() {
+        List<GuestDtos.ManagedGuestResponse> orphans = guestManagementService.listOrphans();
+        if (orphans.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Player> playersById = playerRepository.findAllById(
+                orphans.stream().map(GuestDtos.ManagedGuestResponse::id).toList()
+        ).stream().collect(Collectors.toMap(Player::getId, p -> p));
+
+        return orphans.stream()
+                .map(o -> {
+                    Player p = playersById.get(o.id());
+                    return new AdminUserDtos.OrphanGuestResponse(
+                            o.id(),
+                            o.alias(),
+                            o.imageUrl(),
+                            o.matchesCount(),
+                            o.inheritedGuest(),
+                            p != null ? p.getPreviousUserId() : null,
+                            p != null ? p.getUnlinkedAt() : null,
+                            o.createdAt()
+                    );
+                })
+                .toList();
     }
 
     @PostMapping("/players/{id}/reassign-manager")

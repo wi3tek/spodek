@@ -9,7 +9,6 @@ public final class LeaguePlayerDtos {
 
     public record LeaguePlayerEntry(
             String id,
-            String name,
             String alias,
             String imageUrl,
             String leagueId,
@@ -21,7 +20,21 @@ public final class LeaguePlayerDtos {
             String friendshipId,
             boolean canInviteFriend,
             String leagueAlias,
-            boolean canEditLeagueAlias
+            boolean canEditLeagueAlias,
+            boolean verifiedAccount,
+            String managedByAlias,
+            boolean inheritedGuest
+    ) {}
+
+    public record LeagueCandidateUser(
+            String userId,
+            String name,
+            String avatarUrl,
+            boolean friend,
+            boolean hasPlayer,
+            String playerId,
+            String playerAlias,
+            boolean alreadyInLeague
     ) {}
 
     public record PagedResponse<T>(

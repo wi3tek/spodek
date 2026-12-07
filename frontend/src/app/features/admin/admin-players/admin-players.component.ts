@@ -43,7 +43,7 @@ export class AdminPlayersComponent {
     const term = this.playerSearchTerm().toLowerCase();
     return this.adminService
       .players()
-      .filter((p) => p.name.toLowerCase().includes(term) || p.alias.toLowerCase().includes(term));
+      .filter((p) => p.alias.toLowerCase().includes(term));
   });
 
   paginatedPlayers = computed(() => {

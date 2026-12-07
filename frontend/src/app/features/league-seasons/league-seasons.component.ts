@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EditorCandidate, SeasonService } from '../../core/services/season.service';
 import { Season } from '../../core/models/season.model';
-import { League, LeaguePlayerEntry } from '../../core/models/league.model';
+import { League, LeagueCandidateUser, LeaguePlayerEntry } from '../../core/models/league.model';
 import { Player } from '../../core/models/player.model';
 import { AdminService } from '../../core/services/admin.service';
 import { PlayerModalComponent } from '../admin/player-modal/player-modal.component';
@@ -61,6 +61,11 @@ export class LeagueSeasonsComponent implements OnInit {
 
   showPlayerModal = signal(false);
   editingLeaguePlayer = signal<Player | null>(null);
+  showRosterUserModal = signal(false);
+  rosterSearchQuery = signal('');
+  rosterCandidates = signal<LeagueCandidateUser[]>([]);
+  isLoadingRosterCandidates = signal(false);
+  addingRosterUserId = signal<string | null>(null);
   showRulesTooltip = signal(false);
   showPermissionsModal = signal(false);
   isLoadingSeasons = signal(true);
@@ -93,6 +98,9 @@ export class LeagueSeasonsComponent implements OnInit {
     }
     if (this.showPermissionsModal()) {
       this.showPermissionsModal.set(false);
+    }
+    if (this.showRosterUserModal()) {
+      this.showRosterUserModal.set(false);
     }
   }
 
@@ -377,7 +385,6 @@ export class LeagueSeasonsComponent implements OnInit {
     } else {
       this.editingLeaguePlayer.set({
         id: entry.id,
-        name: entry.name,
         alias: entry.alias,
         imageUrl: entry.imageUrl,
         leagueId: entry.leagueId ?? undefined,
@@ -397,6 +404,69 @@ export class LeagueSeasonsComponent implements OnInit {
     if (this.leagueId()) {
       this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
     }
+  }
+
+  openRosterUserModal() {
+    this.rosterSearchQuery.set('');
+    this.showRosterUserModal.set(true);
+    this.searchRosterCandidates();
+  }
+
+  closeRosterUserModal() {
+    this.showRosterUserModal.set(false);
+  }
+
+  searchRosterCandidates() {
+    const id = this.leagueId();
+    if (!id) return;
+    this.isLoadingRosterCandidates.set(true);
+    this.leagueService.getCandidateUsers(id, this.rosterSearchQuery()).subscribe({
+      next: (list) => {
+        this.rosterCandidates.set(list);
+        this.isLoadingRosterCandidates.set(false);
+      },
+      error: (err) => {
+        this.isLoadingRosterCandidates.set(false);
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się pobrać listy użytkowników.', 'Failed to load users.'),
+          'error',
+        );
+      },
+    });
+  }
+
+  addCandidateToLeague(candidate: LeagueCandidateUser) {
+    const id = this.leagueId();
+    if (!id || candidate.alreadyInLeague || this.addingRosterUserId()) return;
+    this.addingRosterUserId.set(candidate.userId);
+    this.leagueService.addUserToRoster(id, candidate.userId).subscribe({
+      next: (added) => {
+        this.addingRosterUserId.set(null);
+        this.rosterCandidates.update((list) =>
+          list.map((item) =>
+            item.userId === candidate.userId
+              ? { ...item, hasPlayer: true, playerId: added.id ?? item.playerId, playerAlias: added.alias, alreadyInLeague: true }
+              : item,
+          ),
+        );
+        this.toast.show(`${this.i18n.pick('Dodano do ligi:', 'Added to league:')} ${added.alias}`);
+        this.loadLeaguePlayers(id, 0);
+      },
+      error: (err) => {
+        this.addingRosterUserId.set(null);
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się dodać użytkownika do ligi.', 'Failed to add user to league.'),
+          'error',
+        );
+      },
+    });
+  }
+
+  getGuestBadgeLabel(p: LeaguePlayerEntry): string {
+    if (p.managedByAlias) {
+      return this.i18n.pick(`Gość • opiekun: ${p.managedByAlias}`, `Guest • manager: ${p.managedByAlias}`);
+    }
+    return this.i18n.pick('Gość • bez opiekuna', 'Guest • no manager');
   }
 
   startAliasEdit(player: LeaguePlayerEntry) {

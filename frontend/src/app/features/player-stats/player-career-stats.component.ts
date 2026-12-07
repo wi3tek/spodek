@@ -43,9 +43,6 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
               }
               <div class="career-identity">
                 <h1 class="masthead-title">{{ c.alias }}</h1>
-                @if (c.name?.trim() && c.name!.trim() !== c.alias.trim()) {
-                  <span class="career-real-name">{{ c.name }}</span>
-                }
               </div>
             </div>
             <div class="masthead-pills">

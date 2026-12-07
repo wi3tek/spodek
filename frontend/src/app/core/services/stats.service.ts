@@ -235,7 +235,6 @@ export interface PlayerCareerTotals {
 export interface PlayerCareerStatsResponse {
   playerId: string;
   alias: string;
-  name?: string | null;
   imageUrl?: string | null;
   ownedByCurrentUser: boolean;
   totals: PlayerCareerTotals;

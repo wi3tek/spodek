@@ -39,24 +39,27 @@ import { APP_VERSION } from '../../core/constants/app-version';
         @if (i18n.lang() === 'en') {
           <div class="guide-grid">
             <section class="guide-block">
-              <h2>1. First sign-in &amp; linking an old profile</h2>
+              <h2>1. First sign-in &amp; claiming a guest profile</h2>
               <p>
                 Not every couch player needs an account right away — matches can be recorded for
-                <strong>guests</strong>. When a friend decides to sign in with Google:
+                <strong>guests</strong> managed by the league host. When a friend signs in with Google:
               </p>
               <ul>
                 <li>
-                  <strong>Played with us before?</strong> Select <em>YES</em> on the welcome screen and
-                  enter your nickname. Your account will wait as <strong>Pending</strong> until an
-                  Administrator links it to your historical matches and ELO.
+                  <strong>New account:</strong> after completing the welcome screen, your account is
+                  ready right away. Your own 1:1 player profile is created when you join a league or
+                  enter a match.
                 </li>
                 <li>
-                  <strong>New here?</strong> Select <em>NO</em> — you immediately get the
-                  <strong>Player</strong> role and can follow leagues or play in friends' leagues.
+                  <strong>Played as a guest before?</strong> Add the friend who manages your guest
+                  profile in <strong><app-spoda-icon name="users" [size]="14" /> Friends</strong>.
+                  Either your friend can send you the guest profile (<strong>PUSH</strong>), or you
+                  can request to claim it from their guest list in <strong>Profile</strong> (<strong>PULL</strong>) —
+                  your historical matches and ELO will merge into your account.
                 </li>
                 <li>
-                  <strong>Picked the wrong option?</strong> Open <strong><app-spoda-icon name="mail" [size]="14" /> Messages</strong> in the
-                  menu and send a short request to an Administrator.
+                  <strong>Undo window:</strong> if a wrong profile was claimed, the merge can be
+                  undone within <strong>7 days</strong> from the profile/claims view.
                 </li>
               </ul>
             </section>
@@ -160,24 +163,27 @@ import { APP_VERSION } from '../../core/constants/app-version';
         } @else {
           <div class="guide-grid">
             <section class="guide-block">
-              <h2>1. Pierwsze logowanie i spięcie ze starym profilem</h2>
+              <h2>1. Pierwsze logowanie i przejęcie profilu</h2>
               <p>
-                Nie każdy gracz na kanapie musi od razu zakładać konto — mecze można zapisywać na tzw.
-                <strong>gości</strong>. Kiedy znajomy zdecyduje się zalogować przez Google:
+                Nie każdy gracz na kanapie musi od razu zakładać konto — mecze można zapisywać na
+                <strong>gości</strong> zarządzanych przez gospodarza ligi. Kiedy znajomy zaloguje się przez Google:
               </p>
               <ul>
                 <li>
-                  <strong>Grałeś już u nas?</strong> Zaznacz <em>TAK</em> na ekranie powitalnym i
-                  wpisz swoją ksywkę. Konto poczeka jako <strong>Oczekujący</strong>, aż Administrator
-                  podepnie je do Twoich historycznych meczów i ELO.
+                  <strong>Nowe konto:</strong> po przejściu ekranu powitalnego konto jest od razu
+                  aktywne. Twój własny profil gracza 1:1 utworzy się w momencie dołączenia do ligi
+                  lub pierwszego meczu.
                 </li>
                 <li>
-                  <strong>Jesteś nowy?</strong> Zaznacz <em>NIE</em> — od razu dostajesz rolę
-                  <strong>Gracz</strong> i możesz obserwować ligi lub grać w ligach znajomych.
+                  <strong>Grałeś wcześniej jako gość?</strong> Dodaj do znajomych osobę, która opiekuje
+                  się Twoim profilem gościa w zakładce <strong><app-spoda-icon name="users" [size]="14" /> Znajomi</strong>.
+                  Znajomy może przekazać Ci profil (<strong>PUSH</strong>) albo sam możesz wysłać
+                  prośbę o przejęcie z listy jego gości w <strong>Profilu</strong> (<strong>PULL</strong>) —
+                  historia meczów i ELO zostaną scalone z Twoim kontem.
                 </li>
                 <li>
-                  <strong>Pomyliłeś wybór?</strong> W menu otwórz <strong><app-spoda-icon name="mail" [size]="14" /> Wiadomości</strong> i
-                  napisz krótką prośbę do Administratora.
+                  <strong>Okno cofnięcia (7 dni):</strong> w razie pomyłki przejęcie i scalenie profilu
+                  można cofnąć przez <strong>7 dni</strong> w widoku profilu / przejęć.
                 </li>
               </ul>
             </section>

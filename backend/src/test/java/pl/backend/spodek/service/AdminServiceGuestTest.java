@@ -45,6 +45,12 @@ class AdminServiceGuestTest {
     private MongoTemplate mongoTemplate;
     @Mock
     private GuestManagementService guestManagementService;
+    @Mock
+    private AliasPolicyService aliasPolicyService;
+    @Mock
+    private LeaguePlayerAliasService leaguePlayerAliasService;
+    @Mock
+    private PlayerLinkService playerLinkService;
 
     @InjectMocks
     private AdminService service;
@@ -60,7 +66,6 @@ class AdminServiceGuestTest {
         when(playerRepository.save(any(Player.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Player candidate = new Player();
-        candidate.setName("Jakub");
         candidate.setAlias("Kuba");
         Player saved = service.savePlayer(candidate);
 

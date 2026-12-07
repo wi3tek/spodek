@@ -27,7 +27,7 @@ export class PlayerModalComponent implements OnInit {
   isEditMode = false;
   errorMsg = signal<string | null>(null);
   failedAvatarUrl = signal<string | null>(null);
-  formData: Player = { id: '', name: '', alias: '', imageUrl: '', leagueId: null };
+  formData: Player = { id: '', alias: '', imageUrl: '', leagueId: null };
 
   @HostListener('document:keydown.escape')
   handleEscape() {
@@ -41,7 +41,7 @@ export class PlayerModalComponent implements OnInit {
       this.isEditMode = true;
       this.formData = { ...p, leagueId: null };
     } else {
-      this.formData.leagueId = null;
+      this.formData.leagueId = this.defaultLeagueId() ?? null;
     }
   }
 
@@ -62,22 +62,10 @@ export class PlayerModalComponent implements OnInit {
     this.closeOut.emit();
   }
 
-  isAliasUnique(alias: string, excludeId?: string): boolean {
-    const normalized = alias.trim().toLowerCase();
-    return !this.adminService
-      .players()
-      .some((p) => p.alias.trim().toLowerCase() === normalized && p.id !== excludeId);
-  }
-
   save() {
     this.errorMsg.set(null);
     if (!this.formData.alias?.trim()) {
       this.errorMsg.set('Wypełnij ksywkę (alias) gracza!');
-      return;
-    }
-
-    if (!this.isAliasUnique(this.formData.alias, this.formData.id)) {
-      this.errorMsg.set('Gracz o tej ksywce już istnieje w systemie.');
       return;
     }
 

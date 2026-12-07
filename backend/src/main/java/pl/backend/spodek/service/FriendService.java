@@ -109,8 +109,7 @@ public class FriendService {
             if (p.getUserId() == null || p.getUserId().isBlank() || excludedIds.contains(p.getUserId())) {
                 continue;
             }
-            if ((p.getAlias() != null && p.getAlias().toLowerCase(Locale.ROOT).contains(query))
-                    || (p.getName() != null && p.getName().toLowerCase(Locale.ROOT).contains(query))) {
+            if (p.getAlias() != null && p.getAlias().toLowerCase(Locale.ROOT).contains(query)) {
                 matchedUserIds.add(p.getUserId());
             }
         }

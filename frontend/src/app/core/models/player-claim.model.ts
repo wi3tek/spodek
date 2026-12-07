@@ -1,11 +1,19 @@
 export interface ManagedGuest {
   id: string;
-  name: string;
   alias: string;
   imageUrl?: string | null;
   matchesCount: number;
   managedByUserId?: string | null;
+  inheritedGuest?: boolean;
   createdAt?: string | null;
+}
+
+export interface GuestListResponse {
+  maxManagedGuests: number;
+  managedGuestsCount: number;
+  inheritedGuestsCount: number;
+  unlimited: boolean;
+  guests: ManagedGuest[];
 }
 
 export interface UndoableClaim {

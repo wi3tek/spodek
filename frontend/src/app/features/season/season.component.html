@@ -85,6 +85,7 @@
   @if (showMatchForm() && seasonId()) {
     <app-season-match-form-modal
       [season]="season()"
+      [league]="league()"
       [seasonId]="seasonId()!"
       [matches]="matches()"
       [allPlayers]="allPlayers()"

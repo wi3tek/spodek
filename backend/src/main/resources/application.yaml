@@ -15,6 +15,9 @@ server:
     mime-types: application/json,application/xml,text/html,text/xml,text/plain,text/css,application/javascript,text/event-stream
 
 app:
+  limits:
+    free-max-guests: ${APP_LIMITS_FREE_MAX_GUESTS:10}
+    pro-max-guests: ${APP_LIMITS_PRO_MAX_GUESTS:100}
   migration:
     player-user:
       enabled: ${PLAYER_USER_MIGRATION_ENABLED:false}

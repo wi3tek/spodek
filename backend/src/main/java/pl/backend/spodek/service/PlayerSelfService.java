@@ -42,6 +42,7 @@ public class PlayerSelfService {
     private final AdminService adminService;
     private final SupportService supportService;
     private final AliasPolicyService aliasPolicyService;
+    private final GuestManagementService guestManagementService;
 
     public MyPlayersOverviewResponse getMyPlayersOverview() {
         AppUser currentUser = accessService.getCurrentUser();
@@ -60,9 +61,12 @@ public class PlayerSelfService {
         boolean canCreateMore = players.isEmpty();
         return new MyPlayersOverviewResponse(
                 MAX_OWN_PLAYERS,
-                false,
+                guestManagementService.isUnlimitedGuests(currentUser),
                 canCreateMore,
                 currentUser.getEffectivePlan(),
+                guestManagementService.resolveMaxManagedGuests(currentUser),
+                guestManagementService.countManagedNonInherited(currentUser.getId()),
+                guestManagementService.countInherited(currentUser.getId()),
                 summaries
         );
     }
@@ -74,12 +78,10 @@ public class PlayerSelfService {
             throw new IllegalStateException("Masz już swój profil gracza. Konto może mieć tylko jeden profil.");
         }
 
-        String cleanName = InputSanitizer.trimBounded(request.name(), "Imię gracza", 80, true);
         String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
 
         Player player = new Player();
-        player.setName(cleanName);
         player.setAlias(cleanAlias);
         player.syncAliasNormalized();
         player.setImageUrl(cleanImageUrl);
@@ -111,7 +113,6 @@ public class PlayerSelfService {
             throw new AccessDeniedException("Możesz edytować wyłącznie własnego gracza");
         }
 
-        String cleanName = InputSanitizer.trimBounded(request.name(), "Imię gracza", 80, true);
         String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
 
@@ -121,13 +122,11 @@ public class PlayerSelfService {
                     ? currentUser
                     : userRepository.findById(existing.getUserId())
                             .orElseThrow(() -> new NoSuchElementException("Konto gracza nie istnieje"));
-            existing.setName(cleanName);
             existing.setImageUrl(cleanImageUrl);
             existing.setLeagueId(null);
             saved = aliasPolicyService.changeGlobalAlias(owner, existing, cleanAlias);
         } else {
             adminService.assertAliasUnique(cleanAlias, existing);
-            existing.setName(cleanName);
             existing.setAlias(cleanAlias);
             existing.syncAliasNormalized();
             existing.setImageUrl(cleanImageUrl);
@@ -137,17 +136,6 @@ public class PlayerSelfService {
         Map<String, String> leagueNames = leagueRepository.findAll().stream()
                 .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
         return buildSummary(saved, leagueNames);
-    }
-
-    public void deleteMyPlayer(String playerId) {
-        AppUser currentUser = accessService.getCurrentUser();
-        Player existing = playerRepository.findById(playerId)
-                .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje"));
-
-        if (!currentUser.getId().equals(existing.getUserId()) && !accessService.isAdmin(currentUser)) {
-            throw new AccessDeniedException("Możesz usunąć wyłącznie własnego gracza");
-        }
-        adminService.deletePlayer(playerId);
     }
 
     private MyPlayerResponse buildSummary(Player player, Map<String, String> leagueNames) {
@@ -203,7 +191,6 @@ public class PlayerSelfService {
 
         return new MyPlayerResponse(
                 player.getId(),
-                player.getName(),
                 player.getAlias(),
                 player.getImageUrl(),
                 totalMatchesCount,
@@ -212,7 +199,6 @@ public class PlayerSelfService {
                 losses,
                 goals,
                 assists,
-                totalMatchesCount == 0,
                 leagueBadges
         );
     }

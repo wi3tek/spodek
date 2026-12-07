@@ -62,10 +62,6 @@ export class AdminService {
     return this.http.put<MyPlayer>(`${this.playersUrl}/me/${encodeURIComponent(playerId)}`, payload);
   }
 
-  deleteMyPlayer(playerId: string): Observable<void> {
-    return this.http.delete<void>(`${this.playersUrl}/me/${encodeURIComponent(playerId)}`);
-  }
-
   // --- DRUŻYNY ---
   loadTeams(forceRefresh = false) {
     if (forceRefresh) {

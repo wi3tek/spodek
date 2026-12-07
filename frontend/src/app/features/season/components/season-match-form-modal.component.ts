@@ -22,6 +22,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { SeasonPermissions } from '../../../core/services/season.service';
+import { League, LeagueCandidateUser } from '../../../core/models/league.model';
 import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { PlayerModalComponent } from '../../admin/player-modal/player-modal.component';
@@ -56,6 +57,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   public readonly i18n = inject(I18nService);
 
   season = input<any | null>(null);
+  league = input<League | null>(null);
   seasonId = input.required<string>();
   matches = input<any[]>([]);
   allPlayers = input<any[]>([]);
@@ -111,6 +113,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
   quickTeamTargetSide = signal<'home' | 'away' | null>(null);
   quickTeamInitialName = signal<string>('');
   showQuickPlayerModal = signal(false);
+  showRosterUserModal = signal(false);
+  rosterTargetSide = signal<'home' | 'away' | null>(null);
+  rosterSearchQuery = signal('');
+  rosterCandidates = signal<LeagueCandidateUser[]>([]);
+  isLoadingRosterCandidates = signal(false);
+  addingRosterUserId = signal<string | null>(null);
+  resolvedLeague = signal<League | null>(null);
   showMatchmakingHelpModal = signal(false);
   activeMobileTab = signal<'squad' | 'home' | 'away' | 'comments'>('squad');
 
@@ -153,6 +162,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   ngOnInit() {
+    if (!this.league() && this.season()?.leagueId) {
+      this.leagueService.getLeagueById(this.season().leagueId).subscribe((l) => this.resolvedLeague.set(l));
+    }
     const editing = this.editingMatch();
     if (editing) {
       this.newMatch = JSON.parse(JSON.stringify(editing));
@@ -187,12 +199,18 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.teamBrowserSide.set(null);
     } else if (this.quickTeamTargetSide()) {
       this.quickTeamTargetSide.set(null);
+    } else if (this.showRosterUserModal()) {
+      this.showRosterUserModal.set(false);
     } else if (this.showQuickPlayerModal()) {
       this.showQuickPlayerModal.set(false);
     } else {
       this.closeOut.emit();
     }
   }
+
+  maxPlayersPerSide = computed(
+    () => this.league()?.maxPlayersPerSide ?? this.resolvedLeague()?.maxPlayersPerSide ?? 4,
+  );
 
   currentMatchmakingMode = computed(
     () => this.matchmakingModeOverride() ?? (this.season()?.matchmakingMode || 'FAIR_MIX'),
@@ -250,7 +268,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
       .filter(
         (p) =>
           !visibleIds.includes(p.id) &&
-          (p.alias.toLowerCase().includes(query) || (p.name || '').toLowerCase().includes(query)),
+          p.alias.toLowerCase().includes(query),
       )
       .slice(0, 5);
   });
@@ -266,7 +284,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
       .filter(
         (p) =>
           !selectedIds.includes(p.id) &&
-          (p.alias.toLowerCase().includes(query) || (p.name || '').toLowerCase().includes(query)),
+          p.alias.toLowerCase().includes(query),
       )
       .sort((a, b) => a.alias.localeCompare(b.alias))
       .slice(0, 10);
@@ -457,45 +475,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
       });
   }
 
-  private findDuplicateUserPlayerAliasInLeague(candidate: any): string | null {
-    const candidateId = candidate?.id;
-    const playerObj =
-      candidate?.userId !== undefined ? candidate : this.allPlayers().find((p) => p.id === candidateId);
-    const userId = playerObj?.userId;
-    if (!userId) return null;
-
-    for (const selectedId of this.getSelectedPlayerIds()) {
-      if (selectedId === candidateId) continue;
-      const other = this.allPlayers().find((p) => p.id === selectedId);
-      if (other?.userId === userId) return other.alias;
-    }
-
-    for (const match of this.matches()) {
-      if (this.editingMatch()?.id === match.id) continue;
-      const sidePlayers = [...(match.homeSide?.players || []), ...(match.awaySide?.players || [])];
-      for (const mp of sidePlayers) {
-        if (mp.playerId === candidateId) continue;
-        const other = this.allPlayers().find((p) => p.id === mp.playerId);
-        if (other?.userId === userId) return other.alias;
-      }
-    }
-    return null;
-  }
-
   addPlayerToSide(side: 'home' | 'away', player: any) {
     const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
-    if (target.players.some((p: any) => p.playerId === player.id) || target.players.length >= 2) return;
-
-    const conflictAlias = this.findDuplicateUserPlayerAliasInLeague(player);
-    if (conflictAlias) {
-      this.matchFormError.set(
-        this.i18n.pick(
-          `Użytkownik ma już zarejestrowanego gracza: ${conflictAlias} w tej lidze. Sprawdź zasady.`,
-          `This user already has a registered player (${conflictAlias}) in this league. Check rules.`,
-        ),
-      );
-      return;
-    }
+    if (target.players.some((p: any) => p.playerId === player.id) || target.players.length >= this.maxPlayersPerSide()) return;
 
     this.matchFormError.set(null);
     target.players.push({
@@ -508,6 +490,100 @@ export class SeasonMatchFormModalComponent implements OnInit {
       redCards: 0,
     });
     this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  getPlayerById(playerId: string) {
+    return this.allPlayers().find((p) => p.id === playerId) ?? null;
+  }
+
+  getPlayerKindLabel(player: any): string {
+    if (!player) return '';
+    if (player.verifiedAccount) {
+      return this.i18n.pick('✓ Konto', '✓ Account');
+    }
+    if (player.managedByAlias) {
+      return this.i18n.pick(`Gość • opiekun: ${player.managedByAlias}`, `Guest • manager: ${player.managedByAlias}`);
+    }
+    return this.i18n.pick('Gość • bez opiekuna', 'Guest • no manager');
+  }
+
+  getPlayerShortKindLabel(player: any): string {
+    if (!player) return '';
+    if (player.verifiedAccount) {
+      return this.i18n.pick('✓ Konto', '✓ Account');
+    }
+    if (player.managedByAlias) {
+      return this.i18n.pick(`Gość (${player.managedByAlias})`, `Guest (${player.managedByAlias})`);
+    }
+    return this.i18n.pick('Gość', 'Guest');
+  }
+
+  openRosterUserModal(targetSide: 'home' | 'away' | null = null) {
+    this.rosterTargetSide.set(targetSide);
+    this.rosterSearchQuery.set('');
+    this.showRosterUserModal.set(true);
+    this.searchRosterCandidates();
+  }
+
+  closeRosterUserModal() {
+    this.showRosterUserModal.set(false);
+    this.rosterTargetSide.set(null);
+  }
+
+  searchRosterCandidates() {
+    const leagueId = this.season()?.leagueId;
+    if (!leagueId) return;
+    this.isLoadingRosterCandidates.set(true);
+    this.leagueService.getCandidateUsers(leagueId, this.rosterSearchQuery()).subscribe({
+      next: (list) => {
+        this.rosterCandidates.set(list);
+        this.isLoadingRosterCandidates.set(false);
+      },
+      error: (err) => {
+        this.isLoadingRosterCandidates.set(false);
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się pobrać listy użytkowników.', 'Failed to load users.'),
+          'error',
+        );
+      },
+    });
+  }
+
+  addCandidateToLeague(candidate: LeagueCandidateUser) {
+    const leagueId = this.season()?.leagueId;
+    if (!leagueId || candidate.alreadyInLeague || this.addingRosterUserId()) return;
+    this.addingRosterUserId.set(candidate.userId);
+    this.leagueService.addUserToRoster(leagueId, candidate.userId).subscribe({
+      next: (added) => {
+        this.addingRosterUserId.set(null);
+        this.rosterCandidates.update((list) =>
+          list.map((item) =>
+            item.userId === candidate.userId
+              ? { ...item, hasPlayer: true, playerId: added.id ?? item.playerId, playerAlias: added.alias, alreadyInLeague: true }
+              : item,
+          ),
+        );
+        this.adminService.getPlayers(leagueId).subscribe((players) => {
+          this.playersUpdatedOut.emit(players);
+          const resolved = players.find((p) => p.id === added.id) ?? added;
+          const side = this.rosterTargetSide();
+          if (side) {
+            this.addPlayerToSide(side, resolved);
+            this.closeRosterUserModal();
+          } else if (!this.editingMatch()) {
+            this.addPlayerToAttendanceAndSave(resolved);
+          }
+          this.toast.show(`${this.i18n.pick('Dodano do ligi:', 'Added to league:')} ${resolved.alias}`);
+        });
+      },
+      error: (err) => {
+        this.addingRosterUserId.set(null);
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się dodać użytkownika do ligi.', 'Failed to add user to league.'),
+          'error',
+        );
+      },
+    });
   }
 
   removePlayer(side: 'home' | 'away', playerId: string) {

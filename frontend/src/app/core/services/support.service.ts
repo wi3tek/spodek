@@ -31,8 +31,17 @@ export interface SupportThread {
 export interface LinkedPlayerSummary {
   playerId: string;
   alias: string;
-  leagueId?: string | null;
-  leagueName: string;
+}
+
+export interface OrphanGuest {
+  id: string;
+  alias: string;
+  imageUrl?: string | null;
+  matchesCount: number;
+  inheritedGuest: boolean;
+  previousUserId?: string | null;
+  unlinkedAt?: string | null;
+  createdAt?: string | null;
 }
 
 export interface AdminUserSummary {
@@ -92,6 +101,17 @@ export class SupportService {
 
   unlinkPlayer(playerId: string): Observable<void> {
     return this.http.delete<void>(`${this.adminUrl}/users/unlink-player/${playerId}`);
+  }
+
+  getOrphanGuests(): Observable<OrphanGuest[]> {
+    return this.http.get<OrphanGuest[]>(`${this.adminUrl}/players/orphans`);
+  }
+
+  reassignGuestManager(playerId: string, newManagerId: string): Observable<OrphanGuest> {
+    return this.http.post<OrphanGuest>(
+      `${this.adminUrl}/players/${encodeURIComponent(playerId)}/reassign-manager`,
+      { newManagerId },
+    );
   }
 
   getAllSupportThreads(): Observable<SupportThread[]> {

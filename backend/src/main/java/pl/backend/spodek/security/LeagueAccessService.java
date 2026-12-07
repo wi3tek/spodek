@@ -91,6 +91,10 @@ public class LeagueAccessService {
             leagueIds.addAll(playedLeagueIds);
         }
 
+        List<String> allPlayerIds = linkedPlayers.stream().map(Player::getId).toList();
+        Query rosterQuery = new Query(Criteria.where("rosterPlayerIds").in(allPlayerIds));
+        mongoTemplate.find(rosterQuery, League.class).forEach(l -> leagueIds.add(l.getId()));
+
         return leagueIds;
     }
 

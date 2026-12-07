@@ -4,13 +4,16 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pl.backend.spodek.dto.LeaguePlayerDtos.LeagueCandidateUser;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
 import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
 import pl.backend.spodek.dto.LeagueViewResponse;
 import pl.backend.spodek.dto.RestDtos.LeagueUpsertRequest;
+import pl.backend.spodek.dto.RestDtos.PlayerResponse;
 import pl.backend.spodek.dto.RestDtos.TeamAliasRequest;
 import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.security.LeagueAccessService;
+import pl.backend.spodek.service.AdminService;
 import pl.backend.spodek.service.LeagueService;
 import pl.backend.spodek.service.LeaguePlayerAliasService;
 import pl.backend.spodek.service.LeagueTeamAliasService;
@@ -25,6 +28,7 @@ import java.util.Set;
 public class LeagueController {
 
     private final LeagueService leagueService;
+    private final AdminService adminService;
     private final LeagueTeamAliasService leagueTeamAliasService;
     private final LeaguePlayerAliasService leaguePlayerAliasService;
     private final LeagueAccessService accessService;
@@ -64,6 +68,22 @@ public class LeagueController {
             @RequestParam(defaultValue = "LAST_MATCH") String sort
     ) {
         return leagueService.getLeaguePlayers(leagueId, page, size, sort);
+    }
+
+    @GetMapping("/{leagueId}/candidate-users")
+    public List<LeagueCandidateUser> getCandidateUsers(
+            @PathVariable String leagueId,
+            @RequestParam(defaultValue = "") String q
+    ) {
+        return leagueService.getCandidateUsers(leagueId, q);
+    }
+
+    @PostMapping("/{leagueId}/roster/{userId}")
+    public PlayerResponse addUserToRoster(
+            @PathVariable String leagueId,
+            @PathVariable String userId
+    ) {
+        return adminService.toPlayerResponse(leagueService.addUserToRoster(leagueId, userId), mapper);
     }
 
     @PutMapping("/{leagueId}/players/{playerId}/alias")

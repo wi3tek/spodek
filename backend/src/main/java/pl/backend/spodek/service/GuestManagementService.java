@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.config.LimitsProperties;
+import pl.backend.spodek.dto.GuestDtos.GuestListResponse;
 import pl.backend.spodek.dto.GuestDtos.ManagedGuestResponse;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
@@ -24,8 +26,6 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class GuestManagementService {
 
-    public static final int FREE_MAX_MANAGED_GUESTS = 10;
-
     private final PlayerRepository playerRepository;
     private final MatchRepository matchRepository;
     private final UserRepository userRepository;
@@ -33,19 +33,52 @@ public class GuestManagementService {
     private final LeagueAccessService accessService;
     private final NotificationService notificationService;
     private final PlayerLinkService playerLinkService;
+    private final LimitsProperties limitsProperties;
 
     public long countManaged(String userId) {
         return playerRepository.countByManagedByUserIdAndUserIdIsNull(userId);
     }
 
-    /** Limit dotyczy wyłącznie tworzenia nowych gości i przyjmowania transferów; istniejący nadmiar nie jest usuwany. */
+    /** Liczy wyłącznie gości utworzonych ręcznie (odziedziczeni po usunięciu konta nie zużywają limitu). */
+    public long countManagedNonInherited(String userId) {
+        return playerRepository.findByManagedByUserIdAndUserIdIsNull(userId).stream()
+                .filter(p -> !p.isInheritedGuest())
+                .count();
+    }
+
+    public long countInherited(String userId) {
+        return playerRepository.findByManagedByUserIdAndUserIdIsNull(userId).stream()
+                .filter(Player::isInheritedGuest)
+                .count();
+    }
+
+    public boolean isUnlimitedGuests(AppUser user) {
+        return accessService.isAdmin(user);
+    }
+
+    public int resolveMaxManagedGuests(AppUser user) {
+        if (isUnlimitedGuests(user)) {
+            return 0;
+        }
+        if (AppUser.PLAN_PRO.equals(user.getEffectivePlan())) {
+            return limitsProperties.getProMaxGuests();
+        }
+        return limitsProperties.getFreeMaxGuests();
+    }
+
+    /** Limit dotyczy wyłącznie tworzenia nowych gości i przyjmowania transferów nieodziedziczonych; ADMIN bez limitu. */
     public void assertCanManageMore(AppUser user) {
-        if (accessService.isProOrAdmin(user)) {
+        if (isUnlimitedGuests(user)) {
             return;
         }
-        if (countManaged(user.getId()) >= FREE_MAX_MANAGED_GUESTS) {
-            throw new IllegalStateException("Osiągnięto limit " + FREE_MAX_MANAGED_GUESTS
-                    + " zarządzanych gości w planie FREE. Przejdź na PRO lub przekaż opiekę nad częścią gości.");
+        int maxGuests = resolveMaxManagedGuests(user);
+        if (countManagedNonInherited(user.getId()) >= maxGuests) {
+            String plan = user.getEffectivePlan();
+            String hint = AppUser.PLAN_PRO.equals(plan)
+                    ? "Przekaż opiekę nad częścią gości."
+                    : "Przejdź na PRO lub przekaż opiekę nad częścią gości.";
+            throw new IllegalStateException("Osiągnięto limit " + maxGuests
+                    + " zarządzanych gości w planie " + plan + ". " + hint);
         }
     }
 
@@ -55,6 +88,23 @@ public class GuestManagementService {
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
                 .map(this::toResponse)
                 .toList();
+    }
+
+    public GuestListResponse getManagedOverview() {
+        AppUser currentUser = accessService.getCurrentUser();
+        List<ManagedGuestResponse> guests = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
+                .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
+                .map(this::toResponse)
+                .toList();
+        long managedCount = guests.stream().filter(g -> !g.inheritedGuest()).count();
+        long inheritedCount = guests.stream().filter(ManagedGuestResponse::inheritedGuest).count();
+        return new GuestListResponse(
+                resolveMaxManagedGuests(currentUser),
+                managedCount,
+                inheritedCount,
+                isUnlimitedGuests(currentUser),
+                guests
+        );
     }
 
     /** Goście znajomego (tylko dla potwierdzonej znajomości) - źródło dla prośby PULL. */
@@ -98,13 +148,17 @@ public class GuestManagementService {
 
         AppUser target = userRepository.findById(toUserId)
                 .orElseThrow(() -> new NoSuchElementException("Użytkownik docelowy nie istnieje"));
-        boolean friends = friendshipRepository.findByPairKey(Friendship.buildPairKey(currentUser.getId(), target.getId()))
-                .map(f -> Friendship.STATUS_ACCEPTED.equals(f.getStatus()))
-                .orElse(false);
-        if (!friends) {
-            throw new AccessDeniedException("Opiekę można przekazać tylko znajomemu");
+        if (!isAdmin) {
+            boolean friends = friendshipRepository.findByPairKey(Friendship.buildPairKey(currentUser.getId(), target.getId()))
+                    .map(f -> Friendship.STATUS_ACCEPTED.equals(f.getStatus()))
+                    .orElse(false);
+            if (!friends) {
+                throw new AccessDeniedException("Opiekę można przekazać tylko znajomemu");
+            }
+            if (!player.isInheritedGuest()) {
+                assertCanManageMore(target);
+            }
         }
-        assertCanManageMore(target);
 
         player.setPreviousManagedByUserId(player.getManagedByUserId());
         player.setManagedByUserId(target.getId());
@@ -134,6 +188,7 @@ public class GuestManagementService {
                 .orElseThrow(() -> new NoSuchElementException("Użytkownik nie istnieje"));
         player.setPreviousManagedByUserId(player.getManagedByUserId());
         player.setManagedByUserId(newManager.getId());
+        player.setInheritedGuest(true);
         Player saved = playerRepository.save(player);
         playerLinkService.evictCaches();
         return toResponse(saved);
@@ -142,11 +197,11 @@ public class GuestManagementService {
     private ManagedGuestResponse toResponse(Player p) {
         return new ManagedGuestResponse(
                 p.getId(),
-                p.getName(),
                 p.getAlias(),
                 p.getImageUrl(),
                 matchRepository.countByPlayerInvolvement(p.getId()),
                 p.getManagedByUserId(),
+                p.isInheritedGuest(),
                 p.getCreatedAt()
         );
     }

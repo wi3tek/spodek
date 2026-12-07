@@ -9,7 +9,6 @@ import {
 import { HeaderService } from '../../../core/services/header.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { AdminService } from '../../../core/services/admin.service';
-import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { MyPlayer, MyPlayersOverview } from '../../../core/models/player.model';
 import { PlayerCareerStatsResponse, StatsService } from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
@@ -100,54 +99,44 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         </section>
 
         <!-- SEKCJA: MOI GOŚCIE -->
-        @if (myPlayersOverview(); as gov) {
-          <app-guest-management [unlimited]="gov.unlimited" />
-        }
+        <app-guest-management />
         <app-claims-panel />
 
-        <!-- SEKCJA: MOI GRACZE -->
+        <!-- SEKCJA: MÓJ PROFIL GRACZA (1:1) -->
         <section class="card my-players-card">
           <div class="players-card-head">
             <div>
-              <h2>🎮 {{ i18n.pick('Moi gracze', 'My players') }}</h2>
+              <h2>🎮 {{ i18n.pick('Mój profil gracza', 'My player profile') }}</h2>
               @if (myPlayersOverview(); as overview) {
                 <p class="players-status-line">
                   @if (overview.players.length > 0) {
-                    <span class="status-linked">✓ {{ i18n.pick('Powiązano', 'Linked') }} ({{ overview.players.length }})</span>
+                    <span class="status-linked">✓ {{ i18n.pick('Profil utworzony', 'Profile created') }}</span>
                   } @else {
-                    <span class="status-unlinked">{{ i18n.pick('Brak powiązanych profili gracza', 'No linked player profiles') }}</span>
+                    <span class="status-unlinked">{{ i18n.pick('Brak profilu gracza', 'No player profile yet') }}</span>
                   }
                   <span class="plan-limit-note">
-                    • {{ overview.unlimited ? i18n.pick('Konto PRO / ADMIN: bez limitu', 'PRO / ADMIN Account: unlimited') : i18n.pick('Konto FREE: maks. 1 własny gracz', 'FREE Account: max 1 own player') }}
+                    • {{ i18n.pick('Zasada 1:1 — jeden profil powiązany z kontem', '1:1 rule — one profile linked to your account') }}
                   </span>
                 </p>
               }
             </div>
-
-            @if (myPlayersOverview(); as ov) {
-              @if (ov.canCreateMore && ov.players.length > 0) {
-                <button type="button" class="btn btn--primary btn--sm" (click)="openPlayerModal(null)">
-                  {{ i18n.pick('+ Utwórz gracza', '+ Create player') }}
-                </button>
-              }
-            }
           </div>
 
           @if (loadingPlayers()) {
-            <p class="muted-text">{{ i18n.pick('Ładowanie Twoich profili graczy...', 'Loading your player profiles...') }}</p>
+            <p class="muted-text">{{ i18n.pick('Ładowanie Twojego profilu gracza...', 'Loading your player profile...') }}</p>
           } @else if (myPlayersOverview(); as overview) {
             @if (overview.players.length === 0) {
               <div class="empty-players-box">
                 <p>
                   @if (i18n.lang() === 'en') {
-                    You do not have a linked player yet. Create your player now or ask an Administrator in <strong>📩 Messages</strong> to link a historical profile.
+                    You do not have a player profile yet. If you played earlier as a couch guest, ask your friend (the guest manager) to transfer the profile in the app (<strong>Friends</strong> / <strong>Profile</strong>), or create a new profile now.
                   } @else {
-                    Nie masz jeszcze przypisanego gracza. Utwórz swojego gracza teraz albo poproś Administratora w zakładce <strong>📩 Wiadomości</strong> o podpięcie historycznego profilu.
+                    Nie masz jeszcze profilu gracza. Jeśli grałeś wcześniej jako gość na kanapie, poproś znajomego (opiekuna gościa) o przekazanie profilu w aplikacji (<strong>Znajomi</strong> / <strong>Profil</strong>) albo utwórz nowy profil teraz.
                   }
                 </p>
                 @if (overview.canCreateMore) {
                   <button type="button" class="btn btn--secondary btn--sm" (click)="openPlayerModal(null)">
-                    <span aria-hidden="true">✨</span> {{ i18n.pick('Utwórz mojego gracza', 'Create my player') }}
+                    <span aria-hidden="true">✨</span> {{ i18n.pick('Utwórz mój profil gracza', 'Create my player profile') }}
                   </button>
                 }
               </div>
@@ -177,7 +166,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                       </div>
                     } @else {
                       <div class="my-player-leagues">
-                        <span class="league-pill league-pill--empty">{{ i18n.pick('Wolny strzelec — czeka na pierwszy mecz w lidze', 'Free agent — waiting for first league match') }}</span>
+                        <span class="league-pill league-pill--empty">{{ i18n.pick('Gotowy do gry — czeka na pierwszy mecz w lidze', 'Ready to play — waiting for first league match') }}</span>
                       </div>
                     }
 
@@ -209,15 +198,6 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                           (click)="applyPlayerAvatarAndSave(p)"
                         >
                           <span aria-hidden="true">🖼️</span> {{ i18n.pick('Użyj avatara', 'Use avatar') }}
-                        </button>
-                      }
-                      @if (p.canDelete) {
-                        <button
-                          type="button"
-                          class="btn btn--danger btn--sm"
-                          (click)="deleteOwnPlayer(p)"
-                        >
-                          <span aria-hidden="true">🗑️</span> {{ i18n.t('common.delete') }}
                         </button>
                       }
                     </div>
@@ -272,7 +252,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
               }
 
               <div class="spoda-form-grid">
-                <div class="spoda-field">
+                <div class="spoda-field spoda-field--full">
                   <label class="spoda-label" for="ownPlayerAlias">{{ i18n.pick('Unikalna ksywka *', 'Unique nickname *') }}</label>
                   <input
                     id="ownPlayerAlias"
@@ -285,21 +265,6 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                     maxlength="40"
                     required
                     autofocus
-                  />
-                </div>
-
-                <div class="spoda-field">
-                  <label class="spoda-label" for="ownPlayerName">{{ i18n.pick('Imię / Opis *', 'Name / Description *') }}</label>
-                  <input
-                    id="ownPlayerName"
-                    type="text"
-                    class="spoda-control"
-                    name="ownPlayerName"
-                    [ngModel]="playerFormName()"
-                    (ngModelChange)="playerFormName.set($event)"
-                    [placeholder]="i18n.pick('np. Maciej Kowalski', 'e.g. Mike Smith')"
-                    maxlength="80"
-                    required
                   />
                 </div>
 
@@ -324,7 +289,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
               <button
                 type="submit"
                 class="btn btn--primary btn--sm"
-                [disabled]="savingOwnPlayer() || !playerFormAlias().trim() || !playerFormName().trim()"
+                [disabled]="savingOwnPlayer() || !playerFormAlias().trim()"
               >
                 @if (!savingOwnPlayer()) {
                   <span aria-hidden="true">💾</span>
@@ -988,7 +953,6 @@ export class ProfileComponent implements OnInit {
   private toast = inject(ToastService);
   private adminService = inject(AdminService);
   private statsService = inject(StatsService);
-  private confirmDialog = inject(ConfirmDialogService);
   public i18n = inject(I18nService);
 
   name = signal('');
@@ -1002,7 +966,6 @@ export class ProfileComponent implements OnInit {
   showPlayerModal = signal(false);
   editingOwnPlayer = signal<MyPlayer | null>(null);
   playerFormAlias = signal('');
-  playerFormName = signal('');
   playerFormImageUrl = signal('');
   savingOwnPlayer = signal(false);
   playerModalError = signal<string | null>(null);
@@ -1107,11 +1070,9 @@ export class ProfileComponent implements OnInit {
     this.playerModalError.set(null);
     if (player) {
       this.playerFormAlias.set(player.alias);
-      this.playerFormName.set(player.name);
       this.playerFormImageUrl.set(player.imageUrl || '');
     } else {
-      this.playerFormAlias.set('');
-      this.playerFormName.set(this.authService.userName() || '');
+      this.playerFormAlias.set(this.authService.userName() || '');
       this.playerFormImageUrl.set(this.authService.userAvatarUrl() || '');
     }
     this.showPlayerModal.set(true);
@@ -1124,10 +1085,9 @@ export class ProfileComponent implements OnInit {
 
   saveOwnPlayer() {
     const alias = this.playerFormAlias().trim();
-    const name = this.playerFormName().trim();
     const imageUrl = this.playerFormImageUrl().trim() || null;
-    if (!alias || !name) {
-      this.playerModalError.set(this.i18n.pick('Wypełnij ksywkę i imię gracza.', 'Fill in player nickname and name.'));
+    if (!alias) {
+      this.playerModalError.set(this.i18n.pick('Wypełnij ksywkę gracza.', 'Fill in player nickname.'));
       return;
     }
 
@@ -1136,8 +1096,8 @@ export class ProfileComponent implements OnInit {
 
     const editing = this.editingOwnPlayer();
     const req$ = editing
-      ? this.adminService.updateMyPlayer(editing.id, { name, alias, imageUrl })
-      : this.adminService.createMyPlayer({ name, alias, imageUrl });
+      ? this.adminService.updateMyPlayer(editing.id, { alias, imageUrl })
+      : this.adminService.createMyPlayer({ alias, imageUrl });
 
     req$.subscribe({
       next: () => {
@@ -1150,36 +1110,12 @@ export class ProfileComponent implements OnInit {
         this.toast.show(
           editing
             ? `✅ ${this.i18n.pick('Zaktualizowano gracza', 'Player updated')}`
-            : `✅ ${this.i18n.pick('Utworzono nowego gracza', 'New player created')}`,
+            : `✅ ${this.i18n.pick('Utworzono profil gracza', 'Player profile created')}`,
         );
       },
       error: (err) => {
         this.savingOwnPlayer.set(false);
         this.playerModalError.set(err?.error?.message || this.i18n.pick('Nie udało się zapisać gracza.', 'Failed to save player.'));
-      },
-    });
-  }
-
-  async deleteOwnPlayer(player: MyPlayer) {
-    if (!player.canDelete) return;
-    const ok = await this.confirmDialog.confirm({
-      title: this.i18n.pick('Usuwanie gracza', 'Delete player'),
-      message: this.i18n.pick(
-        `Czy na pewno chcesz usunąć swojego gracza "${player.alias}"?`,
-        `Are you sure you want to delete your player "${player.alias}"?`,
-      ),
-      confirmText: this.i18n.pick('Usuń gracza', 'Delete player'),
-      variant: 'danger',
-    });
-    if (!ok) return;
-
-    this.adminService.deleteMyPlayer(player.id).subscribe({
-      next: () => {
-        this.toast.show(`🗑️ ${this.i18n.pick('Gracz został usunięty', 'Player deleted')}`);
-        this.loadMyPlayers();
-      },
-      error: (err) => {
-        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się usunąć gracza.', 'Failed to delete player.'), 'error');
       },
     });
   }

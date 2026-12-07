@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
+import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Friendship;
@@ -17,7 +19,9 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,37 +45,51 @@ class GuestManagementServiceTest {
     private NotificationService notificationService;
     @Mock
     private PlayerLinkService playerLinkService;
+    @Spy
+    private LimitsProperties limitsProperties = new LimitsProperties();
 
     @InjectMocks
     private GuestManagementService service;
 
     @Test
-    @DisplayName("FREE: 9 gości -> 10. dozwolony, 10 -> 409")
+    @DisplayName("FREE: 9 gości -> 10. dozwolony, 10 -> 409; odziedziczeni nie zużywają limitu")
     void freeLimitIsTen() {
-        AppUser user = AppUser.builder().id("u1").build();
-        when(accessService.isProOrAdmin(user)).thenReturn(false);
-        when(playerRepository.countByManagedByUserIdAndUserIdIsNull("u1")).thenReturn(9L, 10L);
+        AppUser user = AppUser.builder().id("u1").plan(AppUser.PLAN_FREE).build();
+        when(accessService.isAdmin(user)).thenReturn(false);
+        Player inherited = guest("inh", "u1");
+        inherited.setInheritedGuest(true);
+        List<Player> ninePlusInherited = new java.util.ArrayList<>(guests("u1", 9));
+        ninePlusInherited.add(inherited);
+        when(playerRepository.findByManagedByUserIdAndUserIdIsNull("u1"))
+                .thenReturn(ninePlusInherited, guests("u1", 10));
 
         assertDoesNotThrow(() -> service.assertCanManageMore(user));
         assertThrows(IllegalStateException.class, () -> service.assertCanManageMore(user));
     }
 
     @Test
-    @DisplayName("PRO/ADMIN bez limitu")
-    void proIsUnlimited() {
-        AppUser user = AppUser.builder().id("u1").build();
-        when(accessService.isProOrAdmin(user)).thenReturn(true);
+    @DisplayName("PRO: limit 100; ADMIN bez limitu")
+    void proLimitAndAdminUnlimited() {
+        AppUser pro = AppUser.builder().id("u1").plan(AppUser.PLAN_PRO).build();
+        when(accessService.isAdmin(pro)).thenReturn(false);
+        when(playerRepository.findByManagedByUserIdAndUserIdIsNull("u1"))
+                .thenReturn(guests("u1", 99), guests("u1", 100));
 
-        assertDoesNotThrow(() -> service.assertCanManageMore(user));
-        verify(playerRepository, never()).countByManagedByUserIdAndUserIdIsNull(any());
+        assertDoesNotThrow(() -> service.assertCanManageMore(pro));
+        assertThrows(IllegalStateException.class, () -> service.assertCanManageMore(pro));
+
+        AppUser admin = AppUser.builder().id("a1").role(AppUser.ROLE_ADMIN).build();
+        when(accessService.isAdmin(admin)).thenReturn(true);
+        assertDoesNotThrow(() -> service.assertCanManageMore(admin));
     }
 
     @Test
     @DisplayName("Claim zwalnia slot - limit liczy tylko gości bez userId")
     void claimedGuestFreesSlot() {
-        AppUser user = AppUser.builder().id("u1").build();
-        when(accessService.isProOrAdmin(user)).thenReturn(false);
-        when(playerRepository.countByManagedByUserIdAndUserIdIsNull("u1")).thenReturn(10L, 9L);
+        AppUser user = AppUser.builder().id("u1").plan(AppUser.PLAN_FREE).build();
+        when(accessService.isAdmin(user)).thenReturn(false);
+        when(playerRepository.findByManagedByUserIdAndUserIdIsNull("u1"))
+                .thenReturn(guests("u1", 10), guests("u1", 9));
 
         assertThrows(IllegalStateException.class, () -> service.assertCanManageMore(user));
         assertDoesNotThrow(() -> service.assertCanManageMore(user));
@@ -81,13 +99,13 @@ class GuestManagementServiceTest {
     @DisplayName("Transfer: znajomy, zmiana opiekuna, createdBy bez zmian, powiadomienie PLAYER_TRANSFER")
     void transferToFriend() {
         AppUser me = AppUser.builder().id("u1").name("Ja").build();
-        AppUser friend = AppUser.builder().id("u2").build();
+        AppUser friend = AppUser.builder().id("u2").plan(AppUser.PLAN_FREE).build();
         Player guest = guest("p1", "u1");
         guest.setCreatedBy("creator");
         mockTransfer(me, friend, guest, true);
         when(accessService.isAdmin(me)).thenReturn(false);
-        when(accessService.isProOrAdmin(friend)).thenReturn(false);
-        when(playerRepository.countByManagedByUserIdAndUserIdIsNull("u2")).thenReturn(0L);
+        when(accessService.isAdmin(friend)).thenReturn(false);
+        when(playerRepository.findByManagedByUserIdAndUserIdIsNull("u2")).thenReturn(List.of());
 
         service.transferManagement("p1", "u2");
 
@@ -112,14 +130,16 @@ class GuestManagementServiceTest {
     }
 
     @Test
-    @DisplayName("Transfer: admin może przekazać cudzego gościa")
+    @DisplayName("Transfer: admin może przekazać cudzego gościa bez limitu znajomości")
     void transferByAdminAllowed() {
         AppUser admin = AppUser.builder().id("a1").name("Admin").build();
         AppUser friend = AppUser.builder().id("u2").build();
         Player guest = guest("p1", "u1");
-        mockTransfer(admin, friend, guest, true);
+        when(accessService.getCurrentUser()).thenReturn(admin);
+        when(playerRepository.findById(guest.getId())).thenReturn(Optional.of(guest));
+        when(userRepository.findById(friend.getId())).thenReturn(Optional.of(friend));
+        when(playerRepository.save(any(Player.class))).thenAnswer(inv -> inv.getArgument(0));
         when(accessService.isAdmin(admin)).thenReturn(true);
-        when(accessService.isProOrAdmin(friend)).thenReturn(true);
 
         service.transferManagement("p1", "u2");
 
@@ -142,14 +162,18 @@ class GuestManagementServiceTest {
     @DisplayName("Transfer: limit FREE celu")
     void transferRespectsTargetLimit() {
         AppUser me = AppUser.builder().id("u1").build();
-        AppUser friend = AppUser.builder().id("u2").build();
+        AppUser friend = AppUser.builder().id("u2").plan(AppUser.PLAN_FREE).build();
         mockTransfer(me, friend, guest("p1", "u1"), true);
         when(accessService.isAdmin(me)).thenReturn(false);
-        when(accessService.isProOrAdmin(friend)).thenReturn(false);
-        when(playerRepository.countByManagedByUserIdAndUserIdIsNull("u2")).thenReturn(10L);
+        when(accessService.isAdmin(friend)).thenReturn(false);
+        when(playerRepository.findByManagedByUserIdAndUserIdIsNull("u2")).thenReturn(guests("u2", 10));
 
         assertThrows(IllegalStateException.class, () -> service.transferManagement("p1", "u2"));
         verify(playerRepository, never()).save(any());
+    }
+
+    private List<Player> guests(String managerId, int count) {
+        return IntStream.range(0, count).mapToObj(i -> guest("g" + i, managerId)).toList();
     }
 
     @Test

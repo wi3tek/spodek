@@ -1,0 +1,13 @@
+# Frontend Guidelines (`fifowa-spoda-ui`)
+- **Stack:** Angular 22.3 (`@angular/build:application`), TypeScript 6, RxJS 7.8, SCSS, Angular Service Worker (PWA).
+- **Key Libraries:** `leaflet` (maps), `chart.js` (charts/stats), `angularx-qrcode`.
+- **Directory Map (`src/`):**
+  - `environments/` (API config)
+  - `app/core/` (`config`, `constants`, `interceptors`, `models`, `services`)
+  - `app/features/` (`admin/*`, `auth/*`, `dashboard`, `friends`, `guide`, `league-seasons`, `league-share`, `loading-spinner`, `player-stats`, `privacy`, `season/components`, `stats`, `support`, `team-stats`)
+  - `app/shared/components/` (`claim-dialog`, `confirm-dialog`, `header`, `match-banner`, `permissions-matrix`, `player-avatar`, `player-profile-modal`, `quick-team-modal`, `spoda-icon`, `spoda-loader`, `team-shield`, `toast-container`) + `not-found/`, `utils/`.
+- **Conventions:**
+  - Use Standalone Components, `inject()`, Signals, and built-in control flow (`@if`, `@for`, `@switch`).
+  - Reuse existing shared components (`spoda-icon`, `toast-container`, `confirm-dialog`) instead of creating duplicates.
+  - Keep strict TypeScript typing (no `any`) and isolate HTTP calls in `core/services/`.
+  - Output only changed TS methods, HTML template blocks, or SCSS rules.

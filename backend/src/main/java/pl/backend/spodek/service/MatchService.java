@@ -56,7 +56,7 @@ public class MatchService {
         Match savedMatch = matchRepository.save(match);
 
         LocalDateTime activityAt = resolveMatchActivityAt(savedMatch);
-        updateLeagueLastMatchAt(leagueId, activityAt);
+        updateLeagueOnMatchSave(leagueId, activityAt, savedMatch);
         updateSeasonLastMatchAt(savedMatch.getSeasonId(), activityAt);
 
         if (savedMatch.isFinished()) {
@@ -121,7 +121,22 @@ public class MatchService {
             if (finishedMatch == null || leagueId == null) {
                 return;
             }
-            List<Player> leaguePlayers = playerRepository.findByLeagueId(leagueId);
+            List<Match> finishedLeagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
+            League league = leagueRepository.findById(leagueId).orElse(null);
+
+            Set<String> leaguePlayerIds = new LinkedHashSet<>();
+            if (league != null) {
+                leaguePlayerIds.addAll(league.getRosterPlayerIdsSafe());
+            }
+            for (Match m : finishedLeagueMatches) {
+                leaguePlayerIds.addAll(extractMatchPlayerIds(m));
+            }
+            leaguePlayerIds.addAll(extractMatchPlayerIds(finishedMatch));
+            if (leaguePlayerIds.isEmpty()) {
+                return;
+            }
+
+            List<Player> leaguePlayers = playerRepository.findAllById(new ArrayList<>(leaguePlayerIds));
             if (leaguePlayers.isEmpty()) {
                 return;
             }
@@ -137,10 +152,7 @@ public class MatchService {
                 return;
             }
 
-            List<Match> finishedLeagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
-            String leagueName = leagueRepository.findById(leagueId)
-                    .map(League::getName)
-                    .orElse("Liga");
+            String leagueName = league != null && league.getName() != null ? league.getName() : "Liga";
 
             List<String> milestoneMessages = new ArrayList<>();
             collectSideMilestones(finishedMatch.getHomeSide(), finishedMatch.getAwaySide(), finishedLeagueMatches, playerAliases, milestoneMessages);
@@ -290,7 +302,7 @@ public class MatchService {
         Match updatedMatch = matchRepository.save(existingMatch);
 
         LocalDateTime activityAt = resolveMatchActivityAt(updatedMatch);
-        updateLeagueLastMatchAt(updatedMatch.getLeagueId(), activityAt);
+        updateLeagueOnMatchSave(updatedMatch.getLeagueId(), activityAt, updatedMatch);
         updateSeasonLastMatchAt(updatedMatch.getSeasonId(), activityAt);
 
         if (updatedMatch.isFinished()) {
@@ -423,6 +435,40 @@ public class MatchService {
         if (match.getUpdatedAt() != null) return match.getUpdatedAt();
         if (match.getCreatedAt() != null) return match.getCreatedAt();
         return LocalDateTime.now();
+    }
+
+    private void updateLeagueOnMatchSave(String leagueId, LocalDateTime lastMatchAt, Match match) {
+        if (leagueId == null || leagueId.isBlank()) return;
+        Set<String> usedPlayerIds = extractMatchPlayerIds(match);
+        leagueRepository.findById(leagueId).ifPresent(league -> {
+            league.setLastMatchAt(lastMatchAt);
+            if (!usedPlayerIds.isEmpty()) {
+                league.getRosterPlayerIdsSafe().addAll(usedPlayerIds);
+            }
+            leagueRepository.save(league);
+        });
+    }
+
+    private Set<String> extractMatchPlayerIds(Match match) {
+        if (match == null) {
+            return Set.of();
+        }
+        Set<String> ids = new LinkedHashSet<>();
+        if (match.getHomeSide() != null && match.getHomeSide().getPlayers() != null) {
+            match.getHomeSide().getPlayers().forEach(ps -> {
+                if (ps.getPlayerId() != null && !ps.getPlayerId().isBlank()) {
+                    ids.add(ps.getPlayerId());
+                }
+            });
+        }
+        if (match.getAwaySide() != null && match.getAwaySide().getPlayers() != null) {
+            match.getAwaySide().getPlayers().forEach(ps -> {
+                if (ps.getPlayerId() != null && !ps.getPlayerId().isBlank()) {
+                    ids.add(ps.getPlayerId());
+                }
+            });
+        }
+        return ids;
     }
 
     private void updateLeagueLastMatchAt(String leagueId, LocalDateTime lastMatchAt) {

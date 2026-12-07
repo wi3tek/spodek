@@ -2,10 +2,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   League,
+  LeagueCandidateUser,
   LeaguePlayerEntry,
   PagedResponse,
   SharedLeaguePreview,
 } from '../models/league.model';
+import { Player } from '../models/player.model';
 import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
 
@@ -45,6 +47,21 @@ export class LeagueService {
     return this.http.get<PagedResponse<LeaguePlayerEntry>>(`${this.apiUrl}/${leagueId}/players`, {
       params,
     });
+  }
+
+  getCandidateUsers(leagueId: string, query = ''): Observable<LeagueCandidateUser[]> {
+    const params = new HttpParams().set('q', query);
+    return this.http.get<LeagueCandidateUser[]>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/candidate-users`,
+      { params },
+    );
+  }
+
+  addUserToRoster(leagueId: string, userId: string): Observable<Player> {
+    return this.http.post<Player>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/roster/${encodeURIComponent(userId)}`,
+      {},
+    );
   }
 
   getSharedLeaguePreview(shareCode: string): Observable<SharedLeaguePreview> {

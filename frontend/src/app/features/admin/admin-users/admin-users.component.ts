@@ -1,14 +1,13 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AdminUserSummary, SupportService, SupportThread } from '../../../core/services/support.service';
+import { AdminUserSummary, OrphanGuest, SupportService, SupportThread } from '../../../core/services/support.service';
 import { AdminService } from '../../../core/services/admin.service';
-import { LeagueService } from '../../../core/services/league.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { CommonService } from '../../../core/services/common.service';
-import { League } from '../../../core/models/league.model';
+import { Player } from '../../../core/models/player.model';
 
 @Component({
   selector: 'app-admin-users',
@@ -16,6 +15,34 @@ import { League } from '../../../core/models/league.model';
   imports: [CommonModule, FormsModule, DatePipe],
   template: `
     <div class="admin-users-wrap">
+      <div class="admin-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          class="admin-tab"
+          [class.active]="activeTab() === 'users'"
+          [attr.aria-selected]="activeTab() === 'users'"
+          (click)="activeTab.set('users')"
+        >
+          👥 {{ i18n.pick('Użytkownicy i zgłoszenia', 'Users & requests') }}
+          @if (openThreadsCount() > 0) {
+            <span class="tab-count">{{ openThreadsCount() }}</span>
+          }
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="admin-tab"
+          [class.active]="activeTab() === 'orphans'"
+          [attr.aria-selected]="activeTab() === 'orphans'"
+          (click)="activeTab.set('orphans')"
+        >
+          🧩 {{ i18n.pick('Osieroceni / odziedziczeni goście', 'Orphan / inherited guests') }}
+          <span class="tab-count">{{ orphans().length }}</span>
+        </button>
+      </div>
+
+      @if (activeTab() === 'users') {
       <section class="panel-block">
         <div class="block-header">
           <h3><span aria-hidden="true">📩</span> {{ i18n.pick('Zgłoszenia i prośby o spięcie konta', 'Requests & account linking') }} ({{ openThreadsCount() }} {{ i18n.pick('otwarte', 'open') }})</h3>
@@ -189,6 +216,84 @@ import { League } from '../../../core/models/league.model';
           }
         </div>
       </section>
+      } @else {
+      <section class="panel-block">
+        <div class="block-header">
+          <div class="members-heading">
+            <h3><span aria-hidden="true">🧩</span> {{ i18n.pick('Osieroceni / odziedziczeni goście', 'Orphan / inherited guests') }} ({{ filteredOrphans().length }})</h3>
+            <p class="members-subtitle">{{ i18n.pick('Goście bez opiekuna (np. po usunięciu konta w wielu ligach). Przypisanie przez Admina nie zużywa limitu planu FREE/PRO.', 'Guests without a manager (e.g. after account deletion across multiple leagues). Admin assignment does not consume FREE/PRO guest limits.') }}</p>
+          </div>
+          <div class="orphan-controls">
+            <select
+              class="spoda-control orphan-filter-select"
+              [ngModel]="orphanFilter()"
+              (ngModelChange)="orphanFilter.set($event)"
+            >
+              <option value="all">{{ i18n.pick('Wszyscy bez opiekuna', 'All without manager') }}</option>
+              <option value="inherited">{{ i18n.pick('Tylko odziedziczeni', 'Inherited only') }}</option>
+            </select>
+            <input
+              type="text"
+              class="search-input"
+              [ngModel]="searchOrphan()"
+              (ngModelChange)="searchOrphan.set($event)"
+              [placeholder]="i18n.pick('Szukaj po aliasie...', 'Search by alias...')"
+            />
+          </div>
+        </div>
+
+        <div class="orphan-list">
+          @for (o of filteredOrphans(); track o.id) {
+            <article class="orphan-row">
+              <div class="orphan-info">
+                <div class="orphan-title-line">
+                  <strong>{{ o.alias }}</strong>
+                  @if (o.inheritedGuest) {
+                    <span class="orphan-badge inherited">{{ i18n.pick('Odziedziczony', 'Inherited') }}</span>
+                  } @else {
+                    <span class="orphan-badge">{{ i18n.pick('Bez opiekuna', 'No manager') }}</span>
+                  }
+                  <span class="orphan-matches">{{ o.matchesCount }} {{ i18n.pick('meczów', 'matches') }}</span>
+                </div>
+                <div class="orphan-meta">
+                  @if (o.previousUserId) {
+                    <span>{{ i18n.pick('Poprzednie konto:', 'Previous account:') }} <code>{{ o.previousUserId }}</code></span>
+                  }
+                  @if (o.unlinkedAt) {
+                    <span>{{ i18n.pick('Odpięty:', 'Unlinked:') }} {{ o.unlinkedAt | date:'dd.MM.yyyy HH:mm' }}</span>
+                  } @else if (o.createdAt) {
+                    <span>{{ i18n.pick('Utworzony:', 'Created:') }} {{ o.createdAt | date:'dd.MM.yyyy' }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="orphan-actions">
+                <select
+                  class="spoda-control"
+                  [ngModel]="selectedManagerForOrphan()[o.id] || ''"
+                  (ngModelChange)="setSelectedManagerForOrphan(o.id, $event)"
+                >
+                  <option value="">{{ i18n.pick('-- Wybierz nowego opiekuna --', '-- Select new manager --') }}</option>
+                  @for (u of users(); track u.id) {
+                    <option [value]="u.id">{{ u.name }} ({{ u.email }})</option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  class="btn btn--primary btn--sm"
+                  [disabled]="!selectedManagerForOrphan()[o.id] || reassigningOrphanId() === o.id"
+                  (click)="reassignOrphan(o.id)"
+                >
+                  {{ reassigningOrphanId() === o.id ? i18n.pick('Przypisywanie...', 'Assigning...') : i18n.pick('Przypisz opiekuna', 'Assign manager') }}
+                </button>
+              </div>
+            </article>
+          } @empty {
+            <div class="members-empty">{{ i18n.pick('Brak osieroconych lub odziedziczonych gości do przypisania.', 'No orphan or inherited guests to assign.') }}</div>
+          }
+        </div>
+      </section>
+      }
     </div>
 
     @if (editingUser(); as u) {
@@ -268,40 +373,47 @@ import { League } from '../../../core/models/league.model';
             </div>
 
             <div class="modal-linked-section">
-              <label class="spoda-label">{{ i18n.pick('Powiązani gracze', 'Linked players') }}</label>
+              <label class="spoda-label">{{ i18n.pick('Powiązany profil gracza (1:1)', 'Linked player profile (1:1)') }}</label>
               @if (u.linkedPlayers.length > 0) {
                 <div class="linked-list">
                   @for (lp of u.linkedPlayers; track lp.playerId) {
                     <span class="linked-chip">
-                      {{ lp.alias }} ({{ lp.leagueName }})
-                      <button type="button" class="chip-x" (click)="unlinkPlayer(lp.playerId)" [title]="i18n.pick('Odepnij', 'Unlink')">✕</button>
+                      {{ lp.alias }}
+                      <button
+                        type="button"
+                        class="chip-x"
+                        (click)="unlinkPlayer(lp.playerId)"
+                        [title]="i18n.pick('Odepnij (zamień na gościa)', 'Unlink (convert to guest)')"
+                      >
+                        ✕ {{ i18n.pick('Odepnij (zamień na gościa)', 'Unlink (convert to guest)') }}
+                      </button>
                     </span>
                   }
                 </div>
               } @else {
-                <p class="spoda-hint" style="margin: 2px 0 8px;">{{ i18n.pick('Brak powiązanych profili gracza.', 'No linked player profiles.') }}</p>
-              }
+                <p class="spoda-hint" style="margin: 2px 0 8px;">{{ i18n.pick('Brak powiązanego profilu gracza.', 'No linked player profile.') }}</p>
 
-              <div class="quick-link-row">
-                <select
-                  class="spoda-control"
-                  [ngModel]="selectedPlayerForUser()[u.id] || ''"
-                  (ngModelChange)="setSelectedPlayerForUser(u.id, $event)"
-                >
-                  <option value="">{{ i18n.pick('+ Podepnij wolnego gracza...', '+ Link unlinked player...') }}</option>
-                  @for (p of availableUnlinkedPlayers(); track p.id) {
-                    <option [value]="p.id">{{ p.alias }} — {{ leagueName(p.leagueId) }}</option>
-                  }
-                </select>
-                <button
-                  type="button"
-                  class="btn btn--secondary btn--sm"
-                  [disabled]="!selectedPlayerForUser()[u.id]"
-                  (click)="linkToUser(u.id)"
-                >
-                  {{ i18n.pick('Podepnij', 'Link') }}
-                </button>
-              </div>
+                <div class="quick-link-row">
+                  <select
+                    class="spoda-control"
+                    [ngModel]="selectedPlayerForUser()[u.id] || ''"
+                    (ngModelChange)="setSelectedPlayerForUser(u.id, $event)"
+                  >
+                    <option value="">{{ i18n.pick('+ Podepnij wolnego gracza...', '+ Link unlinked player...') }}</option>
+                    @for (p of availableUnlinkedPlayers(); track p.id) {
+                      <option [value]="p.id">{{ p.alias }} — {{ guestStatusLabel(p) }}</option>
+                    }
+                  </select>
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    [disabled]="!selectedPlayerForUser()[u.id]"
+                    (click)="linkToUser(u.id)"
+                  >
+                    {{ i18n.pick('Podepnij', 'Link') }}
+                  </button>
+                </div>
+              }
             </div>
           </div>
 
@@ -736,26 +848,133 @@ import { League } from '../../../core/models/league.model';
         color: #94a3b8;
         font-style: italic;
       }
+      .admin-tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .admin-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border-color);
+        background: var(--card-bg);
+        color: var(--text-dark);
+        font-weight: 700;
+        font-size: 0.88rem;
+        cursor: pointer;
+
+        &.active {
+          background: var(--beer-gold);
+          color: #1f140a;
+          border-color: transparent;
+        }
+      }
+      .tab-count {
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        background: rgba(15, 23, 42, 0.12);
+      }
+      .orphan-controls {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .orphan-filter-select {
+        min-width: 185px;
+      }
+      .orphan-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .orphan-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 12px 14px;
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        background: var(--surface-bg);
+      }
+      .orphan-info {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 220px;
+      }
+      .orphan-title-line {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .orphan-badge {
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+
+        &.inherited {
+          background: rgba(245, 158, 11, 0.16);
+          color: #b45309;
+          border-color: rgba(245, 158, 11, 0.4);
+        }
+      }
+      .orphan-matches,
+      .orphan-meta {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+      .orphan-meta {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .orphan-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+
+        select {
+          min-width: 230px;
+        }
+      }
     `,
   ],
 })
 export class AdminUsersComponent implements OnInit {
   private supportService = inject(SupportService);
   private adminService = inject(AdminService);
-  private leagueService = inject(LeagueService);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
   public commonService = inject(CommonService);
   public i18n = inject(I18nService);
 
+  activeTab = signal<'users' | 'orphans'>('users');
   users = signal<AdminUserSummary[]>([]);
   threads = signal<SupportThread[]>([]);
-  leagues = signal<League[]>([]);
+  orphans = signal<OrphanGuest[]>([]);
   searchUser = signal('');
+  searchOrphan = signal('');
+  orphanFilter = signal<'all' | 'inherited'>('all');
 
   replyMap = signal<Record<string, string>>({});
   selectedPlayerForThread = signal<Record<string, string>>({});
   selectedPlayerForUser = signal<Record<string, string>>({});
+  selectedManagerForOrphan = signal<Record<string, string>>({});
+  reassigningOrphanId = signal<string | null>(null);
 
   editingUserId = signal<string | null>(null);
   editRole = signal<string>('ROLE_USER');
@@ -782,6 +1001,16 @@ export class AdminUsersComponent implements OnInit {
     this.adminService.players().filter((p) => !p.userId),
   );
 
+  filteredOrphans = computed(() => {
+    const q = this.searchOrphan().trim().toLowerCase();
+    const onlyInherited = this.orphanFilter() === 'inherited';
+    return this.orphans().filter((o) => {
+      if (onlyInherited && !o.inheritedGuest) return false;
+      if (q && !o.alias.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  });
+
   ngOnInit() {
     this.loadAll();
   }
@@ -789,7 +1018,7 @@ export class AdminUsersComponent implements OnInit {
   loadAll() {
     this.supportService.getAllUsers().subscribe((list) => this.users.set(list));
     this.supportService.getAllSupportThreads().subscribe((list) => this.threads.set(list));
-    this.leagueService.getLeagues().subscribe((list) => this.leagues.set(list));
+    this.supportService.getOrphanGuests().subscribe((list) => this.orphans.set(list));
     this.adminService.loadPlayers();
   }
 
@@ -809,9 +1038,42 @@ export class AdminUsersComponent implements OnInit {
     }
   }
 
-  leagueName(leagueId?: string | null): string {
-    if (!leagueId) return this.i18n.pick('Globalna', 'Global');
-    return this.leagues().find((l) => l.id === leagueId)?.name || this.i18n.pick('Liga', 'League');
+  guestStatusLabel(player: Player): string {
+    if (!player.managedByUserId) {
+      return player.inheritedGuest
+        ? this.i18n.pick('Bez opiekuna (odziedziczony)', 'No manager (inherited)')
+        : this.i18n.pick('Bez opiekuna', 'No manager');
+    }
+    const managerName =
+      player.managedByAlias ||
+      this.users().find((u) => u.id === player.managedByUserId)?.name ||
+      this.i18n.pick('nieznany', 'unknown');
+    return `${this.i18n.pick('Opiekun:', 'Manager:')} ${managerName}`;
+  }
+
+  setSelectedManagerForOrphan(playerId: string, userId: string) {
+    this.selectedManagerForOrphan.update((m) => ({ ...m, [playerId]: userId }));
+  }
+
+  reassignOrphan(playerId: string) {
+    const newManagerId = this.selectedManagerForOrphan()[playerId];
+    if (!newManagerId) return;
+    this.reassigningOrphanId.set(playerId);
+    this.supportService.reassignGuestManager(playerId, newManagerId).subscribe({
+      next: () => {
+        this.reassigningOrphanId.set(null);
+        this.setSelectedManagerForOrphan(playerId, '');
+        this.toast.show(this.i18n.pick('Przypisano opiekuna do gościa', 'Manager assigned to guest'));
+        this.loadAll();
+      },
+      error: (err) => {
+        this.reassigningOrphanId.set(null);
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się przypisać opiekuna', 'Failed to assign manager'),
+          'error',
+        );
+      },
+    });
   }
 
   openEditModal(user: AdminUserSummary) {

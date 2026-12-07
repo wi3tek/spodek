@@ -321,7 +321,6 @@ public class StatsService {
             return new StatsDto.PlayerCareerStatsResponse(
                     player.getId(),
                     player.getAlias(),
-                    ownedByCurrentUser || isAdmin ? player.getName() : null,
                     player.getImageUrl(),
                     ownedByCurrentUser,
                     new StatsDto.PlayerCareerTotals(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000)),
@@ -552,7 +551,6 @@ public class StatsService {
         return new StatsDto.PlayerCareerStatsResponse(
                 player.getId(),
                 player.getAlias(),
-                ownedByCurrentUser || isAdmin ? player.getName() : null,
                 player.getImageUrl(),
                 ownedByCurrentUser,
                 new StatsDto.PlayerCareerTotals(

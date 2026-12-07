@@ -14,8 +14,11 @@ import pl.backend.spodek.repository.PlayerRepository;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /** Wspólna logika podpinania/odpinania profilu gracza od konta (admin, usuwanie konta, claimy). */
 @Slf4j
@@ -36,6 +39,8 @@ public class PlayerLinkService {
         player.setManagedByUserId(null);
         player.setUserId(userId);
         player.setClaimedAt(LocalDateTime.now());
+        player.setInheritedGuest(false);
+        player.setUnlinkedAt(null);
         Player saved = playerRepository.save(player);
         evictCaches();
         log.info("🔗 Profil {} podpięty do konta {} (via {})", saved.getId(), userId, via);
@@ -54,6 +59,13 @@ public class PlayerLinkService {
         return saved;
     }
 
+    /** Odpina profil po usunięciu konta — oznacza jako gościa odziedziczonego (nie zużywa limitu FREE/PRO). */
+    public Player unlinkToInheritedGuest(Player player, String newManagerId) {
+        player.setInheritedGuest(true);
+        player.setUnlinkedAt(LocalDateTime.now());
+        return unlinkToGuest(player, newManagerId);
+    }
+
     /** Cofnięcie zamiany profilu: przywraca profil właścicielowi konta bez śladów po odpięciu. */
     public Player restoreOwner(Player player, String userId) {
         player.setUserId(userId);
@@ -61,10 +73,42 @@ public class PlayerLinkService {
         player.setPreviousUserId(null);
         player.setPreviousManagedByUserId(null);
         player.setClaimedAt(null);
+        player.setInheritedGuest(false);
+        player.setUnlinkedAt(null);
         Player saved = playerRepository.save(player);
         evictCaches();
         log.info("↩️ Profil {} przywrócony kontu {}", saved.getId(), userId);
         return saved;
+    }
+
+    /**
+     * Wyznacza jednoznacznego aktywnego właściciela ligi (różnego od excludeUserId),
+     * gdy wszystkie mecze gracza w aktywnych ligach należą do jednego właściciela.
+     * Gdy brak aktywnych lig lub >= 2 różnych właścicieli -> null (osierocony).
+     */
+    public String resolveSingleActiveLeagueOwner(String playerId, String excludeUserId, Predicate<String> ownerExists) {
+        Set<String> leagueIds = new LinkedHashSet<>();
+        for (Match m : matchRepository.findByPlayerInvolvement(playerId)) {
+            if (m.getLeagueId() != null && !m.getLeagueId().isBlank()) {
+                leagueIds.add(m.getLeagueId());
+            }
+        }
+        if (leagueIds.isEmpty()) {
+            return null;
+        }
+        Set<String> activeOwners = new LinkedHashSet<>();
+        for (League league : leagueRepository.findAllById(leagueIds)) {
+            if ("ARCHIVED".equalsIgnoreCase(league.getStatus())) {
+                continue;
+            }
+            String ownerId = league.getOwnerId();
+            if (ownerId != null && !ownerId.isBlank()
+                    && !ownerId.equals(excludeUserId)
+                    && (ownerExists == null || ownerExists.test(ownerId))) {
+                activeOwners.add(ownerId);
+            }
+        }
+        return activeOwners.size() == 1 ? activeOwners.iterator().next() : null;
     }
 
     /** Właściciel ligi z największą liczbą meczów gracza (poza excludeUserId); null, gdy brak. */

@@ -3,9 +3,21 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
+export type AppNotificationType =
+  | 'FRIEND_INVITE'
+  | 'FRIEND_ACCEPTED'
+  | 'MATCH_ADDED'
+  | 'ACCOUNT_LINKED'
+  | 'MILESTONE'
+  | 'PLAYER_TRANSFER'
+  | 'PLAYER_CLAIM_REQUEST'
+  | 'PLAYER_CLAIM_ACCEPTED'
+  | 'PLAYER_CLAIM_REJECTED'
+  | 'PLAYER_CLAIM_UNDONE';
+
 export interface AppNotification {
   id: string;
-  type: 'FRIEND_INVITE' | 'FRIEND_ACCEPTED' | 'MATCH_ADDED' | string;
+  type: AppNotificationType | string;
   title: string;
   message: string;
   leagueId?: string | null;

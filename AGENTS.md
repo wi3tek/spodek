@@ -1,58 +1,34 @@
 # KONTEKST PROJEKTU: ŚPODA•FC (Micro-SaaS)
+Odpowiadaj krótko, technicznie i od razu przechodź do konkretów. Brak tłumaczenia podstaw.
 
-Jestem programistą. Wrzucam Ci pliki z kodem i piszę, co trzeba zrobić. Oczekuję profesjonalnego, zoptymalizowanego kodu bez tłumaczenia podstaw programowania. Odpowiadaj krótko, technicznie i od razu przechodź do konkretów.
+## 0. Złota Zasada: LEKKOŚĆ
+Priorytet: szybkość działania i UX. Odrzucamy over-engineering.
 
-## 0. Złota Zasada Projektu: LEKKOŚĆ
+## 1. Stack i Zasady Kodowania
+**Backend (`backend/` – Java 25, Spring Boot 4.2.0, MongoDB):**
+- DTOs jako Java `record`. Mapowanie wyłącznie przez `MapStruct` (`mapper/`).
+- Wstrzykiwanie wyłącznie przez konstruktor (`@RequiredArgsConstructor` z Lomboka).
+- Walidacja przez `jakarta.validation` (`@Valid`, `@NotBlank`, `@NotNull`), błędy globalnie w `GlobalExceptionHandler`.
+- Bezpieczeństwo: bezstanowe JWT (`jjwt` + OAuth2).
+- Architektura warstwowa: `web/` -> `service/` (oraz `rating/service/`, `matchmaking/`) -> `repository/`.
 
-Aplikacja ma być ekstremalnie lekka, zarówno na frontendzie, jak i backendzie. Priorytetem jest szybkość działania i doskonały User Experience (UX). Odrzucamy nadmierną kombinatorykę (over-engineering), która nie przynosi realnej wartości użytkownikowi.
+**Frontend (`frontend/` – Angular 22.3, TypeScript 6, SCSS):**
+- Wyłącznie Standalone Components, `inject()`, nowa składnia Control Flow (`@if`, `@for`, `@switch`).
+- Stan lekko w serwisach przez Signals (`signal`, `computed`, `effect`). RxJS tylko tam, gdzie wymagany.
+- Style: czysty SCSS bez zewnętrznych frameworków UI.
 
-## 1. Stack Technologiczny i Zasady Kodowania
+**Testy (Faza MVP):**
+- NIE generuj testów jednostkowych (JUnit/Mockito/Vitest), chyba że wyraźnie o to poproszę.
 
-**Backend (Java 21, Spring Boot 3.x):**
+## 2. Domena Biznesowa (Aktualny model po migracji player-user)
+- **Liga & Sezon:** Kontener rozgrywek (`SportType` określa m.in. `maxPlayersPerSide`). Udostępnianie zewnętrzne 8-znakowym kodem (Kiosk Mode).
+- **Tożsamość (`User 1:1 Player`):**
+  - `User` (`AppUser`): Globalne konto OAuth2, powiązane 1:1 z głównym profilem `Player`.
+  - `Guest Player`: Gracz bez konta (`userId = null`), posiada opiekuna (`managedByUserId`, limit 10 gości dla konta FREE).
+  - **Claim & Merge (`PlayerClaimService`, `PlayerMergeService`):** Gość może zostać przejęty (PUSH/PULL) i scalony z kontem gracza (przeliczenie historii/ELO; cofnięcie możliwe przez 7 dni tylko dla nieusuniętych profili).
+  - **Aliasy:** Globalny alias zmieniany wyłącznie przez `AliasPolicyService` (sync `Player.alias` + `AppUser.name`, ≤40 znaków). Nadpisania per liga w kolekcji `league_player_aliases` (`LeaguePlayerAliasService`).
+- **RBAC w ramach Ligi:** `OWNER`, `SCORER`, `PLAYER`.
 
-- Używaj nowości z Javy 21 (Pattern Matching itp.). DTOs twórz jako `record`.
-- Używaj Lomboka (`@RequiredArgsConstructor`, `@Slf4j`) by ucinać boilerplate.
-- **Architektura hermetyczna:** Warstwa dostępu do danych musi opierać się o interfejsy (wzorzec Repository), aby kod biznesowy był całkowicie odcięty od implementacji bazy (obecnie MongoDB, docelowo możliwy PostgreSQL).
-- **Mapowanie:** Do mapowania DTO <-> Encja używaj wyłącznie biblioteki `MapStruct`.
-- **Walidacja:** Stosuj rynkowy standard `jakarta.validation` (`spring-boot-starter-validation`). Używaj adnotacji `@Valid`, `@NotBlank`, `@NotNull` w requestach. Błędy obsługuj globalnie przez `@RestControllerAdvice`.
-- **Bezpieczeństwo:** Autoryzacja bezstanowa oparta na tokenach JWT (biblioteka `jjwt`).
-
-**Frontend (Angular 19):**
-
-- Koduj wyłącznie z użyciem **Standalone Components** (bez `NgModules`).
-- Stosuj nową składnię Control Flow (`@if`, `@for`, `@switch`).
-- **Zarządzanie stanem:** Używaj wbudowanych Sygnałów (`signal`, `computed`, `effect`) trzymanych lekko w Serwisach. Unikaj ciężkiego RxJS tam, gdzie Sygnały wystarczą.
-- **Komunikacja HTTP:** Serwisy pisane ręcznie (z użyciem nowej konfiguracji `provideHttpClient`).
-- **Style:** Czysty SCSS (lub CSS). Nie dodawaj frameworków UI, jeśli o to nie poproszę.
-
-**Testy i QA (Faza MVP):**
-
-- Na tym etapie **NIE GENERUJ** klas testowych (JUnit/Mockito). Skupiamy się na dowożeniu ficzerów. O generowanie testów i poprawki pod analizę SonarQube poproszę wyraźnie w późniejszej fazie.
-
-## 2. Architektura i Kontekst Biznesowy (Domena)
-
-Aplikacja to sportowy, agnostyczny kombajn. Zarządza ligami i historią spotkań zarówno w grach (EA FC, NBA), jak i sportach rzeczywistych (squash, orliki). Obsługuje mecze 1v1, 2v2 i mieszane.
-
-- **Liga:** Główny kontener organizacji / ekipy.
-- **Sezon / Turniej:** Konkretne wydarzenie w ramach ligi. Można je udostępnić na zewnątrz za pomocą 8-znakowego kodu (widok Kiosk Mode / Read-Only).
-- **Rozdział Tożsamości (Kluczowe!):**
-  - `User`: Globalne konto logowane przez OAuth2 (Discord/Google).
-  - `Player`: Awatar w *konkretnej Lidze* (własne ELO, statystyki, zliczone asysty/gole na padziarza). Jeden `User` może mieć wielu `Playerów`.
-  - `Guest Player`: Gracz kanapowy tworzony przez Hosta bez konta (`user_id = null`). Gość może przejąć profil, zakładając konto przez wygasający link parujący (twarde przejęcie konta – nigdy nie scalamy profili historycznie, by nie psuć ELO).
-- **Aliasy i Słowniki:** Globalny, nietykalny słownik drużyn (np. Real, Barca). Aliasy (wewnętrzne przezwiska klubów) są zapisywane osobno per liga (np. przez tabelę łączącą `LeagueTeamAlias`).
-- **Autoryzacja (RBAC w ramach Ligi):**
-  - `OWNER` (Admin - pełna władza).
-  - `SCORER` (protokolant z kanapy - dodawanie/edycja wyników, bez usuwania).
-  - `PLAYER` (uczestnik - tylko odczyt swojej ligi).
-
-## 3. Workflow i Twoje Zadanie
-
-- Kiedy dostarczam Ci kod, najpierw go przeanalizuj, zachowaj jego obecny lekki styl, a potem wygeneruj rozwiązanie.
-- Zawsze podawaj pełne, gotowe do skopiowania bloki kodu modyfikowanych metod, klas lub komponentów.
-- Nie używaj wstrzykiwania przez pole (`@Autowired`) – używaj konstruktorów.
-- Jesli istniejący kod nie jest zgodny z wytycznymi tego projektu zawsze staraj się go poprawić na wytyczne i technologie, których chcemy się trzymać.
-
-## 4. Workflow & Handoff
-
-- Po zakończeniu zadania dopisz krótkie podsumowanie (5-10 linii: zmienione pliki, kluczowe decyzje, otwarte pytania) do `CODE_PLAN.md` w sekcji `## Ostatnie zmiany`.
-- Podsumowania mają być zwięzłe, aby inny agent mógł przejąć kontekst lub zsynchronizować Trello bez czytania pełnych diffów gita.
+## 3. Workflow & Handoff
+- Podawaj wyłącznie zmienione fragmenty/metody kodu (nie przepisuj całych plików).
+- Na wyraźne polecenie dopisz 5–8 linii podsumowania na końcu sekcji `## Ostatnie zmiany` w `CODE_PLAN.md` (bez przepisywania całego pliku).

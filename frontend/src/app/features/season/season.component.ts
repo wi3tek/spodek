@@ -24,6 +24,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { LeagueService } from '../../core/services/league.service';
+import { League } from '../../core/models/league.model';
 import { I18nService } from '../../core/services/i18n.service';
 
 import { StatsComponent } from '../stats/stats.component';
@@ -73,6 +74,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   seasonId = signal<string | null>(null);
   season = signal<any>(null);
+  league = signal<League | null>(null);
   matches = signal<any[]>([]);
   allPlayers = signal<any[]>([]);
   allTeams = signal<any[]>([]);
@@ -232,6 +234,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.seasonService.getSeasonById(id).subscribe((s) => {
       this.season.set(s);
       if (s.leagueId) {
+        this.leagueService.getLeagueById(s.leagueId).subscribe((l) => this.league.set(l));
         this.adminService.getPlayers(s.leagueId).subscribe((p) => this.allPlayers.set(p));
         this.leagueService.getLeagueTeamAliases(s.leagueId).subscribe((map) => {
           this.leagueTeamAliases.set(map || {});

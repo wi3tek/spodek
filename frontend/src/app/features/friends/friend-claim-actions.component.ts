@@ -34,7 +34,7 @@ import { ManagedGuest } from '../../core/models/player-claim.model';
           <ul class="fca-list">
             @for (g of guests(); track g.id) {
               <li>
-                <span>{{ g.alias || g.name }} <small>({{ g.matchesCount }} {{ i18n.pick('meczów', 'matches') }})</small></span>
+                <span>{{ g.alias }} <small>({{ g.matchesCount }} {{ i18n.pick('meczów', 'matches') }})</small></span>
                 <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="send(g)">
                   {{ mode() === 'push' ? i18n.pick('Zaproś do przejęcia', 'Invite to claim') : i18n.pick('To ja – poproś o przejęcie', 'That is me – request claim') }}
                 </button>

@@ -15,7 +15,6 @@ public class Player extends BaseDocument {
 
     @Id
     private String id;
-    private String name;
     private String alias;
 
     // Indeks zakładany programowo w MongoIndexInitializer po migracji istniejących dokumentów
@@ -23,7 +22,7 @@ public class Player extends BaseDocument {
 
     private String imageUrl;
 
-    private String leagueId; // Zawsze null w modelu wolnego strzelca (zachowane wyłącznie wstecznie)
+    private String leagueId; // Zawsze null w modelu 1:1 (zachowane wyłącznie wstecznie)
 
     // null dla gościa kanapowego; unikalny partial index (userId: string) zakładany programowo w PlayerUserMigrationRunner
     private String userId;
@@ -32,6 +31,8 @@ public class Player extends BaseDocument {
     private String previousUserId;           // dawny właściciel konta (po demotacji / odpięciu)
     private String previousManagedByUserId;  // dawny opiekun (okno cofnięcia transferu)
     private LocalDateTime claimedAt;
+    private boolean inheritedGuest;          // gość odziedziczony po usunięciu konta — wyłączony z limitu FREE/PRO
+    private LocalDateTime unlinkedAt;
 
     public static String normalizeAlias(String rawAlias) {
         return rawAlias == null ? null : rawAlias.trim().toLowerCase(Locale.ROOT);
@@ -45,7 +46,6 @@ public class Player extends BaseDocument {
     public Player copyWithAlias(String newAlias) {
         Player copy = new Player();
         copy.setId(id);
-        copy.setName(name);
         copy.setAlias(newAlias);
         copy.setAliasNormalized(aliasNormalized);
         copy.setImageUrl(imageUrl);
@@ -55,6 +55,8 @@ public class Player extends BaseDocument {
         copy.setPreviousUserId(previousUserId);
         copy.setPreviousManagedByUserId(previousManagedByUserId);
         copy.setClaimedAt(claimedAt);
+        copy.setInheritedGuest(inheritedGuest);
+        copy.setUnlinkedAt(unlinkedAt);
         copy.setCreatedAt(getCreatedAt());
         copy.setUpdatedAt(getUpdatedAt());
         copy.setCreatedBy(getCreatedBy());

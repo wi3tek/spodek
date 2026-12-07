@@ -49,6 +49,8 @@ public interface RestEntityMapper {
     @Mapping(target = "userId", ignore = true)
     Player toPlayer(PlayerUpsertRequest request);
 
+    @Mapping(target = "verifiedAccount", expression = "java(player.getUserId() != null && !player.getUserId().isBlank())")
+    @Mapping(target = "managedByAlias", ignore = true)
     PlayerResponse toPlayerResponse(Player player);
 
     // ---- Team ----

@@ -10,6 +10,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Document(collection = "leagues")
 @Data
@@ -40,6 +42,16 @@ public class League extends BaseDocument {
     private LocalDateTime lastMatchAt;
 
     private String sportType; // null => EA_FC (dokumenty sprzed migracji)
+
+    @Builder.Default
+    private Set<String> rosterPlayerIds = new LinkedHashSet<>();
+
+    public Set<String> getRosterPlayerIdsSafe() {
+        if (rosterPlayerIds == null) {
+            rosterPlayerIds = new LinkedHashSet<>();
+        }
+        return rosterPlayerIds;
+    }
 
     public SportType getEffectiveSportType() {
         return SportType.fromString(sportType);

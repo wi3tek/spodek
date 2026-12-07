@@ -27,10 +27,14 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -49,6 +53,7 @@ public class AdminService {
     private final GuestManagementService guestManagementService;
     private final AliasPolicyService aliasPolicyService;
     private final LeaguePlayerAliasService leaguePlayerAliasService;
+    private final PlayerLinkService playerLinkService;
 
     @Cacheable(value = "playersCache")
     public Map<String, Player> getPlayersMap() {
@@ -75,61 +80,128 @@ public class AdminService {
 
     public List<Player> getPlayersForScope(String leagueId) {
         AppUser currentUser = accessService.getCurrentUser();
-        if (leagueId != null && !leagueId.isBlank()) {
-            accessService.assertCanViewLeague(leagueId);
-        } else if (!accessService.isPlayerOrAdmin(currentUser)) {
-            throw new AccessDeniedException("Brak uprawnień do przeglądania bazy graczy");
-        }
-
-        // Każdy gracz jest wolnym strzelcem wyszukiwanym w całym systemie
-        return getPlayersMap().values().stream()
-                .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
-                .toList();
+        return resolveScopedPlayers(currentUser, leagueId).players();
     }
 
     public List<RestDtos.PlayerResponse> getScopedPlayerResponses(String leagueId, RestEntityMapper mapper) {
         AppUser currentUser = accessService.getCurrentUser();
+        ScopedPlayersResult scoped = resolveScopedPlayers(currentUser, leagueId);
+
+        boolean canIncludeUserIdForMatchValidation = scoped.isAdmin() || scoped.canManageScopedLeague();
+        String currentUserId = currentUser.getId();
+
+        Collection<Player> players = scoped.players();
+        Set<String> managerIds = players.stream()
+                .map(Player::getManagedByUserId)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(Collectors.toSet());
+        Map<String, String> managerAliases = managerIds.isEmpty()
+                ? Map.of()
+                : userRepository.findAllById(managerIds).stream()
+                        .collect(Collectors.toMap(AppUser::getId, AppUser::getName, (a, b) -> a));
+
+        return players.stream()
+                .map(p -> toPlayerResponse(p, mapper, currentUserId, canIncludeUserIdForMatchValidation, managerAliases))
+                .toList();
+    }
+
+    private ScopedPlayersResult resolveScopedPlayers(AppUser currentUser, String leagueId) {
         boolean isAdmin = accessService.isAdmin(currentUser);
-        boolean canManageScopedLeague = false;
+        String currentUserId = currentUser.getId();
+
         if (leagueId != null && !leagueId.isBlank()) {
-            League league = accessService.assertCanViewLeague(leagueId);
-            canManageScopedLeague = accessService.canManageLeague(currentUser, league);
-        } else if (!accessService.isPlayerOrAdmin(currentUser)) {
+            League league = accessService.assertCanViewLeague(currentUser, leagueId);
+            boolean canManage = accessService.canManageLeague(currentUser, league);
+
+            Set<String> leaguePlayerIds = new LinkedHashSet<>(league.getRosterPlayerIdsSafe());
+            leaguePlayerIds.addAll(findLeagueMatchPlayerIds(leagueId));
+
+            List<Player> scoped = getPlayersMapForLeague(leagueId).values().stream()
+                    .filter(p -> leaguePlayerIds.contains(p.getId())
+                            || (currentUserId != null && currentUserId.equals(p.getUserId()))
+                            || (currentUserId != null && currentUserId.equals(p.getManagedByUserId())))
+                    .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
+                    .toList();
+            return new ScopedPlayersResult(scoped, isAdmin, canManage);
+        }
+
+        if (!accessService.isPlayerOrAdmin(currentUser)) {
             throw new AccessDeniedException("Brak uprawnień do przeglądania bazy graczy");
         }
 
-        boolean canIncludeUserIdForMatchValidation = isAdmin || canManageScopedLeague;
-        String currentUserId = currentUser.getId();
-
-        return getPlayersMap().values().stream()
+        List<Player> scoped = getPlayersMap().values().stream()
+                .filter(p -> isAdmin
+                        || (currentUserId != null && currentUserId.equals(p.getUserId()))
+                        || (currentUserId != null && currentUserId.equals(p.getManagedByUserId())))
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
-                .map(p -> {
-                    RestDtos.PlayerResponse base = mapper.toPlayerResponse(p);
-                    boolean isOwnPlayer = currentUserId != null && currentUserId.equals(p.getUserId());
-                    boolean exposeName = isAdmin || isOwnPlayer;
-                    boolean exposeUserId = canIncludeUserIdForMatchValidation || isOwnPlayer;
-                    if (exposeName && exposeUserId) {
-                        return base;
-                    }
-                    return new RestDtos.PlayerResponse(
-                            base.id(),
-                            exposeName ? base.name() : null,
-                            base.alias(),
-                            base.imageUrl(),
-                            base.leagueId(),
-                            exposeUserId ? base.userId() : null,
-                            base.createdAt(),
-                            base.updatedAt()
-                    );
-                })
                 .toList();
+        return new ScopedPlayersResult(scoped, isAdmin, false);
+    }
+
+    private Set<String> findLeagueMatchPlayerIds(String leagueId) {
+        Query q = new Query(Criteria.where("leagueId").is(leagueId));
+        q.fields().include("homeSide.players.playerId").include("awaySide.players.playerId");
+        Set<String> ids = new LinkedHashSet<>();
+        for (Match m : mongoTemplate.find(q, Match.class)) {
+            if (m.getHomeSide() != null && m.getHomeSide().getPlayers() != null) {
+                m.getHomeSide().getPlayers().forEach(ps -> {
+                    if (ps.getPlayerId() != null) ids.add(ps.getPlayerId());
+                });
+            }
+            if (m.getAwaySide() != null && m.getAwaySide().getPlayers() != null) {
+                m.getAwaySide().getPlayers().forEach(ps -> {
+                    if (ps.getPlayerId() != null) ids.add(ps.getPlayerId());
+                });
+            }
+        }
+        return ids;
+    }
+
+    private record ScopedPlayersResult(List<Player> players, boolean isAdmin, boolean canManageScopedLeague) {}
+
+    public RestDtos.PlayerResponse toPlayerResponse(Player player, RestEntityMapper mapper) {
+        AppUser currentUser = accessService.getCurrentUser();
+        boolean isAdmin = accessService.isAdmin(currentUser);
+        String currentUserId = currentUser.getId();
+        Map<String, String> managerAliases = (player.getManagedByUserId() != null && !player.getManagedByUserId().isBlank())
+                ? userRepository.findById(player.getManagedByUserId())
+                        .map(u -> Map.of(u.getId(), Objects.toString(u.getName(), "")))
+                        .orElse(Map.of())
+                : Map.of();
+        return toPlayerResponse(player, mapper, currentUserId, isAdmin, managerAliases);
+    }
+
+    private RestDtos.PlayerResponse toPlayerResponse(
+            Player player,
+            RestEntityMapper mapper,
+            String currentUserId,
+            boolean exposeUserIdForValidation,
+            Map<String, String> managerAliases
+    ) {
+        RestDtos.PlayerResponse base = mapper.toPlayerResponse(player);
+        boolean isOwnPlayer = currentUserId != null && currentUserId.equals(player.getUserId());
+        boolean exposeUserId = exposeUserIdForValidation || isOwnPlayer;
+        String managerId = player.getManagedByUserId();
+        String managedByAlias = (managerId != null && !managerId.isBlank()) ? managerAliases.get(managerId) : null;
+        return new RestDtos.PlayerResponse(
+                base.id(),
+                base.alias(),
+                base.imageUrl(),
+                base.leagueId(),
+                exposeUserId ? base.userId() : null,
+                base.verifiedAccount(),
+                managerId,
+                managedByAlias,
+                base.inheritedGuest(),
+                base.createdAt(),
+                base.updatedAt()
+        );
     }
 
     @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
     public Player savePlayer(Player player) {
         AppUser currentUser = accessService.getCurrentUser();
 
-        String cleanName = InputSanitizer.trimBounded(player.getName(), "Imię gracza", 80, false);
         String cleanAlias = InputSanitizer.trimBounded(player.getAlias(), "Ksywka gracza", 40, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(player.getImageUrl(), "URL avatara gracza", 1024);
 
@@ -144,7 +216,6 @@ public class AdminService {
                         ? currentUser
                         : userRepository.findById(existing.getUserId())
                                 .orElseThrow(() -> new NoSuchElementException("Konto gracza nie istnieje"));
-                existing.setName(cleanName);
                 existing.setImageUrl(cleanImageUrl);
                 existing.setLeagueId(null);
                 return aliasPolicyService.changeGlobalAlias(owner, existing, cleanAlias);
@@ -152,7 +223,6 @@ public class AdminService {
 
             assertAliasUnique(cleanAlias, existing);
 
-            existing.setName(cleanName);
             existing.setAlias(cleanAlias);
             existing.syncAliasNormalized();
             existing.setImageUrl(cleanImageUrl);
@@ -164,7 +234,8 @@ public class AdminService {
             throw new AccessDeniedException("Tylko administrator, właściciel ligi lub edytor sezonu może dodawać gości kanapowych");
         }
 
-        player.setName(cleanName);
+        String rosterLeagueId = player.getLeagueId();
+
         player.setAlias(cleanAlias);
         player.syncAliasNormalized();
         player.setImageUrl(cleanImageUrl);
@@ -173,11 +244,24 @@ public class AdminService {
         player.setPreviousUserId(null);
         player.setPreviousManagedByUserId(null);
         player.setClaimedAt(null);
+        player.setInheritedGuest(false);
+        player.setUnlinkedAt(null);
         guestManagementService.assertCanManageMore(currentUser);
         player.setManagedByUserId(currentUser.getId());
         assertAliasUnique(cleanAlias, player);
         log.info("🧹 [CACHE EVICT] Zmiana w graczach - czyszczę cache.");
-        return playerRepository.save(player);
+        Player saved = playerRepository.save(player);
+        if (rosterLeagueId != null && !rosterLeagueId.isBlank()) {
+            leagueRepository.findById(rosterLeagueId).ifPresent(league -> {
+                if (accessService.canManageLeague(currentUser, league)
+                        || accessService.getEditorLeagueIds(currentUser.getId()).contains(rosterLeagueId)) {
+                    if (league.getRosterPlayerIdsSafe().add(saved.getId())) {
+                        leagueRepository.save(league);
+                    }
+                }
+            });
+        }
+        return saved;
     }
 
     private boolean canCreateGuestPlayer(AppUser currentUser) {
@@ -409,9 +493,18 @@ public class AdminService {
         AppUser currentUser = accessService.getCurrentUser();
         assertCanModifyPlayer(currentUser, existing, "Brak uprawnień do usunięcia tego gracza");
 
+        if (existing.getUserId() != null && !existing.getUserId().isBlank()) {
+            String previous = existing.getPreviousManagedByUserId();
+            String managerId = previous != null && !previous.isBlank() && !previous.equals(existing.getUserId())
+                    ? previous
+                    : playerLinkService.resolveFallbackManager(id, existing.getUserId());
+            playerLinkService.unlinkToInheritedGuest(existing, managerId);
+            return;
+        }
+
         long playerMatches = matchRepository.countByPlayerInvolvement(id);
         if (playerMatches > 0) {
-            throw new IllegalStateException("Nie można usunąć gracza, ponieważ jest przypisany do rozegranych meczów!");
+            throw new IllegalStateException("Gracz ma rozegrane mecze — profil pozostaje w bazie dla spójności statystyk.");
         }
 
         mongoTemplate.updateMulti(
@@ -419,6 +512,17 @@ public class AdminService {
                 new Update().pull("presentPlayerIds", id),
                 Matchweek.class
         );
-        playerRepository.deleteById(id);
+        mongoTemplate.updateMulti(
+                new Query(Criteria.where("rosterPlayerIds").is(id)),
+                new Update().pull("rosterPlayerIds", id),
+                League.class
+        );
+        if (existing.getManagedByUserId() != null && !existing.getManagedByUserId().isBlank()) {
+            existing.setPreviousManagedByUserId(existing.getManagedByUserId());
+        }
+        existing.setManagedByUserId(null);
+        existing.setInheritedGuest(true);
+        existing.setUnlinkedAt(LocalDateTime.now());
+        playerRepository.save(existing);
     }
 }

@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pl.backend.spodek.dto.GuestDtos.GuestListResponse;
 import pl.backend.spodek.dto.GuestDtos.ManagedGuestResponse;
 import pl.backend.spodek.dto.GuestDtos.TransferManagementRequest;
 import pl.backend.spodek.dto.RestDtos.MyPlayerResponse;
@@ -47,15 +48,14 @@ public class PlayerController {
         return ResponseEntity.ok(playerSelfService.updateMyPlayer(id, request));
     }
 
-    @DeleteMapping("/me/{id}")
-    public ResponseEntity<Void> deleteMyPlayer(@PathVariable String id) {
-        playerSelfService.deleteMyPlayer(id);
-        return ResponseEntity.noContent().build();
-    }
-
     @GetMapping("/managed")
     public List<ManagedGuestResponse> getManagedGuests() {
         return guestManagementService.listManaged();
+    }
+
+    @GetMapping("/managed/overview")
+    public GuestListResponse getManagedGuestsOverview() {
+        return guestManagementService.getManagedOverview();
     }
 
     @GetMapping("/friends/{friendUserId}/guests")
@@ -78,14 +78,14 @@ public class PlayerController {
 
     @PostMapping
     public ResponseEntity<PlayerResponse> create(@Valid @RequestBody PlayerUpsertRequest request) {
-        return ResponseEntity.ok(mapper.toPlayerResponse(adminService.savePlayer(mapper.toPlayer(request))));
+        return ResponseEntity.ok(adminService.toPlayerResponse(adminService.savePlayer(mapper.toPlayer(request)), mapper));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<PlayerResponse> update(@PathVariable String id, @Valid @RequestBody PlayerUpsertRequest request) {
         Player player = mapper.toPlayer(request);
         player.setId(id);
-        return ResponseEntity.ok(mapper.toPlayerResponse(adminService.savePlayer(player)));
+        return ResponseEntity.ok(adminService.toPlayerResponse(adminService.savePlayer(player), mapper));
     }
 
     @DeleteMapping("/{id}")

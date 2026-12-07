@@ -42,6 +42,10 @@ class PlayerSelfServiceTest {
     private AdminService adminService;
     @Mock
     private SupportService supportService;
+    @Mock
+    private AliasPolicyService aliasPolicyService;
+    @Mock
+    private GuestManagementService guestManagementService;
 
     @InjectMocks
     private PlayerSelfService service;
@@ -55,7 +59,7 @@ class PlayerSelfServiceTest {
             when(playerRepository.countByUserId("u1")).thenReturn(1L);
 
             assertThrows(IllegalStateException.class,
-                    () -> service.createMyPlayer(new SelfPlayerUpsertRequest("Jan", "Janek", null)));
+                    () -> service.createMyPlayer(new SelfPlayerUpsertRequest("Janek", null)));
         }
         verify(playerRepository, never()).save(any());
     }
@@ -69,12 +73,15 @@ class PlayerSelfServiceTest {
         existing.setAlias("Janek");
         when(accessService.getCurrentUser()).thenReturn(user);
         when(playerRepository.findByUserId("u1")).thenReturn(List.of(existing));
+        when(guestManagementService.isUnlimitedGuests(user)).thenReturn(false);
+        when(guestManagementService.resolveMaxManagedGuests(user)).thenReturn(100);
 
         MyPlayersOverviewResponse overview = service.getMyPlayersOverview();
 
         assertEquals(1, overview.maxAllowed());
         assertFalse(overview.unlimited());
         assertFalse(overview.canCreateMore());
+        assertEquals(100, overview.maxManagedGuests());
         assertEquals(1, overview.players().size());
     }
 

@@ -156,7 +156,6 @@ class MatchServiceTest {
             return saved;
         });
         when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
-        when(playerRepository.findByLeagueId("l1")).thenReturn(List.of(p1, p2));
         when(matchRepository.findByLeagueIdAndFinished("l1", true))
                 .thenReturn(List.of(priorMatchWith7Goals, incoming));
 

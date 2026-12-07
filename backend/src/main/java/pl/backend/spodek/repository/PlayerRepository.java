@@ -3,12 +3,15 @@ package pl.backend.spodek.repository;
 import org.springframework.data.mongodb.repository.MongoRepository;
 import pl.backend.spodek.model.Player;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface PlayerRepository extends MongoRepository<Player, String> {
 
     List<Player> findByUserId(String userId);
+
+    List<Player> findByUserIdIn(Collection<String> userIds);
 
     Optional<Player> findFirstByUserId(String userId);
 

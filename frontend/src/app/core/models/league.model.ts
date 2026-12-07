@@ -16,11 +16,12 @@ export interface League {
   canDelete?: boolean;
   createdAt?: string;
   lastMatchAt?: string;
+  sportType?: string;
+  maxPlayersPerSide?: number;
 }
 
 export interface LeaguePlayerEntry {
   id: string;
-  name: string;
   alias: string;
   imageUrl?: string;
   leagueId?: string | null;
@@ -33,6 +34,20 @@ export interface LeaguePlayerEntry {
   canInviteFriend?: boolean;
   leagueAlias?: string | null;
   canEditLeagueAlias?: boolean;
+  verifiedAccount?: boolean;
+  managedByAlias?: string | null;
+  inheritedGuest?: boolean;
+}
+
+export interface LeagueCandidateUser {
+  userId: string;
+  name: string;
+  avatarUrl?: string | null;
+  friend: boolean;
+  hasPlayer: boolean;
+  playerId?: string | null;
+  playerAlias?: string | null;
+  alreadyInLeague: boolean;
 }
 
 export interface PagedResponse<T> {

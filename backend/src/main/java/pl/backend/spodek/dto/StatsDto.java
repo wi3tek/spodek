@@ -200,7 +200,6 @@ public class StatsDto {
     public record PlayerCareerStatsResponse(
             String playerId,
             String alias,
-            String name,
             String imageUrl,
             boolean ownedByCurrentUser,
             PlayerCareerTotals totals,

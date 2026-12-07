@@ -18,8 +18,8 @@ import { I18nService } from '../../../core/services/i18n.service';
           <h1>{{ i18n.pick('Witaj w ŚPODA•FC,', 'Welcome to ŚPODA•FC,') }} {{ authService.userName() || i18n.pick('Graczu', 'Player') }}!</h1>
           <p class="subtitle">
             {{ i18n.pick(
-              'Zanim przejdziesz dalej, powiedz nam jedną rzecz, żebyśmy dobrze skonfigurowali Twoje konto:',
-              'Before you continue, tell us one thing so we can set up your account properly:'
+              'Twoje konto jest gotowe do gry. Oto najważniejsze informacje na start:',
+              'Your account is ready to play. Here is what you get to start:'
             ) }}
           </p>
         </div>
@@ -27,16 +27,16 @@ import { I18nService } from '../../../core/services/i18n.service';
         <div class="new-player-info">
             <p>
               @if (i18n.lang() === 'en') {
-                You immediately receive the <strong>Player</strong> role (FREE Account: 1 own player, playing in others’ leagues, stats &amp; friends).
+                You immediately receive the <strong>Player</strong> role (FREE Account: your own player profile, playing in leagues, stats &amp; friends).
               } @else {
-                Dostaniesz od razu rolę <strong>Gracz</strong> (Konto FREE: 1 własny gracz, gra w ligach innych osób, statystyki i znajomi).
+                Dostaniesz od razu rolę <strong>Gracz</strong> (Konto FREE: własny profil gracza, gra w ligach, statystyki i znajomi).
               }
             </p>
             <p class="muted">
               @if (i18n.lang() === 'en') {
-                Made a mistake? No worries — you can message an Administrator anytime from <span aria-hidden="true">📩</span> Messages in the menu.
+                Played before as a couch guest? Ask your friend (the guest’s manager) to transfer that profile to your account in the app (<strong>Friends</strong> / <strong>Profile</strong>).
               } @else {
-                Pomyliłeś się? Bez obaw — w każdej chwili napiszesz do Administratora ze swojej skrzynki <span aria-hidden="true">📩</span> w menu.
+                Grałeś wcześniej jako gość na kanapie? Poproś znajomego (opiekuna gościa) o przekazanie tego profilu na Twoje konto w aplikacji (<strong>Znajomi</strong> / <strong>Profil</strong>).
               }
             </p>
           </div>
