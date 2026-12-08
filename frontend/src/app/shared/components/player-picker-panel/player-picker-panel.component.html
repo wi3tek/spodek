@@ -17,66 +17,7 @@
         >×</button>
       }
     </div>
-
-    @if (canManageRoster()) {
-      <button type="button" class="btn btn--secondary btn--sm ppp-guest-btn" (click)="showAddPlayerModal.set(true)">
-        <app-spoda-icon name="user-plus" [size]="13" /> {{ i18n.pick('Dodaj gracza', 'Add player') }}
-      </button>
-    }
-    @if (canCreateGuest() && !showGuestForm()) {
-      <button type="button" class="btn btn--secondary btn--sm ppp-guest-btn" (click)="openQuickGuest()">
-        {{ i18n.pick('+ Szybki gość', '+ Quick guest') }}
-      </button>
-    }
   </div>
-
-  @if (showGuestForm()) {
-    <div class="ppp-inline-form">
-      <input
-        type="text"
-        class="spoda-control spoda-control--sm"
-        maxlength="40"
-        [ngModel]="guestAliasInput()"
-        (ngModelChange)="onGuestAliasChange($event)"
-        (keydown.enter)="submitQuickGuest()"
-        [placeholder]="i18n.pick('Alias nowego gościa w lidze...', 'New guest alias in league...')"
-      />
-      <button
-        type="button"
-        class="btn btn--primary btn--sm"
-        [disabled]="!guestAliasInput().trim() || creatingGuest()"
-        (click)="submitQuickGuest()"
-      >
-        {{ creatingGuest() ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj gościa', 'Add guest') }}
-      </button>
-      <button type="button" class="btn btn--secondary btn--sm" (click)="cancelQuickGuest()">
-        {{ i18n.pick('Anuluj', 'Cancel') }}
-      </button>
-    </div>
-
-    @if (guestDuplicateMatches().length > 0) {
-      <div class="ppp-dup-warning">
-        @for (match of guestDuplicateMatches(); track duplicateMatchKey(match)) {
-          @let key = duplicateMatchKey(match);
-          <div class="ppp-dup-row">
-            <span>{{ duplicateWarningLabel(match) }}</span>
-            @if (!match.alreadyInLeague) {
-              <button
-                type="button"
-                class="btn btn--secondary btn--sm"
-                [disabled]="addingExistingGuestKey() === key"
-                (click)="addExistingDuplicate(match)"
-              >
-                {{ addingExistingGuestKey() === key ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj istniejącego', 'Add existing') }}
-              </button>
-            } @else {
-              <span class="ppp-dup-in-league">{{ i18n.pick('Już w lidze', 'Already in league') }}</span>
-            }
-          </div>
-        }
-      </div>
-    }
-  }
 
   @if (isLoadingPlayers()) {
     <div class="ppp-empty">{{ i18n.pick('Ładowanie graczy ligi...', 'Loading league players...') }}</div>
@@ -84,11 +25,13 @@
     <div class="ppp-cards-grid">
       @for (p of pagedPlayers(); track p.id) {
         @let selected = isSelected(p.id);
+        @let busy = isInProgress(p.id);
         @let disabled = !selected && isMaxReached();
         <button
           type="button"
           class="ppp-card"
           [class.ppp-card--selected]="selected"
+          [class.ppp-card--busy]="busy"
           [class.ppp-card--disabled]="disabled"
           [disabled]="disabled"
           (click)="onCardClick(p)"
@@ -103,6 +46,9 @@
               ></span>
               {{ p.verifiedAccount ? i18n.pick('Konto', 'Account') : i18n.pick('Gość', 'Guest') }}
               · {{ formatLastMatchShort(p.lastMatchAt) }}
+              @if (busy) {
+                <span class="ppp-busy-badge">{{ i18n.pick('W trakcie meczu', 'In match') }}</span>
+              }
             </span>
           </div>
           @if (selected) {
@@ -141,11 +87,4 @@
     </div>
   }
 
-  @if (showAddPlayerModal()) {
-    <app-add-player-modal
-      [leagueId]="leagueId()"
-      (added)="onAddPlayerModalAdded($event)"
-      (closed)="showAddPlayerModal.set(false)"
-    />
-  }
 </div>

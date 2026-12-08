@@ -57,14 +57,20 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
           <p class="cup-champion-season">{{ season()?.name }}</p>
         }
 
+        @if (isClubTeamsMode() && resolvedTeamChampionName()) {
+          <div class="cup-champion-dual-label">
+            {{ i18n.pick('Mistrz drużynowy', 'Team Champion') }}
+          </div>
+        }
+
         <h2 class="cup-champion-name">{{ resolvedChampionName() }}</h2>
 
-        @if (season()?.cupPlayerChampionAlias) {
+        @if (resolvedPlayerChampionAlias()) {
           <div class="cup-champion-player-pill">
             <span aria-hidden="true">👑</span>
             <span>
-              {{ i18n.pick('Lider Tabeli Graczy:', 'Player Table Leader:') }}
-              <strong>{{ season()?.cupPlayerChampionAlias }}</strong>
+              {{ i18n.pick('Mistrz graczy:', 'Player Champion:') }}
+              <strong>{{ resolvedPlayerChampionAlias() }}</strong>
             </span>
           </div>
         }
@@ -222,6 +228,15 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
         word-break: break-word;
       }
 
+      .cup-champion-dual-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        margin-bottom: -8px;
+      }
+
       .cup-champion-player-pill {
         display: inline-flex;
         align-items: center;
@@ -271,11 +286,26 @@ export class CupChampionBannerComponent implements AfterViewInit, OnDestroy {
 
   finishing = signal(false);
 
+  isClubTeamsMode = computed(
+    () =>
+      (this.bracket()?.bracketMode || this.season()?.cupConfig?.bracketMode) === 'CLUB_TEAMS',
+  );
+
+  resolvedTeamChampionName = computed(
+    () => this.bracket()?.championName || this.season()?.cupChampionName || null,
+  );
+
+  resolvedPlayerChampionAlias = computed(
+    () =>
+      this.bracket()?.cupPlayerChampionAlias ||
+      this.season()?.cupPlayerChampionAlias ||
+      null,
+  );
+
   resolvedChampionName = computed(
     () =>
-      this.bracket()?.championName ||
-      this.season()?.cupChampionName ||
-      this.season()?.cupPlayerChampionAlias ||
+      this.resolvedTeamChampionName() ||
+      this.resolvedPlayerChampionAlias() ||
       this.i18n.pick('Zwycięzca', 'Champion'),
   );
 

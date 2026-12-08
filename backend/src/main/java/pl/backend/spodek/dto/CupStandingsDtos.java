@@ -122,7 +122,8 @@ public final class CupStandingsDtos {
             List<CupStandingRowDto> swissStandings,
             List<RestDtos.CupBracketSlotDto> suggestedSlots,
             boolean requiresTieResolution,
-            List<CupTiedEntryDto> tiedEntries
+            List<CupTiedEntryDto> tiedEntries,
+            List<CupTiedEntryDto> pendingTieBreakEntries
     ) {}
 
     public record GenerateCupBracketRequest(

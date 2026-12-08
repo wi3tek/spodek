@@ -200,6 +200,7 @@ export interface CupStandingsResponse {
   suggestedSlots: CupBracketSlot[];
   requiresTieResolution?: boolean;
   tiedEntries?: CupTiedEntryDto[];
+  pendingTieBreakEntries?: CupTiedEntryDto[];
 }
 
 export interface GenerateCupBracketRequest {
@@ -285,11 +286,14 @@ export interface CupBracketResponse {
   hasBracket: boolean;
   championEntryId?: string | null;
   championName?: string | null;
+  cupPlayerChampionId?: string | null;
+  cupPlayerChampionAlias?: string | null;
   thirdPlaceEntryId?: string | null;
   thirdPlaceName?: string | null;
   rounds: CupBracketRoundDto[];
   requiresTieResolution?: boolean;
   tiedEntries?: CupTiedEntryDto[];
+  pendingTieBreakEntries?: CupTiedEntryDto[];
 }
 
 export interface CupWalkoverRequest {
@@ -416,6 +420,7 @@ export interface CupScheduleResponse {
   nextFixture?: CupNextFixtureDto | null;
   requiresTieResolution: boolean;
   tiedEntries: CupTiedEntryDto[];
+  pendingTieBreakEntries?: CupTiedEntryDto[];
 }
 
 const KNOCKOUT_STAGE_SET = new Set([

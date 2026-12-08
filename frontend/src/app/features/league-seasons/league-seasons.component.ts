@@ -348,6 +348,10 @@ export class LeagueSeasonsComponent implements OnInit {
     return season.competitionType === 'CUP';
   }
 
+  isEmptyCup(season: Season): boolean {
+    return this.isCup(season) && !season.hasPlayedMatches;
+  }
+
   saveSeason() {
     const id = this.leagueId();
     if (!id || this.creatingSeason()) return;

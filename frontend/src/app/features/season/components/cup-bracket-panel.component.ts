@@ -16,6 +16,7 @@ import {
   CupBracketRoundDto,
   CupBracketSlotViewDto,
   CupMatchLaunchContext,
+  CupNextFixtureDto,
   CupTiedEntryDto,
   CupWalkoverReason,
   Season,
@@ -53,6 +54,8 @@ export class CupBracketPanelComponent {
   refreshTrigger = input<number>(0);
   liveBracket = input<CupBracketResponse | null>(null);
   maxPlayedSeq = input<number>(0);
+  nextFixture = input<CupNextFixtureDto | null>(null);
+  allGroupMatchesCompleted = input<boolean>(true);
 
   playSlotMatchOut = output<CupMatchLaunchContext>();
   bracketChangedOut = output<void>();
@@ -113,6 +116,14 @@ export class CupBracketPanelComponent {
     return this.rounds().filter((r) => r.round === filter);
   });
 
+  isClubTeamsMode = computed(
+    () => (this.bracket()?.bracketMode || this.season()?.cupConfig?.bracketMode) === 'CLUB_TEAMS',
+  );
+
+  playerChampionAlias = computed(
+    () => this.bracket()?.cupPlayerChampionAlias || this.season()?.cupPlayerChampionAlias || null,
+  );
+
   isGroupOrSwissStage = computed(() => {
     const st = this.bracket()?.stageStructure || this.season()?.cupConfig?.stageStructure;
     return st === 'GROUPS_PLUS_BRACKET' || st === 'SWISS_PLUS_BRACKET';
@@ -161,14 +172,18 @@ export class CupBracketPanelComponent {
       next: (res) => {
         this.fetchedBracket.set(res);
         this.loading.set(false);
+        const pendingTies = res.pendingTieBreakEntries?.length
+          ? res.pendingTieBreakEntries
+          : (res.tiedEntries ?? []);
         if (
           !res.hasBracket &&
           res.requiresTieResolution &&
-          res.tiedEntries?.length &&
+          pendingTies.length > 0 &&
           this.canManageBracket() &&
+          this.allGroupMatchesCompleted() &&
           !this.tieModalDismissed()
         ) {
-          this.tieEntriesForModal.set(res.tiedEntries);
+          this.tieEntriesForModal.set(pendingTies);
           this.showTieResolutionModal.set(true);
         }
       },
@@ -191,9 +206,12 @@ export class CupBracketPanelComponent {
         next: (res) => {
           this.fetchedBracket.set(res);
           this.generating.set(false);
-          if (!res.hasBracket && res.requiresTieResolution && res.tiedEntries?.length) {
+          const pendingTies = res.pendingTieBreakEntries?.length
+            ? res.pendingTieBreakEntries
+            : (res.tiedEntries ?? []);
+          if (!res.hasBracket && res.requiresTieResolution && pendingTies.length > 0) {
             this.tieModalDismissed.set(false);
-            this.tieEntriesForModal.set(res.tiedEntries);
+            this.tieEntriesForModal.set(pendingTies);
             this.showTieResolutionModal.set(true);
             return;
           }
@@ -212,7 +230,10 @@ export class CupBracketPanelComponent {
   }
 
   openTieResolutionModal(): void {
-    const entries = this.bracket()?.tiedEntries ?? [];
+    const br = this.bracket();
+    const entries = br?.pendingTieBreakEntries?.length
+      ? br.pendingTieBreakEntries
+      : (br?.tiedEntries ?? []);
     if (entries.length === 0) return;
     this.tieModalDismissed.set(false);
     this.tieEntriesForModal.set(entries);
@@ -297,6 +318,12 @@ export class CupBracketPanelComponent {
     if (slot.tieResolved) return false;
     if (slot.twoLegged && slot.matches.length >= 2) return false;
     if (!slot.twoLegged && slot.matches.length >= 1) return false;
+    if (this.isClubTeamsMode()) {
+      const nf = this.nextFixture();
+      if (!nf || nf.phase !== 'KNOCKOUT' || nf.slotId !== slot.slotId) {
+        return false;
+      }
+    }
     return true;
   }
 

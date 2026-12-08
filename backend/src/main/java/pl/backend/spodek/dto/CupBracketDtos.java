@@ -84,16 +84,20 @@ public final class CupBracketDtos {
             boolean hasBracket,
             String championEntryId,
             String championName,
+            String cupPlayerChampionId,
+            String cupPlayerChampionAlias,
             String thirdPlaceEntryId,
             String thirdPlaceName,
             List<CupBracketRoundDto> rounds,
             boolean requiresTieResolution,
-            List<CupStandingsDtos.CupTiedEntryDto> tiedEntries
+            List<CupStandingsDtos.CupTiedEntryDto> tiedEntries,
+            List<CupStandingsDtos.CupTiedEntryDto> pendingTieBreakEntries
     ) {
         public CupBracketResponse withTieResolution(
                 boolean requiresTieResolution,
                 List<CupStandingsDtos.CupTiedEntryDto> tiedEntries
         ) {
+            List<CupStandingsDtos.CupTiedEntryDto> safeEntries = tiedEntries != null ? tiedEntries : List.of();
             return new CupBracketResponse(
                     seasonId,
                     stageStructure,
@@ -105,11 +109,14 @@ public final class CupBracketDtos {
                     hasBracket,
                     championEntryId,
                     championName,
+                    cupPlayerChampionId,
+                    cupPlayerChampionAlias,
                     thirdPlaceEntryId,
                     thirdPlaceName,
                     rounds,
                     requiresTieResolution,
-                    tiedEntries != null ? tiedEntries : List.of()
+                    safeEntries,
+                    requiresTieResolution ? safeEntries : List.of()
             );
         }
     }

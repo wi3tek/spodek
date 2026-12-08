@@ -116,6 +116,23 @@
   cursor: not-allowed;
 }
 
+.ppp-card--busy {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.ppp-busy-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
 .ppp-card-body {
   display: flex;
   flex-direction: column;

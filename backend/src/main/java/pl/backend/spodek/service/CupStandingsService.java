@@ -114,6 +114,7 @@ public class CupStandingsService {
                     List.of(),
                     bracketSlots,
                     false,
+                    List.of(),
                     List.of()
             );
         }
@@ -184,6 +185,9 @@ public class CupStandingsService {
         }
 
         Season.CupConfig cfg = season.getCupConfig();
+        if (!isGroupStageComplete(seasonId, cfg)) {
+            throw new IllegalStateException("Nie można przejść do drabinki przed zakończeniem wszystkich meczów fazy grupowej.");
+        }
         boolean hasExisting = cfg.getCupBracketSlots() != null && !cfg.getCupBracketSlots().isEmpty();
         boolean overwrite = request != null && request.overwriteExisting();
         if (hasExisting && !overwrite) {
@@ -226,6 +230,9 @@ public class CupStandingsService {
         }
 
         Season.CupConfig cfg = season.getCupConfig();
+        if (!isGroupStageComplete(seasonId, cfg)) {
+            throw new IllegalStateException("Rozstrzyganie remisów jest dostępne dopiero po zakończeniu wszystkich meczów fazy grupowej.");
+        }
         boolean hasExisting = cfg.getCupBracketSlots() != null && !cfg.getCupBracketSlots().isEmpty();
         if (hasExisting && !request.overwriteExisting()) {
             throw new IllegalStateException("Drabinka pucharowa została już wygenerowana. Potwierdź nadpisanie.");
@@ -414,6 +421,7 @@ public class CupStandingsService {
                 swissRows,
                 suggestedSlots,
                 !tiedEntries.isEmpty(),
+                tiedEntries,
                 tiedEntries
         );
     }
@@ -624,6 +632,10 @@ public class CupStandingsService {
                 directWinners, directOther, crossQualifiers, crossGroupRanking,
                 groupOrder, knockoutTargetSize, bracketPairingMethod);
 
+        boolean groupStageComplete = isGroupStageComplete(seasonId, cfg);
+        List<CupTiedEntryDto> exposedTiedEntries = groupStageComplete ? tiedEntries : List.of();
+        boolean requiresTie = groupStageComplete && !exposedTiedEntries.isEmpty();
+
         return new CupStandingsResponse(
                 seasonId,
                 Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET,
@@ -637,9 +649,39 @@ public class CupStandingsService {
                 crossGroupRanking,
                 List.of(),
                 suggestedSlots,
-                !tiedEntries.isEmpty(),
-                tiedEntries
+                requiresTie,
+                exposedTiedEntries,
+                exposedTiedEntries
         );
+    }
+
+    public boolean isGroupStageComplete(String seasonId, Season.CupConfig cfg) {
+        if (cfg == null) {
+            return true;
+        }
+        String stage = cfg.getStageStructure() != null
+                ? cfg.getStageStructure()
+                : Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET;
+        if (!Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)) {
+            return true;
+        }
+        List<Season.CupGroupFixture> groupFixtures = cfg.getGroupFixtures();
+        if (groupFixtures == null || groupFixtures.isEmpty()) {
+            return true;
+        }
+        boolean anyScheduled = groupFixtures.stream()
+                .anyMatch(f -> f != null && Season.CupGroupFixture.STATUS_SCHEDULED.equalsIgnoreCase(f.getStatus()));
+        if (anyScheduled) {
+            return false;
+        }
+        List<Match> liveMatches = matchRepository.findBySeasonIdAndFinished(seasonId, false);
+        for (Match live : liveMatches) {
+            if ((live.getCupFixtureId() != null && !live.getCupFixtureId().isBlank())
+                    || "GROUP_STAGE".equalsIgnoreCase(live.getCupStage())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private CrossGroupBuildResult buildCrossGroupRanking(

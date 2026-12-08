@@ -22,7 +22,7 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
             </span>
           </h2>
 
-          @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED') {
+          @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED' && season()?.competitionType !== 'CUP') {
             <button type="button" class="btn btn--primary btn--sm btn-add-match-inline" (click)="addMatchOut.emit()">
               <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj', 'Add') }}
             </button>

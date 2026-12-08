@@ -298,6 +298,14 @@ public class CupScheduleService {
             String bracketMode = cfg.getBracketMode() != null
                     ? cfg.getBracketMode()
                     : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS;
+            if (currentMatchId == null && Season.CupConfig.BRACKET_MODE_CLUB_TEAMS.equalsIgnoreCase(bracketMode)) {
+                CupNextFixtureDto nextFixture = getSchedule(season).nextFixture();
+                if (nextFixture == null
+                        || !"GROUPS".equals(nextFixture.phase())
+                        || !fixtureId.equals(nextFixture.fixtureId())) {
+                    throw new IllegalStateException("W trybie Turnieju Drużynowego mecze muszą być rozgrywane ściśle według kolejności terminarza.");
+                }
+            }
             if (!matchesEntrySide(match.getHomeSide(), homeEntry, bracketMode)
                     || !matchesEntrySide(match.getAwaySide(), awayEntry, bracketMode)) {
                 throw new IllegalArgumentException("Strony meczu nie zgadzają się z wybranym meczem z terminarza grupowego.");
@@ -309,6 +317,42 @@ public class CupScheduleService {
         }
 
         boolean isKnockout = !isBlank(match.getCupTieId()) || CupBracketService.isKnockoutRound(match.getCupStage());
+        if (isKnockout && !isBlank(match.getCupTieId()) && cfg.getCupBracketSlots() != null) {
+            Season.CupBracketSlot slot = findSlotByTieOrId(cfg.getCupBracketSlots(), match.getCupTieId());
+            if (slot != null) {
+                boolean twoLegged = cupBracketService.isSlotTwoLegged(cfg, slot);
+                int targetLeg = twoLegged && match.getLegNumber() != null ? match.getLegNumber() : 1;
+                List<Match> liveMatches = matchRepository.findBySeasonIdAndFinished(season.getId(), false);
+                for (Match live : liveMatches) {
+                    if (currentMatchId != null && currentMatchId.equals(live.getId())) {
+                        continue;
+                    }
+                    if (isBlank(live.getCupTieId())) {
+                        continue;
+                    }
+                    boolean sameTie = live.getCupTieId().equals(slot.getTieId())
+                            || live.getCupTieId().equals(slot.getSlotId());
+                    if (!sameTie) {
+                        continue;
+                    }
+                    int liveLeg = twoLegged && live.getLegNumber() != null ? live.getLegNumber() : 1;
+                    if (!twoLegged || liveLeg == targetLeg) {
+                        throw new IllegalStateException("Dla tego pojedynku drabinki trwa już inne spotkanie LIVE.");
+                    }
+                }
+                String bracketMode = cfg.getBracketMode() != null
+                        ? cfg.getBracketMode()
+                        : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS;
+                if (currentMatchId == null && Season.CupConfig.BRACKET_MODE_CLUB_TEAMS.equalsIgnoreCase(bracketMode)) {
+                    CupNextFixtureDto nextFixture = getSchedule(season).nextFixture();
+                    if (nextFixture == null
+                            || !"KNOCKOUT".equals(nextFixture.phase())
+                            || !isMatchingKnockoutNextFixture(match, slot, twoLegged, targetLeg, nextFixture)) {
+                        throw new IllegalStateException("W trybie Turnieju Drużynowego mecze drabinki muszą być rozgrywane ściśle według kolejności terminarza.");
+                    }
+                }
+            }
+        }
         if (!isKnockout
                 && Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(cfg.getStageStructure())
                 && cfg.getGroupFixtures() != null
@@ -370,9 +414,7 @@ public class CupScheduleService {
         if (groupFixtures == null || groupFixtures.isEmpty()) {
             return;
         }
-        boolean anyScheduled = groupFixtures.stream()
-                .anyMatch(f -> f != null && Season.CupGroupFixture.STATUS_SCHEDULED.equalsIgnoreCase(f.getStatus()));
-        if (anyScheduled) {
+        if (!cupStandingsService.isGroupStageComplete(season.getId(), cfg)) {
             return;
         }
         if (cfg.getCupBracketSlots() != null && !cfg.getCupBracketSlots().isEmpty()) {
@@ -638,6 +680,17 @@ public class CupScheduleService {
         Map<String, CupScheduleEntryDto> entryDtos = buildEntryDtoMap(cfg, teamsMap, leagueAliases);
         Map<String, String> groupNames = buildGroupNamesMap(cfg);
 
+        List<Match> allMatches = matchRepository.findBySeasonId(season.getId());
+        List<Match> inProgressMatches = allMatches.stream()
+                .filter(m -> !m.isFinished())
+                .toList();
+        Set<String> inProgressGroupFixtureIds = inProgressMatches.stream()
+                .map(Match::getCupFixtureId)
+                .filter(id -> !isBlank(id))
+                .collect(Collectors.toSet());
+        boolean hasInProgressGroupMatches = inProgressMatches.stream()
+                .anyMatch(m -> !isBlank(m.getCupFixtureId()) || "GROUP_STAGE".equalsIgnoreCase(m.getCupStage()));
+
         List<CupGroupFixtureDto> groupFixtureDtos = buildGroupFixtureDtos(cfg, groupNames, entryDtos);
         boolean hasPendingGroupFixtures = groupFixtureDtos.stream()
                 .anyMatch(f -> Season.CupGroupFixture.STATUS_SCHEDULED.equalsIgnoreCase(f.status()));
@@ -656,23 +709,27 @@ public class CupScheduleService {
         } else {
             CupStandingsService.CupBracketPlan plan = cupStandingsService.computeBracketPlan(season);
             bracketSlots = plan.slots();
-            boolean groupStageFinished = !groupFixtureDtos.isEmpty() && !hasPendingGroupFixtures;
+            boolean groupStageFinished = !groupFixtureDtos.isEmpty() && !hasPendingGroupFixtures && !hasInProgressGroupMatches;
             if (groupStageFinished) {
                 requiresTieResolution = plan.requiresTieResolution() || cfg.isTieResolutionRequired();
                 tiedEntries = requiresTieResolution ? plan.tiedEntries() : List.of();
-            } else if (cfg.isTieResolutionRequired()) {
-                requiresTieResolution = true;
-                tiedEntries = plan.tiedEntries();
             }
         }
 
-        List<Match> allMatches = matchRepository.findBySeasonId(season.getId());
+        List<CupTiedEntryDto> pendingTieBreakEntries = requiresTieResolution ? tiedEntries : List.of();
+
         List<CupBracketFixtureDto> bracketFixtureDtos = buildBracketFixtureDtos(
                 cfg, bracketSlots, allMatches, entryDtos, teamsMap, leagueAliases, projected, bracketMode);
 
         String phase = resolvePhase(stageStructure, hasRealBracket);
         CupNextFixtureDto nextFixture = resolveNextFixture(
-                phase, groupFixtureDtos, bracketFixtureDtos, hasRealBracket, requiresTieResolution);
+                phase,
+                groupFixtureDtos,
+                bracketFixtureDtos,
+                hasRealBracket,
+                requiresTieResolution,
+                inProgressGroupFixtureIds,
+                inProgressMatches);
 
         return new CupScheduleResponse(
                 season.getId(),
@@ -684,7 +741,8 @@ public class CupScheduleService {
                 bracketFixtureDtos,
                 nextFixture,
                 requiresTieResolution,
-                tiedEntries
+                tiedEntries,
+                pendingTieBreakEntries
         );
     }
 
@@ -700,11 +758,14 @@ public class CupScheduleService {
             List<CupGroupFixtureDto> groupFixtures,
             List<CupBracketFixtureDto> bracketFixtures,
             boolean hasRealBracket,
-            boolean requiresTieResolution
+            boolean requiresTieResolution,
+            Set<String> inProgressGroupFixtureIds,
+            List<Match> inProgressMatches
     ) {
         if ("GROUPS".equals(phase)) {
             for (CupGroupFixtureDto gf : groupFixtures) {
                 if (Season.CupGroupFixture.STATUS_SCHEDULED.equalsIgnoreCase(gf.status())
+                        && !inProgressGroupFixtureIds.contains(gf.fixtureId())
                         && !isBlank(gf.homeEntryId())
                         && !isBlank(gf.awayEntryId())) {
                     return new CupNextFixtureDto(
@@ -734,6 +795,7 @@ public class CupScheduleService {
 
         for (CupBracketFixtureDto bf : bracketFixtures) {
             if ("SCHEDULED".equalsIgnoreCase(bf.status())
+                    && !isBracketFixtureInProgress(bf, inProgressMatches)
                     && !isBlank(bf.homeEntryId())
                     && !isBlank(bf.awayEntryId())) {
                 return new CupNextFixtureDto(
@@ -755,6 +817,51 @@ public class CupScheduleService {
             }
         }
         return null;
+    }
+
+    private boolean isBracketFixtureInProgress(CupBracketFixtureDto bf, List<Match> inProgressMatches) {
+        if (inProgressMatches == null || inProgressMatches.isEmpty()) {
+            return false;
+        }
+        for (Match live : inProgressMatches) {
+            if (isBlank(live.getCupTieId())) {
+                continue;
+            }
+            boolean sameTie = live.getCupTieId().equals(bf.tieId())
+                    || live.getCupTieId().equals(bf.slotId());
+            if (!sameTie) {
+                continue;
+            }
+            if (!bf.twoLegged()) {
+                return true;
+            }
+            int liveLeg = live.getLegNumber() != null ? live.getLegNumber() : 1;
+            int bfLeg = bf.legNumber() != null ? bf.legNumber() : 1;
+            if (liveLeg == bfLeg) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isMatchingKnockoutNextFixture(
+            Match match,
+            Season.CupBracketSlot slot,
+            boolean twoLegged,
+            int targetLeg,
+            CupNextFixtureDto nextFixture
+    ) {
+        String matchTieId = match.getCupTieId();
+        boolean tieMatches = (!isBlank(nextFixture.tieId()) && (nextFixture.tieId().equals(matchTieId) || nextFixture.tieId().equals(slot.getTieId())))
+                || (!isBlank(nextFixture.slotId()) && (nextFixture.slotId().equals(matchTieId) || nextFixture.slotId().equals(slot.getSlotId())));
+        if (!tieMatches) {
+            return false;
+        }
+        if (!twoLegged && !nextFixture.twoLegged()) {
+            return true;
+        }
+        int nextLeg = nextFixture.legNumber() != null ? nextFixture.legNumber() : 1;
+        return nextLeg == targetLeg;
     }
 
     private List<CupGroupFixtureDto> buildGroupFixtureDtos(

@@ -36,12 +36,10 @@ import {
 } from '../../../core/models/season.model';
 import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
-import { PlayerModalComponent } from '../../admin/player-modal/player-modal.component';
 import { QuickTeamModalComponent } from '../../../shared/components/quick-team-modal/quick-team-modal.component';
 import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
 import { PlayerPickerPanelComponent } from '../../../shared/components/player-picker-panel/player-picker-panel.component';
-import { AddPlayerModalComponent } from '../../../shared/components/add-player-modal/add-player-modal.component';
 import { extractTeamShield } from '../../../shared/components/team-shield/team-shield-svg.util';
 
 @Component({
@@ -53,12 +51,10 @@ import { extractTeamShield } from '../../../shared/components/team-shield/team-s
     RouterLink,
     SpodaLoaderComponent,
     PlayerAvatarComponent,
-    PlayerModalComponent,
     QuickTeamModalComponent,
     SpodaIconComponent,
     TeamCrestComponent,
     PlayerPickerPanelComponent,
-    AddPlayerModalComponent,
   ],
   templateUrl: './season-match-form-modal.component.html',
   styleUrls: ['./season-match-form-modal.component.scss'],
@@ -134,10 +130,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   quickTeamTargetSide = signal<'home' | 'away' | null>(null);
   quickTeamInitialName = signal<string>('');
-  showQuickPlayerModal = signal(false);
-  pickerRefreshTrigger = signal(0);
-  showAddPlayerModal = signal(false);
-  addPlayerTargetSide = signal<'home' | 'away' | null>(null);
   resolvedLeague = signal<League | null>(null);
   showMatchmakingHelpModal = signal(false);
   activeMobileTab = signal<'squad' | 'home' | 'away' | 'comments'>('squad');
@@ -243,10 +235,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.teamBrowserSide.set(null);
     } else if (this.quickTeamTargetSide()) {
       this.quickTeamTargetSide.set(null);
-    } else if (this.showAddPlayerModal()) {
-      this.closeAddPlayerModal();
-    } else if (this.showQuickPlayerModal()) {
-      this.showQuickPlayerModal.set(false);
     } else if (this.swappingTarget()) {
       this.cancelSwapPlayer();
     } else {
@@ -354,9 +342,31 @@ export class SeasonMatchFormModalComponent implements OnInit {
     }
   }
 
+  inProgressPlayerIds = computed<string[]>(() => {
+    const editingId = this.editingMatch()?.id;
+    const busy = new Set<string>();
+    for (const m of this.matches()) {
+      if (!m || m.id === editingId) continue;
+      const isInProgress = m.status === 'IN_PROGRESS' || m.finished === false;
+      if (!isInProgress) continue;
+      m.homeSide?.players?.forEach((p: any) => p?.playerId && busy.add(p.playerId));
+      m.awaySide?.players?.forEach((p: any) => p?.playerId && busy.add(p.playerId));
+    }
+    return Array.from(busy);
+  });
+
+  private readonly filteredSuggestedMatches = computed(() => {
+    const busy = new Set(this.inProgressPlayerIds());
+    return this.allSuggestedMatches().filter((s) => {
+      const homeBusy = (s.homePlayers || []).some((p: any) => busy.has(p.playerId));
+      const awayBusy = (s.awayPlayers || []).some((p: any) => busy.has(p.playerId));
+      return !homeBusy && !awayBusy;
+    });
+  });
+
   suggestedMatches = computed(() => {
     const start = this.currentSuggestionPage() * 3;
-    return this.allSuggestedMatches().slice(start, start + 3);
+    return this.filteredSuggestedMatches().slice(start, start + 3);
   });
 
   playersWithMatchesInWeek = computed(() => {
@@ -390,10 +400,12 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const query = this.searchNewPlayerQuery().toLowerCase();
     if (query.length < 2) return [];
     const visibleIds = this.visibleInModalIds();
+    const busyIds = new Set(this.inProgressPlayerIds());
     return this.allPlayers()
       .filter(
         (p) =>
           !visibleIds.includes(p.id) &&
+          !busyIds.has(p.id) &&
           p.alias.toLowerCase().includes(query),
       )
       .slice(0, 5);
@@ -652,15 +664,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     }
   }
 
-  onPickerPlayerAddedToLeague(_player: Player) {
-    const leagueId = this.season()?.leagueId || this.league()?.id;
-    this.pickerRefreshTrigger.update((v) => v + 1);
-    if (!leagueId) return;
-    this.adminService.getPlayers(leagueId).subscribe((players) => {
-      this.playersUpdatedOut.emit(players);
-    });
-  }
-
   getPlayerById(playerId: string) {
     return this.allPlayers().find((p) => p.id === playerId) ?? null;
   }
@@ -685,33 +688,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
       return this.i18n.pick(`Gość (${player.managedByAlias})`, `Guest (${player.managedByAlias})`);
     }
     return this.i18n.pick('Gość', 'Guest');
-  }
-
-  openAddPlayerModal(targetSide: 'home' | 'away' | null = null) {
-    this.addPlayerTargetSide.set(targetSide);
-    this.showAddPlayerModal.set(true);
-  }
-
-  closeAddPlayerModal() {
-    this.showAddPlayerModal.set(false);
-    this.addPlayerTargetSide.set(null);
-  }
-
-  onAddPlayerModalAdded(added: Player) {
-    const leagueId = this.season()?.leagueId;
-    if (!leagueId) return;
-    this.pickerRefreshTrigger.update((v) => v + 1);
-    this.adminService.getPlayers(leagueId).subscribe((players) => {
-      this.playersUpdatedOut.emit(players);
-      const resolved = players.find((p) => p.id === added.id) ?? added;
-      const side = this.addPlayerTargetSide();
-      if (side) {
-        this.addPlayerToSide(side, resolved);
-        this.closeAddPlayerModal();
-      } else if (!this.editingMatch()) {
-        this.addPlayerToAttendanceAndSave(resolved);
-      }
-    });
   }
 
   isSwappingPlayer(side: 'home' | 'away', playerId: string): boolean {
@@ -856,17 +832,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
       });
     } else if (side) {
       this.selectTeam(side, created);
-    }
-  }
-
-  onQuickPlayerSaved() {
-    this.showQuickPlayerModal.set(false);
-    const leagueId = this.season()?.leagueId;
-    if (leagueId) {
-      this.adminService.getPlayers(leagueId).subscribe((p) => {
-        this.playersUpdatedOut.emit(p);
-        this.toast.show(this.i18n.pick('Dodano gracza do ligi', 'Added player to league'));
-      });
     }
   }
 
@@ -1252,7 +1217,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
       })
       .subscribe({
         next: (suggestions) => {
-          this.allSuggestedMatches.set(suggestions);
+          const busy = new Set(this.inProgressPlayerIds());
+          const filtered = (suggestions || []).filter((s: any) => {
+            const homeBusy = (s.homePlayers || []).some((p: any) => busy.has(p.playerId));
+            const awayBusy = (s.awayPlayers || []).some((p: any) => busy.has(p.playerId));
+            return !homeBusy && !awayBusy;
+          });
+          this.allSuggestedMatches.set(filtered);
           this.currentSuggestionPage.set(0);
           this.isSuggesting.set(false);
         },
@@ -1264,7 +1235,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   nextSuggestions() {
-    const maxPage = Math.floor((this.allSuggestedMatches().length - 1) / 3);
+    const maxPage = Math.max(0, Math.floor((this.filteredSuggestedMatches().length - 1) / 3));
     if (this.currentSuggestionPage() < maxPage) this.currentSuggestionPage.update((p) => p + 1);
     else this.currentSuggestionPage.set(0);
   }

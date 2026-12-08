@@ -83,9 +83,9 @@
 
     @if (
       data.requiresTieResolution &&
-      (data.tiedEntries?.length ?? 0) > 0 &&
+      pendingTieBreakEntries().length > 0 &&
       !data.hasExistingBracket &&
-      hasPlayedGroupMatches() &&
+      allGroupMatchesCompleted() &&
       !isReadOnly() &&
       canEdit() &&
       !isSeasonFinished()
@@ -469,10 +469,10 @@
 }
 
 <!-- MODAL ROZSTRZYGNIĘCIA IDEALNEGO REMISU -->
-@if (showTieResolutionModal() && (standings()?.tiedEntries?.length ?? 0) > 0) {
+@if (showTieResolutionModal() && pendingTieBreakEntries().length > 0) {
   <app-cup-tie-resolution-modal
     [seasonId]="seasonId()"
-    [tiedEntries]="standings()!.tiedEntries!"
+    [tiedEntries]="pendingTieBreakEntries()"
     [overwriteExisting]="!!standings()?.hasExistingBracket"
     (closeOut)="closeTieResolutionModal()"
     (resolvedOut)="onTieResolved($event)"

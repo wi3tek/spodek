@@ -94,6 +94,7 @@ public final class CupScheduleDtos {
             List<CupBracketFixtureDto> bracketFixtures,
             CupNextFixtureDto nextFixture,
             boolean requiresTieResolution,
-            List<CupStandingsDtos.CupTiedEntryDto> tiedEntries
+            List<CupStandingsDtos.CupTiedEntryDto> tiedEntries,
+            List<CupStandingsDtos.CupTiedEntryDto> pendingTieBreakEntries
     ) {}
 }

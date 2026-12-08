@@ -165,15 +165,29 @@
                   <strong class="season-card-title" [title]="season.name">{{ season.name }}</strong>
 
                   @if (canManageLeague()) {
-                    <button
-                      type="button"
-                      class="btn btn--icon season-edit-btn"
-                      (click)="$event.stopPropagation(); startEditing(season)"
-                      [title]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
-                      [attr.aria-label]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
-                    >
-                      <app-spoda-icon name="edit" [size]="15" />
-                    </button>
+                    <div class="season-card-actions" style="display: flex; align-items: center; gap: 4px;">
+                      @if (isEmptyCup(season)) {
+                        <button
+                          type="button"
+                          class="btn btn--danger btn--sm"
+                          (click)="$event.stopPropagation(); deleteSeason(season)"
+                          [title]="i18n.pick('Usuń pusty puchar (0 meczów i 0 walkowerów)', 'Delete empty cup (0 matches & 0 walkovers)')"
+                          [attr.aria-label]="i18n.pick('Usuń puchar', 'Delete cup')"
+                        >
+                          <app-spoda-icon name="trash" [size]="14" />
+                          <span>{{ i18n.pick('Usuń puchar', 'Delete cup') }}</span>
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="btn btn--icon season-edit-btn"
+                        (click)="$event.stopPropagation(); startEditing(season)"
+                        [title]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
+                        [attr.aria-label]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
+                      >
+                        <app-spoda-icon name="edit" [size]="15" />
+                      </button>
+                    </div>
                   }
                 </div>
 

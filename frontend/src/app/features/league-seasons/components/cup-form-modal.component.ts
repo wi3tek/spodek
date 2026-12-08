@@ -30,7 +30,8 @@ import { CommonService } from '../../../core/services/common.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { LeagueService } from '../../../core/services/league.service';
-import { EditorCandidate, SeasonService } from '../../../core/services/season.service';
+import { SeasonService, EditorCandidate } from '../../../core/services/season.service';
+import { StatsService } from '../../../core/services/stats.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { PlayerPickerPanelComponent } from '../../../shared/components/player-picker-panel/player-picker-panel.component';
@@ -178,6 +179,7 @@ export class CupFormModalComponent implements OnInit {
   private leagueService = inject(LeagueService);
   private adminService = inject(AdminService);
   private confirmDialog = inject(ConfirmDialogService);
+  private statsService = inject(StatsService);
   private toast = inject(ToastService);
   public commonService = inject(CommonService);
   public i18n = inject(I18nService);
@@ -296,6 +298,8 @@ export class CupFormModalComponent implements OnInit {
   potsEnabled = signal(false);
   potCount = signal(4);
   potByEntryId = signal<Record<string, number | null>>({});
+  playerEloById = signal<Record<string, number>>({});
+  loadingEloPots = signal(false);
   drawPreview = signal<{
     mode: 'GROUPS' | 'PAIRS';
     warning?: string;
@@ -610,6 +614,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   addGroup(): void {
+    if (this.activeSection() === 'participants') return;
     const groups = [...this.cupGroups()];
     const code = this.nextAvailableGroupCode(groups);
     groups.push({
@@ -623,6 +628,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   removeGroup(groupId: string): void {
+    if (this.activeSection() === 'participants') return;
     this.cupGroups.update((list) => list.filter((g) => g.groupId !== groupId));
     this.syncPlannedParticipantsFromGroups();
     this.refreshUnmatchedRows();
@@ -908,11 +914,6 @@ export class CupFormModalComponent implements OnInit {
     return this.allPlayers().find((p) => p.id === playerId)?.alias || playerId;
   }
 
-  onPickerPlayerAddedToLeague(_player: Player): void {
-    this.pickerRefreshTrigger.update((v) => v + 1);
-    this.adminService.getPlayers(this.leagueId()).subscribe((p) => this.allPlayers.set(p || []));
-  }
-
   removeBracketEntry(entryId: string): void {
     this.entries.update((list) => list.filter((e) => e.entryId !== entryId));
     this.refreshUnmatchedRows();
@@ -984,6 +985,91 @@ export class CupFormModalComponent implements OnInit {
       if (ovrA !== ovrB) return ovrB - ovrA;
       return (a.groupOrder ?? Number.MAX_SAFE_INTEGER) - (b.groupOrder ?? Number.MAX_SAFE_INTEGER);
     });
+    const pots = this.potCount();
+    const map: Record<string, number | null> = {};
+    all.forEach((entry, idx) => {
+      map[entry.entryId] = Math.min(pots, Math.floor((idx * pots) / all.length) + 1);
+    });
+    this.potByEntryId.set(map);
+  }
+
+  autoAssignPotsByElo(): void {
+    if (this.bracketMode() !== 'PARTICIPANTS' || this.loadingEloPots()) return;
+    const all = this.allCurrentEntries();
+    if (all.length === 0) return;
+
+    const cached = this.playerEloById();
+    if (Object.keys(cached).length > 0) {
+      this.assignPotsFromEloMap(cached);
+      return;
+    }
+
+    const lid = this.leagueId();
+    const existingCupId = this.cup()?.id;
+    if (existingCupId) {
+      this.fetchEloAndAssignPots(lid, existingCupId);
+      return;
+    }
+
+    this.loadingEloPots.set(true);
+    this.seasonService.getSeasonsByLeague(lid).subscribe({
+      next: (seasons) => {
+        const refSeasonId = (seasons || []).find((s) => Boolean(s.id))?.id;
+        if (!refSeasonId) {
+          this.loadingEloPots.set(false);
+          this.assignPotsFromEloMap({});
+          return;
+        }
+        this.fetchEloAndAssignPots(lid, refSeasonId);
+      },
+      error: () => {
+        this.loadingEloPots.set(false);
+        this.assignPotsFromEloMap({});
+      },
+    });
+  }
+
+  private fetchEloAndAssignPots(leagueId: string, seasonId: string): void {
+    this.loadingEloPots.set(true);
+    this.statsService.getStats(leagueId, seasonId, false, 'ALL_TIME').subscribe({
+      next: (stats) => {
+        const eloMap: Record<string, number> = {};
+        for (const form of stats?.forms ?? []) {
+          if (form.playerId) {
+            eloMap[form.playerId] = Number(form.currentElo ?? 1000);
+          }
+        }
+        this.playerEloById.set(eloMap);
+        this.loadingEloPots.set(false);
+        this.assignPotsFromEloMap(eloMap);
+      },
+      error: () => {
+        this.loadingEloPots.set(false);
+        this.toast.show(
+          this.i18n.pick('Nie udało się pobrać rankingu ELO ligi.', 'Failed to load league ELO ratings.'),
+          'error',
+        );
+      },
+    });
+  }
+
+  private assignPotsFromEloMap(eloMap: Record<string, number>): void {
+    const all = [...this.allCurrentEntries()];
+    if (all.length === 0) return;
+
+    const getEntryElo = (entry: CupEntry): number => {
+      const ids = entry.playerIds ?? [];
+      if (ids.length === 0) return 0;
+      const sum = ids.reduce((acc, pid) => acc + (eloMap[pid] ?? 1000), 0);
+      return sum / ids.length;
+    };
+
+    all.sort((a, b) => {
+      const eloDiff = getEntryElo(b) - getEntryElo(a);
+      if (eloDiff !== 0) return eloDiff;
+      return (a.groupOrder ?? Number.MAX_SAFE_INTEGER) - (b.groupOrder ?? Number.MAX_SAFE_INTEGER);
+    });
+
     const pots = this.potCount();
     const map: Record<string, number | null> = {};
     all.forEach((entry, idx) => {

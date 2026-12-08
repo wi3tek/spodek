@@ -2,6 +2,7 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,7 @@ public class CupBracketService {
     private final LeagueTeamAliasService leagueTeamAliasService;
     private final PlayerRepository playerRepository;
     private final LiveEventPublisher liveEventPublisher;
+    private final ObjectProvider<SeasonService> seasonServiceProvider;
 
     public static int roundOrder(String round) {
         if (round == null || round.isBlank()) {
@@ -836,6 +838,17 @@ public class CupBracketService {
             ));
         }
 
+        String cupPlayerChampionId = null;
+        String cupPlayerChampionAlias = null;
+        if (!isBlank(championEntryId) && SeasonService.isPlayerTableEnabled(season)) {
+            SeasonService seasonService = seasonServiceProvider.getIfAvailable();
+            if (seasonService != null) {
+                SeasonService.CupChampions champions = seasonService.resolveCupChampions(season);
+                cupPlayerChampionId = champions.cupPlayerChampionId();
+                cupPlayerChampionAlias = champions.cupPlayerChampionAlias();
+            }
+        }
+
         boolean tieReq = orderedSlots.isEmpty() && cfg.isTieResolutionRequired();
         return new CupBracketResponse(
                 season.getId(),
@@ -848,10 +861,13 @@ public class CupBracketService {
                 !orderedSlots.isEmpty(),
                 championEntryId,
                 championName,
+                cupPlayerChampionId,
+                cupPlayerChampionAlias,
                 thirdPlaceEntryId,
                 thirdPlaceName,
                 rounds,
                 tieReq,
+                List.of(),
                 List.of()
         );
     }

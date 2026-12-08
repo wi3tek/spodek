@@ -211,6 +211,7 @@
               } @else {
                 <div class="attendance-grid-mini">
                   @for (p of modalDisplayPlayers(); track p.id) {
+                    @let isBusy = inProgressPlayerIds().includes(p.id);
                     <label class="attendance-item-mini"
                            [class.selected]="presentPlayerIds().includes(p.id)"
                            [class.absent]="!presentPlayerIds().includes(p.id)">
@@ -222,6 +223,11 @@
                         [imageUrl]="p.imageUrl"
                         fontSize="0.85rem">
                       </app-player-avatar>
+                      @if (isBusy) {
+                        <span class="player-kind-pill" style="background: rgba(245, 158, 11, 0.18); color: #fbbf24;">
+                          {{ i18n.pick('W trakcie meczu', 'In match') }}
+                        </span>
+                      }
                       <span
                         class="player-kind-pill"
                         [class.player-kind-pill--verified]="p.verifiedAccount"
@@ -259,11 +265,6 @@
                         </div>
                       }
                     </div>
-                  }
-                  @if (permissions().canManageLeague || permissions().canEditMatches) {
-                    <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 8px;" (click)="openAddPlayerModal(null)">
-                      <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Dodaj gracza', 'Add player') }}
-                    </button>
                   }
                 </div>
               }
@@ -571,12 +572,9 @@
                 [leagueId]="season()?.leagueId || league()?.id!"
                 [selectedPlayerIds]="homePlayerIds()"
                 [excludedPlayerIds]="awayPlayerIds()"
+                [inProgressPlayerIds]="inProgressPlayerIds()"
                 [maxSelected]="maxPlayersPerSide()"
-                [canManageRoster]="permissions().canManageLeague || permissions().canEditMatches"
-                [canCreateGuest]="permissions().canManageLeague"
-                [refreshTrigger]="pickerRefreshTrigger()"
                 (playerToggle)="onSidePickerToggle('home', $event)"
-                (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
               />
             }
           </div>
@@ -779,12 +777,9 @@
                 [leagueId]="season()?.leagueId || league()?.id!"
                 [selectedPlayerIds]="awayPlayerIds()"
                 [excludedPlayerIds]="homePlayerIds()"
+                [inProgressPlayerIds]="inProgressPlayerIds()"
                 [maxSelected]="maxPlayersPerSide()"
-                [canManageRoster]="permissions().canManageLeague || permissions().canEditMatches"
-                [canCreateGuest]="permissions().canManageLeague"
-                [refreshTrigger]="pickerRefreshTrigger()"
                 (playerToggle)="onSidePickerToggle('away', $event)"
-                (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
               />
             }
           </div>
@@ -1013,22 +1008,6 @@
       </div>
     </div>
   </div>
-}
-
-@if (showQuickPlayerModal()) {
-  <app-player-modal
-    [defaultLeagueId]="season()?.leagueId"
-    (closeOut)="showQuickPlayerModal.set(false)"
-    (savedOut)="onQuickPlayerSaved()">
-  </app-player-modal>
-}
-
-@if (showAddPlayerModal() && season()?.leagueId) {
-  <app-add-player-modal
-    [leagueId]="season()!.leagueId"
-    (added)="onAddPlayerModalAdded($event)"
-    (closed)="closeAddPlayerModal()"
-  />
 }
 
 @if (quickTeamTargetSide() && season()?.leagueId) {

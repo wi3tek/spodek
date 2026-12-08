@@ -10,14 +10,23 @@
     </div>
   } @else if (bracket(); as br) {
     <!-- CHAMPION / PODIUM BANNER -->
-    @if (br.championName || br.thirdPlaceName) {
+    @if (br.championName || br.thirdPlaceName || playerChampionAlias()) {
       <section class="card cup-champion-banner animate-in">
         @if (br.championName) {
           <div class="champion-item">
             <span class="champion-crown"><app-spoda-icon name="trophy" [size]="24" /></span>
             <div class="champion-meta">
-              <small>{{ i18n.pick('Zwycięzca Pucharu', 'Cup Champion') }}</small>
+              <small>{{ isClubTeamsMode() ? i18n.pick('Mistrz drużynowy', 'Team Champion') : i18n.pick('Zwycięzca Pucharu', 'Cup Champion') }}</small>
               <strong>{{ br.championName }}</strong>
+            </div>
+          </div>
+        }
+        @if (playerChampionAlias(); as playerChamp) {
+          <div class="champion-item">
+            <span class="champion-crown">👑</span>
+            <div class="champion-meta">
+              <small>{{ i18n.pick('Mistrz graczy', 'Player Champion') }}</small>
+              <strong>{{ playerChamp }}</strong>
             </div>
           </div>
         }
@@ -96,7 +105,7 @@
     @if (!br.hasBracket) {
       <section class="card cup-bracket-empty">
         <app-spoda-icon name="trophy" [size]="32" />
-        @if (br.requiresTieResolution && (br.tiedEntries?.length ?? 0) > 0) {
+        @if (br.requiresTieResolution && ((br.pendingTieBreakEntries?.length ?? 0) > 0 || (br.tiedEntries?.length ?? 0) > 0) && allGroupMatchesCompleted()) {
           <p>
             {{
               i18n.pick(

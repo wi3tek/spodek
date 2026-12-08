@@ -350,9 +350,13 @@ public class SeasonService {
             return true;
         }
         Season.CupConfig cfg = season.getCupConfig();
-        return cfg != null
-                && Season.CupConfig.BRACKET_MODE_CLUB_TEAMS.equalsIgnoreCase(cfg.getBracketMode())
-                && cfg.isPlayerTableEnabled();
+        if (cfg == null) {
+            return false;
+        }
+        String mode = cfg.getBracketMode() != null
+                ? cfg.getBracketMode()
+                : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS;
+        return Season.CupConfig.BRACKET_MODE_CLUB_TEAMS.equalsIgnoreCase(mode);
     }
 
     public CupChampions resolveCupChampions(Season season) {
@@ -367,14 +371,19 @@ public class SeasonService {
         String cupPlayerChampionId = null;
         String cupPlayerChampionAlias = null;
 
-        if (Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus()) && isPlayerTableEnabled(season)) {
+        boolean finalResolved = cupChampionName != null && !cupChampionName.isBlank();
+        if ((Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus()) || finalResolved)
+                && isPlayerTableEnabled(season)) {
             List<SeasonTableEntryDTO> table = precomputedTable != null
                     ? precomputedTable
                     : getSeasonTable(season.getId());
             SeasonTableEntryDTO leader = table.stream()
                     .filter(e -> e.isQualified() && e.getRank() != null && e.getRank() == 1)
                     .findFirst()
-                    .orElse(null);
+                    .orElse(table.stream()
+                            .filter(e -> e.getRank() != null && e.getRank() == 1)
+                            .findFirst()
+                            .orElse(table.isEmpty() ? null : table.getFirst()));
             if (leader != null) {
                 cupPlayerChampionId = leader.getPlayerId();
                 cupPlayerChampionAlias = leader.getAlias();
@@ -826,7 +835,7 @@ public class SeasonService {
                 ? Season.CupConfig.CROSS_GROUP_PPG
                 : Season.CupConfig.CROSS_GROUP_UEFA_DROP_LAST);
         cfg.setEloEnabled(!participantsMode && raw.isEloEnabled());
-        cfg.setPlayerTableEnabled(!participantsMode && raw.isPlayerTableEnabled());
+        cfg.setPlayerTableEnabled(!participantsMode);
         cfg.setPlayerTableSortBy(normalizePlayerTableSortBy(raw.getPlayerTableSortBy()));
 
         List<Season.CupGroupConfig> normalizedGroups = new ArrayList<>();

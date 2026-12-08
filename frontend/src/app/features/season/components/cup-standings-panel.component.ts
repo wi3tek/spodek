@@ -17,6 +17,7 @@ import {
   CupGroupTieBreaker,
   CupStandingRow,
   CupStandingsResponse,
+  CupTiedEntryDto,
   Season,
 } from '../../../core/models/season.model';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
@@ -49,8 +50,10 @@ export class CupStandingsPanelComponent {
   isSeasonFinished = input<boolean>(false);
   refreshTrigger = input<number>(0);
   liveStandings = input<CupStandingsResponse | null>(null);
+  allGroupMatchesCompleted = input<boolean>(false);
 
   seasonUpdatedOut = output<Season>();
+  tieResolvedOut = output<CupBracketResponse>();
 
   standings = signal<CupStandingsResponse | null>(null);
   loading = signal<boolean>(false);
@@ -129,11 +132,19 @@ export class CupStandingsPanelComponent {
     return keys;
   });
 
+  pendingTieBreakEntries = computed<CupTiedEntryDto[]>(() => {
+    const data = this.standings();
+    if (!data) return [];
+    if (data.pendingTieBreakEntries?.length) return data.pendingTieBreakEntries;
+    return data.tiedEntries ?? [];
+  });
+
   canGenerateBracket = computed(
     () =>
       !this.isReadOnly() &&
       this.canEdit() &&
       !this.isSeasonFinished() &&
+      this.allGroupMatchesCompleted() &&
       (this.standings()?.suggestedSlots?.length ?? 0) > 0,
   );
 
@@ -211,10 +222,11 @@ export class CupStandingsPanelComponent {
   }
 
   openPairingModal(): void {
+    if (!this.allGroupMatchesCompleted()) return;
     const data = this.standings();
     if (
       data?.requiresTieResolution &&
-      (data.tiedEntries?.length ?? 0) > 0 &&
+      this.pendingTieBreakEntries().length > 0 &&
       !data.hasExistingBracket &&
       this.hasPlayedGroupMatches()
     ) {
@@ -229,7 +241,7 @@ export class CupStandingsPanelComponent {
   }
 
   openTieResolutionModal(): void {
-    if ((this.standings()?.tiedEntries?.length ?? 0) === 0) return;
+    if (!this.allGroupMatchesCompleted() || this.pendingTieBreakEntries().length === 0) return;
     this.showTieResolutionModal.set(true);
   }
 
@@ -237,11 +249,12 @@ export class CupStandingsPanelComponent {
     this.showTieResolutionModal.set(false);
   }
 
-  onTieResolved(_res: CupBracketResponse): void {
+  onTieResolved(res: CupBracketResponse): void {
     this.showTieResolutionModal.set(false);
     this.seasonService.getSeasonById(this.seasonId()).subscribe((s) => {
       this.seasonUpdatedOut.emit(s);
     });
+    this.tieResolvedOut.emit(res);
     this.fetchStandings(
       this.seasonId(),
       this.isReadOnly(),

@@ -74,8 +74,25 @@ public class MatchmakingService {
             leagueId = matchesToday.getFirst().getLeagueId();
         }
 
-        List<String> distinctIds = presentIds.stream().distinct().limit(24).toList();
-        if (presentIds.size() > 24) {
+        List<Match> inProgressMatches = leagueId != null
+                ? matchRepository.findByLeagueIdAndFinished(leagueId, false)
+                : seasonMatches.stream().filter(m -> !m.isFinished()).toList();
+        Set<String> busyPlayerIds = new HashSet<>();
+        for (Match live : inProgressMatches) {
+            busyPlayerIds.addAll(extractIds(live.getHomeSide()));
+            busyPlayerIds.addAll(extractIds(live.getAwaySide()));
+        }
+
+        List<String> availablePresentIds = presentIds.stream()
+                .distinct()
+                .filter(id -> !busyPlayerIds.contains(id))
+                .toList();
+        if (availablePresentIds.size() < 4) {
+            return Collections.emptyList();
+        }
+
+        List<String> distinctIds = availablePresentIds.stream().limit(24).toList();
+        if (availablePresentIds.size() > 24) {
             log.warn("Ograniczono pulę graczy do 24 w celu uniknięcia nadmiernej złożoności kombinatorycznej.");
         }
 

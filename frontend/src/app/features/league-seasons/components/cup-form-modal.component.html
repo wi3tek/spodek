@@ -601,6 +601,16 @@
                     >
                       {{ i18n.pick('Podziel wg siły', 'Split by rating') }}
                     </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      [disabled]="loadingEloPots()"
+                      (click)="autoAssignPotsByElo()"
+                      [title]="i18n.pick('Rozdziel uczestników do koszyków wg ligowego ELO (koszyk 1 = najwyższe ELO)', 'Split participants into pots by league ELO (pot 1 = highest ELO)')"
+                    >
+                      {{ loadingEloPots() ? i18n.pick('Ładowanie ELO...', 'Loading ELO...') : i18n.pick('Podziel wg ELO', 'Split by ELO') }}
+                    </button>
                   }
                   <button
                     type="button"
@@ -835,12 +845,9 @@
                   [selectedPlayerIds]="playersPerSide() === 1 ? [] : getPendingPairPlayerIds('__BRACKET__')"
                   [excludedPlayerIds]="assignedPlayerIdsList()"
                   [maxSelected]="playersPerSide() === 1 ? null : playersPerSide()"
-                  [canManageRoster]="true"
-                  [canCreateGuest]="true"
                   [compact]="true"
                   [refreshTrigger]="pickerRefreshTrigger()"
                   (playerToggle)="playersPerSide() === 1 ? ($event.selected && onParticipantSingleClick($event.player, null)) : togglePendingPairPlayer('__BRACKET__', $event.player.id, $event.selected)"
-                  (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
                 />
               </div>
             }
@@ -886,12 +893,9 @@
                             [selectedPlayerIds]="entry.playerIds"
                             [excludedPlayerIds]="excludedPlayerIdsForEntry(entry.entryId)"
                             [maxSelected]="playersPerSide()"
-                            [canManageRoster]="true"
-                            [canCreateGuest]="true"
                             [compact]="true"
                             [refreshTrigger]="pickerRefreshTrigger()"
                             (playerToggle)="toggleParticipantPlayer(entry.entryId, $event.player.id, $event.selected)"
-                            (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
                           />
                         </div>
                       }
@@ -913,9 +917,14 @@
           @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
             <div class="cup-groups-toolbar">
               <span class="spoda-hint">
-                {{ i18n.pick('Możesz dowolnie zmieniać nazwy i rozmiar każdej grupy (np. 3 lub 4 drużyny).', 'You can customize names and size of each group (e.g. 3 or 4 teams).') }}
+                {{ i18n.pick('Możesz zmieniać nazwy i rozmiar grup. Liczbę grup zmienisz w zakładce „Zasady i preset”.', 'You can customize group names and sizes. Change the number of groups in “Rules & preset”.') }}
               </span>
-              <button type="button" class="btn btn--secondary btn--sm" (click)="addGroup()">
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                [disabled]="true"
+                [title]="i18n.pick('Liczbę grup zmienisz wyłącznie w zakładce Zasady i preset', 'Group count can only be changed in the Rules & preset tab')"
+              >
                 <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj grupę', 'Add group') }}
               </button>
             </div>
@@ -952,8 +961,8 @@
                       <button
                         type="button"
                         class="btn btn--icon btn--danger"
-                        (click)="removeGroup(group.groupId)"
-                        [title]="i18n.pick('Usuń grupę', 'Remove group')"
+                        [disabled]="true"
+                        [title]="i18n.pick('Liczbę grup zmienisz wyłącznie w zakładce Zasady i preset', 'Group count can only be changed in the Rules & preset tab')"
                       >
                         <app-spoda-icon name="trash" [size]="14" />
                       </button>
@@ -1055,12 +1064,9 @@
                         [selectedPlayerIds]="playersPerSide() === 1 ? [] : getPendingPairPlayerIds(group.groupId)"
                         [excludedPlayerIds]="assignedPlayerIdsList()"
                         [maxSelected]="playersPerSide() === 1 ? null : playersPerSide()"
-                        [canManageRoster]="true"
-                        [canCreateGuest]="true"
                         [compact]="true"
                         [refreshTrigger]="pickerRefreshTrigger()"
                         (playerToggle)="playersPerSide() === 1 ? ($event.selected && onParticipantSingleClick($event.player, group.groupId)) : togglePendingPairPlayer(group.groupId, $event.player.id, $event.selected)"
-                        (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
                       />
                     </div>
                   }
@@ -1107,12 +1113,9 @@
                                 [selectedPlayerIds]="entry.playerIds"
                                 [excludedPlayerIds]="excludedPlayerIdsForEntry(entry.entryId)"
                                 [maxSelected]="playersPerSide()"
-                                [canManageRoster]="true"
-                                [canCreateGuest]="true"
                                 [compact]="true"
                                 [refreshTrigger]="pickerRefreshTrigger()"
                                 (playerToggle)="toggleParticipantPlayer(entry.entryId, $event.player.id, $event.selected)"
-                                (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
                               />
                             </div>
                           }
