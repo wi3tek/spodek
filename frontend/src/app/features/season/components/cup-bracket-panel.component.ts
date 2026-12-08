@@ -17,6 +17,7 @@ import {
   CupBracketSlotViewDto,
   CupMatchLaunchContext,
   CupTiedEntryDto,
+  CupWalkoverReason,
   Season,
   formatCupStageLabel,
 } from '../../../core/models/season.model';
@@ -51,6 +52,7 @@ export class CupBracketPanelComponent {
   isSeasonFinished = input<boolean>(false);
   refreshTrigger = input<number>(0);
   liveBracket = input<CupBracketResponse | null>(null);
+  maxPlayedSeq = input<number>(0);
 
   playSlotMatchOut = output<CupMatchLaunchContext>();
   bracketChangedOut = output<void>();
@@ -71,6 +73,7 @@ export class CupBracketPanelComponent {
   /** Modal walkowera / awansu ręcznego */
   walkoverSlot = signal<CupBracketSlotViewDto | null>(null);
   walkoverWinnerSide = signal<'HOME' | 'AWAY'>('HOME');
+  walkoverReason = signal<CupWalkoverReason>('WALKOVER');
   walkoverNote = signal<string>('');
 
   /** Modal ręcznego rozstrzygnięcia idealnego remisu */
@@ -326,6 +329,8 @@ export class CupBracketPanelComponent {
         : 1;
 
     this.playSlotMatchOut.emit({
+      stage: slot.round,
+      tieId: slot.tieId || slot.slotId,
       cupStage: slot.round,
       cupTieId: slot.tieId || slot.slotId,
       legNumber,
@@ -407,26 +412,61 @@ export class CupBracketPanelComponent {
     } else {
       this.walkoverWinnerSide.set('HOME');
     }
+    this.walkoverReason.set(this.normalizeWalkoverReason(slot.walkoverReason));
     this.walkoverNote.set(slot.walkoverNote || '');
   }
 
   closeWalkoverModal(): void {
     this.walkoverSlot.set(null);
+    this.walkoverReason.set('WALKOVER');
     this.walkoverNote.set('');
+  }
+
+  normalizeWalkoverReason(raw?: string | null): CupWalkoverReason {
+    const upper = (raw || '').toUpperCase();
+    if (upper === 'RESIGNATION' || upper === 'DISQUALIFICATION') return upper;
+    return 'WALKOVER';
+  }
+
+  formatWalkoverReason(raw?: string | null): string {
+    switch (this.normalizeWalkoverReason(raw)) {
+      case 'RESIGNATION':
+        return this.i18n.pick('Rezygnacja', 'Resignation');
+      case 'DISQUALIFICATION':
+        return this.i18n.pick('Wyrzucenie', 'Disqualified');
+      default:
+        return this.i18n.pick('Walkower', 'Walkover');
+    }
+  }
+
+  canUndoSlotWalkover(slot: CupBracketSlotViewDto): boolean {
+    if (!slot.walkover || slot.playedSeq == null) return false;
+    const maxSeq = this.maxPlayedSeq();
+    return maxSeq > 0 && slot.playedSeq === maxSeq;
   }
 
   submitWalkover(clearExisting = false): void {
     const slot = this.walkoverSlot();
     if (!slot || this.submittingAction()) return;
+    if (clearExisting && !this.canUndoSlotWalkover(slot)) {
+      this.toast.show(
+        this.i18n.pick('Cofnąć można tylko ostatni mecz.', 'Only the last played match can be undone.'),
+        'error',
+      );
+      return;
+    }
     this.submittingAction.set(true);
 
-    this.seasonService
-      .awardCupWalkover(this.seasonId(), slot.slotId, {
-        winnerSide: clearExisting ? null : this.walkoverWinnerSide(),
-        note: clearExisting ? null : this.walkoverNote().trim() || null,
-        clearExisting,
-      })
-      .subscribe({
+    const request$ = clearExisting
+      ? this.seasonService.undoCupWalkover(this.seasonId(), slot.slotId)
+      : this.seasonService.awardCupWalkover(this.seasonId(), slot.slotId, {
+          winnerSide: this.walkoverWinnerSide(),
+          reason: this.walkoverReason(),
+          note: this.walkoverNote().trim() || null,
+          clearExisting: false,
+        });
+
+    request$.subscribe({
         next: (res) => {
           this.fetchedBracket.set(res);
           this.submittingAction.set(false);

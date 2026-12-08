@@ -6,6 +6,7 @@ import {
   CupBracketResponse,
   CupCrossGroupRankingMethod,
   CupGroupTieBreaker,
+  CupScheduleResponse,
   CupStandingsResponse,
   CupWalkoverRequest,
   GenerateCupBracketRequest,
@@ -53,6 +54,13 @@ export class SeasonService {
     return this.http.put<Season>(`${this.apiUrl}/${id}`, season);
   }
 
+  finishSeason(season: Season): Observable<Season> {
+    if (!season.id) {
+      throw new Error('Season ID is required to finish season');
+    }
+    return this.updateSeason(season.id, { ...season, status: 'FINISHED' });
+  }
+
   deleteSeason(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
@@ -98,6 +106,11 @@ export class SeasonService {
     return this.http.get<CupBracketResponse>(`${this.apiUrl}/${seasonId}/cup-bracket`, { context });
   }
 
+  getCupSchedule(seasonId: string, skipLoading = false): Observable<CupScheduleResponse> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+    return this.http.get<CupScheduleResponse>(`${this.apiUrl}/${seasonId}/cup-schedule`, { context });
+  }
+
   generateCupBracketView(
     seasonId: string,
     request?: GenerateCupBracketRequest,
@@ -126,6 +139,35 @@ export class SeasonService {
     return this.http.post<CupBracketResponse>(
       `${this.apiUrl}/${seasonId}/cup-bracket/slots/${encodeURIComponent(slotId)}/walkover`,
       request,
+    );
+  }
+
+  undoCupWalkover(
+    seasonId: string,
+    slotId: string,
+  ): Observable<CupBracketResponse> {
+    return this.http.delete<CupBracketResponse>(
+      `${this.apiUrl}/${seasonId}/cup-bracket/slots/${encodeURIComponent(slotId)}/walkover`,
+    );
+  }
+
+  awardGroupFixtureWalkover(
+    seasonId: string,
+    fixtureId: string,
+    request: CupWalkoverRequest,
+  ): Observable<CupScheduleResponse> {
+    return this.http.post<CupScheduleResponse>(
+      `${this.apiUrl}/${seasonId}/cup-schedule/fixtures/${encodeURIComponent(fixtureId)}/walkover`,
+      request,
+    );
+  }
+
+  undoGroupFixtureWalkover(
+    seasonId: string,
+    fixtureId: string,
+  ): Observable<CupScheduleResponse> {
+    return this.http.delete<CupScheduleResponse>(
+      `${this.apiUrl}/${seasonId}/cup-schedule/fixtures/${encodeURIComponent(fixtureId)}/walkover`,
     );
   }
 

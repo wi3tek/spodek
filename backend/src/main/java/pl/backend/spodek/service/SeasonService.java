@@ -51,6 +51,7 @@ public class SeasonService {
     private final LeagueAccessService accessService;
     private final LimitsProperties limitsProperties;
     private final StatsService statsService;
+    private final CupScheduleService cupScheduleService;
 
     private static final String ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private final SecureRandom secureRandom = new SecureRandom();
@@ -152,6 +153,9 @@ public class SeasonService {
         season.setCompetitionType(normalizeCompetitionType(season.getCompetitionType()));
         if (Season.COMPETITION_TYPE_CUP.equals(season.getCompetitionType())) {
             season.setCupConfig(normalizeCupConfig(season.getCupConfig(), league));
+            if (cupScheduleService != null) {
+                cupScheduleService.initializeScheduleForNewCup(season);
+            }
         } else {
             season.setCupConfig(null);
         }
@@ -224,6 +228,25 @@ public class SeasonService {
                             normalizedNextCupConfig.setTieResolutionRequired(previousCupConfig.isTieResolutionRequired());
                         }
                         existing.setCupConfig(normalizedNextCupConfig);
+
+                        boolean hasPlayedOrWalkover = cupScheduleService != null
+                                ? cupScheduleService.hasPlayedOrWalkoverActivity(id, previousCupConfig)
+                                : matchRepository.existsBySeasonId(id);
+                        if (!hasPlayedOrWalkover
+                                && cupScheduleService != null
+                                && cupScheduleService.shouldRebuildSchedule(previousCupConfig, normalizedNextCupConfig)) {
+                            cupScheduleService.initializeScheduleForNewCup(existing);
+                        } else if (previousCupConfig != null) {
+                            if (previousCupConfig.getGroupFixtures() != null && !previousCupConfig.getGroupFixtures().isEmpty()) {
+                                normalizedNextCupConfig.setGroupFixtures(previousCupConfig.getGroupFixtures());
+                            }
+                            if ((normalizedNextCupConfig.getCupBracketSlots() == null
+                                    || normalizedNextCupConfig.getCupBracketSlots().isEmpty())
+                                    && previousCupConfig.getCupBracketSlots() != null
+                                    && !previousCupConfig.getCupBracketSlots().isEmpty()) {
+                                normalizedNextCupConfig.setCupBracketSlots(previousCupConfig.getCupBracketSlots());
+                            }
+                        }
                     }
 
                     if ("FINISHED".equalsIgnoreCase(season.getStatus())
@@ -277,7 +300,14 @@ public class SeasonService {
         Season existing = accessService.getSeasonOrThrow(seasonId);
         accessService.assertCanManageLeague(existing.getLeagueId());
 
-        if (matchRepository.existsBySeasonId(seasonId)) {
+        if (existing.isCup()) {
+            boolean hasActivity = matchRepository.existsBySeasonId(seasonId)
+                    || (cupScheduleService != null
+                        && cupScheduleService.hasPlayedOrWalkoverActivity(seasonId, existing.getCupConfig()));
+            if (hasActivity) {
+                throw new IllegalStateException("Nie można usunąć pucharu, ponieważ zawiera rozegrane mecze lub walkowery.");
+            }
+        } else if (matchRepository.existsBySeasonId(seasonId)) {
             throw new IllegalStateException("Nie można usunąć sezonu, ponieważ zawiera rozegrane mecze.");
         }
 
@@ -942,11 +972,13 @@ public class SeasonService {
             ns.setHomeBye(s.isHomeBye());
             ns.setAwayBye(s.isAwayBye());
             ns.setWalkover(s.isWalkover());
+            ns.setWalkoverReason(InputSanitizer.trimBounded(s.getWalkoverReason(), "Powód walkowera", 30, false));
             ns.setWalkoverNote(InputSanitizer.trimBounded(s.getWalkoverNote(), "Notatka walkowera", 200, false));
             ns.setWinnerEntryId(InputSanitizer.trimBounded(s.getWinnerEntryId(), "Winner entry", 80, false));
             ns.setTieId(InputSanitizer.trimBounded(s.getTieId(), "Tie ID", 80, false));
             ns.setNextSlotId(InputSanitizer.trimBounded(s.getNextSlotId(), "Next slot ID", 80, false));
             ns.setNextSlotSide(InputSanitizer.trimBounded(s.getNextSlotSide(), "Next slot side", 10, false));
+            ns.setPlayedSeq(s.getPlayedSeq());
             list.add(ns);
         }
         return list;

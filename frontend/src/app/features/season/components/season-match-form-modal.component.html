@@ -85,7 +85,7 @@
           role="tablist"
           [attr.aria-label]="i18n.pick('Wybierz sekcję formularza', 'Select form section')"
         >
-          @if (!editingMatch()) {
+          @if (!editingMatch() && !isCupPlayersLocked()) {
             <button
               type="button"
               role="tab"
@@ -141,88 +141,38 @@
     <div class="match-modal-scroll-body" [class.mobile-fill]="activeMobileTab() === 'home' || activeMobileTab() === 'away'">
       @if (isCup()) {
         <div class="cup-context-bar">
-          <div class="cup-context-row">
-            <label class="cup-ctx-field">
-              <span><app-spoda-icon name="trophy" [size]="12" /> {{ i18n.pick('Etap pucharu', 'Cup stage') }}</span>
-              <select
-                class="search-input"
-                [disabled]="!!editingMatch()"
-                [ngModel]="newMatch.cupStage || ''"
-                (ngModelChange)="onCupStageChange($event)"
-              >
-                @for (st of availableCupStages(); track st.value) {
-                  <option [value]="st.value">{{ st.label }}</option>
-                }
-              </select>
-            </label>
+          <div class="cup-context-row cup-context-row--schedule">
+            <div class="cup-ctx-summary">
+              <span class="cup-ctx-badge">
+                <app-spoda-icon name="trophy" [size]="13" />
+                {{ currentCupStageLabel() || i18n.pick('Mecz pucharowy', 'Cup match') }}
+              </span>
+              @if (isParticipantsCup()) {
+                <span class="cup-ctx-hint">
+                  <app-spoda-icon name="lock" [size]="12" />
+                  {{ i18n.pick('Gracze z terminarza — wybierz drużyny FIFA', 'Schedule players locked — choose FIFA teams') }}
+                </span>
+              } @else if (isCupTeamsLocked()) {
+                <span class="cup-ctx-hint">
+                  <app-spoda-icon name="lock" [size]="12" />
+                  {{ i18n.pick('Drużyny z terminarza — dobierz graczy', 'Schedule teams locked — pick players') }}
+                </span>
+              }
+            </div>
 
-            @if (newMatch.cupStage === 'GROUP_STAGE' && cupGroups().length > 0) {
-              <label class="cup-ctx-field">
-                <span>{{ i18n.pick('Grupa', 'Group') }}</span>
+            @if (!editingMatch() && selectableScheduleFixtures().length > 1) {
+              <label class="cup-ctx-field cup-ctx-field--switcher">
+                <span>{{ i18n.pick('Inny mecz z terminarza', 'Other fixture from schedule') }}</span>
                 <select
                   class="search-input"
-                  [disabled]="!!editingMatch()"
-                  [ngModel]="newMatch.cupGroupId || ''"
-                  (ngModelChange)="newMatch.cupGroupId = $event || null"
+                  [ngModel]="selectedScheduleFixtureKey()"
+                  (ngModelChange)="onCupScheduleFixtureSelected($event)"
                 >
-                  @for (g of cupGroups(); track g.groupId) {
-                    <option [value]="g.groupId">{{ g.name }}</option>
+                  @for (opt of selectableScheduleFixtures(); track opt.key) {
+                    <option [value]="opt.key">{{ opt.label }}</option>
                   }
                 </select>
               </label>
-
-              @if (!editingMatch() && selectedGroupEntries().length > 0) {
-                <label class="cup-ctx-field">
-                  <span>{{ i18n.pick('Gospodarze z grupy', 'Group Home') }}</span>
-                  <select class="search-input" [ngModel]="''" (ngModelChange)="applyGroupEntryToSide('home', $event)">
-                    <option value="">{{ i18n.pick('— Wybierz z grupy —', '— Pick from group —') }}</option>
-                    @for (e of selectedGroupEntries(); track e.entryId) {
-                      <option [value]="e.entryId">{{ e.displayName }}</option>
-                    }
-                  </select>
-                </label>
-                <label class="cup-ctx-field">
-                  <span>{{ i18n.pick('Goście z grupy', 'Group Away') }}</span>
-                  <select class="search-input" [ngModel]="''" (ngModelChange)="applyGroupEntryToSide('away', $event)">
-                    <option value="">{{ i18n.pick('— Wybierz z grupy —', '— Pick from group —') }}</option>
-                    @for (e of selectedGroupEntries(); track e.entryId) {
-                      <option [value]="e.entryId">{{ e.displayName }}</option>
-                    }
-                  </select>
-                </label>
-              }
-            }
-
-            @if (slotsForSelectedStage().length > 0) {
-              <label class="cup-ctx-field cup-ctx-field--wide">
-                <span>{{ i18n.pick('Para drabinki', 'Bracket tie') }}</span>
-                <select
-                  class="search-input"
-                  [disabled]="!!editingMatch()"
-                  [ngModel]="newMatch.cupTieId || ''"
-                  (ngModelChange)="onCupSlotSelected($event)"
-                >
-                  <option value="">{{ i18n.pick('— Wybierz parę —', '— Select tie —') }}</option>
-                  @for (sl of slotsForSelectedStage(); track sl.slotId) {
-                    <option [value]="sl.tieId || sl.slotId">{{ formatSlotLabel(sl) }}</option>
-                  }
-                </select>
-              </label>
-
-              @if (isCurrentTieTwoLegged()) {
-                <label class="cup-ctx-field">
-                  <span>{{ i18n.pick('Mecz dwumeczu', 'Leg') }}</span>
-                  <select
-                    class="search-input"
-                    [disabled]="!!editingMatch()"
-                    [ngModel]="newMatch.legNumber || 1"
-                    (ngModelChange)="onLegNumberChange($event)"
-                  >
-                    <option [ngValue]="1">{{ i18n.pick('1. mecz', '1st leg') }}</option>
-                    <option [ngValue]="2">{{ i18n.pick('Rewanż (2. mecz)', '2nd leg') }}</option>
-                  </select>
-                </label>
-              }
             }
           </div>
 
@@ -239,7 +189,7 @@
         </div>
       }
 
-      @if (!editingMatch()) {
+      @if (!editingMatch() && !isCupPlayersLocked()) {
         <div class="squad-setup-wrap" [class.mobile-hidden]="activeMobileTab() !== 'squad'">
           <div class="form-section-squad">
             <div class="squad-header">
@@ -487,11 +437,15 @@
                 <app-team-crest [team]="newMatch.homeSide" [teamName]="newMatch.homeSide.teamName" [size]="24" />
                 <strong>{{ newMatch.homeSide.teamName }}</strong>
               </div>
-              <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
+              <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap; align-items: center;">
                 @if (permissions().canManageLeague) {
                   <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
                 }
-                <button type="button" class="btn-change-team" (click)="clearTeam('home')">{{ i18n.pick('Zmień', 'Change') }}</button>
+                @if (isCupTeamsLocked()) {
+                  <span class="cup-locked-pill" [title]="i18n.pick('Drużyna przypisana z terminarza pucharu', 'Team assigned from cup schedule')"><app-spoda-icon name="lock" [size]="12" /></span>
+                } @else {
+                  <button type="button" class="btn-change-team" (click)="clearTeam('home')">{{ i18n.pick('Zmień', 'Change') }}</button>
+                }
               </div>
             </div>
             @if (editingAliasSide() === 'home') {
@@ -518,28 +472,30 @@
                       </span>
                     }
                   </div>
-                  <div class="player-header-actions">
-                    <button
-                      type="button"
-                      class="swap-player-btn"
-                      [class.active]="isSwappingPlayer('home', p.playerId)"
-                      (click)="toggleSwapPlayer('home', p.playerId)"
-                      [title]="i18n.pick('Zamień gracza z zachowaniem statystyk', 'Swap player keeping stats')"
-                      [attr.aria-label]="i18n.pick('Zamień gracza', 'Swap player')"
-                    >
-                      <span class="swap-arrows" aria-hidden="true">⇄</span>
-                      <span>{{ i18n.pick('Zamień gracza', 'Swap player') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="remove-btn"
-                      (click)="removePlayer('home', p.playerId)"
-                      [title]="i18n.pick('Usuń gracza', 'Remove player')"
-                      [attr.aria-label]="i18n.pick('Usuń gracza', 'Remove player')"
-                    ><app-spoda-icon name="x" [size]="14" /></button>
-                  </div>
+                  @if (!isCupPlayersLocked()) {
+                    <div class="player-header-actions">
+                      <button
+                        type="button"
+                        class="swap-player-btn"
+                        [class.active]="isSwappingPlayer('home', p.playerId)"
+                        (click)="toggleSwapPlayer('home', p.playerId)"
+                        [title]="i18n.pick('Zamień gracza z zachowaniem statystyk', 'Swap player keeping stats')"
+                        [attr.aria-label]="i18n.pick('Zamień gracza', 'Swap player')"
+                      >
+                        <span class="swap-arrows" aria-hidden="true">⇄</span>
+                        <span>{{ i18n.pick('Zamień gracza', 'Swap player') }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="remove-btn"
+                        (click)="removePlayer('home', p.playerId)"
+                        [title]="i18n.pick('Usuń gracza', 'Remove player')"
+                        [attr.aria-label]="i18n.pick('Usuń gracza', 'Remove player')"
+                      ><app-spoda-icon name="x" [size]="14" /></button>
+                    </div>
+                  }
                 </div>
-                @if (isSwappingPlayer('home', p.playerId)) {
+                @if (!isCupPlayersLocked() && isSwappingPlayer('home', p.playerId)) {
                   <div class="player-swap-panel">
                     <div class="player-swap-top">
                       <input
@@ -610,7 +566,7 @@
                 }
               </div>
             }
-            @if (newMatch.homeSide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
+            @if (!isCupPlayersLocked() && newMatch.homeSide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
               <app-player-picker-panel
                 [leagueId]="season()?.leagueId || league()?.id!"
                 [selectedPlayerIds]="homePlayerIds()"
@@ -689,11 +645,15 @@
                 <app-team-crest [team]="newMatch.awaySide" [teamName]="newMatch.awaySide.teamName" [size]="24" />
                 <strong>{{ newMatch.awaySide.teamName }}</strong>
               </div>
-              <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap;">
+              <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap; align-items: center;">
                 @if (permissions().canManageLeague) {
                   <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
                 }
-                <button type="button" class="btn-change-team" (click)="clearTeam('away')">{{ i18n.pick('Zmień', 'Change') }}</button>
+                @if (isCupTeamsLocked()) {
+                  <span class="cup-locked-pill" [title]="i18n.pick('Drużyna przypisana z terminarza pucharu', 'Team assigned from cup schedule')"><app-spoda-icon name="lock" [size]="12" /></span>
+                } @else {
+                  <button type="button" class="btn-change-team" (click)="clearTeam('away')">{{ i18n.pick('Zmień', 'Change') }}</button>
+                }
               </div>
             </div>
             @if (editingAliasSide() === 'away') {
@@ -720,28 +680,30 @@
                       </span>
                     }
                   </div>
-                  <div class="player-header-actions">
-                    <button
-                      type="button"
-                      class="swap-player-btn"
-                      [class.active]="isSwappingPlayer('away', p.playerId)"
-                      (click)="toggleSwapPlayer('away', p.playerId)"
-                      [title]="i18n.pick('Zamień gracza z zachowaniem statystyk', 'Swap player keeping stats')"
-                      [attr.aria-label]="i18n.pick('Zamień gracza', 'Swap player')"
-                    >
-                      <span class="swap-arrows" aria-hidden="true">⇄</span>
-                      <span>{{ i18n.pick('Zamień gracza', 'Swap player') }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="remove-btn"
-                      (click)="removePlayer('away', p.playerId)"
-                      [title]="i18n.pick('Usuń gracza', 'Remove player')"
-                      [attr.aria-label]="i18n.pick('Usuń gracza', 'Remove player')"
-                    ><app-spoda-icon name="x" [size]="14" /></button>
-                  </div>
+                  @if (!isCupPlayersLocked()) {
+                    <div class="player-header-actions">
+                      <button
+                        type="button"
+                        class="swap-player-btn"
+                        [class.active]="isSwappingPlayer('away', p.playerId)"
+                        (click)="toggleSwapPlayer('away', p.playerId)"
+                        [title]="i18n.pick('Zamień gracza z zachowaniem statystyk', 'Swap player keeping stats')"
+                        [attr.aria-label]="i18n.pick('Zamień gracza', 'Swap player')"
+                      >
+                        <span class="swap-arrows" aria-hidden="true">⇄</span>
+                        <span>{{ i18n.pick('Zamień gracza', 'Swap player') }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="remove-btn"
+                        (click)="removePlayer('away', p.playerId)"
+                        [title]="i18n.pick('Usuń gracza', 'Remove player')"
+                        [attr.aria-label]="i18n.pick('Usuń gracza', 'Remove player')"
+                      ><app-spoda-icon name="x" [size]="14" /></button>
+                    </div>
+                  }
                 </div>
-                @if (isSwappingPlayer('away', p.playerId)) {
+                @if (!isCupPlayersLocked() && isSwappingPlayer('away', p.playerId)) {
                   <div class="player-swap-panel">
                     <div class="player-swap-top">
                       <input
@@ -812,7 +774,7 @@
                 }
               </div>
             }
-            @if (newMatch.awaySide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
+            @if (!isCupPlayersLocked() && newMatch.awaySide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
               <app-player-picker-panel
                 [leagueId]="season()?.leagueId || league()?.id!"
                 [selectedPlayerIds]="awayPlayerIds()"
@@ -889,7 +851,7 @@
           </p>
           @if (hasUnresolvedPenalties()) {
             <p class="pk-warning-hint">
-              <app-spoda-icon name="alert-triangle" [size]="13" />
+              <app-spoda-icon name="alert" [size]="13" />
               {{
                 i18n.pick(
                   'Aby zakończyć mecz przy remisie, wpisz rozstrzygnięcie rzutów karnych (bez remisu).',

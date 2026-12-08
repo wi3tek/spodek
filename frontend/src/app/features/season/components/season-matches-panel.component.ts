@@ -64,7 +64,11 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                 <button type="button" class="btn btn--icon" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')" [attr.aria-label]="i18n.pick('Szczegóły meczu', 'Match details')"><app-spoda-icon name="eye" [size]="15" /></button>
                 @if (m.finished) {
                   @if (canDeleteMatch(m)) {
-                    <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
+                    @if (isCupMatchDeleteBlocked(m)) {
+                      <button type="button" class="btn btn--icon btn--danger" disabled [title]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')" [attr.aria-label]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"><app-spoda-icon name="trash" [size]="15" /></button>
+                    } @else {
+                      <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
+                    }
                   }
                 } @else if (canEdit() && season()?.status !== 'FINISHED') {
                   <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz', 'Edit match')" [attr.aria-label]="i18n.pick('Edytuj mecz', 'Edit match')"><app-spoda-icon name="edit" [size]="15" /></button>
@@ -494,6 +498,7 @@ export class SeasonMatchesPanelComponent {
   showMatchForm = input<boolean>(false);
   teams = input<any[]>([]);
   leagueTeamAliases = input<Record<string, string>>({});
+  lastCupMatchId = input<string | null>(null);
 
   addMatchOut = output<void>();
   editMatchOut = output<any>();
@@ -528,6 +533,11 @@ export class SeasonMatchesPanelComponent {
     if (this.canManageLeague()) return true;
     const uid = this.authService.userId();
     return Boolean(uid && m?.createdBy && m.createdBy === uid);
+  }
+
+  isCupMatchDeleteBlocked(m: any): boolean {
+    if (this.season()?.competitionType !== 'CUP' || !m?.finished) return false;
+    return m?.id !== this.lastCupMatchId();
   }
 
   toggleTooltip(id: string, side: 'home' | 'away', event: Event) {

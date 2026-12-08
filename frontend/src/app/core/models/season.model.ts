@@ -228,6 +228,8 @@ export interface CupBracketMatchDto {
   createdAt?: string | null;
 }
 
+export type CupWalkoverReason = 'WALKOVER' | 'RESIGNATION' | 'DISQUALIFICATION';
+
 export interface CupBracketSlotViewDto {
   slotId: string;
   round: string;
@@ -253,6 +255,7 @@ export interface CupBracketSlotViewDto {
   homeBye: boolean;
   awayBye: boolean;
   walkover: boolean;
+  walkoverReason?: CupWalkoverReason | string | null;
   walkoverNote?: string | null;
   winnerEntryId?: string | null;
   winnerSide?: 'HOME' | 'AWAY' | string | null;
@@ -260,6 +263,7 @@ export interface CupBracketSlotViewDto {
   aggregateAwayGoals?: number | null;
   tieResolved: boolean;
   penaltiesRequired: boolean;
+  playedSeq?: number | null;
   matches: CupBracketMatchDto[];
 }
 
@@ -291,6 +295,7 @@ export interface CupBracketResponse {
 export interface CupWalkoverRequest {
   winnerSide?: 'HOME' | 'AWAY' | string | null;
   winnerEntryId?: string | null;
+  reason?: CupWalkoverReason | string | null;
   note?: string | null;
   clearExisting?: boolean;
 }
@@ -310,13 +315,107 @@ export interface UpdateCupSlotPairingRequest {
 }
 
 export interface CupMatchLaunchContext {
-  cupStage: string;
-  cupGroupId?: string | null;
-  cupTieId?: string | null;
+  fixtureId?: string | null;
+  stage?: string | null;
+  groupId?: string | null;
+  tieId?: string | null;
   legNumber?: 1 | 2 | null;
   twoLegged?: boolean;
+  homeEntry?: CupScheduleEntryDto | null;
+  awayEntry?: CupScheduleEntryDto | null;
   existingMatchId?: string | null;
   slot?: CupBracketSlotViewDto | null;
+  cupStage?: string | null;
+  cupGroupId?: string | null;
+  cupTieId?: string | null;
+}
+
+export interface CupScheduleEntryDto {
+  entryId: string;
+  teamId?: string | null;
+  assetId?: number | null;
+  logoUrl?: string | null;
+  shield?: any | null;
+  displayName: string;
+  playerIds: string[];
+}
+
+export interface CupGroupFixtureDto {
+  fixtureId: string;
+  order: number;
+  groupId: string;
+  groupName: string;
+  matchday: number;
+  homeEntryId?: string | null;
+  awayEntryId?: string | null;
+  homeEntry?: CupScheduleEntryDto | null;
+  awayEntry?: CupScheduleEntryDto | null;
+  status: 'SCHEDULED' | 'PLAYED' | 'WALKOVER' | string;
+  matchId?: string | null;
+  homeGoals?: number | null;
+  awayGoals?: number | null;
+  walkoverReason?: string | null;
+  walkoverNote?: string | null;
+  playedSeq?: number | null;
+}
+
+export interface CupBracketFixtureDto {
+  fixtureKey: string;
+  slotId: string;
+  round: string;
+  roundOrder: number;
+  slotIndex: number;
+  tieId?: string | null;
+  legNumber?: number | null;
+  twoLegged: boolean;
+  projected: boolean;
+  homeEntryId?: string | null;
+  awayEntryId?: string | null;
+  homeEntry?: CupScheduleEntryDto | null;
+  awayEntry?: CupScheduleEntryDto | null;
+  homeBye: boolean;
+  awayBye: boolean;
+  walkover: boolean;
+  walkoverReason?: CupWalkoverReason | string | null;
+  walkoverNote?: string | null;
+  status: 'SCHEDULED' | 'PLAYED' | 'WALKOVER' | 'BYE' | 'PENDING' | string;
+  matchId?: string | null;
+  homeGoals?: number | null;
+  awayGoals?: number | null;
+  penaltyHomeGoals?: number | null;
+  penaltyAwayGoals?: number | null;
+  penaltyWinnerSide?: 'HOME' | 'AWAY' | string | null;
+  playedSeq?: number | null;
+}
+
+export interface CupNextFixtureDto {
+  phase: 'GROUPS' | 'KNOCKOUT' | string;
+  fixtureId?: string | null;
+  groupId?: string | null;
+  groupName?: string | null;
+  matchday?: number | null;
+  stage: string;
+  slotId?: string | null;
+  tieId?: string | null;
+  legNumber?: number | null;
+  twoLegged: boolean;
+  homeEntryId?: string | null;
+  awayEntryId?: string | null;
+  homeEntry?: CupScheduleEntryDto | null;
+  awayEntry?: CupScheduleEntryDto | null;
+}
+
+export interface CupScheduleResponse {
+  seasonId: string;
+  stageStructure: CupStageStructure | string;
+  bracketMode: CupBracketMode | string;
+  phase: 'GROUPS' | 'KNOCKOUT' | string;
+  projected: boolean;
+  groupFixtures: CupGroupFixtureDto[];
+  bracketFixtures: CupBracketFixtureDto[];
+  nextFixture?: CupNextFixtureDto | null;
+  requiresTieResolution: boolean;
+  tiedEntries: CupTiedEntryDto[];
 }
 
 const KNOCKOUT_STAGE_SET = new Set([

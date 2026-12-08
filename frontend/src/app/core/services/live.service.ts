@@ -7,6 +7,7 @@ import {
   CupBracketResponse,
   CupCrossGroupRankingMethod,
   CupGroupTieBreaker,
+  CupScheduleResponse,
   CupStandingsResponse,
 } from '../models/season.model';
 
@@ -41,6 +42,12 @@ export class LiveService {
   getLiveCupBracket(seasonCode: string): Observable<CupBracketResponse> {
     return this.http.get<CupBracketResponse>(
       `${environment.apiUrl}/public/live/cup-bracket/code/${encodeURIComponent(seasonCode)}`,
+    );
+  }
+
+  getLiveCupSchedule(seasonCode: string): Observable<CupScheduleResponse> {
+    return this.http.get<CupScheduleResponse>(
+      `${environment.apiUrl}/public/live/cup-schedule/code/${encodeURIComponent(seasonCode)}`,
     );
   }
 

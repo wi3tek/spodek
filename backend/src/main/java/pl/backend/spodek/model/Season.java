@@ -131,10 +131,32 @@ public class Season extends BaseDocument {
         private String playerTableSortBy = SORT_BY_ELO;
 
         private List<CupGroupConfig> cupGroups = new ArrayList<>();
+        private List<CupGroupFixture> groupFixtures = new ArrayList<>();
         private List<CupBracketSlot> cupBracketSlots = new ArrayList<>();
         private List<CupEntry> entries = new ArrayList<>();
         private Map<String, List<String>> manualTieResolutions = new LinkedHashMap<>();
         private boolean tieResolutionRequired;
+    }
+
+    @Data
+    public static class CupGroupFixture {
+        public static final String STATUS_SCHEDULED = "SCHEDULED";
+        public static final String STATUS_PLAYED = "PLAYED";
+        public static final String STATUS_WALKOVER = "WALKOVER";
+
+        private String fixtureId;
+        private int order;
+        private String groupId;
+        private int matchday;
+        private String homeEntryId;
+        private String awayEntryId;
+        private String status = STATUS_SCHEDULED;
+        private String matchId;
+        private Integer homeGoals;
+        private Integer awayGoals;
+        private String walkoverReason;
+        private String walkoverNote;
+        private Integer playedSeq;
     }
 
     @Data
@@ -171,10 +193,12 @@ public class Season extends BaseDocument {
         private boolean homeBye;
         private boolean awayBye;
         private boolean walkover;
+        private String walkoverReason;
         private String walkoverNote;
         private String winnerEntryId;
         private String tieId;
         private String nextSlotId;
         private String nextSlotSide;
+        private Integer playedSeq;
     }
 }

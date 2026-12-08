@@ -2,6 +2,7 @@ package pl.backend.spodek.event;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.service.SeasonService;
@@ -13,11 +14,11 @@ import java.util.Optional;
 @Slf4j
 public class LiveEventPublisher { // Usunięto zbędne "implements"
 
-    private final SeasonService seasonService; // Dodano 'private final' dla Lomboka
+    private final ObjectProvider<SeasonService> seasonServiceProvider;
     private final ApplicationEventPublisher eventPublisher; // Wstrzykujemy prawdziwy silnik Springa
 
     public void publishEvent(String seasonId, String leagueId) {
-
+        SeasonService seasonService = seasonServiceProvider.getObject();
         // ZABEZPIECZENIE: Jeśli leagueId z frontendu jest nullem, dociągamy je z bazy (jest cachowane, więc szybkie)
         String safeLeagueId = (leagueId != null) ? leagueId : seasonService.getLeagueIdBySeason(seasonId);
         Optional<String> seasonCodeOptional = seasonService.findSeasonCodeBySeasonId(seasonId);

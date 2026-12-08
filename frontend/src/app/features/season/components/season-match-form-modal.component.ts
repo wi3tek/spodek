@@ -29,6 +29,8 @@ import { Player } from '../../../core/models/player.model';
 import {
   CupBracketSlot,
   CupMatchLaunchContext,
+  CupScheduleEntryDto,
+  CupScheduleResponse,
   formatCupStageLabel,
   isCupKnockoutStage,
 } from '../../../core/models/season.model';
@@ -90,6 +92,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   initialMatchweek = input<number>(1);
   editingMatch = input<any | null>(null);
   cupMatchContext = input<CupMatchLaunchContext | null>(null);
+  cupSchedule = input<CupScheduleResponse | null>(null);
 
   closeOut = output<void>();
   matchweekChangeOut = output<number>();
@@ -150,6 +153,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   newCommentText = signal('');
   matchFormError = signal<string | null>(null);
   readonly goalsTouched = signal(false);
+  activeCupContext = signal<CupMatchLaunchContext | null>(null);
   matchStateTrigger = signal(0);
   isSaving = signal(false);
   swappingTarget = signal<{ side: 'home' | 'away'; playerId: string } | null>(null);
@@ -176,6 +180,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
     comments: [],
     cupStage: null,
     cupGroupId: null,
+    cupFixtureId: null,
     cupTieId: null,
     legNumber: null,
     penaltyHomeGoals: null,
@@ -197,6 +202,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const editing = this.editingMatch();
     if (editing) {
       this.newMatch = JSON.parse(JSON.stringify(editing));
+      this.activeCupContext.set(this.cupMatchContext());
       this.searchHomeTeam.set(editing.homeSide?.teamName || '');
       this.searchAwayTeam.set(editing.awaySide?.teamName || '');
       this.activeMatchweek.set(editing.matchweek);
@@ -210,7 +216,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
       if (ctx) {
         this.applyCupLaunchContext(ctx);
       } else {
-        this.initDefaultCupStage();
         this.activeMobileTab.set('squad');
       }
       this.loadAttendanceForWeek(this.activeMatchweek());
@@ -263,6 +268,34 @@ export class SeasonMatchFormModalComponent implements OnInit {
       (this.cupConfig()?.bracketMode === 'PARTICIPANTS' ||
         this.cupConfig()?.playerFormat === 'PARTICIPANTS'),
   );
+
+  isCupTeamsLocked = computed(() => {
+    this.matchStateTrigger();
+    if (!this.isCup() || this.isParticipantsCup()) return false;
+    const ctx = this.activeCupContext();
+    return Boolean(
+      ctx?.homeEntry ||
+        ctx?.awayEntry ||
+        ctx?.slot ||
+        this.newMatch?.cupFixtureId ||
+        this.newMatch?.cupTieId ||
+        (this.editingMatch() && this.newMatch?.cupStage !== 'SWISS'),
+    );
+  });
+
+  isCupPlayersLocked = computed(() => {
+    this.matchStateTrigger();
+    if (!this.isCup() || !this.isParticipantsCup()) return false;
+    const ctx = this.activeCupContext();
+    return Boolean(
+      ctx?.homeEntry ||
+        ctx?.awayEntry ||
+        ctx?.slot ||
+        this.newMatch?.cupFixtureId ||
+        this.newMatch?.cupTieId ||
+        this.editingMatch(),
+    );
+  });
 
   matchFormat = computed<LeagueMatchFormat>(() => {
     const cupFmt = this.cupConfig()?.playerFormat;
@@ -584,6 +617,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   addPlayerToSide(side: 'home' | 'away', player: any) {
+    if (this.isCupPlayersLocked()) return;
     const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     if (target.players.some((p: any) => p.playerId === player.id) || target.players.length >= this.maxPlayersPerSide()) return;
 
@@ -686,6 +720,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   toggleSwapPlayer(side: 'home' | 'away', playerId: string) {
+    if (this.isCupPlayersLocked()) return;
     if (this.isSwappingPlayer(side, playerId)) {
       this.cancelSwapPlayer();
       return;
@@ -700,6 +735,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   confirmSwapPlayer(side: 'home' | 'away', oldPlayerId: string, replacement: any) {
+    if (this.isCupPlayersLocked()) return;
     const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     const idx = targetSide.players.findIndex((item: any) => item.playerId === oldPlayerId);
     if (idx === -1 || !replacement?.id) return;
@@ -734,6 +770,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   async removePlayer(side: 'home' | 'away', playerId: string) {
+    if (this.isCupPlayersLocked()) return;
     const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     const player = target?.players?.find((p: any) => p.playerId === playerId);
     if (!player) return;
@@ -768,26 +805,36 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   selectTeam(side: 'home' | 'away', team: any) {
+    if (this.isCupTeamsLocked()) return;
+    this.assignTeamToSide(side, team);
+    side === 'home' ? this.searchHomeTeam.set('') : this.searchAwayTeam.set('');
+    this.editingAliasSide.set(null);
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  private assignTeamToSide(side: 'home' | 'away', team: any) {
     const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     targetSide.teamId = team.id;
     targetSide.assetId = team.assetId ?? 0;
     targetSide.logoUrl = team.logoUrl || null;
     targetSide.shield = extractTeamShield(team);
     targetSide.teamName = this.getTeamDisplayName(team);
-    side === 'home' ? this.searchHomeTeam.set('') : this.searchAwayTeam.set('');
-    this.editingAliasSide.set(null);
-    this.matchStateTrigger.update((v) => v + 1);
   }
 
   clearTeam(side: 'home' | 'away') {
+    if (this.isCupTeamsLocked()) return;
+    this.resetTeamOnSide(side);
+    if (this.editingAliasSide() === side) this.editingAliasSide.set(null);
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  private resetTeamOnSide(side: 'home' | 'away') {
     const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     targetSide.teamId = '';
     targetSide.assetId = '';
     targetSide.logoUrl = null;
     targetSide.shield = null;
     targetSide.teamName = '';
-    if (this.editingAliasSide() === side) this.editingAliasSide.set(null);
-    this.matchStateTrigger.update((v) => v + 1);
   }
 
   openQuickTeamModal(side: 'home' | 'away') {
@@ -930,6 +977,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
       comments: (this.newMatch?.comments || []).map((c: any) => String(c)),
       cupStage: this.newMatch?.cupStage || null,
       cupGroupId: this.newMatch?.cupGroupId || null,
+      cupFixtureId: this.newMatch?.cupFixtureId || null,
       cupTieId: this.newMatch?.cupTieId || null,
       legNumber: this.newMatch?.legNumber ?? null,
       penaltyHomeGoals: this.newMatch?.penaltyHomeGoals ?? null,
@@ -1027,6 +1075,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
       comments: this.newMatch.comments || [],
       cupStage: this.isCup() ? this.newMatch.cupStage || null : null,
       cupGroupId: this.isCup() && this.newMatch.cupStage === 'GROUP_STAGE' ? this.newMatch.cupGroupId || null : null,
+      cupFixtureId: this.isCup() && this.newMatch.cupStage === 'GROUP_STAGE' ? this.newMatch.cupFixtureId || null : null,
       cupTieId: this.isCup() && isCupKnockoutStage(this.newMatch.cupStage) ? this.newMatch.cupTieId || null : null,
       legNumber:
         this.isCup() && isCupKnockoutStage(this.newMatch.cupStage) && this.isCurrentTieTwoLegged()
@@ -1249,63 +1298,109 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   // ==================== TRYB PUCHAROWY & KARNE (PK) ====================
 
-  availableCupStages = computed<Array<{ value: string; label: string }>>(() => {
-    if (!this.isCup()) return [];
-    const cfg = this.cupConfig();
+  currentCupGroupName = computed(() => {
+    this.matchStateTrigger();
+    const gid = this.newMatch?.cupGroupId;
+    if (!gid) return null;
+    const fromSchedule = this.cupSchedule()?.groupFixtures?.find((gf) => gf.groupId === gid)?.groupName;
+    if (fromSchedule) return fromSchedule;
+    return this.cupConfig()?.cupGroups?.find((g: any) => g.groupId === gid)?.name ?? gid;
+  });
+
+  currentCupStageLabel = computed(() => {
+    this.matchStateTrigger();
+    const stage = this.newMatch?.cupStage;
+    if (!stage) return '';
+    return formatCupStageLabel(stage, this.i18n.lang() === 'pl', {
+      groupName: this.currentCupGroupName(),
+      legNumber: this.newMatch?.legNumber,
+      twoLegged: this.isCurrentTieTwoLegged(),
+    });
+  });
+
+  selectableScheduleFixtures = computed<Array<{ key: string; label: string; context: CupMatchLaunchContext }>>(() => {
+    const sched = this.cupSchedule();
+    if (!sched || this.editingMatch()) return [];
     const isPl = this.i18n.lang() === 'pl';
-    const stages: Array<{ value: string; label: string }> = [];
-    const seen = new Set<string>();
-    const addStage = (val: string) => {
-      if (!val || seen.has(val)) return;
-      seen.add(val);
-      stages.push({ value: val, label: formatCupStageLabel(val, isPl) });
-    };
-
-    if (cfg?.stageStructure === 'GROUPS_PLUS_BRACKET') {
-      addStage('GROUP_STAGE');
-    } else if (cfg?.stageStructure === 'SWISS_PLUS_BRACKET') {
-      addStage('SWISS');
+    if (sched.phase === 'GROUPS') {
+      return (sched.groupFixtures ?? [])
+        .filter((gf) => gf.status === 'SCHEDULED' && Boolean(gf.homeEntryId && gf.awayEntryId))
+        .map((gf) => ({
+          key: `GF:${gf.fixtureId}`,
+          label: `#${gf.order} (${gf.groupName}) • ${gf.homeEntry?.displayName || '?'} vs ${gf.awayEntry?.displayName || '?'}`,
+          context: {
+            fixtureId: gf.fixtureId,
+            stage: 'GROUP_STAGE',
+            groupId: gf.groupId,
+            tieId: null,
+            legNumber: null,
+            twoLegged: false,
+            homeEntry: gf.homeEntry ?? null,
+            awayEntry: gf.awayEntry ?? null,
+            cupStage: 'GROUP_STAGE',
+            cupGroupId: gf.groupId,
+            cupTieId: null,
+          },
+        }));
     }
-
-    const bracketSlots: CupBracketSlot[] = cfg?.cupBracketSlots || [];
-    for (const sl of bracketSlots) {
-      if (sl.round) addStage(sl.round);
-    }
-
-    if (bracketSlots.length === 0) {
-      if (cfg?.stageStructure === 'SWISS_PLUS_BRACKET') addStage('PLAYOFF_16');
-      addStage('ROUND_OF_16');
-      addStage('QUARTER_FINAL');
-      addStage('SEMI_FINAL');
-      if (cfg?.thirdPlaceMatch) addStage('THIRD_PLACE');
-      addStage('FINAL');
-    }
-    return stages;
+    return (sched.bracketFixtures ?? [])
+      .filter((bf) => !bf.projected && bf.status === 'SCHEDULED' && Boolean(bf.homeEntryId && bf.awayEntryId))
+      .map((bf) => {
+        const legNum: 1 | 2 | null = bf.legNumber === 2 ? 2 : bf.legNumber === 1 ? 1 : null;
+        const tieId = bf.tieId || bf.slotId;
+        const stageLabel = formatCupStageLabel(bf.round, isPl, {
+          legNumber: bf.legNumber,
+          twoLegged: bf.twoLegged,
+        });
+        return {
+          key: `BF:${bf.fixtureKey}`,
+          label: `${stageLabel} • ${bf.homeEntry?.displayName || '?'} vs ${bf.awayEntry?.displayName || '?'}`,
+          context: {
+            fixtureId: null,
+            stage: bf.round,
+            groupId: null,
+            tieId,
+            legNumber: legNum,
+            twoLegged: bf.twoLegged,
+            homeEntry: bf.homeEntry ?? null,
+            awayEntry: bf.awayEntry ?? null,
+            cupStage: bf.round,
+            cupGroupId: null,
+            cupTieId: tieId,
+          },
+        };
+      });
   });
 
-  cupGroups = computed(() => this.cupConfig()?.cupGroups ?? []);
-
-  selectedGroupEntries = computed(() => {
-    const gid = this.newMatch.cupGroupId;
-    if (!gid) return [];
-    return this.cupGroups().find((g: any) => g.groupId === gid)?.entries ?? [];
-  });
-
-  slotsForSelectedStage = computed<CupBracketSlot[]>(() => {
-    if (!this.isCup() || !isCupKnockoutStage(this.newMatch.cupStage)) return [];
-    const stage = (this.newMatch.cupStage || '').toUpperCase();
-    return (this.cupConfig()?.cupBracketSlots ?? []).filter(
-      (s: CupBracketSlot) =>
-        (s.round || '').toUpperCase() === stage &&
-        !s.homeBye &&
-        !s.awayBye &&
-        Boolean(s.homeEntryId && s.awayEntryId),
+  selectedScheduleFixtureKey = computed(() => {
+    this.matchStateTrigger();
+    const fid = this.newMatch?.cupFixtureId;
+    if (fid) return `GF:${fid}`;
+    const tieId = this.newMatch?.cupTieId;
+    if (!tieId) return '';
+    const leg = this.newMatch?.legNumber ?? 1;
+    const found = this.selectableScheduleFixtures().find(
+      (item) =>
+        item.context.tieId === tieId &&
+        (item.context.legNumber ?? 1) === leg,
     );
+    return found?.key ?? '';
   });
+
+  onCupScheduleFixtureSelected(key: string) {
+    if (!key || this.editingMatch()) return;
+    const found = this.selectableScheduleFixtures().find((item) => item.key === key);
+    if (!found) return;
+    const shouldResetSnapshot = !this.goalsTouched() && this.newCommentText().trim().length === 0;
+    this.applyCupLaunchContext(found.context);
+    if (shouldResetSnapshot) {
+      this.initialSnapshot = this.buildMatchSnapshot();
+    }
+  }
 
   activeCupSlot = computed(() => {
     this.matchStateTrigger();
-    const ctxSlot = this.cupMatchContext()?.slot;
+    const ctxSlot = this.activeCupContext()?.slot;
     if (ctxSlot && (!this.newMatch.cupTieId || this.newMatch.cupTieId === (ctxSlot.tieId || ctxSlot.slotId))) {
       return ctxSlot;
     }
@@ -1320,8 +1415,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   isCurrentTieTwoLegged(): boolean {
     if (!this.isCup() || !isCupKnockoutStage(this.newMatch.cupStage)) return false;
-    const ctx = this.cupMatchContext();
-    if (ctx?.twoLegged !== undefined && this.newMatch.cupTieId === (ctx.cupTieId || ctx.slot?.slotId)) {
+    const ctx = this.activeCupContext();
+    const ctxTieId = ctx?.tieId ?? ctx?.cupTieId ?? ctx?.slot?.tieId ?? ctx?.slot?.slotId;
+    if (ctx?.twoLegged !== undefined && this.newMatch.cupTieId && this.newMatch.cupTieId === ctxTieId) {
       return Boolean(ctx.twoLegged);
     }
     const cfg = this.cupConfig();
@@ -1345,6 +1441,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
     let prevHomeGoals = 0;
     let prevAwayGoals = 0;
+    const isParticipants = this.isParticipantsCup();
     const curHomeTeamId = this.newMatch.homeSide?.teamId;
     const curAwayTeamId = this.newMatch.awaySide?.teamId;
     const curHomePlayers = new Set((this.newMatch.homeSide?.players || []).map((p: any) => p.playerId));
@@ -1354,12 +1451,11 @@ export class SeasonMatchFormModalComponent implements OnInit {
       const mh = Number(m.homeSide?.goals ?? 0);
       const ma = Number(m.awaySide?.goals ?? 0);
       const mHomeTeamId = m.homeSide?.teamId;
-      const mAwayTeamId = m.awaySide?.teamId;
 
       let priorHomeMatchesCurrentHome: boolean;
-      if (curHomeTeamId && mHomeTeamId === curHomeTeamId) {
+      if (!isParticipants && curHomeTeamId && mHomeTeamId === curHomeTeamId) {
         priorHomeMatchesCurrentHome = true;
-      } else if (curAwayTeamId && mHomeTeamId === curAwayTeamId) {
+      } else if (!isParticipants && curAwayTeamId && mHomeTeamId === curAwayTeamId) {
         priorHomeMatchesCurrentHome = false;
       } else {
         const mHomePlayers = (m.homeSide?.players || []).map((p: any) => p.playerId);
@@ -1448,95 +1544,26 @@ export class SeasonMatchFormModalComponent implements OnInit {
     }
   }
 
-  onCupStageChange(stage: string) {
-    this.newMatch.cupStage = stage || null;
-    if (stage === 'GROUP_STAGE') {
-      this.newMatch.cupTieId = null;
-      this.newMatch.legNumber = null;
-      if (!this.newMatch.cupGroupId && this.cupGroups().length > 0) {
-        this.newMatch.cupGroupId = this.cupGroups()[0].groupId;
-      }
-    } else if (isCupKnockoutStage(stage)) {
-      this.newMatch.cupGroupId = null;
-      this.newMatch.legNumber = this.isCurrentTieTwoLegged() ? 1 : null;
-      const firstSlot = this.slotsForSelectedStage()[0];
-      if (firstSlot) {
-        this.onCupSlotSelected(firstSlot.tieId || firstSlot.slotId);
-      } else {
-        this.newMatch.cupTieId = null;
-      }
-    } else {
-      this.newMatch.cupGroupId = null;
-      this.newMatch.cupTieId = null;
-      this.newMatch.legNumber = null;
-    }
-    this.clearPenalties();
-    this.matchStateTrigger.update((v) => v + 1);
-  }
-
-  onCupSlotSelected(tieId: string) {
-    this.newMatch.cupTieId = tieId || null;
-    const slot = (this.cupConfig()?.cupBracketSlots ?? []).find(
-      (s: CupBracketSlot) => (s.tieId || s.slotId) === tieId,
-    );
-    if (!slot) {
-      this.matchStateTrigger.update((v) => v + 1);
-      return;
-    }
-    const existingForTie = this.matches().filter((m) => m.cupTieId === tieId);
-    const legNumber: 1 | 2 =
-      this.isCurrentTieTwoLegged() && existingForTie.some((m) => m.finished && (m.legNumber ?? 1) === 1)
-        ? 2
-        : 1;
-    this.newMatch.legNumber = this.isCurrentTieTwoLegged() ? legNumber : null;
-    this.populateSidesFromSlot(slot, legNumber);
-  }
-
-  onLegNumberChange(leg: number) {
-    const legNum: 1 | 2 = leg === 2 ? 2 : 1;
-    this.newMatch.legNumber = legNum;
-    const slot = this.activeCupSlot();
-    if (slot && !this.editingMatch()) {
-      this.populateSidesFromSlot(slot, legNum);
-    }
-    this.clearPenalties();
-    this.matchStateTrigger.update((v) => v + 1);
-  }
-
-  applyGroupEntryToSide(side: 'home' | 'away', entryId: string) {
-    if (!entryId) return;
-    const entry = this.selectedGroupEntries().find((e: any) => e.entryId === entryId);
-    if (!entry) return;
-    this.applyCupEntryToSide(side, entry.teamId, entry.displayName, entry.playerIds || []);
-    this.matchStateTrigger.update((v) => v + 1);
-  }
-
-  formatSlotLabel(slot: CupBracketSlot): string {
-    return `${slot.homeName || '?'} vs ${slot.awayName || '?'}`;
-  }
-
-  private initDefaultCupStage() {
-    if (!this.isCup()) return;
-    const stages = this.availableCupStages();
-    if (stages.length === 0) return;
-    const st = this.cupConfig()?.stageStructure;
-    if (st === 'GROUPS_PLUS_BRACKET') {
-      const hasBracket = (this.cupConfig()?.cupBracketSlots?.length ?? 0) > 0;
-      this.onCupStageChange(hasBracket ? stages[0].value : 'GROUP_STAGE');
-    } else if (st === 'SWISS_PLUS_BRACKET') {
-      this.onCupStageChange('SWISS');
-    } else {
-      this.onCupStageChange(stages[0].value);
-    }
-  }
-
   private applyCupLaunchContext(ctx: CupMatchLaunchContext) {
-    this.newMatch.cupStage = ctx.cupStage;
-    this.newMatch.cupGroupId = ctx.cupGroupId ?? null;
-    this.newMatch.cupTieId = ctx.cupTieId ?? null;
+    this.goalsTouched.set(false);
+    this.clearPenalties();
+    this.matchFormError.set(null);
+    this.activeCupContext.set(ctx);
+
+    const stage = ctx.stage ?? ctx.cupStage ?? null;
+    const groupId = ctx.groupId ?? ctx.cupGroupId ?? null;
+    const tieId = ctx.tieId ?? ctx.cupTieId ?? null;
+
+    this.newMatch.cupStage = stage;
+    this.newMatch.cupGroupId = groupId;
+    this.newMatch.cupFixtureId = ctx.fixtureId ?? null;
+    this.newMatch.cupTieId = tieId;
     this.newMatch.legNumber = ctx.twoLegged ? (ctx.legNumber ?? 1) : null;
 
-    if (ctx.slot) {
+    if (ctx.homeEntry || ctx.awayEntry) {
+      this.applyCupEntryToSide('home', ctx.homeEntry ?? null);
+      this.applyCupEntryToSide('away', ctx.awayEntry ?? null);
+    } else if (ctx.slot) {
       this.populateSidesFromSlot(ctx.slot, ctx.legNumber ?? 1);
     }
     this.activeMobileTab.set('home');
@@ -1546,55 +1573,86 @@ export class SeasonMatchFormModalComponent implements OnInit {
   private populateSidesFromSlot(slot: any, legNumber: 1 | 2) {
     // W rewanżu (2. mecz dwumeczu) zamieniamy gospodarza z gościem względem 1. meczu
     const swap = legNumber === 2;
-    const homeData = swap
-      ? { teamId: slot.awayTeamId, name: slot.awayName, playerIds: slot.awayPlayerIds || [] }
-      : { teamId: slot.homeTeamId, name: slot.homeName, playerIds: slot.homePlayerIds || [] };
-    const awayData = swap
-      ? { teamId: slot.homeTeamId, name: slot.homeName, playerIds: slot.homePlayerIds || [] }
-      : { teamId: slot.awayTeamId, name: slot.awayName, playerIds: slot.awayPlayerIds || [] };
+    const homeEntry: CupScheduleEntryDto = swap
+      ? {
+          entryId: slot.awayEntryId || '',
+          teamId: slot.awayTeamId ?? null,
+          assetId: slot.awayAssetId ?? null,
+          logoUrl: slot.awayLogoUrl ?? null,
+          shield: slot.awayShield ?? null,
+          displayName: slot.awayName || '',
+          playerIds: slot.awayPlayerIds || [],
+        }
+      : {
+          entryId: slot.homeEntryId || '',
+          teamId: slot.homeTeamId ?? null,
+          assetId: slot.homeAssetId ?? null,
+          logoUrl: slot.homeLogoUrl ?? null,
+          shield: slot.homeShield ?? null,
+          displayName: slot.homeName || '',
+          playerIds: slot.homePlayerIds || [],
+        };
+    const awayEntry: CupScheduleEntryDto = swap
+      ? {
+          entryId: slot.homeEntryId || '',
+          teamId: slot.homeTeamId ?? null,
+          assetId: slot.homeAssetId ?? null,
+          logoUrl: slot.homeLogoUrl ?? null,
+          shield: slot.homeShield ?? null,
+          displayName: slot.homeName || '',
+          playerIds: slot.homePlayerIds || [],
+        }
+      : {
+          entryId: slot.awayEntryId || '',
+          teamId: slot.awayTeamId ?? null,
+          assetId: slot.awayAssetId ?? null,
+          logoUrl: slot.awayLogoUrl ?? null,
+          shield: slot.awayShield ?? null,
+          displayName: slot.awayName || '',
+          playerIds: slot.awayPlayerIds || [],
+        };
 
-    this.applyCupEntryToSide('home', homeData.teamId, homeData.name, homeData.playerIds);
-    this.applyCupEntryToSide('away', awayData.teamId, awayData.name, awayData.playerIds);
+    this.applyCupEntryToSide('home', homeEntry);
+    this.applyCupEntryToSide('away', awayEntry);
   }
 
-  private applyCupEntryToSide(
-    side: 'home' | 'away',
-    teamId: string | null | undefined,
-    displayName: string | null | undefined,
-    playerIds: string[],
-  ) {
+  private applyCupEntryToSide(side: 'home' | 'away', entry: CupScheduleEntryDto | null) {
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    const teamId = entry?.teamId;
+    const displayName = entry?.displayName || '';
+    const playerIds = entry?.playerIds || [];
+
     if (teamId) {
       const team = this.allTeams().find((t) => t.id === teamId);
       if (team) {
-        this.selectTeam(side, team);
+        this.assignTeamToSide(side, team);
       } else {
-        const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
         targetSide.teamId = teamId;
-        targetSide.teamName = displayName || '';
+        targetSide.assetId = entry?.assetId ?? '';
+        targetSide.logoUrl = entry?.logoUrl ?? null;
+        targetSide.shield = entry?.shield ?? null;
+        targetSide.teamName = displayName;
       }
     } else {
-      this.clearTeam(side);
-      const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
-      targetSide.teamName = displayName || '';
+      this.resetTeamOnSide(side);
+      targetSide.teamName = displayName;
     }
+    side === 'home' ? this.searchHomeTeam.set('') : this.searchAwayTeam.set('');
 
-    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
     targetSide.players = [];
-    for (const pid of playerIds || []) {
+    for (const pid of playerIds) {
+      if (!pid) continue;
       const player = this.allPlayers().find((p) => p.id === pid);
-      if (player) {
-        this.addPlayerToSide(side, player);
-      } else if (pid) {
-        targetSide.players.push({
-          playerId: pid,
-          alias: pid,
-          goals: 0,
-          ownGoals: 0,
-          assists: 0,
-          yellowCards: 0,
-          redCards: 0,
-        });
-      }
+      targetSide.players.push({
+        playerId: pid,
+        alias: player?.alias || pid,
+        imageUrl: player?.imageUrl ?? null,
+        goals: 0,
+        ownGoals: 0,
+        assists: 0,
+        yellowCards: 0,
+        redCards: 0,
+      });
     }
   }
 }

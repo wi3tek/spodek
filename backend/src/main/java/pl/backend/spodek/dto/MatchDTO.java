@@ -16,6 +16,7 @@ public record MatchDTO(
         List<String> comments,
         String cupStage,
         String cupGroupId,
+        String cupFixtureId,
         String cupTieId,
         Integer legNumber,
         Integer penaltyHomeGoals,

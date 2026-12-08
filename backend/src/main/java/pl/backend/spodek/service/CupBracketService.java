@@ -48,6 +48,13 @@ public class CupBracketService {
     private final PlayerRepository playerRepository;
     private final LiveEventPublisher liveEventPublisher;
 
+    public static int roundOrder(String round) {
+        if (round == null || round.isBlank()) {
+            return 99;
+        }
+        return ROUND_ORDER.getOrDefault(round.trim().toUpperCase(Locale.ROOT), 99);
+    }
+
     public static boolean isKnockoutRound(String round) {
         return round != null && !round.isBlank() && KNOCKOUT_ROUNDS.contains(round.trim().toUpperCase(Locale.ROOT));
     }
@@ -71,9 +78,9 @@ public class CupBracketService {
 
     /**
      * Rozbudowuje początkowe sloty drabinki o wszystkie kolejne rundy aż do Finału (i opcjonalnie meczu o 3. miejsce),
-     * spina nextSlotId / nextSlotSide oraz automatycznie rozstrzyga wolne losy (BYE).
+     * spina nextSlotId / nextSlotSide oraz automatycznie rozstrzyga wolne losy (BYE) — bez mutacji konfiguracji.
      */
-    public List<Season.CupBracketSlot> initializeBracketTree(
+    public List<Season.CupBracketSlot> buildBracketTree(
             Season.CupConfig cfg,
             List<Season.CupBracketSlot> initialSlots
     ) {
@@ -81,8 +88,7 @@ public class CupBracketService {
             throw new IllegalStateException("Brak konfiguracji pucharu.");
         }
         if (initialSlots == null || initialSlots.isEmpty()) {
-            cfg.setCupBracketSlots(new ArrayList<>());
-            return cfg.getCupBracketSlots();
+            return new ArrayList<>();
         }
 
         Map<String, List<Season.CupBracketSlot>> byRound = new LinkedHashMap<>();
@@ -147,6 +153,14 @@ public class CupBracketService {
         allOrdered.sort(slotOrderComparator());
 
         reconcileSlotsInternal(cfg, allOrdered, List.of());
+        return allOrdered;
+    }
+
+    public List<Season.CupBracketSlot> initializeBracketTree(
+            Season.CupConfig cfg,
+            List<Season.CupBracketSlot> initialSlots
+    ) {
+        List<Season.CupBracketSlot> allOrdered = buildBracketTree(cfg, initialSlots);
         cfg.setCupBracketSlots(allOrdered);
         return allOrdered;
     }
@@ -218,6 +232,18 @@ public class CupBracketService {
         }
     }
 
+    public void reconcileSeasonSlotsInPlace(Season season, List<Match> finishedKnockoutMatches) {
+        if (season == null || !season.isCup() || season.getCupConfig() == null) {
+            return;
+        }
+        List<Season.CupBracketSlot> slots = season.getCupConfig().getCupBracketSlots();
+        if (slots == null || slots.isEmpty()) {
+            return;
+        }
+        slots.sort(slotOrderComparator());
+        reconcileSlotsInternal(season.getCupConfig(), slots, finishedKnockoutMatches);
+    }
+
     @Caching(evict = {
             @CacheEvict(value = "seasonById", key = "#seasonId"),
             @CacheEvict(value = { "seasonByCode", "liveResponse" }, allEntries = true)
@@ -239,8 +265,7 @@ public class CupBracketService {
                 .filter(m -> !isBlank(m.getCupTieId()) || isKnockoutRound(m.getCupStage()))
                 .toList();
 
-        slots.sort(slotOrderComparator());
-        reconcileSlotsInternal(season.getCupConfig(), slots, finishedKnockoutMatches);
+        reconcileSeasonSlotsInPlace(season, finishedKnockoutMatches);
         seasonRepository.save(season);
     }
 
@@ -250,6 +275,9 @@ public class CupBracketService {
     })
     public CupBracketResponse awardWalkover(String seasonId, String slotId, CupWalkoverRequest request) {
         Season season = loadCupSeasonOrThrow(seasonId);
+        if ("FINISHED".equalsIgnoreCase(season.getStatus())) {
+            throw new IllegalStateException("Zakończony puchar nie może być modyfikowany.");
+        }
         Season.CupConfig cfg = season.getCupConfig();
         List<Season.CupBracketSlot> slots = requireBracketSlots(cfg);
         Season.CupBracketSlot slot = findSlotByIdOrThrow(slots, slotId);
@@ -261,19 +289,64 @@ public class CupBracketService {
         assertDownstreamEditable(cfg, slots, slot, finishedByTie);
 
         if (request != null && request.clearExisting()) {
+            int maxSeq = CupScheduleService.maxPlayedSeq(cfg);
+            if (!slot.isWalkover() || slot.getPlayedSeq() == null || slot.getPlayedSeq() != maxSeq) {
+                throw new IllegalArgumentException("W pucharze można cofnąć wyłącznie ostatnio rozegraną pozycję terminarza.");
+            }
             slot.setWalkover(false);
+            slot.setWalkoverReason(null);
             slot.setWalkoverNote(null);
             slot.setWinnerEntryId(null);
+            slot.setPlayedSeq(null);
         } else {
             String winnerEntryId = resolveWalkoverWinnerEntryId(slot, request);
+            String reason = normalizeWalkoverReason(request != null ? request.reason() : null);
             String note = request != null
                     ? InputSanitizer.trimBounded(request.note(), "Notatka walkowera", 200, false)
                     : null;
             slot.setWalkover(true);
-            slot.setWalkoverNote(note != null && !note.isBlank() ? note : "Walkower / awans ręczny");
+            slot.setWalkoverReason(reason);
+            slot.setWalkoverNote(note != null && !note.isBlank() ? note : null);
             slot.setWinnerEntryId(winnerEntryId);
+            slot.setPlayedSeq(CupScheduleService.nextPlayedSeq(cfg));
         }
 
+        slots.sort(slotOrderComparator());
+        reconcileSlotsInternal(cfg, slots, finishedKnockout);
+        Season saved = seasonRepository.save(season);
+        publishLive(saved);
+        return buildBracketResponse(saved, saved.getCupConfig(), saved.getCupConfig().getCupBracketSlots(), allMatches);
+    }
+
+    @Caching(evict = {
+            @CacheEvict(value = "seasonById", key = "#seasonId"),
+            @CacheEvict(value = { "seasonByCode", "liveResponse" }, allEntries = true)
+    })
+    public CupBracketResponse undoWalkover(String seasonId, String slotId) {
+        Season season = loadCupSeasonOrThrow(seasonId);
+        if ("FINISHED".equalsIgnoreCase(season.getStatus())) {
+            throw new IllegalStateException("Zakończony puchar nie może być modyfikowany.");
+        }
+        Season.CupConfig cfg = season.getCupConfig();
+        List<Season.CupBracketSlot> slots = requireBracketSlots(cfg);
+        Season.CupBracketSlot slot = findSlotByIdOrThrow(slots, slotId);
+
+        if (!slot.isWalkover()) {
+            throw new IllegalArgumentException("Ten slot drabinki nie jest rozstrzygnięty walkowerem.");
+        }
+        int maxSeq = CupScheduleService.maxPlayedSeq(cfg);
+        if (slot.getPlayedSeq() == null || slot.getPlayedSeq() != maxSeq) {
+            throw new IllegalArgumentException("W pucharze można cofnąć wyłącznie ostatnio rozegraną pozycję terminarza.");
+        }
+
+        slot.setWalkover(false);
+        slot.setWalkoverReason(null);
+        slot.setWalkoverNote(null);
+        slot.setWinnerEntryId(null);
+        slot.setPlayedSeq(null);
+
+        List<Match> allMatches = matchRepository.findBySeasonId(seasonId);
+        List<Match> finishedKnockout = filterFinishedKnockout(allMatches);
         slots.sort(slotOrderComparator());
         reconcileSlotsInternal(cfg, slots, finishedKnockout);
         Season saved = seasonRepository.save(season);
@@ -448,7 +521,9 @@ public class CupBracketService {
             String winnerId = slot.getWinnerEntryId();
             String winnerSide = resolveWinnerSide(slot, winnerId);
             String loserId = resolveOtherEntryId(slot, winnerId);
-            return new TieEvaluation(null, null, winnerId, winnerSide, loserId, true, false);
+            Integer aggHome = "HOME".equals(winnerSide) ? 3 : ("AWAY".equals(winnerSide) ? 0 : null);
+            Integer aggAway = "HOME".equals(winnerSide) ? 0 : ("AWAY".equals(winnerSide) ? 3 : null);
+            return new TieEvaluation(aggHome, aggAway, winnerId, winnerSide, loserId, true, false);
         }
 
         if (finishedSlotMatches == null || finishedSlotMatches.isEmpty()) {
@@ -576,6 +651,10 @@ public class CupBracketService {
             }
         }
         return null;
+    }
+
+    public boolean isMatchHomeSlotHome(Season.CupBracketSlot slot, Match match, String bracketMode) {
+        return resolveMatchSideMapping(slot, match, bracketMode).matchHomeIsSlotHome;
     }
 
     private SideMapping resolveMatchSideMapping(
@@ -736,6 +815,7 @@ public class CupBracketService {
                         s.isHomeBye(),
                         s.isAwayBye(),
                         s.isWalkover(),
+                        s.getWalkoverReason(),
                         s.getWalkoverNote(),
                         effectiveWinnerId,
                         effectiveWinnerSide,
@@ -743,6 +823,7 @@ public class CupBracketService {
                         eval.aggAwayGoals,
                         eval.tieResolved || !isBlank(effectiveWinnerId),
                         eval.penaltiesRequired,
+                        s.getPlayedSeq(),
                         matchDtos
                 ));
             }
@@ -836,7 +917,7 @@ public class CupBracketService {
                 .orElse(null);
     }
 
-    private boolean isSlotTwoLegged(Season.CupConfig cfg, Season.CupBracketSlot slot) {
+    public boolean isSlotTwoLegged(Season.CupConfig cfg, Season.CupBracketSlot slot) {
         if (cfg == null || !cfg.isTwoLeggedKnockout()) {
             return false;
         }
@@ -880,7 +961,7 @@ public class CupBracketService {
         return slot;
     }
 
-    private Comparator<Season.CupBracketSlot> slotOrderComparator() {
+    public static Comparator<Season.CupBracketSlot> slotOrderComparator() {
         return Comparator
                 .comparingInt((Season.CupBracketSlot s) -> ROUND_ORDER.getOrDefault(
                         s.getRound() != null ? s.getRound().toUpperCase(Locale.ROOT) : "", 99))
@@ -989,6 +1070,17 @@ public class CupBracketService {
                         }
                     });
         }
+    }
+
+    public static String normalizeWalkoverReason(String rawReason) {
+        if (rawReason == null || rawReason.isBlank()) {
+            return "WALKOVER";
+        }
+        String upper = rawReason.trim().toUpperCase(Locale.ROOT);
+        if ("WALKOVER".equals(upper) || "RESIGNATION".equals(upper) || "DISQUALIFICATION".equals(upper)) {
+            return upper;
+        }
+        throw new IllegalArgumentException("Nieprawidłowy powód walkowera (dozwolone: WALKOVER, RESIGNATION, DISQUALIFICATION).");
     }
 
     private String resolveWalkoverWinnerEntryId(Season.CupBracketSlot slot, CupWalkoverRequest request) {
@@ -1120,8 +1212,10 @@ public class CupBracketService {
 
     private void clearManualResolutionIfChanged(Season.CupBracketSlot slot) {
         slot.setWalkover(false);
+        slot.setWalkoverReason(null);
         slot.setWalkoverNote(null);
         slot.setWinnerEntryId(null);
+        slot.setPlayedSeq(null);
     }
 
     private String resolveSlotDisplayName(

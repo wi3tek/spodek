@@ -76,6 +76,7 @@ public interface RestEntityMapper {
                 milestones == null ? java.util.List.of() : java.util.List.copyOf(milestones),
                 base.cupStage(),
                 base.cupGroupId(),
+                base.cupFixtureId(),
                 base.cupTieId(),
                 base.legNumber(),
                 base.penaltyHomeGoals(),

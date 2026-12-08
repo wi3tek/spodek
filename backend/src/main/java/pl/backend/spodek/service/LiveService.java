@@ -19,6 +19,7 @@ public class LiveService {
     private final MatchService matchService;
     private final CupStandingsService cupStandingsService;
     private final CupBracketService cupBracketService;
+    private final CupScheduleService cupScheduleService;
     private final RestEntityMapper restEntityMapper;
 
     @Cacheable(value = "liveResponse", key = "#seasonCode")
@@ -58,6 +59,7 @@ public class LiveService {
 
         CupStandingsDtos.CupStandingsResponse cupStandings = null;
         CupBracketDtos.CupBracketResponse cupBracket = null;
+        CupScheduleDtos.CupScheduleResponse cupSchedule = null;
         if (season.isCup() && season.getCupConfig() != null) {
             String stageStructure = season.getCupConfig().getStageStructure();
             if (Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stageStructure)
@@ -71,10 +73,11 @@ public class LiveService {
                         cupStandings.tiedEntries()
                 );
             }
+            cupSchedule = cupScheduleService.getSchedule(season);
         }
 
         List<MilestoneEventDto> recentMilestones = matchService.getRecentMilestonesForSeason(season.getId());
-        return new LiveResponse(sanitizedSeason, matchesBySeason, seasonTable, recentMilestones, cupStandings, cupBracket);
+        return new LiveResponse(sanitizedSeason, matchesBySeason, seasonTable, recentMilestones, cupStandings, cupBracket, cupSchedule);
     }
 
     // Metoda do wyrzucania starych danych po golu!

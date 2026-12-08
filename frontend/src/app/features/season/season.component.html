@@ -111,14 +111,14 @@
     </div>
   }
 
-  @if (season()?.competitionType === 'CUP' && isSeasonFinished() && (season()?.cupChampionName || season()?.cupPlayerChampionAlias)) {
+  @if (season()?.competitionType === 'CUP' && (cupChampionDisplayName() || season()?.cupPlayerChampionAlias)) {
     <section class="card cup-winner-banner animate-in" [attr.aria-label]="i18n.pick('Zwycięzca Pucharu', 'Cup Champion')">
-      @if (season()?.cupChampionName) {
+      @if (cupChampionDisplayName()) {
         <div class="cup-winner-item">
           <span class="cup-winner-ico" aria-hidden="true"><app-spoda-icon name="trophy" [size]="24" /></span>
           <div class="cup-winner-meta">
             <small>{{ i18n.pick('Zwycięzca Pucharu', 'Cup Champion') }}</small>
-            <strong>{{ season()?.cupChampionName }}</strong>
+            <strong>{{ cupChampionDisplayName() }}</strong>
           </div>
         </div>
       }
@@ -130,6 +130,21 @@
             <strong>{{ season()?.cupPlayerChampionAlias }}</strong>
           </div>
         </div>
+      }
+      @if (!isSeasonFinished() && canManage()) {
+        <button
+          type="button"
+          class="btn btn--primary btn--sm cup-winner-finish-btn"
+          [disabled]="finishingCup()"
+          (click)="confirmAndFinishCup()"
+        >
+          <app-spoda-icon name="check" [size]="15" />
+          {{
+            finishingCup()
+              ? i18n.pick('Kończenie...', 'Finishing...')
+              : i18n.pick('Zakończ puchar', 'Finish cup')
+          }}
+        </button>
       }
     </section>
   }
@@ -149,6 +164,7 @@
       [initialMatchweek]="activeMatchweek()"
       [editingMatch]="editingMatch()"
       [cupMatchContext]="cupMatchContext()"
+      [cupSchedule]="cupSchedule()"
       (closeOut)="closeForm()"
       (matchweekChangeOut)="activeMatchweek.set($event)"
       (autoSavedOut)="onAutoSavedGoal($event)"
@@ -168,7 +184,7 @@
         <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')"><app-spoda-icon name="table" [size]="14" /> {{ i18n.t('season.standings') }}</button>
       }
       @if (showCupGroupsTab()) {
-        <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'groups'" (click)="setActiveTab('groups')"><app-spoda-icon name="trophy" [size]="14" /> {{ isSwissCup() ? i18n.pick('Faza ligowa', 'League Phase') : i18n.pick('Grupy', 'Groups') }}</button>
+        <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'groups'" (click)="setActiveTab('groups')"><app-spoda-icon name="trophy" [size]="14" /> {{ isSwissCup() ? i18n.pick('Faza ligowa', 'League Phase') : i18n.pick('Faza grupowa', 'Group Stage') }}</button>
       }
       @if (showCupBracketTab()) {
         <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'bracket'" (click)="setActiveTab('bracket')"><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Drabinka', 'Bracket') }}</button>
@@ -203,6 +219,7 @@
           [showMatchForm]="showMatchForm()"
           [teams]="allTeams()"
           [leagueTeamAliases]="leagueTeamAliases()"
+          [lastCupMatchId]="lastCupMatchId()"
           (addMatchOut)="addNewMatch()"
           (editMatchOut)="editMatch($event)"
           (deleteMatchOut)="deleteMatch($event)"
@@ -223,6 +240,19 @@
     </div>
 
     @if (activeTab() === 'groups' && showCupGroupsTab() && seasonId()) {
+      @if (cupSchedule()?.requiresTieResolution && (cupSchedule()?.tiedEntries?.length ?? 0) > 0 && !isReadOnly() && canEdit() && !isSeasonFinished()) {
+        <section class="card cup-tie-alert-banner animate-in">
+          <div class="cup-tie-alert-text">
+            <app-spoda-icon name="alert" [size]="18" />
+            <span>{{ i18n.pick('Wykryto idealny remis na granicy awansu. Rozstrzygnij kolejność ręcznie, aby wygenerować drabinkę.', 'A perfect tie was detected on the qualification cutoff. Order tied entries manually to generate the bracket.') }}</span>
+          </div>
+          <button type="button" class="btn btn--primary btn--sm" (click)="openCupTieResolutionModal()">
+            <app-spoda-icon name="sliders" [size]="14" />
+            {{ i18n.pick('Rozstrzygnij remis ręcznie', 'Resolve tie manually') }}
+          </button>
+        </section>
+      }
+
       <app-cup-standings-panel
         [seasonId]="seasonId()!"
         [season]="season()"
@@ -233,9 +263,477 @@
         [liveStandings]="liveCupStandings()"
         (seasonUpdatedOut)="onCupSeasonUpdated($event)"
       ></app-cup-standings-panel>
+
+      @if ((cupSchedule()?.groupFixtures?.length ?? 0) > 0) {
+        <section class="card cup-schedule-card animate-in">
+          <div class="cup-schedule-header">
+            <div class="cup-schedule-title">
+              <h3>
+                <app-spoda-icon name="calendar" [size]="17" />
+                {{ i18n.pick('Terminarz fazy grupowej', 'Group Stage Schedule') }}
+              </h3>
+              <span class="cup-schedule-count">{{ cupSchedule()!.groupFixtures.length }} {{ i18n.pick('meczów', 'matches') }}</span>
+            </div>
+
+            @if (canEdit() && !isSeasonFinished() && selectableGroupFixtures().length > 0) {
+              <div class="cup-schedule-actions">
+                <button type="button" class="btn btn--primary btn--sm" (click)="addNewMatch()">
+                  <app-spoda-icon name="football" [size]="14" />
+                  {{ i18n.pick('Dodaj mecz (następny)', 'Add match (next)') }}
+                </button>
+                @if (selectableGroupFixtures().length > 1) {
+                  <select
+                    class="cup-other-fixture-select"
+                    [ngModel]="''"
+                    (ngModelChange)="onOtherGroupFixtureSelected($event)"
+                    [attr.aria-label]="i18n.pick('Inny mecz z terminarza', 'Other fixture from schedule')"
+                  >
+                    <option value="">{{ i18n.pick('Inny mecz z terminarza...', 'Other fixture...') }}</option>
+                    @for (opt of selectableGroupFixtures(); track opt.fixtureId) {
+                      <option [value]="opt.fixtureId">{{ formatGroupFixtureOption(opt) }}</option>
+                    }
+                  </select>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="cup-schedule-list">
+            @for (gf of cupSchedule()!.groupFixtures; track gf.fixtureId) {
+              @let liveMatch = findLiveMatchForGroupFixture(gf.fixtureId);
+              @let isNext = nextScheduleFixtureKey() === gf.fixtureId;
+              <div
+                class="cup-fixture-row"
+                [class.is-next]="isNext"
+                [class.is-played]="gf.status === 'PLAYED' || gf.status === 'WALKOVER'"
+                [class.is-live]="!!liveMatch"
+              >
+                <div class="cup-fixture-meta">
+                  <span class="fixture-order">#{{ gf.order }}</span>
+                  <span class="fixture-tag">{{ gf.groupName }}</span>
+                  <span class="fixture-tag fixture-tag--muted">{{ i18n.pick('Kol.', 'MD') }} {{ gf.matchday }}</span>
+                  @if (isNext) {
+                    <span class="fixture-next-pill">{{ i18n.pick('Następny mecz', 'Next match') }}</span>
+                  }
+                </div>
+
+                <div class="cup-fixture-matchup">
+                  <div class="fixture-side fixture-side--home">
+                    @if (hasScheduleEntryCrest(gf.homeEntry)) {
+                      <app-team-crest
+                        [teamId]="gf.homeEntry?.teamId"
+                        [assetId]="gf.homeEntry?.assetId"
+                        [logoUrl]="gf.homeEntry?.logoUrl"
+                        [shield]="gf.homeEntry?.shield"
+                        [teamName]="resolveScheduleEntryName(gf.homeEntry)"
+                        [size]="22"
+                      />
+                    }
+                    <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.homeEntry)">{{ resolveScheduleEntryName(gf.homeEntry) }}</span>
+                  </div>
+
+                  <div class="fixture-score-box tabular-nums">
+                    @if (gf.status === 'PLAYED' || gf.status === 'WALKOVER') {
+                      <strong>{{ gf.homeGoals ?? 0 }} : {{ gf.awayGoals ?? 0 }}</strong>
+                    } @else if (liveMatch) {
+                      <strong>{{ liveMatch.homeSide?.goals ?? 0 }} : {{ liveMatch.awaySide?.goals ?? 0 }}</strong>
+                    } @else {
+                      <span class="fixture-vs">vs</span>
+                    }
+                  </div>
+
+                  <div class="fixture-side fixture-side--away">
+                    @if (hasScheduleEntryCrest(gf.awayEntry)) {
+                      <app-team-crest
+                        [teamId]="gf.awayEntry?.teamId"
+                        [assetId]="gf.awayEntry?.assetId"
+                        [logoUrl]="gf.awayEntry?.logoUrl"
+                        [shield]="gf.awayEntry?.shield"
+                        [teamName]="resolveScheduleEntryName(gf.awayEntry)"
+                        [size]="22"
+                      />
+                    }
+                    <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.awayEntry)">{{ resolveScheduleEntryName(gf.awayEntry) }}</span>
+                  </div>
+                </div>
+
+                <div class="cup-fixture-right">
+                  <span
+                    class="fixture-status-pill"
+                    [class.is-live]="!!liveMatch"
+                    [class.is-played]="gf.status === 'PLAYED'"
+                    [class.is-wo]="gf.status === 'WALKOVER'"
+                    [title]="gf.walkoverNote || ''"
+                  >
+                    {{ formatScheduleStatus(gf.status, !!liveMatch, gf.walkoverReason) }}
+                  </span>
+                  @if (canEdit() && !isSeasonFinished() && gf.status === 'SCHEDULED') {
+                    <button
+                      type="button"
+                      class="btn btn--xs"
+                      [class.btn--primary]="isNext || !!liveMatch"
+                      [class.btn--secondary]="!isNext && !liveMatch"
+                      (click)="playScheduleGroupFixture(gf)"
+                    >
+                      {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj', 'Play') }}
+                    </button>
+                    @if (!liveMatch) {
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--xs"
+                        (click)="openGroupWalkoverModal(gf)"
+                        [title]="i18n.pick('Przesuń dalej (walkower / rezygnacja / wyrzucenie)', 'Advance team (walkover / resignation / disqualification)')"
+                      >
+                        {{ i18n.pick('Przesuń dalej', 'Advance') }}
+                      </button>
+                    }
+                  }
+                  @if (canEdit() && !isSeasonFinished() && gf.status === 'PLAYED' && gf.matchId) {
+                    @if (gf.playedSeq === cupMaxPlayedSeq()) {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        (click)="deleteMatch(gf.matchId)"
+                        [title]="i18n.pick('Cofnij ostatni mecz', 'Undo last match')"
+                        [attr.aria-label]="i18n.pick('Cofnij ostatni mecz', 'Undo last match')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        disabled
+                        [title]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                        [attr.aria-label]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    }
+                  }
+                  @if (canEdit() && !isSeasonFinished() && gf.status === 'WALKOVER') {
+                    @if (gf.playedSeq === cupMaxPlayedSeq()) {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        (click)="undoGroupWalkover(gf)"
+                        [title]="i18n.pick('Cofnij ostatni walkower', 'Undo last walkover')"
+                        [attr.aria-label]="i18n.pick('Cofnij ostatni walkower', 'Undo last walkover')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        disabled
+                        [title]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                        [attr.aria-label]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    }
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
     }
 
-    @if ((activeTab() === 'bracket' || (activeTab() === 'all' && hasCupBracket())) && showCupBracketTab() && seasonId()) {
+    @if (activeTab() === 'bracket' && showCupBracketTab() && seasonId()) {
+      @if (cupSchedule()?.requiresTieResolution && (cupSchedule()?.tiedEntries?.length ?? 0) > 0 && !isReadOnly() && canEdit() && !isSeasonFinished()) {
+        <section class="card cup-tie-alert-banner animate-in">
+          <div class="cup-tie-alert-text">
+            <app-spoda-icon name="alert" [size]="18" />
+            <span>{{ i18n.pick('Wykryto idealny remis na granicy awansu. Rozstrzygnij kolejność ręcznie, aby wygenerować drabinkę.', 'A perfect tie was detected on the qualification cutoff. Order tied entries manually to generate the bracket.') }}</span>
+          </div>
+          <button type="button" class="btn btn--primary btn--sm" (click)="openCupTieResolutionModal()">
+            <app-spoda-icon name="sliders" [size]="14" />
+            {{ i18n.pick('Rozstrzygnij remis ręcznie', 'Resolve tie manually') }}
+          </button>
+        </section>
+      }
+
+      @if (cupSchedule()?.projected && projectedBracketRounds().length > 0) {
+        <section class="card cup-projection-card animate-in">
+          <div class="cup-projection-header">
+            <div class="cup-projection-title">
+              <h2>
+                <app-spoda-icon name="trophy" [size]="18" />
+                <span>{{ i18n.pick('Drabinka pucharowa', 'Knockout Bracket') }}</span>
+                <span class="cup-forecast-badge">{{ i18n.pick('PROGNOZA', 'FORECAST') }}</span>
+              </h2>
+              <p class="spoda-hint">
+                {{ i18n.pick('Prognoza drabinki na podstawie aktualnych tabel — gdyby faza grupowa zakończyła się teraz.', 'Projected bracket based on current group standings — if the group stage ended now.') }}
+              </p>
+            </div>
+          </div>
+
+          <div class="cup-projection-scroll">
+            <div class="cup-projection-tree">
+              @for (round of projectedBracketRounds(); track round.round) {
+                <section class="proj-round-col">
+                  <header class="proj-round-header">
+                    <h4>{{ round.label }}</h4>
+                    @if (round.twoLegged) {
+                      <span class="fixture-tag">{{ i18n.pick('Dwumecz', '2 legs') }}</span>
+                    }
+                  </header>
+                  <div class="proj-slots-stack">
+                    @for (slot of round.slots; track slot.slotId) {
+                      <article class="proj-slot-card">
+                        <div class="proj-slot-top">
+                          <span>#{{ slot.slotIndex + 1 }}</span>
+                          <span class="cup-forecast-badge cup-forecast-badge--sm">{{ i18n.pick('Prognoza', 'Forecast') }}</span>
+                        </div>
+                        <div class="proj-side-row" [class.is-bye]="slot.homeBye">
+                          @if (hasScheduleEntryCrest(slot.homeEntry)) {
+                            <app-team-crest
+                              [teamId]="slot.homeEntry?.teamId"
+                              [assetId]="slot.homeEntry?.assetId"
+                              [logoUrl]="slot.homeEntry?.logoUrl"
+                              [shield]="slot.homeEntry?.shield"
+                              [teamName]="resolveScheduleEntryName(slot.homeEntry)"
+                              [size]="20"
+                            />
+                          }
+                          <span>{{ slot.homeBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.homeEntry) }}</span>
+                        </div>
+                        <div class="proj-side-row" [class.is-bye]="slot.awayBye">
+                          @if (hasScheduleEntryCrest(slot.awayEntry)) {
+                            <app-team-crest
+                              [teamId]="slot.awayEntry?.teamId"
+                              [assetId]="slot.awayEntry?.assetId"
+                              [logoUrl]="slot.awayEntry?.logoUrl"
+                              [shield]="slot.awayEntry?.shield"
+                              [teamName]="resolveScheduleEntryName(slot.awayEntry)"
+                              [size]="20"
+                            />
+                          }
+                          <span>{{ slot.awayBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.awayEntry) }}</span>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                </section>
+              }
+            </div>
+          </div>
+        </section>
+      } @else {
+        <div style="margin-bottom: 20px;">
+          <app-cup-bracket-panel
+            [seasonId]="seasonId()!"
+            [season]="season()"
+            [allPlayers]="allPlayers()"
+            [allTeams]="allTeams()"
+            [leagueTeamAliases]="leagueTeamAliases()"
+            [isReadOnly]="isReadOnly()"
+            [canEdit]="canEdit()"
+            [isSeasonFinished]="isSeasonFinished()"
+            [refreshTrigger]="statsRefreshTrigger()"
+            [liveBracket]="liveCupBracket()"
+            [maxPlayedSeq]="cupMaxPlayedSeq()"
+            (playSlotMatchOut)="onPlayBracketSlotMatch($event)"
+            (bracketChangedOut)="onCupBracketChanged()"
+            (goToGroupsOut)="setActiveTab('groups')"
+          ></app-cup-bracket-panel>
+        </div>
+      }
+
+      @if ((cupSchedule()?.bracketFixtures?.length ?? 0) > 0) {
+        <section class="card cup-schedule-card animate-in">
+          <div class="cup-schedule-header">
+            <div class="cup-schedule-title">
+              <h3>
+                <app-spoda-icon name="calendar" [size]="17" />
+                {{ i18n.pick('Terminarz fazy pucharowej', 'Knockout Schedule') }}
+              </h3>
+              @if (cupSchedule()?.projected) {
+                <span class="cup-forecast-badge">{{ i18n.pick('Prognoza', 'Forecast') }}</span>
+              }
+            </div>
+
+            @if (canEdit() && !isSeasonFinished() && !cupSchedule()?.projected && selectableBracketFixtures().length > 0) {
+              <div class="cup-schedule-actions">
+                <button type="button" class="btn btn--primary btn--sm" (click)="addNewMatch()">
+                  <app-spoda-icon name="football" [size]="14" />
+                  {{ i18n.pick('Dodaj mecz (następny)', 'Add match (next)') }}
+                </button>
+                @if (selectableBracketFixtures().length > 1) {
+                  <select
+                    class="cup-other-fixture-select"
+                    [ngModel]="''"
+                    (ngModelChange)="onOtherBracketFixtureSelected($event)"
+                    [attr.aria-label]="i18n.pick('Inny mecz z terminarza', 'Other fixture from schedule')"
+                  >
+                    <option value="">{{ i18n.pick('Inny mecz z terminarza...', 'Other fixture...') }}</option>
+                    @for (opt of selectableBracketFixtures(); track opt.fixtureKey) {
+                      <option [value]="opt.fixtureKey">{{ formatBracketFixtureOption(opt) }}</option>
+                    }
+                  </select>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="cup-schedule-list">
+            @for (bf of cupSchedule()!.bracketFixtures; track bf.fixtureKey; let idx = $index) {
+              @let liveMatch = bf.projected ? null : findLiveMatchForBracketFixture(bf);
+              @let isNext = !bf.projected && nextScheduleFixtureKey() === bf.fixtureKey;
+              <div
+                class="cup-fixture-row"
+                [class.is-next]="isNext"
+                [class.is-played]="bf.status === 'PLAYED' || bf.status === 'WALKOVER' || bf.status === 'BYE'"
+                [class.is-live]="!!liveMatch"
+                [class.is-projected]="bf.projected"
+              >
+                <div class="cup-fixture-meta">
+                  <span class="fixture-order">#{{ idx + 1 }}</span>
+                  <span class="fixture-tag">{{ formatBracketFixtureStage(bf) }}</span>
+                  @if (bf.projected) {
+                    <span class="cup-forecast-badge cup-forecast-badge--sm">{{ i18n.pick('Prognoza', 'Forecast') }}</span>
+                  }
+                  @if (isNext) {
+                    <span class="fixture-next-pill">{{ i18n.pick('Następny mecz', 'Next match') }}</span>
+                  }
+                </div>
+
+                <div class="cup-fixture-matchup">
+                  <div class="fixture-side fixture-side--home">
+                    @if (hasScheduleEntryCrest(bf.homeEntry)) {
+                      <app-team-crest
+                        [teamId]="bf.homeEntry?.teamId"
+                        [assetId]="bf.homeEntry?.assetId"
+                        [logoUrl]="bf.homeEntry?.logoUrl"
+                        [shield]="bf.homeEntry?.shield"
+                        [teamName]="resolveScheduleEntryName(bf.homeEntry)"
+                        [size]="22"
+                      />
+                    }
+                    <span class="fixture-team-name" [title]="bf.homeBye ? 'BYE' : resolveScheduleEntryName(bf.homeEntry)">
+                      {{ bf.homeBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(bf.homeEntry) }}
+                    </span>
+                  </div>
+
+                  <div class="fixture-score-box tabular-nums">
+                    @if (bf.status === 'PLAYED' || bf.status === 'WALKOVER') {
+                      <strong>{{ bf.homeGoals ?? 0 }} : {{ bf.awayGoals ?? 0 }}</strong>
+                      @if (bf.penaltyHomeGoals != null && bf.penaltyAwayGoals != null) {
+                        <small class="fixture-pk-mini">({{ i18n.pick('k.', 'pen.') }} {{ bf.penaltyHomeGoals }}:{{ bf.penaltyAwayGoals }})</small>
+                      }
+                    } @else if (liveMatch) {
+                      <strong>{{ liveMatch.homeSide?.goals ?? 0 }} : {{ liveMatch.awaySide?.goals ?? 0 }}</strong>
+                    } @else {
+                      <span class="fixture-vs">vs</span>
+                    }
+                  </div>
+
+                  <div class="fixture-side fixture-side--away">
+                    @if (hasScheduleEntryCrest(bf.awayEntry)) {
+                      <app-team-crest
+                        [teamId]="bf.awayEntry?.teamId"
+                        [assetId]="bf.awayEntry?.assetId"
+                        [logoUrl]="bf.awayEntry?.logoUrl"
+                        [shield]="bf.awayEntry?.shield"
+                        [teamName]="resolveScheduleEntryName(bf.awayEntry)"
+                        [size]="22"
+                      />
+                    }
+                    <span class="fixture-team-name" [title]="bf.awayBye ? 'BYE' : resolveScheduleEntryName(bf.awayEntry)">
+                      {{ bf.awayBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(bf.awayEntry) }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="cup-fixture-right">
+                  <span
+                    class="fixture-status-pill"
+                    [class.is-live]="!!liveMatch"
+                    [class.is-played]="bf.status === 'PLAYED'"
+                    [class.is-wo]="bf.status === 'WALKOVER'"
+                    [title]="bf.walkoverNote || ''"
+                  >
+                    {{ formatScheduleStatus(bf.status, !!liveMatch, bf.walkoverReason) }}
+                  </span>
+                  @if (canEdit() && !isSeasonFinished() && !bf.projected && bf.status === 'SCHEDULED' && bf.homeEntryId && bf.awayEntryId) {
+                    <button
+                      type="button"
+                      class="btn btn--xs"
+                      [class.btn--primary]="isNext || !!liveMatch"
+                      [class.btn--secondary]="!isNext && !liveMatch"
+                      (click)="playScheduleBracketFixture(bf)"
+                    >
+                      {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj', 'Play') }}
+                    </button>
+                    @if (!liveMatch) {
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--xs"
+                        (click)="openBracketWalkoverModal(bf)"
+                        [title]="i18n.pick('Przesuń dalej (walkower / rezygnacja / wyrzucenie)', 'Advance team (walkover / resignation / disqualification)')"
+                      >
+                        {{ i18n.pick('Przesuń dalej', 'Advance') }}
+                      </button>
+                    }
+                  }
+                  @if (canEdit() && !isSeasonFinished() && !bf.projected && bf.status === 'PLAYED' && bf.matchId) {
+                    @if (bf.matchId === lastCupMatchId()) {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        (click)="deleteMatch(bf.matchId)"
+                        [title]="i18n.pick('Cofnij ostatni mecz', 'Undo last match')"
+                        [attr.aria-label]="i18n.pick('Cofnij ostatni mecz', 'Undo last match')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        disabled
+                        [title]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                        [attr.aria-label]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    }
+                  }
+                  @if (canEdit() && !isSeasonFinished() && !bf.projected && bf.status === 'WALKOVER') {
+                    @if (bf.playedSeq === cupMaxPlayedSeq()) {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        (click)="undoBracketWalkover(bf)"
+                        [title]="i18n.pick('Cofnij ostatni walkower', 'Undo last walkover')"
+                        [attr.aria-label]="i18n.pick('Cofnij ostatni walkower', 'Undo last walkover')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger btn--xs"
+                        disabled
+                        [title]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                        [attr.aria-label]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"
+                      >
+                        <app-spoda-icon name="trash" [size]="14" />
+                      </button>
+                    }
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    }
+
+    @if (activeTab() === 'all' && hasCupBracket() && showCupBracketTab() && seasonId()) {
       <div style="margin-bottom: 20px;">
         <app-cup-bracket-panel
           [seasonId]="seasonId()!"
@@ -248,6 +746,7 @@
           [isSeasonFinished]="isSeasonFinished()"
           [refreshTrigger]="statsRefreshTrigger()"
           [liveBracket]="liveCupBracket()"
+          [maxPlayedSeq]="cupMaxPlayedSeq()"
           (playSlotMatchOut)="onPlayBracketSlotMatch($event)"
           (bracketChangedOut)="onCupBracketChanged()"
           (goToGroupsOut)="setActiveTab('groups')"
@@ -575,4 +1074,116 @@
     [events]="activeMilestones()"
     (closeOut)="closeMilestoneModal()">
   </app-milestone-confetti-modal>
+}
+
+@if (showCupChampionOverlay() && season()?.competitionType === 'CUP' && (liveCupBracket()?.championEntryId || cupChampionDisplayName())) {
+  <app-cup-champion-banner
+    [season]="season()"
+    [bracket]="liveCupBracket()"
+    [isReadOnly]="isReadOnly()"
+    [canFinish]="canManage()"
+    (closeOut)="onCupChampionOverlayClosed()"
+    (cupFinished)="onCupFinishedFromOverlay($event)"
+  ></app-cup-champion-banner>
+}
+
+@if (showCupTieModal() && seasonId() && (cupSchedule()?.tiedEntries?.length ?? 0) > 0) {
+  <app-cup-tie-resolution-modal
+    [seasonId]="seasonId()!"
+    [tiedEntries]="cupSchedule()!.tiedEntries"
+    (closeOut)="closeCupTieResolutionModal()"
+    (resolvedOut)="onCupTieResolved($event)"
+  ></app-cup-tie-resolution-modal>
+}
+
+@if (scheduleWalkoverTarget(); as target) {
+  <div class="spoda-modal-overlay" (click)="closeScheduleWalkoverModal()">
+    <div
+      class="spoda-modal-card spoda-modal-card--sm animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Przesuń dalej (3:0)', 'Advance team (3:0)')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Przesuń dalej (3:0)', 'Advance Team (3:0)') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="closeScheduleWalkoverModal()" [attr.aria-label]="i18n.t('common.close')">
+          <app-spoda-icon name="x" [size]="16" />
+        </button>
+      </div>
+      <div class="spoda-modal-body schedule-wo-modal-body">
+        <p class="spoda-hint">{{ i18n.pick('Wybierz zespół/gracza, który wygrywa walkowerem 3:0:', 'Select the side winning 3:0 by technical decision:') }}</p>
+        <div class="wo-side-picker">
+          <button
+            type="button"
+            class="wo-side-btn"
+            [class.active]="scheduleWalkoverWinnerSide() === 'HOME'"
+            [disabled]="!target.fixture.homeEntryId"
+            (click)="scheduleWalkoverWinnerSide.set('HOME')"
+          >
+            {{ resolveScheduleEntryName(target.fixture.homeEntry) }}
+          </button>
+          <button
+            type="button"
+            class="wo-side-btn"
+            [class.active]="scheduleWalkoverWinnerSide() === 'AWAY'"
+            [disabled]="!target.fixture.awayEntryId"
+            (click)="scheduleWalkoverWinnerSide.set('AWAY')"
+          >
+            {{ resolveScheduleEntryName(target.fixture.awayEntry) }}
+          </button>
+        </div>
+
+        <div class="schedule-wo-field">
+          <span>{{ i18n.pick('Powód', 'Reason') }}</span>
+          <div class="wo-reason-picker">
+            <button
+              type="button"
+              class="wo-reason-btn"
+              [class.active]="scheduleWalkoverReason() === 'WALKOVER'"
+              (click)="scheduleWalkoverReason.set('WALKOVER')"
+            >
+              {{ i18n.pick('Walkower', 'Walkover') }}
+            </button>
+            <button
+              type="button"
+              class="wo-reason-btn"
+              [class.active]="scheduleWalkoverReason() === 'RESIGNATION'"
+              (click)="scheduleWalkoverReason.set('RESIGNATION')"
+            >
+              {{ i18n.pick('Rezygnacja', 'Resignation') }}
+            </button>
+            <button
+              type="button"
+              class="wo-reason-btn"
+              [class.active]="scheduleWalkoverReason() === 'DISQUALIFICATION'"
+              (click)="scheduleWalkoverReason.set('DISQUALIFICATION')"
+            >
+              {{ i18n.pick('Wyrzucenie', 'Disqualified') }}
+            </button>
+          </div>
+        </div>
+
+        <label class="schedule-wo-field">
+          <span>{{ i18n.pick('Notatka (opcjonalnie)', 'Note (optional)') }}</span>
+          <input
+            type="text"
+            class="search-input"
+            maxlength="200"
+            [ngModel]="scheduleWalkoverNote()"
+            (ngModelChange)="scheduleWalkoverNote.set($event)"
+            [placeholder]="i18n.pick('np. Kontuzja lub nieobecność', 'e.g. Injury or no-show')"
+          />
+        </label>
+      </div>
+      <div class="spoda-modal-footer">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeScheduleWalkoverModal()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn--primary btn--sm" [disabled]="submittingScheduleWalkover()" (click)="submitScheduleWalkover()">
+          {{ submittingScheduleWalkover() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zatwierdź 3:0', 'Confirm 3:0') }}
+        </button>
+      </div>
+    </div>
+  </div>
 }

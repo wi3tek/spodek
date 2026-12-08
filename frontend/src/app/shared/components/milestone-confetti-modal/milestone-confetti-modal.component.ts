@@ -16,20 +16,8 @@ import { MilestoneEvent } from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
 import { SpodaIconComponent, SpodaIconName } from '../spoda-icon/spoda-icon.component';
+import { ConfettiService } from '../../services/confetti.service';
 
-interface ConfettiParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  color: string;
-  rotation: number;
-  vr: number;
-  alpha: number;
-}
-
-const CONFETTI_COLORS = ['#f59e0b', '#fbbf24', '#10b981', '#3b82f6', '#ef4444', '#ffffff'];
 const AUTO_CLOSE_MS = 10000;
 
 @Component({
@@ -357,13 +345,13 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
   closeOut = output<void>();
 
   public i18n = inject(I18nService);
+  private confetti = inject(ConfettiService);
 
   @ViewChild('confettiCanvas') canvasRef?: ElementRef<HTMLCanvasElement>;
 
   remainingSeconds = signal(10);
   progressPercent = signal(100);
 
-  private rafId: number | null = null;
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private viewReady = false;
   private lastBurstKey = '';
@@ -377,7 +365,7 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
         this.lastBurstKey = key;
         this.startCountdown();
         if (this.viewReady) {
-          this.launchConfetti();
+          this.confetti.launchConfetti(this.canvasRef?.nativeElement);
         }
       }
     });
@@ -385,12 +373,12 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
 
   ngAfterViewInit(): void {
     this.viewReady = true;
-    this.launchConfetti();
+    this.confetti.launchConfetti(this.canvasRef?.nativeElement);
   }
 
   ngOnDestroy(): void {
     this.stopCountdown();
-    this.stopConfetti();
+    this.confetti.stopConfetti();
   }
 
   @HostListener('document:keydown.escape')
@@ -420,91 +408,6 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
     if (this.countdownTimer) {
       clearInterval(this.countdownTimer);
       this.countdownTimer = null;
-    }
-  }
-
-  private launchConfetti(): void {
-    this.stopConfetti();
-    const canvas = this.canvasRef?.nativeElement;
-    if (!canvas || typeof window === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const particles: ConfettiParticle[] = [];
-    const count = 80;
-    for (let i = 0; i < count; i++) {
-      const fromLeft = i % 2 === 0;
-      const originX = fromLeft ? width * 0.22 : width * 0.78;
-      const originY = height * 0.34;
-      const spreadAngle = (Math.random() - 0.5) * 1.35 + (fromLeft ? -0.35 : Math.PI + 0.35);
-      const speed = 4.5 + Math.random() * 7.5;
-      particles.push({
-        x: originX + (Math.random() - 0.5) * 40,
-        y: originY + (Math.random() - 0.5) * 30,
-        vx: Math.cos(spreadAngle) * speed,
-        vy: -Math.abs(Math.sin(spreadAngle) * speed) - 2.5 - Math.random() * 3.5,
-        size: 6 + Math.random() * 5,
-        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-        rotation: Math.random() * Math.PI * 2,
-        vr: (Math.random() - 0.5) * 0.22,
-        alpha: 1,
-      });
-    }
-
-    let lastTime = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min((now - lastTime) / 16.667, 2.5);
-      lastTime = now;
-
-      ctx.clearRect(0, 0, width, height);
-      let alive = 0;
-
-      for (const p of particles) {
-        p.vy += 0.24 * dt;
-        p.vx *= Math.pow(0.985, dt);
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.rotation += p.vr * dt;
-        if (p.y > height * 0.78) {
-          p.alpha = Math.max(0, p.alpha - 0.03 * dt);
-        }
-
-        if (p.y < height + 30 && p.alpha > 0.02) {
-          alive++;
-          ctx.save();
-          ctx.globalAlpha = p.alpha;
-          ctx.translate(p.x, p.y);
-          ctx.rotate(p.rotation);
-          ctx.fillStyle = p.color;
-          ctx.fillRect(-p.size / 2, -p.size * 0.35, p.size, p.size * 0.7);
-          ctx.restore();
-        }
-      }
-
-      if (alive > 0) {
-        this.rafId = requestAnimationFrame(tick);
-      } else {
-        ctx.clearRect(0, 0, width, height);
-        this.rafId = null;
-      }
-    };
-
-    this.rafId = requestAnimationFrame(tick);
-  }
-
-  private stopConfetti(): void {
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
     }
   }
 

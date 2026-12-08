@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.AdminUserDtos;
 import pl.backend.spodek.dto.CupBracketDtos.*;
+import pl.backend.spodek.dto.CupScheduleDtos.CupScheduleResponse;
 import pl.backend.spodek.dto.CupStandingsDtos.CupStandingsResponse;
 import pl.backend.spodek.dto.CupStandingsDtos.GenerateCupBracketRequest;
 import pl.backend.spodek.dto.CupStandingsDtos.ResolveCupTieRequest;
@@ -19,6 +20,7 @@ import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.CupBracketService;
+import pl.backend.spodek.service.CupScheduleService;
 import pl.backend.spodek.service.CupStandingsService;
 import pl.backend.spodek.service.SeasonService;
 
@@ -34,6 +36,7 @@ public class SeasonController {
     private final SeasonService seasonService;
     private final CupStandingsService cupStandingsService;
     private final CupBracketService cupBracketService;
+    private final CupScheduleService cupScheduleService;
     private final LeagueAccessService accessService;
     private final UserRepository userRepository;
     private final RestEntityMapper mapper;
@@ -131,6 +134,31 @@ public class SeasonController {
         return ResponseEntity.ok(cupStandingsService.computeStandings(seasonId, tieBreaker, crossGroupMethod));
     }
 
+    @GetMapping("/{seasonId}/cup-schedule")
+    public ResponseEntity<CupScheduleResponse> getCupSchedule(@PathVariable String seasonId) {
+        accessService.assertCanViewSeason(seasonId);
+        return ResponseEntity.ok(cupScheduleService.getSchedule(seasonId));
+    }
+
+    @PostMapping("/{seasonId}/cup-schedule/fixtures/{fixtureId}/walkover")
+    public ResponseEntity<CupScheduleResponse> awardGroupFixtureWalkover(
+            @PathVariable String seasonId,
+            @PathVariable String fixtureId,
+            @Valid @RequestBody(required = false) CupWalkoverRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupScheduleService.awardGroupFixtureWalkover(seasonId, fixtureId, request));
+    }
+
+    @DeleteMapping("/{seasonId}/cup-schedule/fixtures/{fixtureId}/walkover")
+    public ResponseEntity<CupScheduleResponse> undoGroupFixtureWalkover(
+            @PathVariable String seasonId,
+            @PathVariable String fixtureId
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupScheduleService.undoGroupFixtureWalkover(seasonId, fixtureId));
+    }
+
     @PostMapping("/{seasonId}/cup-standings/generate-bracket")
     public ResponseEntity<SeasonResponse> generateCupBracket(
             @PathVariable String seasonId,
@@ -191,6 +219,15 @@ public class SeasonController {
     ) {
         accessService.assertCanEditSeasonMatches(seasonId);
         return ResponseEntity.ok(cupBracketService.awardWalkover(seasonId, slotId, request));
+    }
+
+    @DeleteMapping("/{seasonId}/cup-bracket/slots/{slotId}/walkover")
+    public ResponseEntity<CupBracketResponse> undoCupWalkover(
+            @PathVariable String seasonId,
+            @PathVariable String slotId
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupBracketService.undoWalkover(seasonId, slotId));
     }
 
     @PutMapping("/{seasonId}/cup-bracket/slots/{slotId}/pairing")

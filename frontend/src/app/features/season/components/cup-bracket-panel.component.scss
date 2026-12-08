@@ -542,6 +542,29 @@
   }
 }
 
+.wo-reason-picker {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.wo-reason-btn {
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+  color: var(--text-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &.active {
+    border-color: var(--beer-gold);
+    background: color-mix(in srgb, var(--beer-gold) 16%, var(--surface-bg));
+    color: var(--heading-color);
+  }
+}
+
 .bracket-field {
   display: flex;
   flex-direction: column;

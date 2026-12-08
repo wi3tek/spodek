@@ -208,7 +208,7 @@
               @if (slotLiveMatch(slot)) {
                 <span class="slot-pill slot-pill--live">{{ i18n.pick('LIVE', 'LIVE') }}</span>
               } @else if (slot.walkover) {
-                <span class="slot-pill slot-pill--wo" [title]="slot.walkoverNote || ''">{{ i18n.pick('Walkower', 'WO') }}</span>
+                <span class="slot-pill slot-pill--wo" [title]="slot.walkoverNote || ''">{{ formatWalkoverReason(slot.walkoverReason) }}</span>
               } @else if (slot.homeBye || slot.awayBye) {
                 <span class="slot-pill slot-pill--bye">BYE</span>
               } @else if (slot.penaltiesRequired) {
@@ -260,6 +260,10 @@
               } @else if (slot.matches.length > 0) {
                 <span class="score-cell" [class.is-winner]="slot.winnerSide === 'HOME'">
                   {{ matchGoalsForSlotSide(slot, slot.matches[0], 'HOME') }}
+                </span>
+              } @else if (slot.walkover && slot.aggregateHomeGoals != null) {
+                <span class="score-cell" [class.is-winner]="slot.winnerSide === 'HOME'">
+                  {{ slot.aggregateHomeGoals }}
                 </span>
               }
               @if (canManageBracket() && !isThirdPlace) {
@@ -316,6 +320,10 @@
                 <span class="score-cell" [class.is-winner]="slot.winnerSide === 'AWAY'">
                   {{ matchGoalsForSlotSide(slot, slot.matches[0], 'AWAY') }}
                 </span>
+              } @else if (slot.walkover && slot.aggregateAwayGoals != null) {
+                <span class="score-cell" [class.is-winner]="slot.winnerSide === 'AWAY'">
+                  {{ slot.aggregateAwayGoals }}
+                </span>
               }
               @if (canManageBracket() && !isThirdPlace) {
                 <button
@@ -351,9 +359,9 @@
                   type="button"
                   class="btn btn--secondary btn--xs"
                   (click)="openWalkoverModal(slot)"
-                  [title]="i18n.pick('Walkower / awans ręczny', 'Walkover / manual advance')"
+                  [title]="i18n.pick('Przesuń dalej (walkower / rezygnacja / wyrzucenie)', 'Advance team (walkover / resignation / disqualification)')"
                 >
-                  WO
+                  {{ i18n.pick('Przesuń dalej', 'Advance') }}
                 </button>
               }
             </div>
@@ -375,13 +383,13 @@
       (click)="$event.stopPropagation()"
     >
       <div class="spoda-modal-header">
-        <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Walkower / Awans ręczny', 'Walkover / Manual Advance') }}</h3>
+        <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Przesuń dalej (3:0)', 'Advance Team (3:0)') }}</h3>
         <button type="button" class="btn btn--icon" (click)="closeWalkoverModal()" [attr.aria-label]="i18n.t('common.close')">
           <app-spoda-icon name="x" [size]="16" />
         </button>
       </div>
       <div class="spoda-modal-body bracket-modal-body">
-        <p class="spoda-hint">{{ i18n.pick('Wybierz stronę, która awansuje do kolejnej rundy:', 'Select the side advancing to the next round:') }}</p>
+        <p class="spoda-hint">{{ i18n.pick('Wybierz zespół/gracza, który awansuje z wynikiem technicznym 3:0:', 'Select the side advancing with a 3:0 technical score:') }}</p>
         <div class="wo-side-picker">
           <button
             type="button"
@@ -403,21 +411,57 @@
           </button>
         </div>
 
+        <div class="bracket-field">
+          <span>{{ i18n.pick('Powód', 'Reason') }}</span>
+          <div class="wo-reason-picker">
+            <button
+              type="button"
+              class="wo-reason-btn"
+              [class.active]="walkoverReason() === 'WALKOVER'"
+              (click)="walkoverReason.set('WALKOVER')"
+            >
+              {{ i18n.pick('Walkower', 'Walkover') }}
+            </button>
+            <button
+              type="button"
+              class="wo-reason-btn"
+              [class.active]="walkoverReason() === 'RESIGNATION'"
+              (click)="walkoverReason.set('RESIGNATION')"
+            >
+              {{ i18n.pick('Rezygnacja', 'Resignation') }}
+            </button>
+            <button
+              type="button"
+              class="wo-reason-btn"
+              [class.active]="walkoverReason() === 'DISQUALIFICATION'"
+              (click)="walkoverReason.set('DISQUALIFICATION')"
+            >
+              {{ i18n.pick('Wyrzucenie', 'Disqualified') }}
+            </button>
+          </div>
+        </div>
+
         <label class="bracket-field">
-          <span>{{ i18n.pick('Powód / notatka (opcjonalnie)', 'Reason / note (optional)') }}</span>
+          <span>{{ i18n.pick('Notatka (opcjonalnie)', 'Note (optional)') }}</span>
           <input
             type="text"
             class="search-input"
             maxlength="200"
             [ngModel]="walkoverNote()"
             (ngModelChange)="walkoverNote.set($event)"
-            [placeholder]="i18n.pick('np. Walkower 3:0 lub rezygnacja', 'e.g. Walkover 3:0 or withdrawal')"
+            [placeholder]="i18n.pick('np. Kontuzja lub nieobecność', 'e.g. Injury or no-show')"
           />
         </label>
       </div>
       <div class="spoda-modal-footer bracket-modal-footer">
         @if (slot.walkover) {
-          <button type="button" class="btn btn--secondary btn--sm" [disabled]="submittingAction()" (click)="submitWalkover(true)">
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="submittingAction() || !canUndoSlotWalkover(slot)"
+            [title]="!canUndoSlotWalkover(slot) ? i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone') : ''"
+            (click)="submitWalkover(true)"
+          >
             {{ i18n.pick('Cofnij walkower', 'Clear walkover') }}
           </button>
         }

@@ -133,6 +133,45 @@ public class CupStandingsService {
         );
     }
 
+    public record CupBracketPlan(
+            CupStandingsResponse standings,
+            List<Season.CupBracketSlot> slots,
+            boolean requiresTieResolution,
+            List<CupTiedEntryDto> tiedEntries
+    ) {}
+
+    /**
+     * Czysta metoda (bez zapisu i mutacji sezonu) wyliczająca pełny plan drabinki
+     * na podstawie aktualnych tabel — używana zarówno do projekcji, jak i do faktycznego generowania.
+     */
+    public CupBracketPlan computeBracketPlan(Season season) {
+        if (season == null || !season.isCup() || season.getCupConfig() == null) {
+            throw new IllegalStateException("Ten sezon nie jest skonfigurowany jako Puchar.");
+        }
+        Season.CupConfig cfg = season.getCupConfig();
+        CupStandingsResponse standings = computeStandings(season, null, null);
+        List<CupBracketSlotDto> suggestedSlots = standings.suggestedSlots();
+        if (suggestedSlots == null || suggestedSlots.isEmpty()) {
+            return new CupBracketPlan(
+                    standings,
+                    List.of(),
+                    standings.requiresTieResolution(),
+                    standings.tiedEntries() != null ? standings.tiedEntries() : List.of()
+            );
+        }
+        List<Season.CupBracketSlot> normalizedSlots = new ArrayList<>(suggestedSlots.size());
+        for (int i = 0; i < suggestedSlots.size(); i++) {
+            normalizedSlots.add(normalizeBracketSlot(suggestedSlots.get(i), i));
+        }
+        List<Season.CupBracketSlot> fullTreeSlots = cupBracketService.buildBracketTree(cfg, normalizedSlots);
+        return new CupBracketPlan(
+                standings,
+                fullTreeSlots,
+                standings.requiresTieResolution(),
+                standings.tiedEntries() != null ? standings.tiedEntries() : List.of()
+        );
+    }
+
     @Caching(evict = {
             @CacheEvict(value = "seasonById", key = "#seasonId"),
             @CacheEvict(value = { "seasonByCode", "liveResponse" }, allEntries = true)
@@ -151,26 +190,25 @@ public class CupStandingsService {
             throw new IllegalStateException("Drabinka pucharowa została już wygenerowana. Potwierdź nadpisanie.");
         }
 
-        List<CupBracketSlotDto> candidateSlots;
         if (request != null && request.slots() != null && !request.slots().isEmpty()) {
-            candidateSlots = request.slots();
-        } else {
-            CupStandingsResponse standings = computeStandings(season, null, null);
-            if (standings.requiresTieResolution()) {
-                cfg.setTieResolutionRequired(true);
-                Season saved = seasonRepository.save(season);
-                if (saved.getLeagueId() != null) {
-                    liveEventPublisher.publishEvent(saved.getId(), saved.getLeagueId());
-                }
-                log.info("⚠️ Nierozstrzygnięty remis na granicy awansu dla pucharu {} ({} wpisów)",
-                        seasonId, standings.tiedEntries().size());
-                return saved;
+            cfg.setTieResolutionRequired(false);
+            return saveGeneratedBracket(season, cfg, request.slots());
+        }
+
+        CupBracketPlan plan = computeBracketPlan(season);
+        if (plan.requiresTieResolution()) {
+            cfg.setTieResolutionRequired(true);
+            Season saved = seasonRepository.save(season);
+            if (saved.getLeagueId() != null) {
+                liveEventPublisher.publishEvent(saved.getId(), saved.getLeagueId());
             }
-            candidateSlots = standings.suggestedSlots();
+            log.info("⚠️ Nierozstrzygnięty remis na granicy awansu dla pucharu {} ({} wpisów)",
+                    seasonId, plan.tiedEntries().size());
+            return saved;
         }
 
         cfg.setTieResolutionRequired(false);
-        return saveGeneratedBracket(season, cfg, candidateSlots);
+        return saveGeneratedBracketFromPlan(season, cfg, plan);
     }
 
     @Caching(evict = {
@@ -193,10 +231,10 @@ public class CupStandingsService {
             throw new IllegalStateException("Drabinka pucharowa została już wygenerowana. Potwierdź nadpisanie.");
         }
 
-        CupStandingsResponse currentStandings = computeStandings(season, null, null);
-        if (!currentStandings.requiresTieResolution() || currentStandings.tiedEntries().isEmpty()) {
+        CupBracketPlan currentPlan = computeBracketPlan(season);
+        if (!currentPlan.requiresTieResolution() || currentPlan.tiedEntries().isEmpty()) {
             cfg.setTieResolutionRequired(false);
-            return saveGeneratedBracket(season, cfg, currentStandings.suggestedSlots());
+            return saveGeneratedBracketFromPlan(season, cfg, currentPlan);
         }
 
         if (cfg.getManualTieResolutions() == null) {
@@ -211,7 +249,7 @@ public class CupStandingsService {
                 .toList();
 
         Map<String, List<CupTiedEntryDto>> byContext = new LinkedHashMap<>();
-        for (CupTiedEntryDto te : currentStandings.tiedEntries()) {
+        for (CupTiedEntryDto te : currentPlan.tiedEntries()) {
             byContext.computeIfAbsent(te.tieContext(), k -> new ArrayList<>()).add(te);
         }
 
@@ -230,8 +268,8 @@ public class CupStandingsService {
             }
         }
 
-        CupStandingsResponse updatedStandings = computeStandings(season, null, null);
-        if (updatedStandings.requiresTieResolution()) {
+        CupBracketPlan updatedPlan = computeBracketPlan(season);
+        if (updatedPlan.requiresTieResolution()) {
             cfg.setTieResolutionRequired(true);
             Season saved = seasonRepository.save(season);
             if (saved.getLeagueId() != null) {
@@ -242,7 +280,26 @@ public class CupStandingsService {
         }
 
         cfg.setTieResolutionRequired(false);
-        return saveGeneratedBracket(season, cfg, updatedStandings.suggestedSlots());
+        return saveGeneratedBracketFromPlan(season, cfg, updatedPlan);
+    }
+
+    private Season saveGeneratedBracketFromPlan(
+            Season season,
+            Season.CupConfig cfg,
+            CupBracketPlan plan
+    ) {
+        List<CupBracketSlotDto> candidateSlots = plan.standings() != null ? plan.standings().suggestedSlots() : List.of();
+        if (candidateSlots == null || candidateSlots.isEmpty() || plan.slots() == null || plan.slots().isEmpty()) {
+            throw new IllegalStateException("Brak uczestników do wygenerowania par drabinki.");
+        }
+        validateBracketSlots(candidateSlots);
+        cfg.setCupBracketSlots(new ArrayList<>(plan.slots()));
+        Season saved = seasonRepository.save(season);
+        if (saved.getLeagueId() != null) {
+            liveEventPublisher.publishEvent(saved.getId(), saved.getLeagueId());
+        }
+        log.info("🏆 Wygenerowano {} slotów drabinki dla pucharu {}", plan.slots().size(), season.getId());
+        return saved;
     }
 
     private Season saveGeneratedBracket(
@@ -380,11 +437,13 @@ public class CupStandingsService {
                 : Map.of();
         List<GroupComputation> groupComputations = new ArrayList<>();
 
+        List<Season.CupGroupFixture> allGroupFixtures = cfg.getGroupFixtures() != null ? cfg.getGroupFixtures() : List.of();
         for (Season.CupGroupConfig group : groupConfigs) {
             List<Season.CupEntry> entries = group.getEntries() != null ? group.getEntries() : List.of();
-            List<Match> groupMatches = finishedStageMatches.stream()
+            List<Match> groupMatches = new ArrayList<>(finishedStageMatches.stream()
                     .filter(m -> matchesBelongToGroup(m, group, bracketMode))
-                    .toList();
+                    .toList());
+            groupMatches.addAll(buildSyntheticWalkoverMatches(group, allGroupFixtures));
             List<String> manualGroupOrder = manualResolutions.get("GROUP:" + group.getGroupId());
             RankedPoolResult rankedResult = rankEntries(
                     entries, groupMatches, bracketMode, tieBreaker, teamsMap, leagueAliases, manualGroupOrder);
@@ -1515,10 +1574,14 @@ public class CupStandingsService {
                 away != null ? away.playerIds() : List.of(),
                 homeBye,
                 awayBye,
+                false,
+                null,
+                null,
                 winnerEntryId,
                 slotId,
                 nextSlotId,
-                nextSlotSide
+                nextSlotSide,
+                null
         );
     }
 
@@ -1576,6 +1639,9 @@ public class CupStandingsService {
         s.setAwayPlayerIds(dto.awayPlayerIds() != null ? new ArrayList<>(dto.awayPlayerIds()) : new ArrayList<>());
         s.setHomeBye(dto.homeBye());
         s.setAwayBye(dto.awayBye());
+        s.setWalkover(dto.walkover());
+        s.setWalkoverReason(InputSanitizer.trimBounded(dto.walkoverReason(), "Powód walkowera", 30, false));
+        s.setWalkoverNote(InputSanitizer.trimBounded(dto.walkoverNote(), "Notatka walkowera", 200, false));
 
         String winner = InputSanitizer.trimBounded(dto.winnerEntryId(), "Winner entry", 80, false);
         if ((winner == null || winner.isBlank()) && s.isAwayBye() && s.getHomeEntryId() != null) {
@@ -1589,6 +1655,7 @@ public class CupStandingsService {
         s.setTieId(tieId != null && !tieId.isBlank() ? tieId : s.getSlotId());
         s.setNextSlotId(InputSanitizer.trimBounded(dto.nextSlotId(), "Next slot ID", 80, false));
         s.setNextSlotSide(InputSanitizer.trimBounded(dto.nextSlotSide(), "Next slot side", 10, false));
+        s.setPlayedSeq(dto.playedSeq());
         return s;
     }
 
@@ -1625,6 +1692,58 @@ public class CupStandingsService {
         Season.CupEntry home = resolveEntryForSide(m.getHomeSide(), entries, bracketMode);
         Season.CupEntry away = resolveEntryForSide(m.getAwaySide(), entries, bracketMode);
         return home != null && away != null && !home.getEntryId().equals(away.getEntryId());
+    }
+
+    private List<Match> buildSyntheticWalkoverMatches(
+            Season.CupGroupConfig group,
+            List<Season.CupGroupFixture> allGroupFixtures
+    ) {
+        if (group == null || group.getEntries() == null || allGroupFixtures == null || allGroupFixtures.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Season.CupEntry> entryById = new HashMap<>();
+        for (Season.CupEntry e : group.getEntries()) {
+            if (e != null && e.getEntryId() != null) {
+                entryById.put(e.getEntryId(), e);
+            }
+        }
+        List<Match> synthetic = new ArrayList<>();
+        for (Season.CupGroupFixture f : allGroupFixtures) {
+            if (f == null || !Season.CupGroupFixture.STATUS_WALKOVER.equalsIgnoreCase(f.getStatus())) {
+                continue;
+            }
+            if (group.getGroupId() != null && !group.getGroupId().equals(f.getGroupId())) {
+                continue;
+            }
+            Season.CupEntry home = entryById.get(f.getHomeEntryId());
+            Season.CupEntry away = entryById.get(f.getAwayEntryId());
+            if (home == null || away == null) {
+                continue;
+            }
+            Match m = new Match();
+            m.setHomeSide(toSyntheticMatchSide(home, f.getHomeGoals() != null ? f.getHomeGoals() : 0));
+            m.setAwaySide(toSyntheticMatchSide(away, f.getAwayGoals() != null ? f.getAwayGoals() : 0));
+            synthetic.add(m);
+        }
+        return synthetic;
+    }
+
+    private Match.MatchSide toSyntheticMatchSide(Season.CupEntry entry, int goals) {
+        Match.MatchSide side = new Match.MatchSide();
+        side.setTeamId(entry.getTeamId());
+        side.setGoals(goals);
+        if (entry.getPlayerIds() != null && !entry.getPlayerIds().isEmpty()) {
+            List<Match.PlayerStats> players = new ArrayList<>(entry.getPlayerIds().size());
+            for (String pid : entry.getPlayerIds()) {
+                if (pid != null && !pid.isBlank()) {
+                    Match.PlayerStats ps = new Match.PlayerStats();
+                    ps.setPlayerId(pid);
+                    players.add(ps);
+                }
+            }
+            side.setPlayers(players);
+        }
+        return side;
     }
 
     private void applyMatchesToSingleAccumulator(

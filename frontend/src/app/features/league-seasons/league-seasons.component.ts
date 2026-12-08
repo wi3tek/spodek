@@ -497,14 +497,24 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   async deleteSeason(season: Season) {
-    if (!season.id) return;
+    if (!season.id || !this.league()?.canManage) return;
+    const isCup = season.competitionType === 'CUP';
     const ok = await this.confirmDialog.confirm({
-      title: this.i18n.pick('Usuwanie sezonu', 'Delete season'),
-      message: this.i18n.pick(
-        `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
-        `Are you sure you want to delete season "${season.name}"? (Only allowed when no matches were played).`,
-      ),
-      confirmText: this.i18n.pick('Usuń sezon', 'Delete season'),
+      title: isCup
+        ? this.i18n.pick('Usuwanie pucharu', 'Delete cup')
+        : this.i18n.pick('Usuwanie sezonu', 'Delete season'),
+      message: isCup
+        ? this.i18n.pick(
+            `Czy na pewno chcesz usunąć puchar "${season.name}"? (Dozwolone tylko przy 0 meczów i 0 walkowerów).`,
+            `Are you sure you want to delete cup "${season.name}"? (Only allowed when no matches or walkovers were recorded).`,
+          )
+        : this.i18n.pick(
+            `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
+            `Are you sure you want to delete season "${season.name}"? (Only allowed when no matches were played).`,
+          ),
+      confirmText: isCup
+        ? this.i18n.pick('Usuń puchar', 'Delete cup')
+        : this.i18n.pick('Usuń sezon', 'Delete season'),
       variant: 'danger',
     });
     if (!ok) return;
@@ -512,10 +522,21 @@ export class LeagueSeasonsComponent implements OnInit {
       next: () => {
         this.editingSeasonId.set(null);
         this.originalSeason.set(null);
-        this.toast.show(this.i18n.pick('Usunięto sezon', 'Season deleted'));
+        this.toast.show(
+          isCup
+            ? this.i18n.pick('Usunięto puchar', 'Cup deleted')
+            : this.i18n.pick('Usunięto sezon', 'Season deleted'),
+        );
         if (this.leagueId()) this.loadData(this.leagueId()!);
       },
-      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.'), 'error'),
+      error: (err) =>
+        this.toast.show(
+          err?.error?.message ||
+            (isCup
+              ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
+              : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
+          'error',
+        ),
     });
   }
 

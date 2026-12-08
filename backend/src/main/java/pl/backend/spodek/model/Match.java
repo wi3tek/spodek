@@ -45,6 +45,7 @@ public class Match extends BaseDocument {
     // Opcjonalne pola turniejowe (tryb CUP)
     private String cupStage;
     private String cupGroupId;
+    private String cupFixtureId;
     private String cupTieId;
     private Integer legNumber;
     private Integer penaltyHomeGoals;

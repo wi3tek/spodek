@@ -65,10 +65,14 @@ public final class RestDtos {
             List<String> awayPlayerIds,
             boolean homeBye,
             boolean awayBye,
+            boolean walkover,
+            @Size(max = 30) String walkoverReason,
+            @Size(max = 200) String walkoverNote,
             String winnerEntryId,
             String tieId,
             String nextSlotId,
-            String nextSlotSide
+            String nextSlotSide,
+            Integer playedSeq
     ) {}
 
     @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
@@ -158,6 +162,7 @@ public final class RestDtos {
             List<String> comments,
             @Size(max = 40) String cupStage,
             @Size(max = 40) String cupGroupId,
+            @Size(max = 80) String cupFixtureId,
             @Size(max = 80) String cupTieId,
             @Min(1) @Max(2) Integer legNumber,
             @Min(0) @Max(99) Integer penaltyHomeGoals,
@@ -196,6 +201,7 @@ public final class RestDtos {
             List<MilestoneEventDto> milestones,
             String cupStage,
             String cupGroupId,
+            String cupFixtureId,
             String cupTieId,
             Integer legNumber,
             Integer penaltyHomeGoals,

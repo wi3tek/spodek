@@ -54,6 +54,7 @@ public class MatchService {
     private final MatchweekRepository matchweekRepository;
     private final LimitsProperties limitsProperties;
     private final CupBracketService cupBracketService;
+    private final CupScheduleService cupScheduleService;
 
     private static final long RECENT_MILESTONE_TTL_MINUTES = 5;
     private final Map<String, List<MilestoneEventDto>> recentSeasonMilestones = new ConcurrentHashMap<>();
@@ -72,6 +73,9 @@ public class MatchService {
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
         validateMatchSides(match, leagueId, match.getSeasonId());
         validatePlayersAvailability(match, null);
+        if (cupScheduleService != null) {
+            cupScheduleService.validateAndPrepareCupMatch(match, null);
+        }
         assertDailyMatchAndRosterLimits(leagueId, match, true);
         if (match.isFinished()) {
             cupBracketService.validateKnockoutMatchBeforeFinish(match);
@@ -90,7 +94,11 @@ public class MatchService {
             if (!isCupEloDisabled(savedMatch.getSeasonId())) {
                 ratingHistoryService.applyMatchRating(savedMatch);
             }
-            cupBracketService.reconcileBracketForSeason(savedMatch.getSeasonId());
+            if (cupScheduleService != null) {
+                cupScheduleService.onCupMatchFinished(savedMatch);
+            } else {
+                cupBracketService.reconcileBracketForSeason(savedMatch.getSeasonId());
+            }
             detectedMilestones = notifyLeagueMilestonesIfReached(savedMatch, leagueId);
             recordRecentMilestones(savedMatch.getSeasonId(), detectedMilestones);
         }
@@ -420,6 +428,9 @@ public class MatchService {
         if (matchDetails.getCupGroupId() != null) {
             existingMatch.setCupGroupId(matchDetails.getCupGroupId());
         }
+        if (matchDetails.getCupFixtureId() != null) {
+            existingMatch.setCupFixtureId(matchDetails.getCupFixtureId());
+        }
         if (matchDetails.getCupTieId() != null) {
             existingMatch.setCupTieId(matchDetails.getCupTieId());
         }
@@ -434,6 +445,9 @@ public class MatchService {
         );
 
         existingMatch.setFinished(matchDetails.isFinished());
+        if (cupScheduleService != null) {
+            cupScheduleService.validateAndPrepareCupMatch(existingMatch, matchId);
+        }
         if (existingMatch.isFinished()) {
             cupBracketService.validateKnockoutMatchBeforeFinish(existingMatch);
         }
@@ -454,7 +468,11 @@ public class MatchService {
             if (!isCupEloDisabled(updatedMatch.getSeasonId())) {
                 ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
             }
-            cupBracketService.reconcileBracketForSeason(updatedMatch.getSeasonId());
+            if (cupScheduleService != null) {
+                cupScheduleService.onCupMatchFinished(updatedMatch);
+            } else {
+                cupBracketService.reconcileBracketForSeason(updatedMatch.getSeasonId());
+            }
             detectedMilestones = notifyLeagueMilestonesIfReached(updatedMatch, updatedMatch.getLeagueId());
             recordRecentMilestones(updatedMatch.getSeasonId(), detectedMilestones);
         }
@@ -548,6 +566,10 @@ public class MatchService {
         Match existingMatch = matchRepository.findById(matchId)
                 .orElseThrow(() -> new IllegalArgumentException("Mecz o podanym ID nie istnieje: " + matchId));
 
+        if (cupScheduleService != null) {
+            cupScheduleService.validateCupMatchDeletion(existingMatch);
+        }
+
         String leagueId = existingMatch.getLeagueId();
         String seasonId = existingMatch.getSeasonId();
         int matchweekNumber = existingMatch.getMatchweek();
@@ -577,7 +599,11 @@ public class MatchService {
                 ratingHistoryService.recalculateHistoryFromMatch(leagueId, existingMatch.getCreatedAt());
             }
             removeRecentMilestonesForMatch(seasonId, matchId);
-            cupBracketService.reconcileBracketForSeason(seasonId);
+            if (cupScheduleService != null) {
+                cupScheduleService.onCupMatchDeleted(existingMatch);
+            } else {
+                cupBracketService.reconcileBracketForSeason(seasonId);
+            }
         }
 
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
@@ -752,6 +778,7 @@ public class MatchService {
         }
         match.setCupStage(InputSanitizer.trimBounded(match.getCupStage(), "Etap pucharu", 40, false));
         match.setCupGroupId(InputSanitizer.trimBounded(match.getCupGroupId(), "ID grupy", 40, false));
+        match.setCupFixtureId(InputSanitizer.trimBounded(match.getCupFixtureId(), "ID meczu w terminarzu", 80, false));
         match.setCupTieId(InputSanitizer.trimBounded(match.getCupTieId(), "ID pary pucharu", 80, false));
 
         if (match.getLegNumber() != null && (match.getLegNumber() < 1 || match.getLegNumber() > 2)) {

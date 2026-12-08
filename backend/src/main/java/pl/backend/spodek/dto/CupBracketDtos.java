@@ -54,6 +54,7 @@ public final class CupBracketDtos {
             boolean homeBye,
             boolean awayBye,
             boolean walkover,
+            String walkoverReason,
             String walkoverNote,
             String winnerEntryId,
             String winnerSide,
@@ -61,6 +62,7 @@ public final class CupBracketDtos {
             Integer aggregateAwayGoals,
             boolean tieResolved,
             boolean penaltiesRequired,
+            Integer playedSeq,
             List<CupBracketMatchDto> matches
     ) {}
 
@@ -115,6 +117,7 @@ public final class CupBracketDtos {
     public record CupWalkoverRequest(
             @Size(max = 10) String winnerSide,
             @Size(max = 80) String winnerEntryId,
+            @Size(max = 30) String reason,
             @Size(max = 200) String note,
             boolean clearExisting
     ) {}

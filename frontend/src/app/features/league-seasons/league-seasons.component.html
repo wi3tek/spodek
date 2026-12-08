@@ -567,7 +567,19 @@
           } @else {
             <button type="button" class="btn btn--secondary btn--sm" (click)="restoreSeason(editSeason)" [title]="i18n.pick('Przywróć sezon do aktywnych', 'Restore season to active')"><app-spoda-icon name="refresh" [size]="14" /> {{ i18n.pick('Przywróć', 'Restore') }}</button>
           }
-          <button type="button" class="btn btn--danger btn--sm" (click)="deleteSeason(editSeason)" [title]="i18n.pick('Usuń pusty sezon (bez meczów)', 'Delete empty season (no matches)')"><app-spoda-icon name="trash" [size]="14" /> {{ i18n.t('common.delete') }}</button>
+          @if (league()?.canManage) {
+            <button
+              type="button"
+              class="btn btn--danger btn--sm"
+              (click)="deleteSeason(editSeason)"
+              [title]="editSeason.competitionType === 'CUP'
+                ? i18n.pick('Usuń pusty puchar (bez meczów i walkowerów)', 'Delete empty cup (no matches or walkovers)')
+                : i18n.pick('Usuń pusty sezon (bez meczów)', 'Delete empty season (no matches)')"
+            >
+              <app-spoda-icon name="trash" [size]="14" />
+              {{ editSeason.competitionType === 'CUP' ? i18n.pick('Usuń puchar', 'Delete cup') : i18n.t('common.delete') }}
+            </button>
+          }
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button type="button" class="btn btn--secondary btn--sm" (click)="cancelEdit()">{{ i18n.t('common.cancel') }}</button>

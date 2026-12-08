@@ -2133,6 +2133,52 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+
+  &--schedule {
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.cup-ctx-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 220px;
+}
+
+.cup-ctx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gold-gradient);
+  color: #1f140a;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.cup-ctx-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cup-locked-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
 }
 
 .cup-ctx-field {
@@ -2144,6 +2190,11 @@
 
   &--wide {
     flex: 1.5 1 220px;
+  }
+
+  &--switcher {
+    flex: 0 1 300px;
+    min-width: 210px;
   }
 
   > span {

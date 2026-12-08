@@ -38,13 +38,24 @@ import { SeasonMatchFormModalComponent } from './components/season-match-form-mo
 import { SeasonMilestonesPanelComponent } from './components/season-milestones-panel.component';
 import { CupStandingsPanelComponent } from './components/cup-standings-panel.component';
 import { CupBracketPanelComponent } from './components/cup-bracket-panel.component';
+import { CupTieResolutionModalComponent } from './components/cup-tie-resolution-modal.component';
 import {
+  CupBracketFixtureDto,
   CupBracketResponse,
+  CupGroupFixtureDto,
   CupMatchLaunchContext,
+  CupNextFixtureDto,
+  CupScheduleEntryDto,
+  CupScheduleResponse,
   CupStandingsResponse,
+  CupWalkoverReason,
+  Season,
+  formatCupStageLabel,
 } from '../../core/models/season.model';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
+import { TeamCrestComponent } from '../../shared/components/team-crest/team-crest.component';
 import { MilestoneConfettiModalComponent } from '../../shared/components/milestone-confetti-modal/milestone-confetti-modal.component';
+import { CupChampionBannerComponent } from '../../shared/components/cup-champion-banner/cup-champion-banner.component';
 
 @Component({
   selector: 'app-season',
@@ -64,8 +75,11 @@ import { MilestoneConfettiModalComponent } from '../../shared/components/milesto
     SeasonMilestonesPanelComponent,
     CupStandingsPanelComponent,
     CupBracketPanelComponent,
+    CupTieResolutionModalComponent,
     SpodaIconComponent,
+    TeamCrestComponent,
     MilestoneConfettiModalComponent,
+    CupChampionBannerComponent,
   ],
   templateUrl: './season.component.html',
   styleUrls: ['./season.component.scss'],
@@ -87,7 +101,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private liveSubscription?: Subscription;
   private readonly seenMilestonesStorageKey = 'spoda_seen_milestones';
   private readonly seenMilestoneIds = new Set<string>(this.loadSeenMilestoneIds());
+  private readonly seenCupChampionsStorageKey = 'spoda_seen_cup_champions';
+  private readonly seenCupChampionKeys = new Set<string>(this.loadSeenCupChampionKeys());
   private milestoneQueue: MilestoneEvent[][] = [];
+  private hasAppliedInitialCupTab = false;
+  private cupTieModalDismissed = false;
 
   seasonId = signal<string | null>(null);
   season = signal<any>(null);
@@ -109,6 +127,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
   cupMatchContext = signal<CupMatchLaunchContext | null>(null);
   liveCupStandings = signal<CupStandingsResponse | null>(null);
   liveCupBracket = signal<CupBracketResponse | null>(null);
+  cupSchedule = signal<CupScheduleResponse | null>(null);
+  showCupTieModal = signal(false);
 
   showQrModal = signal(false);
   showRulesPopover = signal(false);
@@ -121,6 +141,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
   activeTooltip = signal<string | null>(null);
   linkCopied = signal(false);
   activeMilestones = signal<MilestoneEvent[]>([]);
+  showCupChampionOverlay = signal(false);
+  finishingCup = signal(false);
+  scheduleWalkoverTarget = signal<
+    { kind: 'GROUP'; fixture: CupGroupFixtureDto } | { kind: 'BRACKET'; fixture: CupBracketFixtureDto } | null
+  >(null);
+  scheduleWalkoverWinnerSide = signal<'HOME' | 'AWAY'>('HOME');
+  scheduleWalkoverReason = signal<CupWalkoverReason>('WALKOVER');
+  scheduleWalkoverNote = signal<string>('');
+  submittingScheduleWalkover = signal<boolean>(false);
 
   permissions = signal<SeasonPermissions>({
     canManageLeague: false,
@@ -129,7 +158,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
   });
 
   isSeasonFinished = computed(() => this.season()?.status === 'FINISHED');
+  canManage = computed(() => !this.isReadOnly() && this.permissions().canManageLeague);
   canEdit = computed(() => !this.isReadOnly() && this.permissions().canEditMatches);
+  cupChampionDisplayName = computed(
+    () => this.liveCupBracket()?.championName || this.season()?.cupChampionName || null,
+  );
   canComment = computed(
     () => !this.isReadOnly() && !this.isSeasonFinished() && this.permissions().canComment,
   );
@@ -147,8 +180,96 @@ export class SeasonComponent implements OnInit, OnDestroy {
     return s.cupConfig?.bracketMode === 'CLUB_TEAMS' && s.cupConfig?.playerTableEnabled !== false;
   });
   hasCupBracket = computed(() =>
-    Boolean(this.liveCupBracket()?.hasBracket || this.season()?.cupConfig?.cupBracketSlots?.length),
+    Boolean(
+      this.liveCupBracket()?.hasBracket ||
+        this.season()?.cupConfig?.cupBracketSlots?.length ||
+        (this.cupSchedule() && !this.cupSchedule()!.projected && (this.cupSchedule()!.bracketFixtures?.length ?? 0) > 0),
+    ),
   );
+  isCup = computed(() => this.season()?.competitionType === 'CUP');
+  nextScheduleFixtureKey = computed(() => {
+    const nf = this.cupSchedule()?.nextFixture;
+    if (!nf) return null;
+    if (nf.phase === 'GROUPS') return nf.fixtureId ?? null;
+    return nf.slotId ? `${nf.slotId}:${nf.legNumber ?? 1}` : null;
+  });
+  selectableGroupFixtures = computed<CupGroupFixtureDto[]>(() =>
+    (this.cupSchedule()?.groupFixtures ?? []).filter(
+      (f) => f.status === 'SCHEDULED' && Boolean(f.homeEntryId && f.awayEntryId),
+    ),
+  );
+  selectableBracketFixtures = computed<CupBracketFixtureDto[]>(() =>
+    (this.cupSchedule()?.bracketFixtures ?? []).filter(
+      (f) => !f.projected && f.status === 'SCHEDULED' && Boolean(f.homeEntryId && f.awayEntryId),
+    ),
+  );
+  projectedBracketRounds = computed(() => {
+    const sched = this.cupSchedule();
+    if (!sched?.projected || !sched.bracketFixtures?.length) return [];
+    const byRound = new Map<
+      string,
+      { round: string; roundOrder: number; twoLegged: boolean; slots: CupBracketFixtureDto[] }
+    >();
+    const seenSlots = new Set<string>();
+    for (const bf of sched.bracketFixtures) {
+      if (seenSlots.has(bf.slotId)) continue;
+      seenSlots.add(bf.slotId);
+      let entry = byRound.get(bf.round);
+      if (!entry) {
+        entry = {
+          round: bf.round,
+          roundOrder: bf.roundOrder,
+          twoLegged: bf.twoLegged,
+          slots: [],
+        };
+        byRound.set(bf.round, entry);
+      }
+      entry.slots.push(bf);
+    }
+    return Array.from(byRound.values())
+      .sort((a, b) => a.roundOrder - b.roundOrder)
+      .map((r) => ({
+        ...r,
+        label: formatCupStageLabel(r.round, this.i18n.lang() === 'pl'),
+        slots: [...r.slots].sort((a, b) => a.slotIndex - b.slotIndex),
+      }));
+  });
+
+  cupMaxPlayedSeq = computed<number>(() => {
+    const sched = this.cupSchedule();
+    if (!sched) return 0;
+    let max = 0;
+    for (const gf of sched.groupFixtures ?? []) {
+      if (gf.playedSeq != null && gf.playedSeq > max) max = gf.playedSeq;
+    }
+    for (const bf of sched.bracketFixtures ?? []) {
+      if (!bf.projected && bf.playedSeq != null && bf.playedSeq > max) max = bf.playedSeq;
+    }
+    return max;
+  });
+
+  lastCupMatchId = computed<string | null>(() => {
+    const sched = this.cupSchedule();
+    const maxSeq = this.cupMaxPlayedSeq();
+    if (!sched || maxSeq <= 0) return null;
+
+    for (const gf of sched.groupFixtures ?? []) {
+      if (gf.playedSeq === maxSeq) {
+        return gf.status === 'PLAYED' ? (gf.matchId ?? null) : null;
+      }
+    }
+
+    const matchingBracket = (sched.bracketFixtures ?? []).filter(
+      (bf) => !bf.projected && bf.playedSeq === maxSeq,
+    );
+    if (matchingBracket.length === 0) return null;
+    if (matchingBracket.some((bf) => bf.status === 'WALKOVER')) return null;
+
+    const playedLegs = matchingBracket
+      .filter((bf) => bf.status === 'PLAYED' && bf.matchId)
+      .sort((a, b) => (b.legNumber ?? 1) - (a.legNumber ?? 1));
+    return playedLegs[0]?.matchId ?? null;
+  });
 
   liveUrl = computed(() => {
     const code = this.season()?.liveCode;
@@ -223,6 +344,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
   onEscapeKey() {
     if (this.showSeasonActionsMenu()) {
       this.showSeasonActionsMenu.set(false);
+    } else if (this.showCupChampionOverlay()) {
+      this.onCupChampionOverlayClosed();
     } else if (this.activeMilestones().length > 0) {
       this.closeMilestoneModal();
     } else if (this.selectedProfilePlayerId()) {
@@ -276,8 +399,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.tableData.set(res.table);
     this.liveCupStandings.set(res?.cupStandings ?? null);
     this.liveCupBracket.set(res?.cupBracket ?? null);
+    this.cupSchedule.set(res?.cupSchedule ?? null);
+    if (res?.cupSchedule && !this.hasAppliedInitialCupTab) {
+      this.applyDefaultCupTab(res.cupSchedule);
+    }
     this.isSeasonLoading.set(false);
     this.statsRefreshTrigger.update((v) => v + 1);
+    if (res?.season?.id && res?.cupBracket?.championEntryId) {
+      this.maybeTriggerCupChampionOverlay(res.season.id, res.cupBracket);
+    }
     if (Array.isArray(res?.recentMilestones) && res.recentMilestones.length > 0) {
       this.enqueueMilestones(res.recentMilestones);
     }
@@ -285,6 +415,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   loadSeasonData(id: string) {
     this.isSeasonLoading.set(true);
+    this.hasAppliedInitialCupTab = false;
+    this.cupTieModalDismissed = false;
     this.seasonService.getPermissions(id).subscribe((p) => this.permissions.set(p));
 
     forkJoin({
@@ -294,6 +426,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
     }).subscribe(({ season, matches, table }) => {
       if (season) {
         this.season.set(season);
+        if (season.competitionType === 'CUP') {
+          this.refreshCupSchedule(id, true);
+          this.refreshCupBracket(id, false);
+        } else {
+          this.cupSchedule.set(null);
+          this.liveCupBracket.set(null);
+        }
         if (season.leagueId) {
           this.leagueService.getLeagueById(season.leagueId).subscribe((l) => this.league.set(l));
           this.adminService.getPlayers(season.leagueId).subscribe((p) => this.allPlayers.set(p));
@@ -309,6 +448,50 @@ export class SeasonComponent implements OnInit, OnDestroy {
       if (sorted.length > 0) this.activeMatchweek.set(sorted[0].matchweek);
       this.tableData.set(table || []);
       this.isSeasonLoading.set(false);
+    });
+  }
+
+  private applyDefaultCupTab(schedule: CupScheduleResponse) {
+    if (this.hasAppliedInitialCupTab) return;
+    this.hasAppliedInitialCupTab = true;
+    if (schedule.phase === 'GROUPS' && this.showCupGroupsTab()) {
+      this.activeTab.set('groups');
+    } else if (this.showCupBracketTab()) {
+      this.activeTab.set('bracket');
+    }
+  }
+
+  refreshCupSchedule(seasonId: string, applyDefaultTab = false) {
+    if (this.isReadOnly()) {
+      const code = this.season()?.liveCode;
+      if (!code) return;
+      this.liveService.getLiveCupSchedule(code).subscribe({
+        next: (sched) => {
+          this.cupSchedule.set(sched);
+          if (applyDefaultTab) this.applyDefaultCupTab(sched);
+        },
+        error: () => {},
+      });
+      return;
+    }
+
+    this.seasonService.getCupSchedule(seasonId, true).subscribe({
+      next: (sched) => {
+        this.cupSchedule.set(sched);
+        if (applyDefaultTab) {
+          this.applyDefaultCupTab(sched);
+        }
+        if (
+          sched.requiresTieResolution &&
+          (sched.tiedEntries?.length ?? 0) > 0 &&
+          this.canEdit() &&
+          !this.isSeasonFinished() &&
+          !this.cupTieModalDismissed
+        ) {
+          this.showCupTieModal.set(true);
+        }
+      },
+      error: (err) => console.error('Błąd pobierania terminarza pucharu:', err),
     });
   }
 
@@ -337,12 +520,16 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   setActiveTab(tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'stats' | 'milestones') {
+    this.hasAppliedInitialCupTab = true;
     this.activeTab.set(tab);
   }
 
   onCupSeasonUpdated(updatedSeason: any) {
     if (updatedSeason) {
       this.season.set(updatedSeason);
+      if (updatedSeason.id && updatedSeason.competitionType === 'CUP') {
+        this.refreshCupSchedule(updatedSeason.id);
+      }
       this.statsRefreshTrigger.update((v) => v + 1);
     }
   }
@@ -352,8 +539,34 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (sid) {
       this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
       this.refreshMatchesAndTableSilently(sid);
+      if (this.season()?.competitionType === 'CUP') {
+        this.refreshCupSchedule(sid);
+        this.refreshCupBracket(sid, true);
+      }
     }
     this.statsRefreshTrigger.update((v) => v + 1);
+  }
+
+  openCupTieResolutionModal() {
+    if (!(this.cupSchedule()?.tiedEntries?.length)) return;
+    this.cupTieModalDismissed = false;
+    this.showCupTieModal.set(true);
+  }
+
+  closeCupTieResolutionModal() {
+    this.cupTieModalDismissed = true;
+    this.showCupTieModal.set(false);
+  }
+
+  onCupTieResolved(res: CupBracketResponse) {
+    this.showCupTieModal.set(false);
+    this.cupTieModalDismissed = false;
+    this.liveCupBracket.set(res);
+    this.onCupBracketChanged();
+    this.activeTab.set('bracket');
+    this.toast.show(
+      this.i18n.pick('Rozstrzygnięto remis i wygenerowano drabinkę.', 'Tie resolved and bracket generated.'),
+    );
   }
 
   onPlayBracketSlotMatch(ctx: CupMatchLaunchContext) {
@@ -417,6 +630,46 @@ export class SeasonComponent implements OnInit, OnDestroy {
       );
       return;
     }
+
+    if (this.isCup()) {
+      const sched = this.cupSchedule();
+      if (sched?.requiresTieResolution) {
+        if ((sched.tiedEntries?.length ?? 0) > 0 && this.canEdit() && !this.isSeasonFinished()) {
+          this.openCupTieResolutionModal();
+        } else {
+          this.toast.show(
+            this.i18n.pick(
+              'Wymagane ręczne rozstrzygnięcie remisu w grupach przed rozpoczęciem drabinki.',
+              'Manual group tie resolution is required before starting the bracket.',
+            ),
+            'error',
+          );
+        }
+        return;
+      }
+
+      const next = sched?.nextFixture;
+      if (next) {
+        this.launchCupMatchContext(this.buildLaunchContextFromNextFixture(next));
+        return;
+      }
+
+      if (sched?.stageStructure === 'SWISS_PLUS_BRACKET' && sched.phase !== 'KNOCKOUT') {
+        this.editingMatch.set(null);
+        this.cupMatchContext.set({ stage: 'SWISS', cupStage: 'SWISS' });
+        this.showMatchForm.set(true);
+        return;
+      }
+
+      this.toast.show(
+        this.i18n.pick(
+          'Brak zaplanowanych meczów do rozegrania w terminarzu.',
+          'No scheduled matches left to play in the schedule.',
+        ),
+      );
+      return;
+    }
+
     const week = this.activeMatchweek();
     const matchesInWeek = this.matches().filter((m) => m.matchweek === week);
     if (matchesInWeek.length > 0 && week < this.maxAllowedMatchweek()) {
@@ -440,6 +693,318 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.editingMatch.set(null);
     this.cupMatchContext.set(null);
     this.showMatchForm.set(true);
+  }
+
+  playScheduleGroupFixture(gf: CupGroupFixtureDto) {
+    if (!this.canEdit() || this.isSeasonFinished() || gf.status !== 'SCHEDULED') return;
+    this.launchCupMatchContext(this.buildLaunchContextFromGroupFixture(gf));
+  }
+
+  playScheduleBracketFixture(bf: CupBracketFixtureDto) {
+    if (!this.canEdit() || this.isSeasonFinished() || bf.projected || bf.status !== 'SCHEDULED') return;
+    if (!bf.homeEntryId || !bf.awayEntryId) return;
+    this.launchCupMatchContext(this.buildLaunchContextFromBracketFixture(bf));
+  }
+
+  onOtherGroupFixtureSelected(fixtureId: string) {
+    if (!fixtureId) return;
+    const gf = this.selectableGroupFixtures().find((f) => f.fixtureId === fixtureId);
+    if (gf) this.playScheduleGroupFixture(gf);
+  }
+
+  onOtherBracketFixtureSelected(fixtureKey: string) {
+    if (!fixtureKey) return;
+    const bf = this.selectableBracketFixtures().find((f) => f.fixtureKey === fixtureKey);
+    if (bf) this.playScheduleBracketFixture(bf);
+  }
+
+  private buildLaunchContextFromNextFixture(nf: CupNextFixtureDto): CupMatchLaunchContext {
+    const legNum: 1 | 2 | null = nf.legNumber === 2 ? 2 : nf.legNumber === 1 ? 1 : null;
+    return {
+      fixtureId: nf.fixtureId ?? null,
+      stage: nf.stage,
+      groupId: nf.groupId ?? null,
+      tieId: nf.tieId ?? null,
+      legNumber: legNum,
+      twoLegged: nf.twoLegged,
+      homeEntry: nf.homeEntry ?? null,
+      awayEntry: nf.awayEntry ?? null,
+      cupStage: nf.stage,
+      cupGroupId: nf.groupId ?? null,
+      cupTieId: nf.tieId ?? null,
+    };
+  }
+
+  private buildLaunchContextFromGroupFixture(gf: CupGroupFixtureDto): CupMatchLaunchContext {
+    return {
+      fixtureId: gf.fixtureId,
+      stage: 'GROUP_STAGE',
+      groupId: gf.groupId,
+      tieId: null,
+      legNumber: null,
+      twoLegged: false,
+      homeEntry: gf.homeEntry ?? null,
+      awayEntry: gf.awayEntry ?? null,
+      cupStage: 'GROUP_STAGE',
+      cupGroupId: gf.groupId,
+      cupTieId: null,
+    };
+  }
+
+  private buildLaunchContextFromBracketFixture(bf: CupBracketFixtureDto): CupMatchLaunchContext {
+    const legNum: 1 | 2 | null = bf.legNumber === 2 ? 2 : bf.legNumber === 1 ? 1 : null;
+    const tieId = bf.tieId || bf.slotId;
+    return {
+      fixtureId: null,
+      stage: bf.round,
+      groupId: null,
+      tieId,
+      legNumber: legNum,
+      twoLegged: bf.twoLegged,
+      homeEntry: bf.homeEntry ?? null,
+      awayEntry: bf.awayEntry ?? null,
+      cupStage: bf.round,
+      cupGroupId: null,
+      cupTieId: tieId,
+    };
+  }
+
+  private launchCupMatchContext(ctx: CupMatchLaunchContext) {
+    const l = this.league();
+    if (l?.maxMatchesPerDay && (l.todayMatchesCount ?? 0) >= l.maxMatchesPerDay) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto dzienny limit ${l.maxMatchesPerDay} meczów w tej lidze.`,
+          `Reached daily limit of ${l.maxMatchesPerDay} matches in this league.`,
+        ),
+        'error',
+      );
+      return;
+    }
+
+    const liveMatch = this.findLiveMatchForLaunchContext(ctx);
+    if (liveMatch) {
+      this.cupMatchContext.set({ ...ctx, existingMatchId: liveMatch.id });
+      this.editMatch(liveMatch);
+      return;
+    }
+
+    this.editingMatch.set(null);
+    this.cupMatchContext.set(ctx);
+    this.showMatchForm.set(true);
+  }
+
+  private findLiveMatchForLaunchContext(ctx: CupMatchLaunchContext): any | null {
+    const unfinished = this.matches().filter((m) => !m.finished);
+    if (ctx.fixtureId) {
+      return unfinished.find((m) => m.cupFixtureId === ctx.fixtureId) ?? null;
+    }
+    const tieId = ctx.tieId ?? ctx.cupTieId;
+    if (tieId) {
+      const targetLeg = ctx.legNumber ?? 1;
+      return (
+        unfinished.find(
+          (m) => m.cupTieId === tieId && (m.legNumber ?? 1) === targetLeg,
+        ) ?? null
+      );
+    }
+    return null;
+  }
+
+  findLiveMatchForGroupFixture(fixtureId: string): any | null {
+    return this.matches().find((m) => !m.finished && m.cupFixtureId === fixtureId) ?? null;
+  }
+
+  findLiveMatchForBracketFixture(bf: CupBracketFixtureDto): any | null {
+    const tieId = bf.tieId || bf.slotId;
+    if (!tieId) return null;
+    const leg = bf.legNumber ?? 1;
+    return this.matches().find((m) => !m.finished && m.cupTieId === tieId && (m.legNumber ?? 1) === leg) ?? null;
+  }
+
+  resolveScheduleEntryName(entry?: CupScheduleEntryDto | null): string {
+    if (!entry) return this.i18n.pick('Oczekuje (TBD)', 'TBD');
+    if (entry.displayName?.trim()) return entry.displayName;
+    if (entry.playerIds?.length) {
+      const map = new Map(this.allPlayers().map((p) => [p.id, p.alias]));
+      const names = entry.playerIds.map((id) => map.get(id)).filter(Boolean);
+      if (names.length > 0) return names.join(' / ');
+    }
+    return this.i18n.pick('Uczestnik', 'Participant');
+  }
+
+  hasScheduleEntryCrest(entry?: CupScheduleEntryDto | null): boolean {
+    return Boolean(entry && (entry.teamId || entry.assetId || entry.logoUrl || entry.shield));
+  }
+
+  formatBracketFixtureStage(bf: CupBracketFixtureDto): string {
+    return formatCupStageLabel(bf.round, this.i18n.lang() === 'pl', {
+      legNumber: bf.legNumber,
+      twoLegged: bf.twoLegged,
+    });
+  }
+
+  formatGroupFixtureOption(gf: CupGroupFixtureDto): string {
+    const h = this.resolveScheduleEntryName(gf.homeEntry);
+    const a = this.resolveScheduleEntryName(gf.awayEntry);
+    return `#${gf.order} (${gf.groupName}) • ${h} vs ${a}`;
+  }
+
+  formatBracketFixtureOption(bf: CupBracketFixtureDto): string {
+    const h = this.resolveScheduleEntryName(bf.homeEntry);
+    const a = this.resolveScheduleEntryName(bf.awayEntry);
+    return `${this.formatBracketFixtureStage(bf)} • ${h} vs ${a}`;
+  }
+
+  formatScheduleStatus(status: string, isLive: boolean, walkoverReason?: string | null): string {
+    if (isLive) return this.i18n.pick('Na żywo', 'LIVE');
+    switch ((status || '').toUpperCase()) {
+      case 'PLAYED':
+        return this.i18n.pick('Rozegrany', 'Played');
+      case 'WALKOVER':
+        return this.formatWalkoverReasonLabel(walkoverReason);
+      case 'BYE':
+        return 'BYE';
+      case 'PENDING':
+        return this.i18n.pick('Oczekuje', 'Pending');
+      default:
+        return this.i18n.pick('Zaplanowany', 'Scheduled');
+    }
+  }
+
+  formatWalkoverReasonLabel(raw?: string | null): string {
+    switch ((raw || '').toUpperCase()) {
+      case 'RESIGNATION':
+        return this.i18n.pick('Rezygnacja', 'Resignation');
+      case 'DISQUALIFICATION':
+        return this.i18n.pick('Wyrzucenie', 'Disqualified');
+      default:
+        return this.i18n.pick('Walkower', 'Walkover');
+    }
+  }
+
+  openGroupWalkoverModal(gf: CupGroupFixtureDto) {
+    this.scheduleWalkoverTarget.set({ kind: 'GROUP', fixture: gf });
+    this.scheduleWalkoverWinnerSide.set('HOME');
+    this.scheduleWalkoverReason.set('WALKOVER');
+    this.scheduleWalkoverNote.set('');
+  }
+
+  openBracketWalkoverModal(bf: CupBracketFixtureDto) {
+    this.scheduleWalkoverTarget.set({ kind: 'BRACKET', fixture: bf });
+    this.scheduleWalkoverWinnerSide.set(bf.homeEntryId ? 'HOME' : 'AWAY');
+    this.scheduleWalkoverReason.set('WALKOVER');
+    this.scheduleWalkoverNote.set('');
+  }
+
+  closeScheduleWalkoverModal() {
+    this.scheduleWalkoverTarget.set(null);
+    this.scheduleWalkoverReason.set('WALKOVER');
+    this.scheduleWalkoverNote.set('');
+  }
+
+  submitScheduleWalkover() {
+    const target = this.scheduleWalkoverTarget();
+    const sid = this.seasonId();
+    if (!target || !sid || this.submittingScheduleWalkover()) return;
+    this.submittingScheduleWalkover.set(true);
+
+    const payload = {
+      winnerSide: this.scheduleWalkoverWinnerSide(),
+      reason: this.scheduleWalkoverReason(),
+      note: this.scheduleWalkoverNote().trim() || null,
+      clearExisting: false,
+    };
+
+    if (target.kind === 'GROUP') {
+      this.seasonService.awardGroupFixtureWalkover(sid, target.fixture.fixtureId, payload).subscribe({
+        next: (sched) => {
+          this.cupSchedule.set(sched);
+          this.submittingScheduleWalkover.set(false);
+          this.closeScheduleWalkoverModal();
+          this.onCupBracketChanged();
+          this.toast.show(this.i18n.pick('Zapisano wynik techniczny 3:0.', 'Technical 3:0 result saved.'));
+        },
+        error: (err) => {
+          this.submittingScheduleWalkover.set(false);
+          this.toast.show(
+            err?.error?.message || this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
+            'error',
+          );
+        },
+      });
+    } else {
+      this.seasonService.awardCupWalkover(sid, target.fixture.slotId, payload).subscribe({
+        next: () => {
+          this.submittingScheduleWalkover.set(false);
+          this.closeScheduleWalkoverModal();
+          this.onCupBracketChanged();
+          this.toast.show(this.i18n.pick('Zapisano wynik techniczny 3:0.', 'Technical 3:0 result saved.'));
+        },
+        error: (err) => {
+          this.submittingScheduleWalkover.set(false);
+          this.toast.show(
+            err?.error?.message || this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
+            'error',
+          );
+        },
+      });
+    }
+  }
+
+  async undoGroupWalkover(gf: CupGroupFixtureDto) {
+    const sid = this.seasonId();
+    if (!sid || gf.playedSeq !== this.cupMaxPlayedSeq()) return;
+    const ok = await this.confirmDialog.confirm({
+      title: this.i18n.pick('Cofanie walkowera', 'Undo walkover'),
+      message: this.i18n.pick(
+        'Czy na pewno chcesz cofnąć ten walkower (3:0)?',
+        'Are you sure you want to undo this walkover (3:0)?',
+      ),
+      confirmText: this.i18n.pick('Cofnij walkower', 'Undo walkover'),
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    this.seasonService.undoGroupFixtureWalkover(sid, gf.fixtureId).subscribe({
+      next: (sched) => {
+        this.cupSchedule.set(sched);
+        this.onCupBracketChanged();
+        this.toast.show(this.i18n.pick('Cofnięto walkower.', 'Walkover undone.'));
+      },
+      error: (err) =>
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się cofnąć walkowera.', 'Failed to undo walkover.'),
+          'error',
+        ),
+    });
+  }
+
+  async undoBracketWalkover(bf: CupBracketFixtureDto) {
+    const sid = this.seasonId();
+    if (!sid || bf.playedSeq !== this.cupMaxPlayedSeq()) return;
+    const ok = await this.confirmDialog.confirm({
+      title: this.i18n.pick('Cofanie walkowera', 'Undo walkover'),
+      message: this.i18n.pick(
+        'Czy na pewno chcesz cofnąć ten walkower (3:0)?',
+        'Are you sure you want to undo this walkover (3:0)?',
+      ),
+      confirmText: this.i18n.pick('Cofnij walkower', 'Undo walkover'),
+      variant: 'danger',
+    });
+    if (!ok) return;
+
+    this.seasonService.undoCupWalkover(sid, bf.slotId).subscribe({
+      next: () => {
+        this.onCupBracketChanged();
+        this.toast.show(this.i18n.pick('Cofnięto walkower.', 'Walkover undone.'));
+      },
+      error: (err) =>
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się cofnąć walkowera.', 'Failed to undo walkover.'),
+          'error',
+        ),
+    });
   }
 
   editMatch(match: any) {
@@ -512,6 +1077,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.refreshMatchesAndTableSilently(sid, savedMatchId ?? null);
       if (this.season()?.competitionType === 'CUP') {
         this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+        this.refreshCupSchedule(sid);
+        this.refreshCupBracket(sid, true);
       }
     }
     const leagueId = this.league()?.id;
@@ -519,6 +1086,101 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.leagueService.getLeagueById(leagueId).subscribe((l) => this.league.set(l));
     }
     this.statsRefreshTrigger.update((v) => v + 1);
+  }
+
+  private refreshCupBracket(seasonId: string, triggerChampionOverlay: boolean) {
+    if (this.isReadOnly()) return;
+    this.seasonService.getCupBracket(seasonId, true).subscribe({
+      next: (bracket) => {
+        this.liveCupBracket.set(bracket);
+        if (triggerChampionOverlay && bracket?.championEntryId) {
+          this.maybeTriggerCupChampionOverlay(seasonId, bracket);
+        }
+      },
+      error: (err) => console.error('Błąd pobierania drabinki pucharu:', err),
+    });
+  }
+
+  private maybeTriggerCupChampionOverlay(seasonId: string, bracket: CupBracketResponse | null) {
+    const championId = bracket?.championEntryId;
+    if (!seasonId || !championId) return;
+    const key = `${seasonId}:${championId}`;
+    if (this.seenCupChampionKeys.has(key)) return;
+    this.seenCupChampionKeys.add(key);
+    this.saveSeenCupChampionKeys();
+    this.showCupChampionOverlay.set(true);
+  }
+
+  onCupChampionOverlayClosed() {
+    this.showCupChampionOverlay.set(false);
+  }
+
+  onCupFinishedFromOverlay(updated: Season) {
+    this.showCupChampionOverlay.set(false);
+    this.season.set(updated);
+    if (updated.id) {
+      this.refreshCupSchedule(updated.id);
+      this.refreshCupBracket(updated.id, false);
+    }
+    this.statsRefreshTrigger.update((v) => v + 1);
+  }
+
+  async confirmAndFinishCup() {
+    const currentSeason = this.season() as Season | null;
+    if (!currentSeason?.id || this.finishingCup() || !this.canManage() || this.isSeasonFinished()) return;
+
+    const ok = await this.confirmDialog.confirm({
+      title: this.i18n.pick('Zakończyć puchar?', 'Finish cup?'),
+      message: this.i18n.pick(
+        'Po zakończeniu pucharu nie będzie można dodawać ani cofać meczów, a tabela końcowa zostanie zamknięta.',
+        'Once finished, matches can no longer be added or undone and final standings will be locked.',
+      ),
+      confirmText: this.i18n.pick('Zakończ puchar', 'Finish cup'),
+      variant: 'primary',
+    });
+    if (!ok) return;
+
+    this.finishingCup.set(true);
+    this.seasonService.finishSeason(currentSeason).subscribe({
+      next: (updated) => {
+        this.finishingCup.set(false);
+        this.season.set(updated);
+        if (updated.id) {
+          this.refreshCupSchedule(updated.id);
+          this.refreshCupBracket(updated.id, false);
+        }
+        this.statsRefreshTrigger.update((v) => v + 1);
+        this.toast.show(this.i18n.pick('Puchar został zakończony.', 'Cup finished.'));
+      },
+      error: (err) => {
+        this.finishingCup.set(false);
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się zakończyć pucharu.', 'Failed to finish cup.'),
+          'error',
+        );
+      },
+    });
+  }
+
+  private loadSeenCupChampionKeys(): string[] {
+    try {
+      if (typeof sessionStorage === 'undefined') return [];
+      const raw = sessionStorage.getItem(this.seenCupChampionsStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private saveSeenCupChampionKeys() {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const items = Array.from(this.seenCupChampionKeys).slice(-100);
+      sessionStorage.setItem(this.seenCupChampionsStorageKey, JSON.stringify(items));
+    } catch {
+      // Ignorujemy brak dostępu do sessionStorage
+    }
   }
 
   onAutoSavedGoal(evt: { matchId: string; homeGoals: number; awayGoals: number }) {
@@ -559,6 +1221,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
           this.refreshMatchesAndTableSilently(sid);
           if (this.season()?.competitionType === 'CUP') {
             this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+            this.refreshCupSchedule(sid);
           }
         }
         if (this.editingMatch()?.id === matchId) this.closeForm();
