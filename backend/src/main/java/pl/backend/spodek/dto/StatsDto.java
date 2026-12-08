@@ -224,6 +224,12 @@ public class StatsDto {
         ASSISTS
     }
 
+    public enum DuoMilestoneCategory {
+        MATCHES,
+        WINS,
+        TEAM_GOALS
+    }
+
     public enum StreakType {
         WIN,
         UNBEATEN,
@@ -251,6 +257,41 @@ public class StatsDto {
             String matchId
     ) {}
 
+    public record UpcomingDuoMilestone(
+            String playerOneId,
+            String playerOneAlias,
+            String playerOneImageUrl,
+            String playerTwoId,
+            String playerTwoAlias,
+            String playerTwoImageUrl,
+            DuoMilestoneCategory category,
+            int currentValue,
+            int nextThreshold,
+            int remaining,
+            double progressPercent
+    ) {}
+
+    public record AchievedDuoMilestone(
+            String playerOneId,
+            String playerOneAlias,
+            String playerOneImageUrl,
+            String playerTwoId,
+            String playerTwoAlias,
+            String playerTwoImageUrl,
+            DuoMilestoneCategory category,
+            int threshold,
+            LocalDateTime achievedAt,
+            String matchId
+    ) {}
+
+    public record SeasonDebutant(
+            String playerId,
+            String playerAlias,
+            String imageUrl,
+            LocalDateTime debutAt,
+            String matchId
+    ) {}
+
     public record ActiveStreak(
             String playerId,
             String playerAlias,
@@ -275,6 +316,11 @@ public class StatsDto {
             List<UpcomingMilestone> upcoming,
             List<AchievedMilestone> achievedInSeason,
             List<ActiveStreak> activeStreaks,
-            List<LeagueAnniversary> anniversaries
+            List<LeagueAnniversary> anniversaries,
+            List<UpcomingDuoMilestone> upcomingDuos,
+            List<AchievedDuoMilestone> achievedDuos,
+            List<SeasonDebutant> debutants,
+            List<String> presentTodayPlayerIds,
+            boolean seasonFinished
     ) {}
 }

@@ -6,6 +6,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import pl.backend.spodek.dto.StatsDto;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -55,6 +57,15 @@ public class Season extends BaseDocument {
     private CupConfig cupConfig;
 
     private Set<String> editorUserIds = new HashSet<>();
+    private MilestonesSnapshot milestonesSnapshot;
+
+    @Data
+    public static class MilestonesSnapshot {
+        private LocalDateTime generatedAt;
+        private List<StatsDto.AchievedMilestone> achievedInSeason = new ArrayList<>();
+        private List<StatsDto.AchievedDuoMilestone> achievedDuos = new ArrayList<>();
+        private List<StatsDto.SeasonDebutant> debutants = new ArrayList<>();
+    }
 
     public String getEffectiveCompetitionType() {
         return COMPETITION_TYPE_CUP.equalsIgnoreCase(competitionType)

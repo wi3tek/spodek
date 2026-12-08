@@ -111,19 +111,28 @@ ensureLineChartRegistered();
                   }
                 </td>
                 <td>
-                  <button
-                    type="button"
-                    class="clickable-player-btn"
-                    [disabled]="isReadOnly()"
-                    (click)="playerClickOut.emit(row.playerId)"
-                    [title]="isReadOnly() ? row.alias : i18n.pick('Kliknij, aby zobaczyć kartę gracza w lidze', 'Click to view player card in league')"
-                  >
-                    <app-player-avatar
-                      [alias]="row.alias"
-                      [imageUrl]="row.imageUrl"
-                      fontSize="0.95rem"
-                    ></app-player-avatar>
-                  </button>
+                  <div class="player-cell-wrap">
+                    <button
+                      type="button"
+                      class="clickable-player-btn"
+                      [disabled]="isReadOnly()"
+                      (click)="playerClickOut.emit(row.playerId)"
+                      [title]="isReadOnly() ? row.alias : i18n.pick('Kliknij, aby zobaczyć kartę gracza w lidze', 'Click to view player card in league')"
+                    >
+                      <app-player-avatar
+                        [alias]="row.alias"
+                        [imageUrl]="row.imageUrl"
+                        fontSize="0.95rem"
+                      ></app-player-avatar>
+                    </button>
+                    @if (row.debutant) {
+                      <span
+                        class="debutant-badge"
+                        [title]="i18n.pick('Debiutant — pierwszy mecz w tej lidze w tym sezonie', 'Debutant — first league match in this season')"
+                        [attr.aria-label]="i18n.pick('Debiutant w lidze', 'League debutant')"
+                      >D</span>
+                    }
+                  </div>
                 </td>
                 <td class="center">{{ row.matchesPlayed }}</td>
                 <td class="col-secondary" style="color: #22c55e; font-weight: 700;">{{ row.wins }}</td>
@@ -661,10 +670,38 @@ ensureLineChartRegistered();
         }
       }
 
+      .player-cell-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        max-width: 100%;
+        min-width: 0;
+      }
+
+      .debutant-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        font-size: 0.62rem;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: 0.02em;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #047857;
+        cursor: help;
+      }
+
       .clickable-player-btn {
         display: inline-flex;
         align-items: center;
         gap: 8px;
+        min-width: 0;
         background: transparent;
         border: none;
         padding: 2px 4px;

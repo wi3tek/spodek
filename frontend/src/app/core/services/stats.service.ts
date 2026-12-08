@@ -255,6 +255,7 @@ export interface PlayerCareerStatsResponse {
 }
 
 export type MilestoneCategory = 'MATCHES' | 'WINS' | 'GOALS' | 'ASSISTS';
+export type DuoMilestoneCategory = 'MATCHES' | 'WINS' | 'TEAM_GOALS';
 export type StreakType = 'WIN' | 'UNBEATEN' | 'SCORING';
 
 export interface UpcomingMilestone {
@@ -276,6 +277,41 @@ export interface AchievedMilestone {
   threshold: number;
   achievedAt: string;
   matchId: string;
+}
+
+export interface UpcomingDuoMilestone {
+  playerOneId: string;
+  playerOneAlias: string;
+  playerOneImageUrl?: string | null;
+  playerTwoId: string;
+  playerTwoAlias: string;
+  playerTwoImageUrl?: string | null;
+  category: DuoMilestoneCategory;
+  currentValue: number;
+  nextThreshold: number;
+  remaining: number;
+  progressPercent: number;
+}
+
+export interface AchievedDuoMilestone {
+  playerOneId: string;
+  playerOneAlias: string;
+  playerOneImageUrl?: string | null;
+  playerTwoId: string;
+  playerTwoAlias: string;
+  playerTwoImageUrl?: string | null;
+  category: DuoMilestoneCategory;
+  threshold: number;
+  achievedAt: string;
+  matchId: string;
+}
+
+export interface SeasonDebutant {
+  playerId: string;
+  playerAlias: string;
+  imageUrl?: string | null;
+  debutAt?: string | null;
+  matchId?: string | null;
 }
 
 export interface ActiveStreak {
@@ -303,6 +339,11 @@ export interface LeagueMilestonesResponse {
   achievedInSeason: AchievedMilestone[];
   activeStreaks: ActiveStreak[];
   anniversaries: LeagueAnniversary[];
+  upcomingDuos?: UpcomingDuoMilestone[];
+  achievedDuos?: AchievedDuoMilestone[];
+  debutants?: SeasonDebutant[];
+  presentTodayPlayerIds?: string[];
+  seasonFinished?: boolean;
 }
 
 export interface MilestoneEvent {

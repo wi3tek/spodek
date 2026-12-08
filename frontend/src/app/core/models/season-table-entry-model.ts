@@ -19,4 +19,5 @@ export interface SeasonTableEntry {
   eloDifference?: number;
   rank?: number | null;
   qualified?: boolean;
+  debutant?: boolean;
 }

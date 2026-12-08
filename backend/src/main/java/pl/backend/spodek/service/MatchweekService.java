@@ -2,6 +2,7 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.repository.MatchweekRepository;
@@ -31,6 +32,7 @@ public class MatchweekService {
     }
 
     // Aktualizuje listę obecności wysłaną z modala w Angularze
+    @CacheEvict(value = { "stats", "liveResponse" }, allEntries = true)
     public Matchweek updateAttendance(String seasonId, int matchweekNumber, List<String> presentPlayerIds) {
         Matchweek matchweek = getOrCreateMatchweek(seasonId, matchweekNumber);
 

@@ -304,6 +304,7 @@
           [leagueId]="season()?.leagueId"
           [seasonId]="seasonId()"
           [seasonCode]="season()?.liveCode"
+          [matchFormat]="league()?.matchFormat"
           [isReadOnly]="isReadOnly()"
           [refreshTrigger]="statsRefreshTrigger()"
           (playerClickOut)="openPlayerProfile($event)"

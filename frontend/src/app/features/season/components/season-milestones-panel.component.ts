@@ -11,11 +11,13 @@ import {
 import { CommonModule } from '@angular/common';
 import {
   ActiveStreak,
+  DuoMilestoneCategory,
   LeagueAnniversary,
   LeagueMilestonesResponse,
   MilestoneCategory,
   StatsService,
   StreakType,
+  UpcomingDuoMilestone,
 } from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
@@ -43,82 +45,143 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
           </button>
         </section>
       } @else if (data(); as m) {
+        @if (!isFinished()) {
+          <div class="card milestones-scope-bar">
+            <div class="scope-status">
+              <app-spoda-icon name="users" [size]="15" />
+              @if (presentSet().size > 0) {
+                <span>
+                  {{ i18n.pick('Obecni dziś:', 'Present today:') }}
+                  <strong>{{ presentSet().size }}</strong>
+                  {{ i18n.pick('graczy (dzisiejszy mecz lub kanapa)', 'players (today’s match or bench)') }}
+                </span>
+              } @else {
+                <span>
+                  {{ i18n.pick('Brak graczy obecnych dziś (dzisiejszy mecz lub kanapa)', 'No players present today (today’s match or bench)') }}
+                </span>
+              }
+            </div>
+            <div class="scope-toggle-group" role="group" [attr.aria-label]="i18n.pick('Zakres widoku', 'View scope')">
+              <button
+                type="button"
+                class="filter-pill"
+                [class.active]="!showAllLeague()"
+                (click)="showAllLeague.set(false)"
+              >
+                {{ i18n.pick('Obecni dziś', 'Present today') }}
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                [class.active]="showAllLeague()"
+                (click)="showAllLeague.set(true)"
+              >
+                {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
+              </button>
+            </div>
+          </div>
+        }
+
         <div class="milestones-grid">
-          <!-- 1. TUŻ PRZED JUBILEUSZEM -->
-          <section class="card milestone-card">
-            <div class="milestone-card-header">
-              <div class="milestone-title-group">
-                <h3><app-spoda-icon name="target" [size]="17" /> {{ i18n.pick('Tuż przed jubileuszem', 'Approaching Milestones') }}</h3>
-                <p class="milestone-subtitle">
-                  {{ i18n.pick('Gracze najbliżej kolejnego progu w lidze', 'Players closest to the next league threshold') }}
-                </p>
+          @if (!isFinished()) {
+            <!-- 1. TUŻ PRZED JUBILEUSZEM -->
+            <section class="card milestone-card">
+              <div class="milestone-card-header">
+                <div class="milestone-title-group">
+                  <h3><app-spoda-icon name="target" [size]="17" /> {{ i18n.pick('Tuż przed jubileuszem', 'Approaching Milestones') }}</h3>
+                  <p class="milestone-subtitle">
+                    {{
+                      showAllLeague()
+                        ? i18n.pick('Gracze najbliżej kolejnego progu w lidze', 'Players closest to the next league threshold')
+                        : i18n.pick('Obecni dziś gracze najbliżej kolejnego progu', 'Players present today closest to the next threshold')
+                    }}
+                  </p>
+                </div>
+                @if (filteredUpcoming().length > 0) {
+                  <span class="count-pill">{{ filteredUpcoming().length }}</span>
+                }
               </div>
-              @if (m.upcoming.length > 0) {
-                <span class="count-pill">{{ filteredUpcoming().length }}</span>
+
+              @if (scopedUpcoming().length > 0) {
+                <div class="filter-pills" role="group" [attr.aria-label]="i18n.pick('Filtruj kategorię', 'Filter category')">
+                  <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'ALL'" (click)="upcomingFilter.set('ALL')">
+                    {{ i18n.pick('Wszystkie', 'All') }}
+                  </button>
+                  <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'MATCHES'" (click)="upcomingFilter.set('MATCHES')">
+                    {{ i18n.pick('Mecze', 'Matches') }}
+                  </button>
+                  <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'WINS'" (click)="upcomingFilter.set('WINS')">
+                    {{ i18n.pick('Wygrane', 'Wins') }}
+                  </button>
+                  <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'GOALS'" (click)="upcomingFilter.set('GOALS')">
+                    {{ i18n.pick('Gole', 'Goals') }}
+                  </button>
+                  <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'ASSISTS'" (click)="upcomingFilter.set('ASSISTS')">
+                    {{ i18n.pick('Asysty', 'Assists') }}
+                  </button>
+                </div>
               }
-            </div>
 
-            @if (m.upcoming.length > 0) {
-              <div class="filter-pills" role="group" [attr.aria-label]="i18n.pick('Filtruj kategorię', 'Filter category')">
-                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'ALL'" (click)="upcomingFilter.set('ALL')">
-                  {{ i18n.pick('Wszystkie', 'All') }}
-                </button>
-                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'MATCHES'" (click)="upcomingFilter.set('MATCHES')">
-                  {{ i18n.pick('Mecze', 'Matches') }}
-                </button>
-                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'WINS'" (click)="upcomingFilter.set('WINS')">
-                  {{ i18n.pick('Wygrane', 'Wins') }}
-                </button>
-                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'GOALS'" (click)="upcomingFilter.set('GOALS')">
-                  {{ i18n.pick('Gole', 'Goals') }}
-                </button>
-                <button type="button" class="filter-pill" [class.active]="upcomingFilter() === 'ASSISTS'" (click)="upcomingFilter.set('ASSISTS')">
-                  {{ i18n.pick('Asysty', 'Assists') }}
-                </button>
-              </div>
-            }
+              <div class="milestone-list">
+                @for (item of filteredUpcoming(); track item.playerId + '-' + item.category + '-' + item.nextThreshold) {
+                  <div class="upcoming-row" [class.upcoming-row--imminent]="item.remaining === 1">
+                    <div class="upcoming-top">
+                      <div class="player-badge-wrap">
+                        <button
+                          type="button"
+                          class="clickable-player-btn"
+                          [disabled]="isReadOnly()"
+                          (click)="playerClickOut.emit(item.playerId)"
+                        >
+                          <app-player-avatar [alias]="item.playerAlias" [imageUrl]="item.imageUrl" fontSize="0.9rem" />
+                        </button>
+                        @if (debutantSet().has(item.playerId)) {
+                          <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                        }
+                      </div>
 
-            <div class="milestone-list">
-              @for (item of filteredUpcoming(); track item.playerId + '-' + item.category + '-' + item.nextThreshold) {
-                <div class="upcoming-row" [class.upcoming-row--imminent]="item.remaining === 1">
-                  <div class="upcoming-top">
-                    <button
-                      type="button"
-                      class="clickable-player-btn"
-                      [disabled]="isReadOnly()"
-                      (click)="playerClickOut.emit(item.playerId)"
-                    >
-                      <app-player-avatar [alias]="item.playerAlias" [imageUrl]="item.imageUrl" fontSize="0.9rem" />
-                    </button>
+                      <div class="upcoming-badges">
+                        <span class="cat-badge" [attr.data-cat]="item.category">
+                          <app-spoda-icon [name]="categoryIcon(item.category)" [size]="12" />
+                          {{ categoryTargetLabel(item.category, item.nextThreshold) }}
+                        </span>
+                        <span class="remaining-pill" [class.remaining-pill--hot]="item.remaining === 1">
+                          {{ remainingLabel(item.remaining) }}
+                        </span>
+                      </div>
+                    </div>
 
-                    <div class="upcoming-badges">
-                      <span class="cat-badge" [attr.data-cat]="item.category">
-                        <app-spoda-icon [name]="categoryIcon(item.category)" [size]="12" />
-                        {{ categoryTargetLabel(item.category, item.nextThreshold) }}
-                      </span>
-                      <span class="remaining-pill" [class.remaining-pill--hot]="item.remaining === 1">
-                        {{ remainingLabel(item.remaining) }}
+                    <div class="progress-track-row">
+                      <div class="progress-track" [attr.aria-label]="item.currentValue + ' / ' + item.nextThreshold">
+                        <div class="progress-fill" [class.progress-fill--hot]="item.remaining === 1" [style.width.%]="item.progressPercent"></div>
+                      </div>
+                      <span class="progress-numbers">
+                        <strong>{{ item.currentValue }}</strong> / {{ item.nextThreshold }}
                       </span>
                     </div>
                   </div>
-
-                  <div class="progress-track-row">
-                    <div class="progress-track" [attr.aria-label]="item.currentValue + ' / ' + item.nextThreshold">
-                      <div class="progress-fill" [class.progress-fill--hot]="item.remaining === 1" [style.width.%]="item.progressPercent"></div>
+                } @empty {
+                  <div class="empty-inline empty-inline--action">
+                    <div class="empty-inline-text">
+                      <app-spoda-icon name="target" [size]="20" />
+                      <span>
+                        @if (!showAllLeague() && m.upcoming.length > 0) {
+                          {{ i18n.pick('Brak obecnych dziś graczy tuż przed progiem.', 'No players present today close to a milestone.') }}
+                        } @else {
+                          {{ i18n.pick('Brak graczy tuż przed progiem w wybranej kategorii.', 'No players close to a milestone in this category.') }}
+                        }
+                      </span>
                     </div>
-                    <span class="progress-numbers">
-                      <strong>{{ item.currentValue }}</strong> / {{ item.nextThreshold }}
-                    </span>
+                    @if (!showAllLeague() && m.upcoming.length > 0) {
+                      <button type="button" class="btn btn--secondary btn--sm" (click)="showAllLeague.set(true)">
+                        {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
+                      </button>
+                    }
                   </div>
-                </div>
-              } @empty {
-                <div class="empty-inline">
-                  <app-spoda-icon name="target" [size]="20" />
-                  <span>{{ i18n.pick('Brak graczy tuż przed progiem w wybranej kategorii.', 'No players close to a milestone in this category.') }}</span>
-                </div>
-              }
-            </div>
-          </section>
+                }
+              </div>
+            </section>
+          }
 
           <!-- 2. ZDOBYTE W TYM SEZONIE -->
           <section class="card milestone-card">
@@ -126,7 +189,11 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
               <div class="milestone-title-group">
                 <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Zdobyte w tym sezonie', 'Achieved This Season') }}</h3>
                 <p class="milestone-subtitle">
-                  {{ i18n.pick('Kamienie milowe osiągnięte podczas obecnego sezonu', 'League milestones reached during the current season') }}
+                  {{
+                    isFinished()
+                      ? i18n.pick('Kamienie milowe osiągnięte w tym historycznym sezonie', 'League milestones reached during this season')
+                      : i18n.pick('Kamienie milowe osiągnięte podczas obecnego sezonu', 'League milestones reached during the current season')
+                  }}
                 </p>
               </div>
               @if (m.achievedInSeason.length > 0) {
@@ -138,14 +205,19 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
               @for (item of m.achievedInSeason; track item.matchId + '-' + item.playerId + '-' + item.category + '-' + item.threshold) {
                 <div class="milestone-row">
                   <div class="row-left">
-                    <button
-                      type="button"
-                      class="clickable-player-btn"
-                      [disabled]="isReadOnly()"
-                      (click)="playerClickOut.emit(item.playerId)"
-                    >
-                      <app-player-avatar [alias]="item.playerAlias" [imageUrl]="item.imageUrl" fontSize="0.9rem" />
-                    </button>
+                    <div class="player-badge-wrap">
+                      <button
+                        type="button"
+                        class="clickable-player-btn"
+                        [disabled]="isReadOnly()"
+                        (click)="playerClickOut.emit(item.playerId)"
+                      >
+                        <app-player-avatar [alias]="item.playerAlias" [imageUrl]="item.imageUrl" fontSize="0.9rem" />
+                      </button>
+                      @if (debutantSet().has(item.playerId)) {
+                        <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                      }
+                    </div>
                   </div>
                   <div class="row-right">
                     <span class="achieved-pill">
@@ -160,103 +232,345 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
               } @empty {
                 <div class="empty-inline">
                   <app-spoda-icon name="trophy" [size]="20" />
-                  <span>{{ i18n.pick('W tym sezonie nie osiągnięto jeszcze żadnego progu.', 'No milestones reached in this season yet.') }}</span>
+                  <span>{{ i18n.pick('W tym sezonie nie osiągnięto jeszcze żadnego progu.', 'No milestones reached in this season.') }}</span>
                 </div>
               }
             </div>
           </section>
 
-          <!-- 3. AKTYWNE SERIE -->
-          <section class="card milestone-card">
-            <div class="milestone-card-header">
-              <div class="milestone-title-group">
-                <h3><app-spoda-icon name="flame" [size]="17" /> {{ i18n.pick('Aktywne serie', 'Active Streaks') }}</h3>
-                <p class="milestone-subtitle">
-                  {{ i18n.pick('Trwające passy w lidze (min. 3 wygrane, 5 bez porażki, 3 z golem)', 'Ongoing league runs (3+ wins, 5+ unbeaten, 3+ scoring)') }}
-                </p>
+          @if (!isFinished()) {
+            <!-- 3. AKTYWNE SERIE -->
+            <section class="card milestone-card">
+              <div class="milestone-card-header">
+                <div class="milestone-title-group">
+                  <h3><app-spoda-icon name="flame" [size]="17" /> {{ i18n.pick('Aktywne serie', 'Active Streaks') }}</h3>
+                  <p class="milestone-subtitle">
+                    {{
+                      showAllLeague()
+                        ? i18n.pick('Trwające passy w lidze (min. 3 wygrane, 5 bez porażki, 3 z golem)', 'Ongoing league runs (3+ wins, 5+ unbeaten, 3+ scoring)')
+                        : i18n.pick('Aktywne serie obecnych dziś graczy (3+ wygrane, 5+ bez porażki, 3+ z golem)', 'Active streaks of players present today')
+                    }}
+                  </p>
+                </div>
+                @if (filteredActiveStreaks().length > 0) {
+                  <span class="count-pill">{{ filteredActiveStreaks().length }}</span>
+                }
               </div>
-              @if (m.activeStreaks.length > 0) {
-                <span class="count-pill">{{ m.activeStreaks.length }}</span>
-              }
-            </div>
 
-            <div class="milestone-list">
-              @for (streak of m.activeStreaks; track streak.playerId + '-' + streak.type) {
-                <div class="milestone-row">
-                  <div class="row-left">
-                    <button
-                      type="button"
-                      class="clickable-player-btn"
-                      [disabled]="isReadOnly()"
-                      (click)="playerClickOut.emit(streak.playerId)"
-                    >
-                      <app-player-avatar [alias]="streak.playerAlias" [imageUrl]="streak.imageUrl" fontSize="0.9rem" />
-                    </button>
+              <div class="milestone-list">
+                @for (streak of filteredActiveStreaks(); track streak.playerId + '-' + streak.type) {
+                  <div class="milestone-row">
+                    <div class="row-left">
+                      <div class="player-badge-wrap">
+                        <button
+                          type="button"
+                          class="clickable-player-btn"
+                          [disabled]="isReadOnly()"
+                          (click)="playerClickOut.emit(streak.playerId)"
+                        >
+                          <app-player-avatar [alias]="streak.playerAlias" [imageUrl]="streak.imageUrl" fontSize="0.9rem" />
+                        </button>
+                        @if (debutantSet().has(streak.playerId)) {
+                          <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                        }
+                      </div>
+                    </div>
+                    <div class="row-right">
+                      <span class="streak-pill" [attr.data-streak]="streak.type">
+                        <app-spoda-icon [name]="streakIcon(streak.type)" [size]="12" />
+                        {{ streakLabel(streak) }}
+                      </span>
+                      <span class="streak-count">{{ streak.count }}</span>
+                    </div>
                   </div>
-                  <div class="row-right">
-                    <span class="streak-pill" [attr.data-streak]="streak.type">
-                      <app-spoda-icon [name]="streakIcon(streak.type)" [size]="12" />
-                      {{ streakLabel(streak) }}
-                    </span>
-                    <span class="streak-count">{{ streak.count }}</span>
+                } @empty {
+                  <div class="empty-inline empty-inline--action">
+                    <div class="empty-inline-text">
+                      <app-spoda-icon name="flame" [size]="20" />
+                      <span>
+                        @if (!showAllLeague() && m.activeStreaks.length > 0) {
+                          {{ i18n.pick('Brak aktywnych serii wśród obecnych dziś graczy.', 'No active streaks among players present today.') }}
+                        } @else {
+                          {{ i18n.pick('Brak aktywnych serii spełniających próg.', 'No active streaks meeting the threshold.') }}
+                        }
+                      </span>
+                    </div>
+                    @if (!showAllLeague() && m.activeStreaks.length > 0) {
+                      <button type="button" class="btn btn--secondary btn--sm" (click)="showAllLeague.set(true)">
+                        {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
+                      </button>
+                    }
                   </div>
-                </div>
-              } @empty {
-                <div class="empty-inline">
-                  <app-spoda-icon name="flame" [size]="20" />
-                  <span>{{ i18n.pick('Brak aktywnych serii spełniających próg.', 'No active streaks meeting the threshold.') }}</span>
-                </div>
-              }
-            </div>
-          </section>
-
-          <!-- 4. ROCZNICE W LIDZE -->
-          <section class="card milestone-card">
-            <div class="milestone-card-header">
-              <div class="milestone-title-group">
-                <h3><app-spoda-icon name="calendar" [size]="17" /> {{ i18n.pick('Rocznice w lidze', 'League Anniversaries') }}</h3>
-                <p class="milestone-subtitle">
-                  {{ i18n.pick('Okrągłe lata od debiutu w lidze (±14 dni)', 'Full years since league debut (±14 days)') }}
-                </p>
+                }
               </div>
-              @if (m.anniversaries.length > 0) {
-                <span class="count-pill count-pill--teal">{{ m.anniversaries.length }}</span>
-              }
-            </div>
+            </section>
 
-            <div class="milestone-list">
-              @for (ann of m.anniversaries; track ann.playerId + '-' + ann.years) {
-                <div class="milestone-row" [class.milestone-row--today]="ann.daysOffset === 0">
-                  <div class="row-left row-left--col">
-                    <button
-                      type="button"
-                      class="clickable-player-btn"
-                      [disabled]="isReadOnly()"
-                      (click)="playerClickOut.emit(ann.playerId)"
-                    >
-                      <app-player-avatar [alias]="ann.playerAlias" [imageUrl]="ann.imageUrl" fontSize="0.9rem" />
-                    </button>
-                    <span class="ann-meta">
-                      {{ i18n.pick('Debiut:', 'Debut:') }} {{ ann.firstMatchDate | date:'dd.MM.yyyy' }} · {{ ann.matchesPlayed }} {{ i18n.pick('m.', 'MP') }}
-                    </span>
-                  </div>
-                  <div class="row-right">
-                    <span class="ann-years-pill" [class.ann-years-pill--today]="ann.daysOffset === 0">
-                      {{ yearsLabel(ann.years) }}
-                    </span>
-                    <span class="ann-offset" [class.ann-offset--today]="ann.daysOffset === 0">
-                      {{ offsetLabel(ann) }}
-                    </span>
-                  </div>
+            <!-- 4. ROCZNICE W LIDZE -->
+            <section class="card milestone-card">
+              <div class="milestone-card-header">
+                <div class="milestone-title-group">
+                  <h3><app-spoda-icon name="calendar" [size]="17" /> {{ i18n.pick('Rocznice w lidze', 'League Anniversaries') }}</h3>
+                  <p class="milestone-subtitle">
+                    {{ i18n.pick('Okrągłe lata od debiutu w lidze (±14 dni)', 'Full years since league debut (±14 days)') }}
+                  </p>
                 </div>
-              } @empty {
-                <div class="empty-inline">
-                  <app-spoda-icon name="calendar" [size]="20" />
-                  <span>{{ i18n.pick('Brak rocznic debiutu w najbliższych tygodniach.', 'No debut anniversaries within ±14 days.') }}</span>
+                @if (m.anniversaries.length > 0) {
+                  <span class="count-pill count-pill--teal">{{ m.anniversaries.length }}</span>
+                }
+              </div>
+
+              <div class="milestone-list">
+                @for (ann of m.anniversaries; track ann.playerId + '-' + ann.years) {
+                  <div class="milestone-row" [class.milestone-row--today]="ann.daysOffset === 0">
+                    <div class="row-left row-left--col">
+                      <div class="player-badge-wrap">
+                        <button
+                          type="button"
+                          class="clickable-player-btn"
+                          [disabled]="isReadOnly()"
+                          (click)="playerClickOut.emit(ann.playerId)"
+                        >
+                          <app-player-avatar [alias]="ann.playerAlias" [imageUrl]="ann.imageUrl" fontSize="0.9rem" />
+                        </button>
+                        @if (debutantSet().has(ann.playerId)) {
+                          <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                        }
+                      </div>
+                      <span class="ann-meta">
+                        {{ i18n.pick('Debiut:', 'Debut:') }} {{ ann.firstMatchDate | date:'dd.MM.yyyy' }} · {{ ann.matchesPlayed }} {{ i18n.pick('m.', 'MP') }}
+                      </span>
+                    </div>
+                    <div class="row-right">
+                      <span class="ann-years-pill" [class.ann-years-pill--today]="ann.daysOffset === 0">
+                        {{ yearsLabel(ann.years) }}
+                      </span>
+                      <span class="ann-offset" [class.ann-offset--today]="ann.daysOffset === 0">
+                        {{ offsetLabel(ann) }}
+                      </span>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="empty-inline">
+                    <app-spoda-icon name="calendar" [size]="20" />
+                    <span>{{ i18n.pick('Brak rocznic debiutu w najbliższych tygodniach.', 'No debut anniversaries within ±14 days.') }}</span>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          @if (showDuoSections()) {
+            @if (!isFinished()) {
+              <!-- 5. DUETY 2v2 — TUŻ PRZED PROGIEM -->
+              <section class="card milestone-card">
+                <div class="milestone-card-header">
+                  <div class="milestone-title-group">
+                    <h3><app-spoda-icon name="handshake" [size]="17" /> {{ i18n.pick('Duety 2v2 — Tuż przed progiem', '2v2 Duos — Approaching') }}</h3>
+                    <p class="milestone-subtitle">
+                      {{
+                        showAllLeague()
+                          ? i18n.pick('Pary najbliżej progów meczów, wygranych i goli drużyny', 'Pairs closest to shared matches, wins & team goals')
+                          : i18n.pick('Obecne dziś pary najbliżej kolejnego progu 2v2', 'Pairs present today closest to the next 2v2 threshold')
+                      }}
+                    </p>
+                  </div>
+                  @if (filteredUpcomingDuos().length > 0) {
+                    <span class="count-pill">{{ filteredUpcomingDuos().length }}</span>
+                  }
                 </div>
-              }
-            </div>
-          </section>
+
+                <div class="milestone-list">
+                  @for (duo of filteredUpcomingDuos(); track duo.playerOneId + '-' + duo.playerTwoId + '-' + duo.category + '-' + duo.nextThreshold) {
+                    <div class="upcoming-row" [class.upcoming-row--imminent]="duo.remaining === 1">
+                      <div class="upcoming-top">
+                        <div class="duo-pair">
+                          <div class="player-badge-wrap">
+                            <button
+                              type="button"
+                              class="clickable-player-btn"
+                              [disabled]="isReadOnly()"
+                              (click)="playerClickOut.emit(duo.playerOneId)"
+                            >
+                              <app-player-avatar [alias]="duo.playerOneAlias" [imageUrl]="duo.playerOneImageUrl" fontSize="0.86rem" />
+                            </button>
+                            @if (debutantSet().has(duo.playerOneId)) {
+                              <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                            }
+                          </div>
+                          <span class="duo-sep">+</span>
+                          <div class="player-badge-wrap">
+                            <button
+                              type="button"
+                              class="clickable-player-btn"
+                              [disabled]="isReadOnly()"
+                              (click)="playerClickOut.emit(duo.playerTwoId)"
+                            >
+                              <app-player-avatar [alias]="duo.playerTwoAlias" [imageUrl]="duo.playerTwoImageUrl" fontSize="0.86rem" />
+                            </button>
+                            @if (debutantSet().has(duo.playerTwoId)) {
+                              <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                            }
+                          </div>
+                        </div>
+
+                        <div class="upcoming-badges">
+                          <span class="cat-badge" [attr.data-cat]="duo.category">
+                            <app-spoda-icon [name]="duoCategoryIcon(duo.category)" [size]="12" />
+                            {{ duoTargetLabel(duo.category, duo.nextThreshold) }}
+                          </span>
+                          <span class="remaining-pill" [class.remaining-pill--hot]="duo.remaining === 1">
+                            {{ remainingLabel(duo.remaining) }}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div class="progress-track-row">
+                        <div class="progress-track" [attr.aria-label]="duo.currentValue + ' / ' + duo.nextThreshold">
+                          <div class="progress-fill" [class.progress-fill--hot]="duo.remaining === 1" [style.width.%]="duo.progressPercent"></div>
+                        </div>
+                        <span class="progress-numbers">
+                          <strong>{{ duo.currentValue }}</strong> / {{ duo.nextThreshold }}
+                        </span>
+                      </div>
+                    </div>
+                  } @empty {
+                    <div class="empty-inline empty-inline--action">
+                      <div class="empty-inline-text">
+                        <app-spoda-icon name="handshake" [size]="20" />
+                        <span>
+                          @if (!showAllLeague() && (m.upcomingDuos?.length ?? 0) > 0) {
+                            {{ i18n.pick('Brak obecnych dziś duetów tuż przed progiem.', 'No duos present today close to a threshold.') }}
+                          } @else {
+                            {{ i18n.pick('Brak duetów 2v2 tuż przed progiem.', 'No 2v2 duos close to a milestone.') }}
+                          }
+                        </span>
+                      </div>
+                      @if (!showAllLeague() && (m.upcomingDuos?.length ?? 0) > 0) {
+                        <button type="button" class="btn btn--secondary btn--sm" (click)="showAllLeague.set(true)">
+                          {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+
+            <!-- 6. DUETY 2v2 — ZDOBYTE W SEZONIE -->
+            <section class="card milestone-card">
+              <div class="milestone-card-header">
+                <div class="milestone-title-group">
+                  <h3><app-spoda-icon name="handshake" [size]="17" /> {{ i18n.pick('Duety 2v2 — Zdobyte w sezonie', '2v2 Duos — Achieved') }}</h3>
+                  <p class="milestone-subtitle">
+                    {{ i18n.pick('Wspólne kamienie milowe par 2-osobowych w tym sezonie', 'Shared 2v2 duo milestones reached in this season') }}
+                  </p>
+                </div>
+                @if ((m.achievedDuos?.length ?? 0) > 0) {
+                  <span class="count-pill count-pill--gold">{{ m.achievedDuos?.length }}</span>
+                }
+              </div>
+
+              <div class="milestone-list">
+                @for (duo of m.achievedDuos ?? []; track duo.matchId + '-' + duo.playerOneId + '-' + duo.playerTwoId + '-' + duo.category + '-' + duo.threshold) {
+                  <div class="milestone-row">
+                    <div class="row-left">
+                      <div class="duo-pair">
+                        <div class="player-badge-wrap">
+                          <button
+                            type="button"
+                            class="clickable-player-btn"
+                            [disabled]="isReadOnly()"
+                            (click)="playerClickOut.emit(duo.playerOneId)"
+                          >
+                            <app-player-avatar [alias]="duo.playerOneAlias" [imageUrl]="duo.playerOneImageUrl" fontSize="0.86rem" />
+                          </button>
+                          @if (debutantSet().has(duo.playerOneId)) {
+                            <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                          }
+                        </div>
+                        <span class="duo-sep">+</span>
+                        <div class="player-badge-wrap">
+                          <button
+                            type="button"
+                            class="clickable-player-btn"
+                            [disabled]="isReadOnly()"
+                            (click)="playerClickOut.emit(duo.playerTwoId)"
+                          >
+                            <app-player-avatar [alias]="duo.playerTwoAlias" [imageUrl]="duo.playerTwoImageUrl" fontSize="0.86rem" />
+                          </button>
+                          @if (debutantSet().has(duo.playerTwoId)) {
+                            <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                    <div class="row-right">
+                      <span class="achieved-pill">
+                        <app-spoda-icon [name]="duoCategoryIcon(duo.category)" [size]="12" />
+                        {{ duoTargetLabel(duo.category, duo.threshold) }}
+                      </span>
+                      @if (duo.achievedAt) {
+                        <time class="meta-date">{{ duo.achievedAt | date:'dd.MM.yyyy' }}</time>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="empty-inline">
+                    <app-spoda-icon name="handshake" [size]="20" />
+                    <span>{{ i18n.pick('W tym sezonie żaden duet nie osiągnął jeszcze progu.', 'No duo milestones reached in this season.') }}</span>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- 7. DEBIUTANCI SEZONU -->
+          @if (isFinished() || (m.debutants?.length ?? 0) > 0) {
+            <section class="card milestone-card">
+              <div class="milestone-card-header">
+                <div class="milestone-title-group">
+                  <h3><app-spoda-icon name="user-plus" [size]="17" /> {{ i18n.pick('Debiutanci sezonu', 'Season Debutants') }}</h3>
+                  <p class="milestone-subtitle">
+                    {{ i18n.pick('Gracze, którzy rozegrali swój pierwszy mecz w tej lidze w tym sezonie', 'Players who played their first ever league match in this season') }}
+                  </p>
+                </div>
+                @if ((m.debutants?.length ?? 0) > 0) {
+                  <span class="count-pill count-pill--teal">{{ m.debutants?.length }}</span>
+                }
+              </div>
+
+              <div class="milestone-list">
+                @for (deb of m.debutants ?? []; track deb.playerId) {
+                  <div class="milestone-row">
+                    <div class="row-left">
+                      <div class="player-badge-wrap">
+                        <button
+                          type="button"
+                          class="clickable-player-btn"
+                          [disabled]="isReadOnly()"
+                          (click)="playerClickOut.emit(deb.playerId)"
+                        >
+                          <app-player-avatar [alias]="deb.playerAlias" [imageUrl]="deb.imageUrl" fontSize="0.9rem" />
+                        </button>
+                        <span class="debutant-badge" [title]="debutantTooltip()">D</span>
+                      </div>
+                    </div>
+                    <div class="row-right">
+                      <span class="debutant-pill">{{ i18n.pick('Debiutant', 'Debutant') }}</span>
+                      @if (deb.debutAt) {
+                        <time class="meta-date">{{ deb.debutAt | date:'dd.MM.yyyy' }}</time>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="empty-inline">
+                    <app-spoda-icon name="user-plus" [size]="20" />
+                    <span>{{ i18n.pick('Brak nowych debiutantów w tym sezonie.', 'No league debutants in this season.') }}</span>
+                  </div>
+                }
+              </div>
+            </section>
+          }
         </div>
       }
     </div>
@@ -592,6 +906,87 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
         }
       }
 
+      .milestones-scope-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+      }
+
+      .scope-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.84rem;
+        color: var(--text-muted);
+
+        strong {
+          color: var(--text-dark);
+        }
+      }
+
+      .scope-toggle-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .player-badge-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .debutant-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        font-size: 0.62rem;
+        font-weight: 800;
+        line-height: 1;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #047857;
+        cursor: help;
+      }
+
+      .debutant-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 8px;
+        border-radius: 8px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        color: #047857;
+      }
+
+      .duo-pair {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+
+      .duo-sep {
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: var(--text-muted);
+      }
+
       .empty-inline {
         display: flex;
         align-items: center;
@@ -602,6 +997,17 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
         border: 1px dashed var(--border-color);
         color: var(--text-muted);
         font-size: 0.82rem;
+
+        &--action {
+          justify-content: space-between;
+          flex-wrap: wrap;
+        }
+      }
+
+      .empty-inline-text {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
       }
     `,
   ],
@@ -610,6 +1016,7 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
   leagueId = input<string | null | undefined>(null);
   seasonId = input<string | null | undefined>(null);
   seasonCode = input<string | null | undefined>(null);
+  matchFormat = input<string | null | undefined>(null);
   isReadOnly = input<boolean>(false);
   refreshTrigger = input<number>(0);
 
@@ -622,16 +1029,55 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
   error = signal(false);
   data = signal<LeagueMilestonesResponse | null>(null);
   upcomingFilter = signal<UpcomingFilter>('ALL');
+  showAllLeague = signal(false);
 
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private lastContextKey = '';
   private lastRefreshTrigger = 0;
 
-  filteredUpcoming = computed(() => {
+  presentSet = computed(() => new Set(this.data()?.presentTodayPlayerIds ?? []));
+  debutantSet = computed(() => new Set((this.data()?.debutants ?? []).map((d) => d.playerId)));
+  isFinished = computed(() => Boolean(this.data()?.seasonFinished));
+  showDuoSections = computed(() => {
+    const m = this.data();
+    const hasDuos = (m?.upcomingDuos?.length ?? 0) > 0 || (m?.achievedDuos?.length ?? 0) > 0;
+    return hasDuos || this.matchFormat() !== 'ONE_VS_ONE';
+  });
+
+  scopedUpcoming = computed(() => {
     const items = this.data()?.upcoming ?? [];
+    if (this.showAllLeague()) {
+      return items.slice(0, 20);
+    }
+    const present = this.presentSet();
+    return items.filter((item) => present.has(item.playerId)).slice(0, 20);
+  });
+
+  filteredUpcoming = computed(() => {
+    const items = this.scopedUpcoming();
     const filter = this.upcomingFilter();
     if (filter === 'ALL') return items;
     return items.filter((item) => item.category === filter);
+  });
+
+  filteredUpcomingDuos = computed<UpcomingDuoMilestone[]>(() => {
+    const items = this.data()?.upcomingDuos ?? [];
+    if (this.showAllLeague()) {
+      return items.slice(0, 20);
+    }
+    const present = this.presentSet();
+    return items
+      .filter((d) => present.has(d.playerOneId) && present.has(d.playerTwoId))
+      .slice(0, 20);
+  });
+
+  filteredActiveStreaks = computed(() => {
+    const items = this.data()?.activeStreaks ?? [];
+    if (this.showAllLeague()) {
+      return items;
+    }
+    const present = this.presentSet();
+    return items.filter((s) => present.has(s.playerId));
   });
 
   constructor() {
@@ -649,6 +1095,7 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
       if (contextKey !== this.lastContextKey) {
         this.lastContextKey = contextKey;
         this.lastRefreshTrigger = trigger;
+        this.showAllLeague.set(false);
         this.loadMilestones(false);
         return;
       }
@@ -716,6 +1163,35 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
 
   achievedLabel(category: MilestoneCategory, threshold: number): string {
     return this.categoryTargetLabel(category, threshold);
+  }
+
+  duoCategoryIcon(category: DuoMilestoneCategory): SpodaIconName {
+    switch (category) {
+      case 'MATCHES':
+        return 'football';
+      case 'WINS':
+        return 'trophy';
+      case 'TEAM_GOALS':
+        return 'target';
+    }
+  }
+
+  duoTargetLabel(category: DuoMilestoneCategory, threshold: number): string {
+    switch (category) {
+      case 'MATCHES':
+        return this.i18n.pick(`${threshold}. wspólny mecz`, `${threshold}th shared match`);
+      case 'WINS':
+        return this.i18n.pick(`${threshold}. wspólna wygrana`, `${threshold}th shared win`);
+      case 'TEAM_GOALS':
+        return this.i18n.pick(`${threshold} goli drużyny`, `${threshold} team goals`);
+    }
+  }
+
+  debutantTooltip(): string {
+    return this.i18n.pick(
+      'Debiutant — pierwszy mecz w tej lidze w tym sezonie',
+      'Debutant — first league match in this season',
+    );
   }
 
   remainingLabel(remaining: number): string {

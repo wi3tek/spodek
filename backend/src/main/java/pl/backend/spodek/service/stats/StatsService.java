@@ -11,12 +11,14 @@ import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
+import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.LeagueAccessService;
@@ -40,6 +42,7 @@ import java.util.stream.Stream;
 public class StatsService {
 
     private final MatchRepository matchRepository;
+    private final MatchweekRepository matchweekRepository;
     private final AdminService adminService;
     private final PlayerRatingHistoryRepository ratingHistoryRepository;
     private final FunFactFactory funFactFactory;
@@ -73,44 +76,52 @@ public class StatsService {
         return buildScopeStats(targetMatches, playersMap, teamsMap, leagueAliases, ratingHistory, activePlayerIds);
     }
 
-    @Cacheable(value = "stats", key = "'milestones-' + #leagueId + '-' + (#seasonId != null && !#seasonId.isBlank() ? #seasonId : 'all')")
+    private static final NavigableSet<Integer> DUO_MATCH_THRESHOLDS =
+            Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(10, 25, 50, 100, 200)));
+    private static final NavigableSet<Integer> DUO_WIN_THRESHOLDS =
+            Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(10, 25, 50, 100)));
+    private static final NavigableSet<Integer> DUO_GOAL_THRESHOLDS =
+            Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(25, 50, 100, 250, 500)));
+
+    @Cacheable(value = "stats", key = "'milestones-' + #leagueId + '-' + (#seasonId != null && !#seasonId.isBlank() ? #seasonId : 'all') + '-' + T(java.time.LocalDate).now().toString()")
     public StatsDto.LeagueMilestonesResponse generateLeagueMilestones(String leagueId, String seasonId) {
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
-        List<Match> finishedMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
-        if (finishedMatches.isEmpty()) {
-            return new StatsDto.LeagueMilestonesResponse(List.of(), List.of(), List.of(), List.of());
+        boolean filterSeason = seasonId != null && !seasonId.isBlank();
+        Season season = filterSeason ? seasonRepository.findById(seasonId).orElse(null) : null;
+        boolean seasonFinished = season != null && Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus());
+
+        if (seasonFinished) {
+            Season.MilestonesSnapshot snapshot = season.getMilestonesSnapshot();
+            if (snapshot == null) {
+                snapshot = buildSeasonMilestonesSnapshot(leagueId, seasonId, playersMap);
+                season.setMilestonesSnapshot(snapshot);
+                seasonRepository.save(season);
+            }
+            return toFinishedSeasonResponse(snapshot, playersMap);
         }
 
+        List<Match> finishedMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
         List<Match> sortedMatches = finishedMatches.stream()
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
 
-        Map<String, MilestonePlayerState> states = new LinkedHashMap<>();
-        List<StatsDto.AchievedMilestone> achievedInSeason = new ArrayList<>();
-        boolean filterSeason = seasonId != null && !seasonId.isBlank();
+        LocalDate today = LocalDate.now();
+        Set<String> presentTodaySet = resolvePresentTodayPlayerIds(leagueId, seasonId, sortedMatches, playersMap, today);
 
-        for (Match m : sortedMatches) {
-            boolean inTargetSeason = filterSeason && seasonId.equals(m.getSeasonId());
-            int homeGoals = m.getHomeSide() != null ? m.getHomeSide().getGoals() : 0;
-            int awayGoals = m.getAwaySide() != null ? m.getAwaySide().getGoals() : 0;
-
-            processMilestoneSide(m.getHomeSide(), homeGoals > awayGoals, homeGoals == awayGoals, m, inTargetSeason, playersMap, states, achievedInSeason);
-            processMilestoneSide(m.getAwaySide(), awayGoals > homeGoals, homeGoals == awayGoals, m, inTargetSeason, playersMap, states, achievedInSeason);
+        if (sortedMatches.isEmpty()) {
+            return new StatsDto.LeagueMilestonesResponse(
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(presentTodaySet), false
+            );
         }
 
-        achievedInSeason.sort(
-                Comparator.comparing(StatsDto.AchievedMilestone::achievedAt, Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing(Comparator.comparingInt(StatsDto.AchievedMilestone::threshold).reversed())
-                        .thenComparing(StatsDto.AchievedMilestone::playerAlias, String.CASE_INSENSITIVE_ORDER)
-        );
+        MilestoneTimelineResult timeline = computeMilestoneTimeline(sortedMatches, filterSeason ? seasonId : null, playersMap);
 
         List<StatsDto.UpcomingMilestone> allCandidates = new ArrayList<>();
         List<StatsDto.ActiveStreak> activeStreaks = new ArrayList<>();
         List<StatsDto.LeagueAnniversary> anniversaries = new ArrayList<>();
-        LocalDate today = LocalDate.now();
 
-        for (Map.Entry<String, MilestonePlayerState> entry : states.entrySet()) {
+        for (Map.Entry<String, MilestonePlayerState> entry : timeline.states.entrySet()) {
             String playerId = entry.getKey();
             Player player = playersMap.get(playerId);
             if (player == null) {
@@ -160,19 +171,45 @@ public class StatsService {
                 .thenComparing(Comparator.comparingInt(StatsDto.UpcomingMilestone::nextThreshold).reversed())
                 .thenComparing(StatsDto.UpcomingMilestone::playerAlias, String.CASE_INSENSITIVE_ORDER);
 
-        List<StatsDto.UpcomingMilestone> upcoming = allCandidates.stream()
-                .filter(u -> u.remaining() <= 3 || (u.nextThreshold() >= 50 && u.remaining() <= 5) || u.progressPercent() >= 90.0)
-                .sorted(upcomingComparator)
-                .limit(20)
-                .toList();
+        List<StatsDto.UpcomingMilestone> upcoming = selectUpcomingWithPresentUnion(
+                allCandidates,
+                u -> u.remaining() <= 3 || (u.nextThreshold() >= 50 && u.remaining() <= 5) || u.progressPercent() >= 90.0,
+                u -> u.progressPercent() >= 50.0,
+                u -> presentTodaySet.contains(u.playerId()),
+                upcomingComparator
+        );
 
-        if (upcoming.isEmpty()) {
-            upcoming = allCandidates.stream()
-                    .filter(u -> u.progressPercent() >= 50.0)
-                    .sorted(upcomingComparator)
-                    .limit(8)
-                    .toList();
+        List<StatsDto.UpcomingDuoMilestone> allDuoCandidates = new ArrayList<>();
+        for (Map.Entry<DuoKey, MilestoneDuoState> entry : timeline.duoStates.entrySet()) {
+            DuoKey key = entry.getKey();
+            Player p1 = playersMap.get(key.playerOneId());
+            Player p2 = playersMap.get(key.playerTwoId());
+            if (p1 == null || p2 == null) {
+                continue;
+            }
+            OrderedDuoPair pair = orderDuoPair(p1, p2);
+            MilestoneDuoState st = entry.getValue();
+            addUpcomingDuoIfEligible(StatsDto.DuoMilestoneCategory.MATCHES, st.matches, DUO_MATCH_THRESHOLDS, pair, allDuoCandidates);
+            addUpcomingDuoIfEligible(StatsDto.DuoMilestoneCategory.WINS, st.wins, DUO_WIN_THRESHOLDS, pair, allDuoCandidates);
+            addUpcomingDuoIfEligible(StatsDto.DuoMilestoneCategory.TEAM_GOALS, st.teamGoals, DUO_GOAL_THRESHOLDS, pair, allDuoCandidates);
         }
+
+        Comparator<StatsDto.UpcomingDuoMilestone> upcomingDuoComparator = Comparator
+                .comparingInt(StatsDto.UpcomingDuoMilestone::remaining)
+                .thenComparing(Comparator.comparingDouble(StatsDto.UpcomingDuoMilestone::progressPercent).reversed())
+                .thenComparing(Comparator.comparingInt(StatsDto.UpcomingDuoMilestone::nextThreshold).reversed())
+                .thenComparing(StatsDto.UpcomingDuoMilestone::playerOneAlias, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(StatsDto.UpcomingDuoMilestone::playerTwoAlias, String.CASE_INSENSITIVE_ORDER);
+
+        List<StatsDto.UpcomingDuoMilestone> upcomingDuos = selectUpcomingWithPresentUnion(
+                allDuoCandidates,
+                d -> d.category() == StatsDto.DuoMilestoneCategory.TEAM_GOALS
+                        ? (d.remaining() <= 5 || (d.nextThreshold() >= 100 && d.remaining() <= 10) || d.progressPercent() >= 88.0)
+                        : (d.remaining() <= 3 || (d.nextThreshold() >= 50 && d.remaining() <= 5) || d.progressPercent() >= 90.0),
+                d -> d.progressPercent() >= 50.0,
+                d -> presentTodaySet.contains(d.playerOneId()) && presentTodaySet.contains(d.playerTwoId()),
+                upcomingDuoComparator
+        );
 
         activeStreaks.sort(
                 Comparator.comparingInt(StatsDto.ActiveStreak::count).reversed()
@@ -186,7 +223,235 @@ public class StatsService {
                         .thenComparing(StatsDto.LeagueAnniversary::playerAlias, String.CASE_INSENSITIVE_ORDER)
         );
 
-        return new StatsDto.LeagueMilestonesResponse(upcoming, achievedInSeason, activeStreaks, anniversaries);
+        return new StatsDto.LeagueMilestonesResponse(
+                upcoming,
+                timeline.achievedInSeason,
+                activeStreaks,
+                anniversaries,
+                upcomingDuos,
+                timeline.achievedDuos,
+                timeline.debutants,
+                List.copyOf(presentTodaySet),
+                false
+        );
+    }
+
+    public Season.MilestonesSnapshot buildSeasonMilestonesSnapshot(String leagueId, String seasonId) {
+        Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
+        return buildSeasonMilestonesSnapshot(leagueId, seasonId, playersMap);
+    }
+
+    private Season.MilestonesSnapshot buildSeasonMilestonesSnapshot(
+            String leagueId,
+            String seasonId,
+            Map<String, Player> playersMap
+    ) {
+        List<Match> finishedMatches = leagueId == null
+                ? List.of()
+                : matchRepository.findByLeagueIdAndFinished(leagueId, true);
+        List<Match> sortedMatches = finishedMatches.stream()
+                .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        MilestoneTimelineResult timeline = computeMilestoneTimeline(sortedMatches, seasonId, playersMap);
+        Season.MilestonesSnapshot snapshot = new Season.MilestonesSnapshot();
+        snapshot.setGeneratedAt(LocalDateTime.now());
+        snapshot.setAchievedInSeason(new ArrayList<>(timeline.achievedInSeason));
+        snapshot.setAchievedDuos(new ArrayList<>(timeline.achievedDuos));
+        snapshot.setDebutants(new ArrayList<>(timeline.debutants));
+        return snapshot;
+    }
+
+    private StatsDto.LeagueMilestonesResponse toFinishedSeasonResponse(
+            Season.MilestonesSnapshot snapshot,
+            Map<String, Player> playersMap
+    ) {
+        List<StatsDto.AchievedMilestone> achieved = (snapshot.getAchievedInSeason() == null ? List.<StatsDto.AchievedMilestone>of() : snapshot.getAchievedInSeason())
+                .stream()
+                .map(a -> {
+                    Player p = playersMap.get(a.playerId());
+                    if (p == null) return a;
+                    String alias = p.getAlias() != null ? p.getAlias() : a.playerAlias();
+                    return new StatsDto.AchievedMilestone(a.playerId(), alias, p.getImageUrl(), a.category(), a.threshold(), a.achievedAt(), a.matchId());
+                })
+                .toList();
+
+        List<StatsDto.AchievedDuoMilestone> achievedDuos = (snapshot.getAchievedDuos() == null ? List.<StatsDto.AchievedDuoMilestone>of() : snapshot.getAchievedDuos())
+                .stream()
+                .map(d -> {
+                    Player p1 = playersMap.get(d.playerOneId());
+                    Player p2 = playersMap.get(d.playerTwoId());
+                    String a1 = p1 != null && p1.getAlias() != null ? p1.getAlias() : d.playerOneAlias();
+                    String i1 = p1 != null ? p1.getImageUrl() : d.playerOneImageUrl();
+                    String a2 = p2 != null && p2.getAlias() != null ? p2.getAlias() : d.playerTwoAlias();
+                    String i2 = p2 != null ? p2.getImageUrl() : d.playerTwoImageUrl();
+                    return new StatsDto.AchievedDuoMilestone(d.playerOneId(), a1, i1, d.playerTwoId(), a2, i2, d.category(), d.threshold(), d.achievedAt(), d.matchId());
+                })
+                .toList();
+
+        List<StatsDto.SeasonDebutant> debutants = (snapshot.getDebutants() == null ? List.<StatsDto.SeasonDebutant>of() : snapshot.getDebutants())
+                .stream()
+                .map(deb -> {
+                    Player p = playersMap.get(deb.playerId());
+                    if (p == null) return deb;
+                    String alias = p.getAlias() != null ? p.getAlias() : deb.playerAlias();
+                    return new StatsDto.SeasonDebutant(deb.playerId(), alias, p.getImageUrl(), deb.debutAt(), deb.matchId());
+                })
+                .toList();
+
+        return new StatsDto.LeagueMilestonesResponse(
+                List.of(),
+                achieved,
+                List.of(),
+                List.of(),
+                List.of(),
+                achievedDuos,
+                debutants,
+                List.of(),
+                true
+        );
+    }
+
+    private Set<String> resolvePresentTodayPlayerIds(
+            String leagueId,
+            String seasonId,
+            List<Match> sortedFinishedMatches,
+            Map<String, Player> playersMap,
+            LocalDate today
+    ) {
+        Set<String> presentSet = new LinkedHashSet<>();
+
+        for (Match m : sortedFinishedMatches) {
+            if (m.getCreatedAt() != null && m.getCreatedAt().toLocalDate().equals(today)) {
+                collectMatchPlayerIdsInto(m, playersMap, presentSet);
+            }
+        }
+
+        if (seasonId != null && !seasonId.isBlank()) {
+            List<Match> ongoingMatches = matchRepository.findBySeasonIdAndFinished(seasonId, false);
+            for (Match m : ongoingMatches) {
+                if (m.getCreatedAt() == null || m.getCreatedAt().toLocalDate().equals(today)) {
+                    collectMatchPlayerIdsInto(m, playersMap, presentSet);
+                }
+            }
+
+            matchweekRepository.findBySeasonId(seasonId).stream()
+                    .filter(mw -> !mw.isFinished())
+                    .max(Comparator.comparingInt(Matchweek::getMatchweek))
+                    .ifPresent(mw -> {
+                        if (mw.getPresentPlayerIds() != null) {
+                            for (String pid : mw.getPresentPlayerIds()) {
+                                if (pid != null && !pid.isBlank() && (playersMap.isEmpty() || playersMap.containsKey(pid))) {
+                                    presentSet.add(pid);
+                                }
+                            }
+                        }
+                    });
+        }
+
+        return presentSet;
+    }
+
+    private void collectMatchPlayerIdsInto(Match match, Map<String, Player> playersMap, Set<String> out) {
+        if (match == null) return;
+        collectSidePlayerIdsInto(match.getHomeSide(), playersMap, out);
+        collectSidePlayerIdsInto(match.getAwaySide(), playersMap, out);
+    }
+
+    private void collectSidePlayerIdsInto(Match.MatchSide side, Map<String, Player> playersMap, Set<String> out) {
+        if (side == null || side.getPlayers() == null) return;
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            String pid = ps.getPlayerId();
+            if (pid != null && !pid.isBlank() && (playersMap.isEmpty() || playersMap.containsKey(pid))) {
+                out.add(pid);
+            }
+        }
+    }
+
+    private <T> List<T> selectUpcomingWithPresentUnion(
+            List<T> allCandidates,
+            java.util.function.Predicate<T> primaryFilter,
+            java.util.function.Predicate<T> fallbackFilter,
+            java.util.function.Predicate<T> presentFilter,
+            Comparator<T> comparator
+    ) {
+        List<T> matching = allCandidates.stream()
+                .filter(primaryFilter)
+                .sorted(comparator)
+                .toList();
+        int cap = 20;
+        if (matching.isEmpty()) {
+            matching = allCandidates.stream()
+                    .filter(fallbackFilter)
+                    .sorted(comparator)
+                    .toList();
+            cap = 8;
+        }
+        Set<T> merged = new LinkedHashSet<>();
+        matching.stream().limit(cap).forEach(merged::add);
+        matching.stream().filter(presentFilter).limit(cap).forEach(merged::add);
+        return merged.stream().sorted(comparator).toList();
+    }
+
+    private MilestoneTimelineResult computeMilestoneTimeline(
+            List<Match> sortedMatches,
+            String targetSeasonId,
+            Map<String, Player> playersMap
+    ) {
+        Map<String, MilestonePlayerState> states = new LinkedHashMap<>();
+        Map<DuoKey, MilestoneDuoState> duoStates = new LinkedHashMap<>();
+        List<StatsDto.AchievedMilestone> achievedInSeason = new ArrayList<>();
+        List<StatsDto.AchievedDuoMilestone> achievedDuos = new ArrayList<>();
+        boolean filterSeason = targetSeasonId != null && !targetSeasonId.isBlank();
+
+        for (Match m : sortedMatches) {
+            boolean inTargetSeason = filterSeason && targetSeasonId.equals(m.getSeasonId());
+            int homeGoals = m.getHomeSide() != null ? m.getHomeSide().getGoals() : 0;
+            int awayGoals = m.getAwaySide() != null ? m.getAwaySide().getGoals() : 0;
+
+            processMilestoneSide(m.getHomeSide(), homeGoals > awayGoals, homeGoals == awayGoals, m, inTargetSeason, playersMap, states, achievedInSeason);
+            processMilestoneSide(m.getAwaySide(), awayGoals > homeGoals, homeGoals == awayGoals, m, inTargetSeason, playersMap, states, achievedInSeason);
+
+            processDuoSide(m.getHomeSide(), homeGoals > awayGoals, m, inTargetSeason, playersMap, duoStates, achievedDuos);
+            processDuoSide(m.getAwaySide(), awayGoals > homeGoals, m, inTargetSeason, playersMap, duoStates, achievedDuos);
+        }
+
+        achievedInSeason.sort(
+                Comparator.comparing(StatsDto.AchievedMilestone::achievedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Comparator.comparingInt(StatsDto.AchievedMilestone::threshold).reversed())
+                        .thenComparing(StatsDto.AchievedMilestone::playerAlias, String.CASE_INSENSITIVE_ORDER)
+        );
+
+        achievedDuos.sort(
+                Comparator.comparing(StatsDto.AchievedDuoMilestone::achievedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Comparator.comparingInt(StatsDto.AchievedDuoMilestone::threshold).reversed())
+                        .thenComparing(StatsDto.AchievedDuoMilestone::playerOneAlias, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(StatsDto.AchievedDuoMilestone::playerTwoAlias, String.CASE_INSENSITIVE_ORDER)
+        );
+
+        List<StatsDto.SeasonDebutant> debutants = new ArrayList<>();
+        if (filterSeason) {
+            for (Map.Entry<String, MilestonePlayerState> entry : states.entrySet()) {
+                MilestonePlayerState st = entry.getValue();
+                if (!targetSeasonId.equals(st.firstSeasonId)) {
+                    continue;
+                }
+                String playerId = entry.getKey();
+                Player player = playersMap.get(playerId);
+                String alias = player != null && player.getAlias() != null ? player.getAlias() : "Nieznany";
+                String imageUrl = player != null ? player.getImageUrl() : null;
+                debutants.add(new StatsDto.SeasonDebutant(
+                        playerId, alias, imageUrl, st.firstMatchAt, st.firstMatchId
+                ));
+            }
+            debutants.sort(
+                    Comparator.comparing(StatsDto.SeasonDebutant::debutAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                            .thenComparing(StatsDto.SeasonDebutant::playerAlias, String.CASE_INSENSITIVE_ORDER)
+            );
+        }
+
+        return new MilestoneTimelineResult(states, duoStates, achievedInSeason, achievedDuos, debutants);
     }
 
     private void processMilestoneSide(
@@ -209,6 +474,11 @@ public class StatsService {
                 continue;
             }
             MilestonePlayerState st = states.computeIfAbsent(playerId, k -> new MilestonePlayerState());
+            if (st.matches == 0) {
+                st.firstSeasonId = match.getSeasonId();
+                st.firstMatchId = match.getId();
+                st.firstMatchAt = matchAt;
+            }
             if (matchAt != null) {
                 if (st.firstMatchAt == null) {
                     st.firstMatchAt = matchAt;
@@ -254,6 +524,120 @@ public class StatsService {
                 collectCrossedMilestones(beforeAssists, afterAssists, StatsDto.MilestoneCategory.ASSISTS, playerId, alias, imageUrl, matchAt, match.getId(), achievedOut);
             }
         }
+    }
+
+    private void processDuoSide(
+            Match.MatchSide side,
+            boolean isWin,
+            Match match,
+            boolean inTargetSeason,
+            Map<String, Player> playersMap,
+            Map<DuoKey, MilestoneDuoState> duoStates,
+            List<StatsDto.AchievedDuoMilestone> achievedDuosOut
+    ) {
+        if (side == null || side.getPlayers() == null || side.getPlayers().size() != 2) {
+            return;
+        }
+        String rawA = side.getPlayers().get(0).getPlayerId();
+        String rawB = side.getPlayers().get(1).getPlayerId();
+        if (rawA == null || rawA.isBlank() || rawB == null || rawB.isBlank() || rawA.equals(rawB)) {
+            return;
+        }
+        DuoKey key = DuoKey.of(rawA, rawB);
+        MilestoneDuoState st = duoStates.computeIfAbsent(key, k -> new MilestoneDuoState());
+
+        int beforeMatches = st.matches;
+        int afterMatches = beforeMatches + 1;
+        st.matches = afterMatches;
+
+        int beforeWins = st.wins;
+        int afterWins = beforeWins + (isWin ? 1 : 0);
+        st.wins = afterWins;
+
+        int beforeGoals = st.teamGoals;
+        int afterGoals = beforeGoals + Math.max(0, side.getGoals());
+        st.teamGoals = afterGoals;
+
+        if (inTargetSeason) {
+            OrderedDuoPair pair = orderDuoPair(key.playerOneId(), key.playerTwoId(), playersMap);
+            LocalDateTime matchAt = match.getCreatedAt();
+            collectCrossedDuoMilestones(beforeMatches, afterMatches, StatsDto.DuoMilestoneCategory.MATCHES, DUO_MATCH_THRESHOLDS, pair, matchAt, match.getId(), achievedDuosOut);
+            collectCrossedDuoMilestones(beforeWins, afterWins, StatsDto.DuoMilestoneCategory.WINS, DUO_WIN_THRESHOLDS, pair, matchAt, match.getId(), achievedDuosOut);
+            collectCrossedDuoMilestones(beforeGoals, afterGoals, StatsDto.DuoMilestoneCategory.TEAM_GOALS, DUO_GOAL_THRESHOLDS, pair, matchAt, match.getId(), achievedDuosOut);
+        }
+    }
+
+    private void collectCrossedDuoMilestones(
+            int before,
+            int after,
+            StatsDto.DuoMilestoneCategory category,
+            NavigableSet<Integer> thresholds,
+            OrderedDuoPair pair,
+            LocalDateTime achievedAt,
+            String matchId,
+            List<StatsDto.AchievedDuoMilestone> out
+    ) {
+        if (after <= before) {
+            return;
+        }
+        for (Integer threshold : thresholds) {
+            if (before < threshold && after >= threshold) {
+                out.add(new StatsDto.AchievedDuoMilestone(
+                        pair.oneId, pair.oneAlias, pair.oneImageUrl,
+                        pair.twoId, pair.twoAlias, pair.twoImageUrl,
+                        category, threshold, achievedAt, matchId
+                ));
+            }
+        }
+    }
+
+    private void addUpcomingDuoIfEligible(
+            StatsDto.DuoMilestoneCategory category,
+            int currentValue,
+            NavigableSet<Integer> thresholds,
+            OrderedDuoPair pair,
+            List<StatsDto.UpcomingDuoMilestone> out
+    ) {
+        if (currentValue <= 0) {
+            return;
+        }
+        Integer next = thresholds.higher(currentValue);
+        if (next == null) {
+            return;
+        }
+        int remaining = next - currentValue;
+        double progress = BigDecimal.valueOf(currentValue * 100.0 / next)
+                .setScale(1, RoundingMode.HALF_UP)
+                .doubleValue();
+        out.add(new StatsDto.UpcomingDuoMilestone(
+                pair.oneId, pair.oneAlias, pair.oneImageUrl,
+                pair.twoId, pair.twoAlias, pair.twoImageUrl,
+                category, currentValue, next, remaining, progress
+        ));
+    }
+
+    private OrderedDuoPair orderDuoPair(Player p1, Player p2) {
+        String a1 = p1.getAlias() != null ? p1.getAlias() : "Nieznany";
+        String a2 = p2.getAlias() != null ? p2.getAlias() : "Nieznany";
+        int cmp = a1.compareToIgnoreCase(a2);
+        if (cmp < 0 || (cmp == 0 && p1.getId().compareTo(p2.getId()) <= 0)) {
+            return new OrderedDuoPair(p1.getId(), a1, p1.getImageUrl(), p2.getId(), a2, p2.getImageUrl());
+        }
+        return new OrderedDuoPair(p2.getId(), a2, p2.getImageUrl(), p1.getId(), a1, p1.getImageUrl());
+    }
+
+    private OrderedDuoPair orderDuoPair(String idA, String idB, Map<String, Player> playersMap) {
+        Player pA = playersMap.get(idA);
+        Player pB = playersMap.get(idB);
+        String aA = pA != null && pA.getAlias() != null ? pA.getAlias() : "Nieznany";
+        String imgA = pA != null ? pA.getImageUrl() : null;
+        String aB = pB != null && pB.getAlias() != null ? pB.getAlias() : "Nieznany";
+        String imgB = pB != null ? pB.getImageUrl() : null;
+        int cmp = aA.compareToIgnoreCase(aB);
+        if (cmp < 0 || (cmp == 0 && idA.compareTo(idB) <= 0)) {
+            return new OrderedDuoPair(idA, aA, imgA, idB, aB, imgB);
+        }
+        return new OrderedDuoPair(idB, aB, imgB, idA, aA, imgA);
     }
 
     private void collectCrossedMilestones(
@@ -303,6 +687,35 @@ public class StatsService {
         ));
     }
 
+    private record DuoKey(String playerOneId, String playerTwoId) {
+        static DuoKey of(String a, String b) {
+            return a.compareTo(b) <= 0 ? new DuoKey(a, b) : new DuoKey(b, a);
+        }
+    }
+
+    private record OrderedDuoPair(
+            String oneId,
+            String oneAlias,
+            String oneImageUrl,
+            String twoId,
+            String twoAlias,
+            String twoImageUrl
+    ) {}
+
+    private record MilestoneTimelineResult(
+            Map<String, MilestonePlayerState> states,
+            Map<DuoKey, MilestoneDuoState> duoStates,
+            List<StatsDto.AchievedMilestone> achievedInSeason,
+            List<StatsDto.AchievedDuoMilestone> achievedDuos,
+            List<StatsDto.SeasonDebutant> debutants
+    ) {}
+
+    private static class MilestoneDuoState {
+        int matches;
+        int wins;
+        int teamGoals;
+    }
+
     private static class MilestonePlayerState {
         int matches;
         int wins;
@@ -311,6 +724,8 @@ public class StatsService {
         int curWin;
         int curUnbeaten;
         int curScoring;
+        String firstSeasonId;
+        String firstMatchId;
         LocalDateTime firstMatchAt;
         LocalDateTime lastMatchAt;
     }

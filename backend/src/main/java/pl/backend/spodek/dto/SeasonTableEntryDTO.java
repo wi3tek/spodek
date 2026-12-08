@@ -32,6 +32,7 @@ public class SeasonTableEntryDTO {
     private BigDecimal eloDifference;
     private Integer rank;
     private boolean qualified = true;
+    private boolean debutant = false;
 
     private List<PlayerMatchSnapshot> history = new ArrayList<>();
 

@@ -8,6 +8,7 @@ import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
+import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
@@ -25,6 +26,7 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
+import pl.backend.spodek.service.stats.StatsService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -48,6 +50,7 @@ public class SeasonService {
     private final NotificationService notificationService;
     private final LeagueAccessService accessService;
     private final LimitsProperties limitsProperties;
+    private final StatsService statsService;
 
     private static final String ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private final SecureRandom secureRandom = new SecureRandom();
@@ -170,7 +173,7 @@ public class SeasonService {
 
     @Caching(evict = {
             @CacheEvict(value = "seasonById", key = "#id"),
-            @CacheEvict(value = { "seasonByCode", "liveResponse" }, allEntries = true)
+            @CacheEvict(value = { "seasonByCode", "liveResponse", "stats" }, allEntries = true)
     })
     public Season updateSeason(String id, Season season) {
         return seasonRepository.findById(id)
@@ -183,6 +186,8 @@ public class SeasonService {
                     String normalizedStatus = "FINISHED".equalsIgnoreCase(season.getStatus()) ? "FINISHED" : "ACTIVE";
                     boolean transitioningToFinished = !"FINISHED".equalsIgnoreCase(existing.getStatus())
                             && "FINISHED".equalsIgnoreCase(normalizedStatus);
+                    boolean transitioningToActive = "FINISHED".equalsIgnoreCase(existing.getStatus())
+                            && "ACTIVE".equalsIgnoreCase(normalizedStatus);
 
                     String effectiveType = existing.getEffectiveCompetitionType();
                     existing.setCompetitionType(effectiveType);
@@ -216,6 +221,14 @@ public class SeasonService {
                         existing.setEndDate(resolveSeasonEndDate(id));
                     } else {
                         existing.setEndDate(season.getEndDate());
+                    }
+
+                    if (transitioningToFinished && statsService != null) {
+                        existing.setMilestonesSnapshot(
+                                statsService.buildSeasonMilestonesSnapshot(existing.getLeagueId(), id)
+                        );
+                    } else if (transitioningToActive) {
+                        existing.setMilestonesSnapshot(null);
                     }
 
                     Season saved = seasonRepository.save(existing);
@@ -414,6 +427,8 @@ public class SeasonService {
             processMatchSide(statsMap, match, false, playersMap, eloByMatch, currentEloMap, globalMatchIndex, true);
         }
 
+        Set<String> debutantIds = resolveSeasonDebutantIds(season, seasonId, leagueId, matches);
+
         for (SeasonTableEntryDTO entry : statsMap.values()) {
             PlayerRatingHistory latestRating = latestRatingByPlayer.get(entry.getPlayerId());
 
@@ -425,9 +440,80 @@ public class SeasonService {
                 entry.setEloDifference(BigDecimal.ZERO);
             }
             entry.setGoalDifference(entry.getGoalsScored() - entry.getGoalsLost());
+            entry.setDebutant(debutantIds.contains(entry.getPlayerId()));
         }
 
         return rankAndSortSeasonTable(statsMap.values(), minMatchesRequired, seasonFinished, sortBy);
+    }
+
+    private Set<String> resolveSeasonDebutantIds(
+            Season season,
+            String seasonId,
+            String leagueId,
+            List<Match> seasonMatches
+    ) {
+        if (season != null
+                && Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus())
+                && season.getMilestonesSnapshot() != null
+                && season.getMilestonesSnapshot().getDebutants() != null) {
+            return season.getMilestonesSnapshot().getDebutants().stream()
+                    .map(StatsDto.SeasonDebutant::playerId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+        }
+        if (leagueId == null || leagueId.isBlank() || seasonId == null || seasonId.isBlank()) {
+            return Set.of();
+        }
+        List<Match> finishedLeagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
+                .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        Map<String, String> firstSeasonByPlayer = new HashMap<>();
+        for (Match m : finishedLeagueMatches) {
+            registerFirstMatchSeason(m.getHomeSide(), m.getSeasonId(), firstSeasonByPlayer);
+            registerFirstMatchSeason(m.getAwaySide(), m.getSeasonId(), firstSeasonByPlayer);
+        }
+
+        Set<String> debutants = new HashSet<>();
+        for (Map.Entry<String, String> entry : firstSeasonByPlayer.entrySet()) {
+            if (seasonId.equals(entry.getValue())) {
+                debutants.add(entry.getKey());
+            }
+        }
+
+        // Gracze rozgrywający swój absolutnie pierwszy mecz w lidze w trwającym (niezakończonym) meczu tego sezonu
+        for (Match m : seasonMatches) {
+            if (!m.isFinished()) {
+                collectUnfinishedDebutants(m.getHomeSide(), firstSeasonByPlayer, debutants);
+                collectUnfinishedDebutants(m.getAwaySide(), firstSeasonByPlayer, debutants);
+            }
+        }
+        return debutants;
+    }
+
+    private void registerFirstMatchSeason(Match.MatchSide side, String matchSeasonId, Map<String, String> firstSeasonByPlayer) {
+        if (side == null || side.getPlayers() == null || matchSeasonId == null) return;
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            String pid = ps.getPlayerId();
+            if (pid != null && !pid.isBlank()) {
+                firstSeasonByPlayer.putIfAbsent(pid, matchSeasonId);
+            }
+        }
+    }
+
+    private void collectUnfinishedDebutants(
+            Match.MatchSide side,
+            Map<String, String> firstSeasonByPlayer,
+            Set<String> debutants
+    ) {
+        if (side == null || side.getPlayers() == null) return;
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            String pid = ps.getPlayerId();
+            if (pid != null && !pid.isBlank() && !firstSeasonByPlayer.containsKey(pid)) {
+                debutants.add(pid);
+            }
+        }
     }
 
     public static int resolveMinMatchesRequired(Season season) {
