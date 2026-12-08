@@ -140,6 +140,22 @@
   flex: 1;
 }
 
+.ppp-card-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ppp-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #22c55e;
+  line-height: 1;
+}
+
 .ppp-card-name {
   font-size: 0.85rem;
   font-weight: 600;

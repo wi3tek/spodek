@@ -412,27 +412,26 @@
 .attendance-grid-mini {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 7px;
 
   @media (max-width: 768px) {
     width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 .empty-state-mini {
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
 }
 
 .attendance-item-mini {
   display: inline-flex;
   align-items: center;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   box-sizing: border-box;
   min-width: 0;
-  overflow: hidden;
   gap: 6px;
   padding: 6px 10px;
   background: var(--card-bg);
@@ -441,7 +440,12 @@
   cursor: pointer;
   font-size: 0.82rem;
   font-weight: 700;
+  white-space: nowrap;
   transition: all 0.15s ease;
+
+  input[type="checkbox"] {
+    flex-shrink: 0;
+  }
 
   @media (max-width: 960px) {
     font-size: 0.78rem;
@@ -2031,10 +2035,19 @@
 }
 
 .player-header-main {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
+}
+
+.player-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #16a34a;
+  line-height: 1;
 }
 
 .player-kind-pill {
