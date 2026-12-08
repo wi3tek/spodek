@@ -59,6 +59,9 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
       errorsPl.push('Drabinka wymaga co najmniej 2 uczestników (lub pozostaw pustą i dodaj później).');
       errorsEn.push('Bracket requires at least 2 participants (or leave empty to add later).');
     }
+    const byeCount = entriesCount >= 2 ? Math.max(0, target - entriesCount) : 0;
+    const byePl = byeCount > 0 ? ` (${byeCount} wolnych losów BYE)` : '';
+    const byeEn = byeCount > 0 ? ` (${byeCount} BYE slots)` : '';
     return {
       valid: errorsPl.length === 0,
       totalParticipants: entriesCount,
@@ -67,8 +70,8 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
       directPerGroup: 0,
       crossQualifiersCount: 0,
       crossSourcePosition: 0,
-      summaryPl: `Bez fazy grupowej • Drabinka na ${target} miejsc`,
-      summaryEn: `No group stage • ${target}-team bracket`,
+      summaryPl: `Bez fazy grupowej • Drabinka na ${target} miejsc${byePl}`,
+      summaryEn: `No group stage • ${target}-team bracket${byeEn}`,
       errorsPl,
       errorsEn,
     };

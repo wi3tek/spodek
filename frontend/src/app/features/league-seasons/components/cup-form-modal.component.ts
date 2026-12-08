@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import {
   CupBracketMode,
   CupBracketPairingMethod,
+  CupBracketSlot,
   CupConfig,
   CupCrossGroupRankingMethod,
   CupEntry,
@@ -303,10 +304,132 @@ export class CupFormModalComponent implements OnInit {
     }[];
     pairs?: {
       pairIndex: number;
-      home: { displayName: string; pot: number | null } | null;
-      away: { displayName: string; pot: number | null } | null;
+      home: { entryId: string; displayName: string; pot: number | null } | null;
+      away: { entryId: string; displayName: string; pot: number | null } | null;
     }[];
   } | null>(null);
+
+  readonly BYE_VALUE = '__BYE__';
+  manualPairs = signal<{ home: string; away: string }[]>([]);
+
+  readonly finalTwoLegged = computed<boolean>(
+    () => this.twoLeggedKnockout() && !this.singleMatchFinal(),
+  );
+
+  readonly manualBracketSize = computed<number>(() =>
+    this.nextPowerOfTwo(Math.max(2, this.entries().length || this.plannedParticipantsCount())),
+  );
+
+  readonly manualPairCount = computed<number>(() => Math.max(1, this.manualBracketSize() / 2));
+
+  readonly manualPairingValidation = computed(() => {
+    const entries = this.entries();
+    const n = entries.length;
+    const s = this.manualBracketSize();
+    const expectedPairs = Math.max(1, s / 2);
+    const expectedByes = Math.max(0, s - n);
+    const pairs = this.manualPairs();
+
+    if (n < 2) {
+      return {
+        valid: false,
+        byeCount: 0,
+        expectedByes,
+        errorPl: 'Dodaj co najmniej 2 uczestników, aby ułożyć pary.',
+        errorEn: 'Add at least 2 participants to arrange pairs.',
+      };
+    }
+
+    if (pairs.length !== expectedPairs) {
+      return {
+        valid: false,
+        byeCount: 0,
+        expectedByes,
+        errorPl: `Uzupełnij wszystkie ${expectedPairs} pary 1. rundy.`,
+        errorEn: `Complete all ${expectedPairs} first-round pairs.`,
+      };
+    }
+
+    const validEntryIds = new Set(entries.map((e) => e.entryId));
+    const seen = new Set<string>();
+    let byeCount = 0;
+
+    for (const pair of pairs) {
+      const h = pair.home || '';
+      const a = pair.away || '';
+      if (!h || !a) {
+        return {
+          valid: false,
+          byeCount,
+          expectedByes,
+          errorPl: 'Każdy slot w 1. rundzie musi mieć wybranego uczestnika lub Wolny los (BYE).',
+          errorEn: 'Every first-round slot must have a participant or BYE selected.',
+        };
+      }
+      if (h === this.BYE_VALUE && a === this.BYE_VALUE) {
+        return {
+          valid: false,
+          byeCount,
+          expectedByes,
+          errorPl: 'Jedna para nie może mieć dwóch wolnych losów (BYE vs BYE).',
+          errorEn: 'A single pair cannot have two BYEs (BYE vs BYE).',
+        };
+      }
+      for (const side of [h, a]) {
+        if (side === this.BYE_VALUE) {
+          byeCount++;
+        } else {
+          if (!validEntryIds.has(side)) {
+            return {
+              valid: false,
+              byeCount,
+              expectedByes,
+              errorPl: 'Wybrano nieaktualnego uczestnika w parze.',
+              errorEn: 'Selected an invalid participant in a pair.',
+            };
+          }
+          if (seen.has(side)) {
+            return {
+              valid: false,
+              byeCount,
+              expectedByes,
+              errorPl: 'Ta sama drużyna nie może występować w dwóch slotach 1. rundy.',
+              errorEn: 'The same team cannot appear twice in the 1st round.',
+            };
+          }
+          seen.add(side);
+        }
+      }
+    }
+
+    if (byeCount !== expectedByes) {
+      return {
+        valid: false,
+        byeCount,
+        expectedByes,
+        errorPl: `Nieprawidłowa liczba wolnych losów (BYE): wybrano ${byeCount}, wymagane ${expectedByes}.`,
+        errorEn: `Invalid BYE count: selected ${byeCount}, required ${expectedByes}.`,
+      };
+    }
+
+    if (seen.size !== n) {
+      return {
+        valid: false,
+        byeCount,
+        expectedByes,
+        errorPl: 'Wszyscy dodani uczestnicy muszą być przypisani do par 1. rundy.',
+        errorEn: 'All added participants must be assigned to first-round pairs.',
+      };
+    }
+
+    return {
+      valid: true,
+      byeCount,
+      expectedByes,
+      errorPl: undefined,
+      errorEn: undefined,
+    };
+  });
 
   allCurrentEntries = computed<CupEntry[]>(() => {
     if (this.stageStructure() === 'BRACKET_ONLY') {
@@ -415,7 +538,22 @@ export class CupFormModalComponent implements OnInit {
     this.cupGroups.set(this.cloneGroups(cfg.cupGroups ?? []));
     this.entries.set(this.cloneEntries(cfg.entries ?? []));
     if (cfg.stageStructure === 'BRACKET_ONLY') {
-      this.plannedParticipantsCount.set(Math.max(4, cfg.entries?.length || cfg.knockoutTargetSize || 8));
+      const count = Math.max(2, cfg.entries?.length || cfg.knockoutTargetSize || 8);
+      this.plannedParticipantsCount.set(count);
+      if (cfg.bracketPairingMethod === 'MANUAL' && cfg.cupBracketSlots?.length) {
+        const s = this.nextPowerOfTwo(count);
+        const firstRound = this.resolveRoundNameForSize(s);
+        const initial = cfg.cupBracketSlots
+          .filter((sl) => sl.round === firstRound)
+          .sort((a, b) => a.slotIndex - b.slotIndex)
+          .map((sl) => ({
+            home: sl.homeBye ? this.BYE_VALUE : (sl.homeEntryId || ''),
+            away: sl.awayBye ? this.BYE_VALUE : (sl.awayEntryId || ''),
+          }));
+        if (initial.length > 0) {
+          this.manualPairs.set(initial);
+        }
+      }
     } else {
       const sumSizes = (cfg.cupGroups ?? []).reduce((sum, g) => sum + (g.maxSize || 0), 0);
       this.plannedParticipantsCount.set(sumSizes > 0 ? sumSizes : cfg.knockoutTargetSize || 16);
@@ -445,7 +583,7 @@ export class CupFormModalComponent implements OnInit {
       } else if (skipEntryWarning) {
         this.entries.set([]);
       }
-      this.plannedParticipantsCount.set(Math.max(4, preset.knockoutTargetSize));
+      this.plannedParticipantsCount.set(Math.max(2, preset.knockoutTargetSize));
     } else if (preset.stageStructure === 'SWISS_PLUS_BRACKET') {
       const swissGroup: CupGroupConfig = {
         groupId: 'SWISS',
@@ -491,7 +629,13 @@ export class CupFormModalComponent implements OnInit {
     if (next === 'BRACKET_ONLY') {
       this.cupGroups.set([]);
       this.entries.set(pool);
-      this.plannedParticipantsCount.set(Math.max(4, pool.length || this.knockoutTargetSize()));
+      const count = Math.max(2, pool.length || this.knockoutTargetSize());
+      this.plannedParticipantsCount.set(count);
+      this.knockoutTargetSize.set(this.nextPowerOfTwo(count));
+      if (this.knockoutTargetSize() === 2) {
+        this.thirdPlaceMatch.set(false);
+      }
+      this.syncManualPairsIfActive();
     } else if (next === 'SWISS_PLUS_BRACKET') {
       const swissSize = Math.max(36, pool.length);
       this.cupGroups.set([
@@ -552,7 +696,18 @@ export class CupFormModalComponent implements OnInit {
     const count = Math.max(2, Math.min(128, Math.floor(Number(rawValue) || 2)));
     this.plannedParticipantsCount.set(count);
     this.presetId.set('CUSTOM');
-    if (this.stageStructure() === 'GROUPS_PLUS_BRACKET') {
+    if (count === 2) {
+      if (this.stageStructure() !== 'BRACKET_ONLY') {
+        this.onStageStructureChange('BRACKET_ONLY');
+      }
+      this.plannedParticipantsCount.set(2);
+      this.knockoutTargetSize.set(2);
+      this.thirdPlaceMatch.set(false);
+      this.syncManualPairsIfActive();
+    } else if (this.stageStructure() === 'BRACKET_ONLY') {
+      this.knockoutTargetSize.set(this.nextPowerOfTwo(count));
+      this.syncManualPairsIfActive();
+    } else if (this.stageStructure() === 'GROUPS_PLUS_BRACKET') {
       const gCount = Math.max(1, this.cupGroups().length);
       if (count < gCount) {
         this.plannedParticipantsCount.set(gCount);
@@ -566,6 +721,135 @@ export class CupFormModalComponent implements OnInit {
       );
     }
     this.fieldErrors.update((e) => ({ ...e, groups: undefined }));
+  }
+
+  onKnockoutTargetSizeChange(rawSize: number | string): void {
+    const size = Math.max(2, Math.floor(Number(rawSize) || 2));
+    this.presetId.set('CUSTOM');
+    if (size === 2) {
+      if (this.stageStructure() !== 'BRACKET_ONLY') {
+        this.onStageStructureChange('BRACKET_ONLY');
+      }
+      this.plannedParticipantsCount.set(2);
+      this.knockoutTargetSize.set(2);
+      this.thirdPlaceMatch.set(false);
+      this.syncManualPairsIfActive();
+    } else {
+      this.knockoutTargetSize.set(size);
+      if (this.stageStructure() === 'BRACKET_ONLY') {
+        this.plannedParticipantsCount.set(size);
+        this.syncManualPairsIfActive();
+      }
+    }
+    this.fieldErrors.update((e) => ({ ...e, groups: undefined }));
+  }
+
+  onFinalTwoLeggedChange(checked: boolean): void {
+    this.twoLeggedKnockout.set(checked);
+    this.singleMatchFinal.set(!checked);
+  }
+
+  setBracketPairingMethod(method: CupBracketPairingMethod): void {
+    this.bracketPairingMethod.set(method);
+    if (method === 'MANUAL') {
+      this.drawPreview.set(null);
+      this.syncManualPairsToCurrentEntries(true);
+    }
+  }
+
+  updateManualPairSlot(pairIndex: number, side: 'home' | 'away', value: string): void {
+    this.manualPairs.update((list) =>
+      list.map((p, idx) => (idx === pairIndex ? { ...p, [side]: value } : p)),
+    );
+  }
+
+  autoFillManualPairs(): void {
+    this.syncManualPairsToCurrentEntries(true, true);
+  }
+
+  clearManualPairs(): void {
+    const count = this.manualPairCount();
+    this.manualPairs.set(Array.from({ length: count }, () => ({ home: '', away: '' })));
+  }
+
+  private syncManualPairsIfActive(): void {
+    if (this.stageStructure() === 'BRACKET_ONLY' && this.bracketPairingMethod() === 'MANUAL') {
+      this.syncManualPairsToCurrentEntries(true);
+    }
+  }
+
+  private syncManualPairsToCurrentEntries(autoFillIfEmpty = false, forceOverwrite = false): void {
+    const entries = this.entries();
+    const s = this.manualBracketSize();
+    const pairCount = Math.max(1, s / 2);
+    const validIds = new Set(entries.map((e) => e.entryId));
+    const current = this.manualPairs();
+    const hasAnyValue = current.some((p) => p.home || p.away);
+
+    if (!forceOverwrite && current.length === pairCount && (!autoFillIfEmpty || hasAnyValue)) {
+      this.manualPairs.set(
+        current.map((p) => ({
+          home: p.home === this.BYE_VALUE || validIds.has(p.home) ? p.home : '',
+          away: p.away === this.BYE_VALUE || validIds.has(p.away) ? p.away : '',
+        })),
+      );
+      return;
+    }
+
+    if (entries.length < 2) {
+      this.manualPairs.set(Array.from({ length: pairCount }, () => ({ home: '', away: '' })));
+      return;
+    }
+
+    const pairIndices = this.buildSeededPairIndices(pairCount);
+    const pairs = pairIndices.map((i) => {
+      const h = entries[i]?.entryId ?? this.BYE_VALUE;
+      const awayIdx = s - 1 - i;
+      const a = awayIdx < entries.length && awayIdx !== i ? entries[awayIdx].entryId : this.BYE_VALUE;
+      return { home: h, away: a };
+    });
+    this.manualPairs.set(pairs);
+  }
+
+  nextPowerOfTwo(n: number): number {
+    const clamped = Math.max(2, Math.min(32, Math.floor(n || 2)));
+    let size = 2;
+    while (size < clamped && size < 32) {
+      size *= 2;
+    }
+    return size;
+  }
+
+  private resolveRoundNameForSize(size: number): string {
+    switch (size) {
+      case 2:
+        return 'FINAL';
+      case 4:
+        return 'SEMI_FINAL';
+      case 8:
+        return 'QUARTER_FINAL';
+      case 32:
+        return 'ROUND_OF_32';
+      default:
+        return 'ROUND_OF_16';
+    }
+  }
+
+  private buildSeededPairIndices(pairCount: number): number[] {
+    if (pairCount <= 1) return [0];
+    let order = [0];
+    let currentSize = 1;
+    while (currentSize < pairCount) {
+      const nextSize = currentSize * 2;
+      const nextOrder: number[] = [];
+      for (const seed of order) {
+        nextOrder.push(seed);
+        nextOrder.push(nextSize - 1 - seed);
+      }
+      order = nextOrder;
+      currentSize = nextSize;
+    }
+    return order;
   }
 
   onGroupCountChange(rawCount: number | string): void {
@@ -814,6 +1098,7 @@ export class CupFormModalComponent implements OnInit {
     this.newBracketEntryName.set('');
     this.newBracketEntryTeamId.set('');
     this.bracketTeamSearchQuery.set('');
+    this.syncManualPairsIfActive();
   }
 
   onBracketTeamSelect(teamId: string): void {
@@ -869,6 +1154,7 @@ export class CupFormModalComponent implements OnInit {
     };
     if (this.stageStructure() === 'BRACKET_ONLY' || !groupId) {
       this.entries.update((list) => [...list, { ...entry, groupOrder: list.length + 1 }]);
+      this.syncManualPairsIfActive();
     } else {
       const targetGroupId = this.resolveTargetGroupId(groupId);
       this.appendEntryToGroup(targetGroupId, entry);
@@ -905,6 +1191,7 @@ export class CupFormModalComponent implements OnInit {
     };
     if (this.stageStructure() === 'BRACKET_ONLY' || !groupId) {
       this.entries.update((list) => [...list, { ...entry, groupOrder: list.length + 1 }]);
+      this.syncManualPairsIfActive();
     } else {
       const targetGroupId = this.resolveTargetGroupId(groupId);
       this.appendEntryToGroup(targetGroupId, entry);
@@ -934,6 +1221,7 @@ export class CupFormModalComponent implements OnInit {
   removeBracketEntry(entryId: string): void {
     this.entries.update((list) => list.filter((e) => e.entryId !== entryId));
     this.refreshUnmatchedRows();
+    this.syncManualPairsIfActive();
   }
 
   toggleParticipantPlayer(entryId: string, playerId: string, checked: boolean): void {
@@ -1251,24 +1539,28 @@ export class CupFormModalComponent implements OnInit {
     }
 
     if (structure === 'BRACKET_ONLY') {
+      this.bracketPairingMethod.set('RANDOM');
       this.entries.set(ordered);
-      const target = Math.max(this.knockoutTargetSize(), ordered.length);
-      const slotSize = target <= 4 ? 4 : target <= 8 ? 8 : target <= 16 ? 16 : 32;
+      const slotSize = this.nextPowerOfTwo(Math.max(2, ordered.length));
+      this.knockoutTargetSize.set(slotSize);
       const pairCount = Math.max(1, slotSize / 2);
-      const pairs = Array.from({ length: pairCount }, (_, i) => {
+      const pairOrder = this.buildSeededPairIndices(pairCount);
+      const pairs = pairOrder.map((i, idx) => {
         const home = ordered[i] ?? null;
         const awayIdx = slotSize - 1 - i;
         const away = awayIdx < ordered.length && awayIdx !== i ? ordered[awayIdx] : null;
         return {
-          pairIndex: i + 1,
+          pairIndex: idx + 1,
           home: home
             ? {
+                entryId: home.entryId,
                 displayName: home.displayName,
                 pot: this.potsEnabled() ? this.getEntryPot(home.entryId) : null,
               }
             : null,
           away: away
             ? {
+                entryId: away.entryId,
                 displayName: away.displayName,
                 pot: this.potsEnabled() ? this.getEntryPot(away.entryId) : null,
               }
@@ -1288,12 +1580,14 @@ export class CupFormModalComponent implements OnInit {
           pairIndex: i + 1,
           home: home
             ? {
+                entryId: home.entryId,
                 displayName: home.displayName,
                 pot: this.potsEnabled() ? this.getEntryPot(home.entryId) : null,
               }
             : null,
           away: away
             ? {
+                entryId: away.entryId,
                 displayName: away.displayName,
                 pot: this.potsEnabled() ? this.getEntryPot(away.entryId) : null,
               }
@@ -1319,7 +1613,7 @@ export class CupFormModalComponent implements OnInit {
     const rows: string[] = ['Grupa;Drużyna'];
 
     if (this.stageStructure() === 'BRACKET_ONLY') {
-      const count = Math.max(4, this.knockoutTargetSize());
+      const count = Math.max(2, this.plannedParticipantsCount() || this.knockoutTargetSize());
       for (let i = 1; i <= count; i++) {
         rows.push('Drabinka;');
       }
@@ -1656,6 +1950,14 @@ export class CupFormModalComponent implements OnInit {
     if (this.stageStructure() === 'BRACKET_ONLY') {
       if (!plan.valid) {
         errors.entries = this.i18n.pick(plan.errorsPl[0], plan.errorsEn[0]);
+      } else if (this.bracketPairingMethod() === 'MANUAL') {
+        const mpv = this.manualPairingValidation();
+        if (!mpv.valid) {
+          errors.entries = this.i18n.pick(
+            mpv.errorPl || 'Popraw ręczne parowanie drabinki.',
+            mpv.errorEn || 'Fix manual bracket pairing.',
+          );
+        }
       }
     } else {
       const groups = this.cupGroups();
@@ -1737,6 +2039,25 @@ export class CupFormModalComponent implements OnInit {
     const normalizedEntries =
       this.stageStructure() === 'BRACKET_ONLY' ? applyComputedSeeds(this.entries()) : [];
 
+    let initialBracketSlots: CupBracketSlot[] = this.cup()?.cupConfig?.cupBracketSlots ?? [];
+    if (this.stageStructure() === 'BRACKET_ONLY' && !(this.isEdit() && this.cup()?.hasPlayedMatches)) {
+      if (this.bracketPairingMethod() === 'MANUAL') {
+        initialBracketSlots = this.buildBracketSlotsFromPairIds(this.manualPairs(), normalizedEntries);
+      } else if (
+        this.bracketPairingMethod() === 'RANDOM' &&
+        this.drawPreview()?.mode === 'PAIRS' &&
+        (this.drawPreview()?.pairs?.length ?? 0) > 0
+      ) {
+        const previewPairs = (this.drawPreview()?.pairs ?? []).map((p) => ({
+          home: p.home?.entryId ?? this.BYE_VALUE,
+          away: p.away?.entryId ?? this.BYE_VALUE,
+        }));
+        initialBracketSlots = this.buildBracketSlotsFromPairIds(previewPairs, normalizedEntries);
+      } else {
+        initialBracketSlots = [];
+      }
+    }
+
     const cupConfig: CupConfig = {
       presetId: this.presetId(),
       bracketMode: this.bracketMode(),
@@ -1744,8 +2065,11 @@ export class CupFormModalComponent implements OnInit {
       playerFormat: this.cupMatchFormat() as CupPlayerFormat,
       stageStructure: this.stageStructure(),
       bracketPairingMethod: this.bracketPairingMethod(),
-      knockoutTargetSize: this.knockoutTargetSize(),
-      thirdPlaceMatch: this.thirdPlaceMatch(),
+      knockoutTargetSize:
+        this.stageStructure() === 'BRACKET_ONLY'
+          ? this.nextPowerOfTwo(Math.max(2, normalizedEntries.length || this.knockoutTargetSize()))
+          : this.knockoutTargetSize(),
+      thirdPlaceMatch: this.knockoutTargetSize() === 2 ? false : this.thirdPlaceMatch(),
       twoLeggedKnockout: this.twoLeggedKnockout(),
       singleMatchFinal: this.singleMatchFinal(),
       groupTieBreaker: this.groupTieBreaker(),
@@ -1754,7 +2078,7 @@ export class CupFormModalComponent implements OnInit {
       playerTableEnabled: isClubTeams,
       playerTableSortBy: this.playerTableSortBy(),
       cupGroups: normalizedGroups,
-      cupBracketSlots: this.cup()?.cupConfig?.cupBracketSlots ?? [],
+      cupBracketSlots: initialBracketSlots,
       entries: normalizedEntries,
     };
 
@@ -1796,6 +2120,40 @@ export class CupFormModalComponent implements OnInit {
   }
 
   // ==================== HELPERS ====================
+
+  private buildBracketSlotsFromPairIds(
+    pairs: { home: string; away: string }[],
+    entries: CupEntry[],
+  ): CupBracketSlot[] {
+    const byId = new Map(entries.map((e) => [e.entryId, e]));
+    const slotSize = Math.max(2, pairs.length * 2);
+    const round = this.resolveRoundNameForSize(slotSize);
+
+    return pairs.map((p, idx) => {
+      const homeBye = !p.home || p.home === this.BYE_VALUE;
+      const awayBye = !p.away || p.away === this.BYE_VALUE;
+      const he = !homeBye ? byId.get(p.home) : undefined;
+      const ae = !awayBye ? byId.get(p.away) : undefined;
+      const slotId = `${round}-${idx + 1}`;
+      return {
+        slotId,
+        round,
+        slotIndex: idx,
+        homeEntryId: he?.entryId ?? null,
+        awayEntryId: ae?.entryId ?? null,
+        homeTeamId: he?.teamId ?? null,
+        awayTeamId: ae?.teamId ?? null,
+        homeName: he?.displayName ?? null,
+        awayName: ae?.displayName ?? null,
+        homePlayerIds: he?.playerIds ?? [],
+        awayPlayerIds: ae?.playerIds ?? [],
+        homeBye,
+        awayBye,
+        winnerEntryId: awayBye && he ? he.entryId : homeBye && ae ? ae.entryId : null,
+        tieId: slotId,
+      };
+    });
+  }
 
   private collectAllCurrentEntries(): CupEntry[] {
     if (this.stageStructure() === 'BRACKET_ONLY') {

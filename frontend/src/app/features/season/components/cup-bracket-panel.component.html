@@ -66,6 +66,31 @@
           </div>
         </div>
 
+        @if (canConfigureFirstRoundPairing()) {
+          <div class="bracket-pairing-actions" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="submittingAction()"
+              (click)="randomizeFirstRoundPairs()"
+            >
+              <app-spoda-icon name="refresh" [size]="14" />
+              {{ i18n.pick('Losuj pary (z wolnymi losami)', 'Draw pairs (with BYEs)') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn--sm"
+              [class.btn--primary]="showManualPairingEditor()"
+              [class.btn--secondary]="!showManualPairingEditor()"
+              [disabled]="submittingAction()"
+              (click)="showManualPairingEditor() ? closeManualPairingEditor() : openManualPairingEditor()"
+            >
+              <app-spoda-icon name="sliders" [size]="14" />
+              {{ i18n.pick('Ułóż pary ręcznie', 'Manual pairing') }}
+            </button>
+          </div>
+        }
+
         @if (swapSource(); as src) {
           <div class="swap-active-pill">
             <span>
@@ -77,6 +102,76 @@
           </div>
         }
       </div>
+
+      @if (showManualPairingEditor() && canConfigureFirstRoundPairing()) {
+        <div class="bracket-manual-pairing-panel" style="margin-top: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--border-subtle, rgba(255,255,255,0.12)); background: var(--surface-elevated, rgba(255,255,255,0.03));">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+            <strong>
+              {{
+                i18n.pick(
+                  'Układanie par 1. rundy (' + manualPairs().length + ' par, ' + ((firstRound()?.slots?.length ?? 0) * 2 - firstRoundParticipants().length) + ' BYE)',
+                  '1st-round manual pairing (' + manualPairs().length + ' pairs, ' + ((firstRound()?.slots?.length ?? 0) * 2 - firstRoundParticipants().length) + ' BYE)'
+                )
+              }}
+            </strong>
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn--secondary btn--sm" (click)="closeManualPairingEditor()">
+                {{ i18n.t('common.cancel') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="submittingAction() || !manualPairingValidation().valid"
+                (click)="saveManualFirstRoundPairs()"
+              >
+                <app-spoda-icon name="check" [size]="14" />
+                {{ submittingAction() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zapisz pary', 'Save pairs') }}
+              </button>
+            </div>
+          </div>
+
+          @let mpv = manualPairingValidation();
+          @if (!mpv.valid && (mpv.errorPl || mpv.errorEn)) {
+            <div class="cup-alert cup-alert--warn" style="margin-bottom: 10px;">
+              <app-spoda-icon name="alert" [size]="15" />
+              <span>{{ i18n.pick(mpv.errorPl || '', mpv.errorEn || '') }}</span>
+            </div>
+          }
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px;">
+            @for (pair of manualPairs(); track $index; let pIdx = $index) {
+              <div style="display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; border: 1px solid var(--border-subtle, rgba(255,255,255,0.1));">
+                <span style="font-size: 12px; opacity: 0.7; min-width: 24px;">#{{ pIdx + 1 }}</span>
+                <select
+                  class="spoda-control spoda-control--sm"
+                  [ngModel]="pair.home"
+                  (ngModelChange)="updateManualPairSlot(pIdx, 'home', $event)"
+                  [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gospodarz', 'Pair ' + (pIdx + 1) + ' home')"
+                >
+                  <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
+                  @for (p of firstRoundParticipants(); track p.entryId) {
+                    <option [value]="p.entryId">{{ p.displayName }}</option>
+                  }
+                  <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                </select>
+                <span style="font-size: 12px; opacity: 0.6;">vs</span>
+                <select
+                  class="spoda-control spoda-control--sm"
+                  [ngModel]="pair.away"
+                  (ngModelChange)="updateManualPairSlot(pIdx, 'away', $event)"
+                  [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gość', 'Pair ' + (pIdx + 1) + ' away')"
+                >
+                  <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
+                  @for (p of firstRoundParticipants(); track p.entryId) {
+                    <option [value]="p.entryId">{{ p.displayName }}</option>
+                  }
+                  <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                </select>
+              </div>
+            }
+          </div>
+        </div>
+      }
 
       @if (br.hasBracket && rounds().length > 1) {
         <div class="bracket-round-pills" role="tablist" [attr.aria-label]="i18n.pick('Filtr rund drabinki', 'Bracket round filter')">

@@ -204,10 +204,11 @@
               id="cupBracketPairingMethod"
               class="spoda-control"
               [ngModel]="bracketPairingMethod()"
-              (ngModelChange)="bracketPairingMethod.set($event)"
+              (ngModelChange)="setBracketPairingMethod($event)"
             >
               <option value="CLASSIC">{{ i18n.pick('Klasyczne (EURO / MŚ)', 'Classic (EURO / World Cup)') }}</option>
               <option value="RANDOM">{{ i18n.pick('Losowanie', 'Random draw') }}</option>
+              <option value="MANUAL">{{ i18n.pick('Ułóż pary ręcznie', 'Manual pairing') }}</option>
             </select>
           </div>
 
@@ -245,22 +246,24 @@
         <!-- PRZEPŁYW: LICZBA UCZESTNIKÓW -> GRUPY -> WIELKOŚĆ DRABINKI -->
         <div class="cup-structure-flow-card">
           <div class="cup-structure-flow-grid">
-            @if (stageStructure() !== 'BRACKET_ONLY') {
-              <div class="spoda-field">
-                <label class="spoda-label" for="cupParticipantsCount">
-                  {{ i18n.pick('1. Liczba uczestników', '1. Number of participants') }}
-                </label>
-                <input
-                  id="cupParticipantsCount"
-                  type="number"
-                  min="2"
-                  max="128"
-                  class="spoda-control"
-                  [ngModel]="plannedParticipantsCount()"
-                  (ngModelChange)="onPlannedParticipantsChange($event)"
-                />
-              </div>
-            }
+            <div class="spoda-field">
+              <label class="spoda-label" for="cupParticipantsCount">
+                {{
+                  stageStructure() === 'BRACKET_ONLY'
+                    ? i18n.pick('Liczba uczestników (min. 2)', 'Number of participants (min. 2)')
+                    : i18n.pick('1. Liczba uczestników', '1. Number of participants')
+                }}
+              </label>
+              <input
+                id="cupParticipantsCount"
+                type="number"
+                min="2"
+                [max]="stageStructure() === 'BRACKET_ONLY' ? 32 : 128"
+                class="spoda-control"
+                [ngModel]="plannedParticipantsCount()"
+                (ngModelChange)="onPlannedParticipantsChange($event)"
+              />
+            </div>
 
             @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
               <div class="spoda-field">
@@ -304,8 +307,9 @@
                 id="cupKnockoutSize"
                 class="spoda-control"
                 [ngModel]="knockoutTargetSize()"
-                (ngModelChange)="knockoutTargetSize.set(+$event); fieldErrors.update(e => ({ ...e, groups: undefined }))"
+                (ngModelChange)="onKnockoutTargetSizeChange($event)"
               >
+                <option [value]="2">2 ({{ i18n.pick('Finał', 'Final') }})</option>
                 <option [value]="4">4 (1/2 finału)</option>
                 <option [value]="8">8 (1/4 finału)</option>
                 <option [value]="16">16 (1/8 finału)</option>
@@ -354,19 +358,26 @@
 
         <!-- PRZEŁĄCZNIKI ZASAD -->
         <div class="cup-toggles-grid">
-          <label class="cup-toggle-row">
-            <input type="checkbox" [ngModel]="thirdPlaceMatch()" (ngModelChange)="thirdPlaceMatch.set($event)" />
-            <span>{{ i18n.pick('Mecz o 3. miejsce', 'Third place match') }}</span>
-          </label>
-          <label class="cup-toggle-row">
-            <input type="checkbox" [ngModel]="twoLeggedKnockout()" (ngModelChange)="twoLeggedKnockout.set($event)" />
-            <span>{{ i18n.pick('Dwumecze w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout (no away goals)') }}</span>
-          </label>
-          @if (twoLeggedKnockout()) {
+          @if (knockoutTargetSize() === 2) {
             <label class="cup-toggle-row">
-              <input type="checkbox" [ngModel]="singleMatchFinal()" (ngModelChange)="singleMatchFinal.set($event)" />
-              <span>{{ i18n.pick('Finał jako 1 mecz (neutralny)', 'Single-match final') }}</span>
+              <input type="checkbox" [ngModel]="finalTwoLegged()" (ngModelChange)="onFinalTwoLeggedChange($event)" />
+              <span>{{ i18n.pick('Dwumecz w finale (mecz i rewanż)', 'Two-legged final (home & away)') }}</span>
             </label>
+          } @else {
+            <label class="cup-toggle-row">
+              <input type="checkbox" [ngModel]="thirdPlaceMatch()" (ngModelChange)="thirdPlaceMatch.set($event)" />
+              <span>{{ i18n.pick('Mecz o 3. miejsce', 'Third place match') }}</span>
+            </label>
+            <label class="cup-toggle-row">
+              <input type="checkbox" [ngModel]="twoLeggedKnockout()" (ngModelChange)="twoLeggedKnockout.set($event)" />
+              <span>{{ i18n.pick('Dwumecze w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout (no away goals)') }}</span>
+            </label>
+            @if (twoLeggedKnockout()) {
+              <label class="cup-toggle-row">
+                <input type="checkbox" [ngModel]="singleMatchFinal()" (ngModelChange)="singleMatchFinal.set($event)" />
+                <span>{{ i18n.pick('Finał jako 1 mecz (neutralny)', 'Single-match final') }}</span>
+              </label>
+            }
           }
           @if (bracketMode() === 'CLUB_TEAMS') {
             <label class="cup-toggle-row">
@@ -630,6 +641,29 @@
                   <app-spoda-icon name="refresh" [size]="14" />
                   {{ i18n.pick('Losuj grupy', 'Draw groups') }}
                 </button>
+              } @else if (stageStructure() === 'BRACKET_ONLY') {
+                <button
+                  type="button"
+                  class="btn btn--sm"
+                  [class.btn--primary]="bracketPairingMethod() !== 'MANUAL'"
+                  [class.btn--secondary]="bracketPairingMethod() === 'MANUAL'"
+                  [disabled]="totalEntriesCount() < 2"
+                  (click)="drawPairs()"
+                >
+                  <app-spoda-icon name="refresh" [size]="14" />
+                  {{ i18n.pick('Losuj pary (z wolnymi losami)', 'Draw pairs (with BYEs)') }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--sm"
+                  [class.btn--primary]="bracketPairingMethod() === 'MANUAL'"
+                  [class.btn--secondary]="bracketPairingMethod() !== 'MANUAL'"
+                  [disabled]="totalEntriesCount() < 2"
+                  (click)="setBracketPairingMethod('MANUAL')"
+                >
+                  <app-spoda-icon name="sliders" [size]="14" />
+                  {{ i18n.pick('Ułóż pary ręcznie', 'Manual pairing') }}
+                </button>
               } @else {
                 <button
                   type="button"
@@ -753,6 +787,82 @@
               }
             </div>
           }
+
+          @if (stageStructure() === 'BRACKET_ONLY' && bracketPairingMethod() === 'MANUAL') {
+            <div class="cup-draw-preview">
+              <div class="cup-draw-preview-head">
+                <strong>
+                  <app-spoda-icon name="sliders" [size]="14" />
+                  {{
+                    i18n.pick(
+                      'Ręczne parowanie 1. rundy (' + manualPairCount() + ' par, ' + (manualBracketSize() - entries().length) + ' BYE)',
+                      'Manual 1st-round pairing (' + manualPairCount() + ' pairs, ' + (manualBracketSize() - entries().length) + ' BYE)'
+                    )
+                  }}
+                </strong>
+                <div style="display: flex; gap: 6px;">
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    [disabled]="entries().length < 2"
+                    (click)="autoFillManualPairs()"
+                  >
+                    {{ i18n.pick('Auto-uzupełnij', 'Auto-fill') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    (click)="clearManualPairs()"
+                  >
+                    {{ i18n.pick('Wyczyść', 'Clear') }}
+                  </button>
+                </div>
+              </div>
+
+              @let mpv = manualPairingValidation();
+              @if (!mpv.valid && (mpv.errorPl || mpv.errorEn)) {
+                <div class="cup-alert cup-alert--warn">
+                  <app-spoda-icon name="alert" [size]="15" />
+                  <span>{{ i18n.pick(mpv.errorPl || '', mpv.errorEn || '') }}</span>
+                </div>
+              }
+
+              <div class="cup-draw-pairs-grid">
+                @for (pair of manualPairs(); track $index; let pIdx = $index) {
+                  <div class="cup-draw-pair-card">
+                    <span class="cup-draw-pair-idx">#{{ pIdx + 1 }}</span>
+                    <div class="cup-draw-pair-teams">
+                      <select
+                        class="spoda-control spoda-control--sm"
+                        [ngModel]="pair.home"
+                        (ngModelChange)="updateManualPairSlot(pIdx, 'home', $event)"
+                        [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gospodarz', 'Pair ' + (pIdx + 1) + ' home')"
+                      >
+                        <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
+                        @for (entry of entries(); track entry.entryId) {
+                          <option [value]="entry.entryId">{{ entry.displayName }}</option>
+                        }
+                        <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                      </select>
+                      <span class="cup-draw-pair-vs">vs</span>
+                      <select
+                        class="spoda-control spoda-control--sm"
+                        [ngModel]="pair.away"
+                        (ngModelChange)="updateManualPairSlot(pIdx, 'away', $event)"
+                        [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gość', 'Pair ' + (pIdx + 1) + ' away')"
+                      >
+                        <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
+                        @for (entry of entries(); track entry.entryId) {
+                          <option [value]="entry.entryId">{{ entry.displayName }}</option>
+                        }
+                        <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                      </select>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
         </div>
 
         <!-- EDYTOR GRUP / SWISS / DRABINKI -->
@@ -763,7 +873,12 @@
           <div class="cup-group-card">
             <div class="cup-group-head">
               <strong>{{ i18n.pick('Uczestnicy drabinki (kolejność)', 'Bracket participants (order)') }}</strong>
-              <span class="spoda-badge">{{ entries().length }} / {{ knockoutTargetSize() }}</span>
+              <span class="spoda-badge">
+                {{ entries().length }} / {{ plannedParticipantsCount() }}
+                @if (knockoutTargetSize() > plannedParticipantsCount()) {
+                  ({{ knockoutTargetSize() - plannedParticipantsCount() }} BYE)
+                }
+              </span>
             </div>
 
             @if (bracketMode() === 'CLUB_TEAMS') {

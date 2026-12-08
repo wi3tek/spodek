@@ -14,6 +14,7 @@ import {
   CupBracketMatchDto,
   CupBracketResponse,
   CupBracketRoundDto,
+  CupBracketSlot,
   CupBracketSlotViewDto,
   CupMatchLaunchContext,
   CupNextFixtureDto,
@@ -84,6 +85,11 @@ export class CupBracketPanelComponent {
   tieEntriesForModal = signal<CupTiedEntryDto[]>([]);
   private tieModalDismissed = signal<boolean>(false);
 
+  /** Ręczne / losowe parowanie 1. rundy przed rozegraniem 1. meczu */
+  readonly BYE_VALUE = '__BYE__';
+  showManualPairingEditor = signal<boolean>(false);
+  manualPairs = signal<{ home: string; away: string }[]>([]);
+
   bracket = computed<CupBracketResponse | null>(() => {
     if (this.isReadOnly() && this.liveBracket()) {
       return this.liveBracket();
@@ -127,6 +133,167 @@ export class CupBracketPanelComponent {
   isGroupOrSwissStage = computed(() => {
     const st = this.bracket()?.stageStructure || this.season()?.cupConfig?.stageStructure;
     return st === 'GROUPS_PLUS_BRACKET' || st === 'SWISS_PLUS_BRACKET';
+  });
+
+  firstRound = computed<CupBracketRoundDto | null>(() => this.mainTreeRounds()[0] ?? null);
+
+  hasAnyPlayedKnockoutMatch = computed<boolean>(() => {
+    const br = this.bracket();
+    if (!br?.hasBracket) return false;
+    return br.rounds.some((r) =>
+      r.slots.some((s) => (s.matches && s.matches.length > 0) || s.walkover),
+    );
+  });
+
+  canConfigureFirstRoundPairing = computed<boolean>(() => {
+    const br = this.bracket();
+    const first = this.firstRound();
+    return (
+      this.canManageBracket() &&
+      Boolean(br?.hasBracket) &&
+      !this.hasAnyPlayedKnockoutMatch() &&
+      Boolean(first && first.slots.length > 0) &&
+      this.firstRoundParticipants().length >= 2
+    );
+  });
+
+  firstRoundParticipants = computed<
+    { entryId: string; displayName: string; teamId?: string | null; playerIds: string[] }[]
+  >(() => {
+    const first = this.firstRound();
+    if (!first) return [];
+    const seen = new Set<string>();
+    const list: { entryId: string; displayName: string; teamId?: string | null; playerIds: string[] }[] = [];
+    for (const slot of first.slots) {
+      if (!slot.homeBye && slot.homeEntryId && !seen.has(slot.homeEntryId)) {
+        seen.add(slot.homeEntryId);
+        list.push({
+          entryId: slot.homeEntryId,
+          displayName: this.sideDisplayName(slot, 'HOME'),
+          teamId: slot.homeTeamId ?? null,
+          playerIds: slot.homePlayerIds ?? [],
+        });
+      }
+      if (!slot.awayBye && slot.awayEntryId && !seen.has(slot.awayEntryId)) {
+        seen.add(slot.awayEntryId);
+        list.push({
+          entryId: slot.awayEntryId,
+          displayName: this.sideDisplayName(slot, 'AWAY'),
+          teamId: slot.awayTeamId ?? null,
+          playerIds: slot.awayPlayerIds ?? [],
+        });
+      }
+    }
+    return list;
+  });
+
+  manualPairingValidation = computed(() => {
+    const participants = this.firstRoundParticipants();
+    const n = participants.length;
+    const pairCount = this.firstRound()?.slots.length ?? 0;
+    const s = pairCount * 2;
+    const expectedByes = Math.max(0, s - n);
+    const pairs = this.manualPairs();
+
+    if (n < 2 || pairCount < 1) {
+      return {
+        valid: false,
+        byeCount: 0,
+        expectedByes,
+        errorPl: 'Brak wystarczającej liczby uczestników w 1. rundzie.',
+        errorEn: 'Not enough participants in the 1st round.',
+      };
+    }
+
+    if (pairs.length !== pairCount) {
+      return {
+        valid: false,
+        byeCount: 0,
+        expectedByes,
+        errorPl: `Uzupełnij wszystkie ${pairCount} pary 1. rundy.`,
+        errorEn: `Complete all ${pairCount} first-round pairs.`,
+      };
+    }
+
+    const validIds = new Set(participants.map((p) => p.entryId));
+    const seen = new Set<string>();
+    let byeCount = 0;
+
+    for (const pair of pairs) {
+      const h = pair.home || '';
+      const a = pair.away || '';
+      if (!h || !a) {
+        return {
+          valid: false,
+          byeCount,
+          expectedByes,
+          errorPl: 'Każdy slot musi mieć przypisaną drużynę lub Wolny los (BYE).',
+          errorEn: 'Every slot must have a team or BYE selected.',
+        };
+      }
+      if (h === this.BYE_VALUE && a === this.BYE_VALUE) {
+        return {
+          valid: false,
+          byeCount,
+          expectedByes,
+          errorPl: 'Jedna para nie może mieć dwóch wolnych losów (BYE vs BYE).',
+          errorEn: 'A single pair cannot have two BYEs (BYE vs BYE).',
+        };
+      }
+      for (const side of [h, a]) {
+        if (side === this.BYE_VALUE) {
+          byeCount++;
+        } else {
+          if (!validIds.has(side)) {
+            return {
+              valid: false,
+              byeCount,
+              expectedByes,
+              errorPl: 'Wybrano nieprawidłowego uczestnika.',
+              errorEn: 'Invalid participant selected.',
+            };
+          }
+          if (seen.has(side)) {
+            return {
+              valid: false,
+              byeCount,
+              expectedByes,
+              errorPl: 'Ta sama drużyna nie może występować w dwóch slotach 1. rundy.',
+              errorEn: 'The same team cannot appear twice in the 1st round.',
+            };
+          }
+          seen.add(side);
+        }
+      }
+    }
+
+    if (byeCount !== expectedByes) {
+      return {
+        valid: false,
+        byeCount,
+        expectedByes,
+        errorPl: `Nieprawidłowa liczba wolnych losów (BYE): wybrano ${byeCount}, wymagane ${expectedByes}.`,
+        errorEn: `Invalid BYE count: selected ${byeCount}, required ${expectedByes}.`,
+      };
+    }
+
+    if (seen.size !== n) {
+      return {
+        valid: false,
+        byeCount,
+        expectedByes,
+        errorPl: 'Wszyscy uczestnicy muszą być przypisani do par 1. rundy.',
+        errorEn: 'All participants must be assigned to first-round pairs.',
+      };
+    }
+
+    return {
+      valid: true,
+      byeCount,
+      expectedByes,
+      errorPl: undefined,
+      errorEn: undefined,
+    };
   });
 
   constructor() {
@@ -566,5 +733,135 @@ export class CupBracketPanelComponent {
           );
         },
       });
+  }
+
+  // ---- Losowanie i ręczne parowanie 1. rundy ----
+
+  randomizeFirstRoundPairs(): void {
+    if (!this.canConfigureFirstRoundPairing() || this.submittingAction()) return;
+    const first = this.firstRound();
+    const participants = [...this.firstRoundParticipants()];
+    if (!first || participants.length < 2) return;
+
+    for (let i = participants.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [participants[i], participants[j]] = [participants[j], participants[i]];
+    }
+
+    const pairCount = first.slots.length;
+    const slotSize = pairCount * 2;
+    const pairOrder = this.buildSeededPairIndices(pairCount);
+    const pairs = pairOrder.map((i) => {
+      const home = participants[i]?.entryId ?? this.BYE_VALUE;
+      const awayIdx = slotSize - 1 - i;
+      const away = awayIdx < participants.length && awayIdx !== i ? participants[awayIdx].entryId : this.BYE_VALUE;
+      return { home, away };
+    });
+
+    this.submitFirstRoundPairs(first.round, pairs, true);
+  }
+
+  openManualPairingEditor(): void {
+    const first = this.firstRound();
+    if (!first) return;
+    const sorted = [...first.slots].sort((a, b) => a.slotIndex - b.slotIndex);
+    this.manualPairs.set(
+      sorted.map((s) => ({
+        home: s.homeBye ? this.BYE_VALUE : (s.homeEntryId || ''),
+        away: s.awayBye ? this.BYE_VALUE : (s.awayEntryId || ''),
+      })),
+    );
+    this.showManualPairingEditor.set(true);
+  }
+
+  closeManualPairingEditor(): void {
+    this.showManualPairingEditor.set(false);
+  }
+
+  updateManualPairSlot(pairIndex: number, side: 'home' | 'away', value: string): void {
+    this.manualPairs.update((list) =>
+      list.map((p, idx) => (idx === pairIndex ? { ...p, [side]: value } : p)),
+    );
+  }
+
+  saveManualFirstRoundPairs(): void {
+    const first = this.firstRound();
+    const validation = this.manualPairingValidation();
+    if (!first || !validation.valid || this.submittingAction()) return;
+    this.submitFirstRoundPairs(first.round, this.manualPairs(), false);
+  }
+
+  private submitFirstRoundPairs(
+    round: string,
+    pairs: { home: string; away: string }[],
+    isRandom: boolean,
+  ): void {
+    const byId = new Map(this.firstRoundParticipants().map((p) => [p.entryId, p]));
+    const slots: CupBracketSlot[] = pairs.map((p, idx) => {
+      const homeBye = !p.home || p.home === this.BYE_VALUE;
+      const awayBye = !p.away || p.away === this.BYE_VALUE;
+      const he = !homeBye ? byId.get(p.home) : undefined;
+      const ae = !awayBye ? byId.get(p.away) : undefined;
+      const slotId = `${round}-${idx + 1}`;
+      return {
+        slotId,
+        round,
+        slotIndex: idx,
+        homeEntryId: he?.entryId ?? null,
+        awayEntryId: ae?.entryId ?? null,
+        homeTeamId: he?.teamId ?? null,
+        awayTeamId: ae?.teamId ?? null,
+        homeName: he?.displayName ?? null,
+        awayName: ae?.displayName ?? null,
+        homePlayerIds: he?.playerIds ?? [],
+        awayPlayerIds: ae?.playerIds ?? [],
+        homeBye,
+        awayBye,
+        winnerEntryId: awayBye && he ? he.entryId : homeBye && ae ? ae.entryId : null,
+        tieId: slotId,
+      };
+    });
+
+    this.submittingAction.set(true);
+    this.seasonService
+      .generateCupBracketView(this.seasonId(), { slots, overwriteExisting: true })
+      .subscribe({
+        next: (res) => {
+          this.fetchedBracket.set(res);
+          this.submittingAction.set(false);
+          this.showManualPairingEditor.set(false);
+          this.bracketChangedOut.emit();
+          this.toast.show(
+            isRandom
+              ? this.i18n.pick('Wylosowano nowe pary 1. rundy.', 'First-round pairs drawn.')
+              : this.i18n.pick('Zapisano ręczne pary 1. rundy.', 'Manual first-round pairs saved.'),
+          );
+        },
+        error: (err) => {
+          this.submittingAction.set(false);
+          this.toast.show(
+            err?.error?.message ||
+              this.i18n.pick('Nie udało się zapisać par 1. rundy.', 'Failed to save 1st-round pairs.'),
+            'error',
+          );
+        },
+      });
+  }
+
+  private buildSeededPairIndices(pairCount: number): number[] {
+    if (pairCount <= 1) return [0];
+    let order = [0];
+    let currentSize = 1;
+    while (currentSize < pairCount) {
+      const nextSize = currentSize * 2;
+      const nextOrder: number[] = [];
+      for (const seed of order) {
+        nextOrder.push(seed);
+        nextOrder.push(nextSize - 1 - seed);
+      }
+      order = nextOrder;
+      currentSize = nextSize;
+    }
+    return order;
   }
 }

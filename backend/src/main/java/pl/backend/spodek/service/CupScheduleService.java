@@ -108,6 +108,10 @@ public class CupScheduleService {
             return hasGroupWithMultipleEntries(next.getCupGroups());
         }
         if (Season.CupConfig.STAGE_BRACKET_ONLY.equalsIgnoreCase(stage)
+                && !Objects.equals(prev.getCupBracketSlots(), next.getCupBracketSlots())) {
+            return true;
+        }
+        if (Season.CupConfig.STAGE_BRACKET_ONLY.equalsIgnoreCase(stage)
                 && next.getEntries() != null && !next.getEntries().isEmpty()
                 && (prev.getCupBracketSlots() == null || prev.getCupBracketSlots().isEmpty())) {
             return true;
@@ -130,11 +134,16 @@ public class CupScheduleService {
         if (Season.CupConfig.STAGE_BRACKET_ONLY.equalsIgnoreCase(stage)) {
             cfg.setGroupFixtures(new ArrayList<>());
             if (cfg.getEntries() != null && !cfg.getEntries().isEmpty()) {
-                CupStandingsService.CupBracketPlan plan = cupStandingsService.computeBracketPlan(season);
-                if (!plan.slots().isEmpty()) {
-                    cupBracketService.initializeBracketTree(cfg, plan.slots());
+                List<Season.CupBracketSlot> customInitial = prepareCustomInitialBracketSlots(season, cfg);
+                if (!customInitial.isEmpty()) {
+                    cupBracketService.initializeBracketTree(cfg, customInitial);
                 } else {
-                    cfg.setCupBracketSlots(new ArrayList<>());
+                    CupStandingsService.CupBracketPlan plan = cupStandingsService.computeBracketPlan(season);
+                    if (!plan.slots().isEmpty()) {
+                        cupBracketService.initializeBracketTree(cfg, plan.slots());
+                    } else {
+                        cfg.setCupBracketSlots(new ArrayList<>());
+                    }
                 }
             } else {
                 cfg.setCupBracketSlots(new ArrayList<>());
@@ -149,6 +158,131 @@ public class CupScheduleService {
         }
 
         cfg.setGroupFixtures(new ArrayList<>());
+    }
+
+    private List<Season.CupBracketSlot> prepareCustomInitialBracketSlots(Season season, Season.CupConfig cfg) {
+        List<Season.CupBracketSlot> raw = cfg.getCupBracketSlots();
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        Map<String, Season.CupEntry> entryById = indexEntriesById(cfg);
+        if (entryById.size() < 2) {
+            return List.of();
+        }
+
+        int n = entryById.size();
+        int bracketSize = 2;
+        while (bracketSize < n && bracketSize < 32) {
+            bracketSize *= 2;
+        }
+        int expectedPairs = Math.max(1, bracketSize / 2);
+        String roundName = switch (bracketSize) {
+            case 2 -> "FINAL";
+            case 4 -> "SEMI_FINAL";
+            case 8 -> "QUARTER_FINAL";
+            case 32 -> "ROUND_OF_32";
+            default -> "ROUND_OF_16";
+        };
+
+        List<Season.CupBracketSlot> entryRoundSlots = raw.stream()
+                .filter(Objects::nonNull)
+                .filter(s -> s.getRound() == null || s.getRound().isBlank() || roundName.equalsIgnoreCase(s.getRound()))
+                .sorted(Comparator.comparingInt(Season.CupBracketSlot::getSlotIndex))
+                .toList();
+
+        if (entryRoundSlots.size() != expectedPairs) {
+            return List.of();
+        }
+
+        Map<String, Team> teamsMap = adminService.getTeamsMap();
+        Map<String, String> leagueAliases = season.getLeagueId() != null
+                ? leagueTeamAliasService.getAliasMap(season.getLeagueId())
+                : Map.of();
+
+        Set<String> seenEntries = new HashSet<>();
+        int byeCount = 0;
+        List<Season.CupBracketSlot> prepared = new ArrayList<>(expectedPairs);
+
+        for (int i = 0; i < entryRoundSlots.size(); i++) {
+            Season.CupBracketSlot src = entryRoundSlots.get(i);
+            boolean homeBye = src.isHomeBye() || isBlank(src.getHomeEntryId());
+            boolean awayBye = src.isAwayBye() || isBlank(src.getAwayEntryId());
+            if (homeBye && awayBye) {
+                throw new IllegalArgumentException("Para w 1. rundzie nie może mieć dwóch wolnych losów (BYE vs BYE).");
+            }
+
+            Season.CupBracketSlot slot = new Season.CupBracketSlot();
+            String slotId = roundName + "-" + (i + 1);
+            slot.setSlotId(slotId);
+            slot.setTieId(slotId);
+            slot.setRound(roundName);
+            slot.setSlotIndex(i);
+            slot.setHomeBye(homeBye);
+            slot.setAwayBye(awayBye);
+
+            if (!homeBye) {
+                Season.CupEntry he = entryById.get(src.getHomeEntryId());
+                if (he == null) {
+                    throw new IllegalArgumentException("Nieznany uczestnik w ręcznym parowaniu drabinki.");
+                }
+                if (!seenEntries.add(he.getEntryId())) {
+                    throw new IllegalArgumentException("Uczestnik nie może występować dwukrotnie w 1. rundzie.");
+                }
+                applyEntryToSlotSide(slot, true, he, teamsMap, leagueAliases);
+            } else {
+                byeCount++;
+            }
+
+            if (!awayBye) {
+                Season.CupEntry ae = entryById.get(src.getAwayEntryId());
+                if (ae == null) {
+                    throw new IllegalArgumentException("Nieznany uczestnik w ręcznym parowaniu drabinki.");
+                }
+                if (!seenEntries.add(ae.getEntryId())) {
+                    throw new IllegalArgumentException("Uczestnik nie może występować dwukrotnie w 1. rundzie.");
+                }
+                applyEntryToSlotSide(slot, false, ae, teamsMap, leagueAliases);
+            } else {
+                byeCount++;
+            }
+
+            if (awayBye && !homeBye) {
+                slot.setWinnerEntryId(slot.getHomeEntryId());
+            } else if (homeBye && !awayBye) {
+                slot.setWinnerEntryId(slot.getAwayEntryId());
+            }
+            prepared.add(slot);
+        }
+
+        if (seenEntries.size() != n || byeCount != (bracketSize - n)) {
+            throw new IllegalArgumentException("Nieprawidłowa liczba uczestników lub wolnych losów (BYE) w 1. rundzie.");
+        }
+        return prepared;
+    }
+
+    private void applyEntryToSlotSide(
+            Season.CupBracketSlot slot,
+            boolean homeSide,
+            Season.CupEntry entry,
+            Map<String, Team> teamsMap,
+            Map<String, String> leagueAliases
+    ) {
+        Team team = !isBlank(entry.getTeamId()) ? teamsMap.get(entry.getTeamId()) : null;
+        String name = team != null
+                ? LeagueTeamAliasService.resolveDisplayName(team, leagueAliases)
+                : entry.getDisplayName();
+        List<String> pIds = entry.getPlayerIds() != null ? new ArrayList<>(entry.getPlayerIds()) : new ArrayList<>();
+        if (homeSide) {
+            slot.setHomeEntryId(entry.getEntryId());
+            slot.setHomeTeamId(entry.getTeamId());
+            slot.setHomeName(name);
+            slot.setHomePlayerIds(pIds);
+        } else {
+            slot.setAwayEntryId(entry.getEntryId());
+            slot.setAwayTeamId(entry.getTeamId());
+            slot.setAwayName(name);
+            slot.setAwayPlayerIds(pIds);
+        }
     }
 
     public List<Season.CupGroupFixture> generateRoundRobinGroupFixtures(List<Season.CupGroupConfig> groups) {

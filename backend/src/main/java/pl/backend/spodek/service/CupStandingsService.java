@@ -193,6 +193,18 @@ public class CupStandingsService {
         if (hasExisting && !overwrite) {
             throw new IllegalStateException("Drabinka pucharowa została już wygenerowana. Potwierdź nadpisanie.");
         }
+        if (hasExisting) {
+            boolean hasKnockoutActivity = cfg.getCupBracketSlots().stream()
+                    .anyMatch(s -> s != null && (s.isWalkover() || s.getPlayedSeq() != null));
+            if (!hasKnockoutActivity) {
+                hasKnockoutActivity = matchRepository.findBySeasonId(seasonId).stream()
+                        .anyMatch(m -> (m.getCupTieId() != null && !m.getCupTieId().isBlank())
+                                || CupBracketService.isKnockoutRound(m.getCupStage()));
+            }
+            if (hasKnockoutActivity) {
+                throw new IllegalStateException("Nie można zmienić par drabinki po rozpoczęciu lub rozegraniu pierwszego meczu fazy pucharowej.");
+            }
+        }
 
         if (request != null && request.slots() != null && !request.slots().isEmpty()) {
             cfg.setTieResolutionRequired(false);
@@ -320,10 +332,43 @@ public class CupStandingsService {
 
         validateBracketSlots(candidateSlots);
 
+        Map<String, Season.CupEntry> entryById = new LinkedHashMap<>();
+        if (cfg.getEntries() != null) {
+            for (Season.CupEntry e : cfg.getEntries()) {
+                if (e != null && e.getEntryId() != null && !e.getEntryId().isBlank()) {
+                    entryById.put(e.getEntryId(), e);
+                }
+            }
+        }
+        if (cfg.getCupGroups() != null) {
+            for (Season.CupGroupConfig g : cfg.getCupGroups()) {
+                if (g != null && g.getEntries() != null) {
+                    for (Season.CupEntry e : g.getEntries()) {
+                        if (e != null && e.getEntryId() != null && !e.getEntryId().isBlank()) {
+                            entryById.putIfAbsent(e.getEntryId(), e);
+                        }
+                    }
+                }
+            }
+        }
+        Map<String, Team> teamsMap = adminService.getTeamsMap();
+        Map<String, String> leagueAliases = season.getLeagueId() != null
+                ? leagueTeamAliasService.getAliasMap(season.getLeagueId())
+                : Map.of();
+
         List<Season.CupBracketSlot> normalizedSlots = new ArrayList<>();
         for (int i = 0; i < candidateSlots.size(); i++) {
             CupBracketSlotDto dto = candidateSlots.get(i);
             Season.CupBracketSlot slot = normalizeBracketSlot(dto, i);
+            hydrateSlotSideFromEntries(slot, true, entryById, teamsMap, leagueAliases);
+            hydrateSlotSideFromEntries(slot, false, entryById, teamsMap, leagueAliases);
+            if ((slot.getWinnerEntryId() == null || slot.getWinnerEntryId().isBlank())) {
+                if (slot.isAwayBye() && slot.getHomeEntryId() != null) {
+                    slot.setWinnerEntryId(slot.getHomeEntryId());
+                } else if (slot.isHomeBye() && slot.getAwayEntryId() != null) {
+                    slot.setWinnerEntryId(slot.getAwayEntryId());
+                }
+            }
             normalizedSlots.add(slot);
         }
 
@@ -1545,9 +1590,10 @@ public class CupStandingsService {
         }
         List<Season.CupEntry> ordered = new ArrayList<>(rawEntries);
         boolean isRandom = Season.CupConfig.BRACKET_PAIRING_RANDOM.equalsIgnoreCase(bracketPairingMethod);
+        boolean isManual = Season.CupConfig.BRACKET_PAIRING_MANUAL.equalsIgnoreCase(bracketPairingMethod);
         if (isRandom) {
             Collections.shuffle(ordered);
-        } else if (Season.CupConfig.BRACKET_MODE_CLUB_TEAMS.equalsIgnoreCase(bracketMode)) {
+        } else if (!isManual && Season.CupConfig.BRACKET_MODE_CLUB_TEAMS.equalsIgnoreCase(bracketMode)) {
             ordered.sort(Comparator
                     .comparingInt((Season.CupEntry e) -> {
                         Team t = e.getTeamId() != null ? teamsMap.get(e.getTeamId()) : null;
@@ -1573,9 +1619,7 @@ public class CupStandingsService {
             rows.add(new EntryAccumulator(e, name, t).toRowDto(i + 1, "DIRECT", null, true));
         }
 
-        List<Integer> pairOrder = isRandom
-                ? java.util.stream.IntStream.range(0, pairCount).boxed().toList()
-                : buildBracketSeedPairIndices(pairCount);
+        List<Integer> pairOrder = buildBracketSeedPairIndices(pairCount);
 
         List<CupBracketSlotDto> slots = new ArrayList<>(pairCount);
         for (int slotIdx = 0; slotIdx < pairOrder.size(); slotIdx++) {
@@ -1651,6 +1695,14 @@ public class CupStandingsService {
             );
         }
 
+        for (CupBracketSlotDto s : entrySlots) {
+            boolean hasHome = s.homeEntryId() != null && !s.homeEntryId().isBlank() && !s.homeBye();
+            boolean hasAway = s.awayEntryId() != null && !s.awayEntryId().isBlank() && !s.awayBye();
+            if (!hasHome && !hasAway) {
+                throw new IllegalStateException("Para w 1. rundzie nie może mieć dwóch wolnych losów (BYE vs BYE).");
+            }
+        }
+
         for (Map.Entry<String, List<CupBracketSlotDto>> entry : byRound.entrySet()) {
             Set<String> seenIds = new HashSet<>();
             for (CupBracketSlotDto s : entry.getValue()) {
@@ -1661,6 +1713,41 @@ public class CupStandingsService {
                     throw new IllegalStateException("Uczestnik nie może występować dwukrotnie w tej samej rundzie (" + entry.getKey() + ").");
                 }
             }
+        }
+    }
+
+    private void hydrateSlotSideFromEntries(
+            Season.CupBracketSlot slot,
+            boolean homeSide,
+            Map<String, Season.CupEntry> entryById,
+            Map<String, Team> teamsMap,
+            Map<String, String> leagueAliases
+    ) {
+        if ((homeSide && slot.isHomeBye()) || (!homeSide && slot.isAwayBye())) {
+            return;
+        }
+        String entryId = homeSide ? slot.getHomeEntryId() : slot.getAwayEntryId();
+        if (entryId == null || entryId.isBlank()) {
+            return;
+        }
+        Season.CupEntry entry = entryById.get(entryId);
+        if (entry == null) {
+            return;
+        }
+        String teamId = entry.getTeamId();
+        Team team = teamId != null ? teamsMap.get(teamId) : null;
+        String resolvedName = team != null
+                ? LeagueTeamAliasService.resolveDisplayName(team, leagueAliases)
+                : entry.getDisplayName();
+        List<String> playerIds = entry.getPlayerIds() != null ? new ArrayList<>(entry.getPlayerIds()) : new ArrayList<>();
+        if (homeSide) {
+            if (slot.getHomeTeamId() == null || slot.getHomeTeamId().isBlank()) slot.setHomeTeamId(teamId);
+            if (slot.getHomeName() == null || slot.getHomeName().isBlank()) slot.setHomeName(resolvedName);
+            if (slot.getHomePlayerIds() == null || slot.getHomePlayerIds().isEmpty()) slot.setHomePlayerIds(playerIds);
+        } else {
+            if (slot.getAwayTeamId() == null || slot.getAwayTeamId().isBlank()) slot.setAwayTeamId(teamId);
+            if (slot.getAwayName() == null || slot.getAwayName().isBlank()) slot.setAwayName(resolvedName);
+            if (slot.getAwayPlayerIds() == null || slot.getAwayPlayerIds().isEmpty()) slot.setAwayPlayerIds(playerIds);
         }
     }
 
@@ -1681,6 +1768,18 @@ public class CupStandingsService {
         s.setAwayPlayerIds(dto.awayPlayerIds() != null ? new ArrayList<>(dto.awayPlayerIds()) : new ArrayList<>());
         s.setHomeBye(dto.homeBye());
         s.setAwayBye(dto.awayBye());
+        if (s.isHomeBye()) {
+            s.setHomeEntryId(null);
+            s.setHomeTeamId(null);
+            s.setHomeName(null);
+            s.setHomePlayerIds(new ArrayList<>());
+        }
+        if (s.isAwayBye()) {
+            s.setAwayEntryId(null);
+            s.setAwayTeamId(null);
+            s.setAwayName(null);
+            s.setAwayPlayerIds(new ArrayList<>());
+        }
         s.setWalkover(dto.walkover());
         s.setWalkoverReason(InputSanitizer.trimBounded(dto.walkoverReason(), "Powód walkowera", 30, false));
         s.setWalkoverNote(InputSanitizer.trimBounded(dto.walkoverNote(), "Notatka walkowera", 200, false));

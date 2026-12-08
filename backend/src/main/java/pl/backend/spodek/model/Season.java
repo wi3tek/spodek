@@ -100,6 +100,7 @@ public class Season extends BaseDocument {
 
         public static final String BRACKET_PAIRING_RANDOM = "RANDOM";
         public static final String BRACKET_PAIRING_CLASSIC = "CLASSIC";
+        public static final String BRACKET_PAIRING_MANUAL = "MANUAL";
 
         public static final String STAGE_BRACKET_ONLY = "BRACKET_ONLY";
         public static final String STAGE_GROUPS_PLUS_BRACKET = "GROUPS_PLUS_BRACKET";

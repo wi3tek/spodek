@@ -3,7 +3,7 @@ import { LeagueMatchFormat } from './league.model';
 export type CompetitionType = 'SEASON' | 'CUP';
 export type CupBracketMode = 'CLUB_TEAMS' | 'PARTICIPANTS';
 export type CupPlayerFormat = 'ONE_VS_ONE' | 'TWO_VS_TWO' | 'MIXED' | 'PARTICIPANTS';
-export type CupBracketPairingMethod = 'RANDOM' | 'CLASSIC';
+export type CupBracketPairingMethod = 'RANDOM' | 'CLASSIC' | 'MANUAL';
 export type CupStageStructure = 'BRACKET_ONLY' | 'GROUPS_PLUS_BRACKET' | 'SWISS_PLUS_BRACKET';
 export type CupGroupTieBreaker = 'UEFA_H2H_FIRST' | 'FIFA_GD_FIRST';
 export type CupCrossGroupRankingMethod = 'UEFA_DROP_LAST' | 'PPG';

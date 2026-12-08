@@ -830,9 +830,14 @@ public class SeasonService {
         cfg.setMatchFormat(effectiveFormat);
         cfg.setPlayerFormat(effectiveFormat.name());
         cfg.setStageStructure(normalizeStageStructure(raw.getStageStructure()));
-        cfg.setBracketPairingMethod(Season.CupConfig.BRACKET_PAIRING_RANDOM.equalsIgnoreCase(raw.getBracketPairingMethod())
-                ? Season.CupConfig.BRACKET_PAIRING_RANDOM
-                : Season.CupConfig.BRACKET_PAIRING_CLASSIC);
+        String pairing = raw.getBracketPairingMethod();
+        if (Season.CupConfig.BRACKET_PAIRING_RANDOM.equalsIgnoreCase(pairing)) {
+            cfg.setBracketPairingMethod(Season.CupConfig.BRACKET_PAIRING_RANDOM);
+        } else if (Season.CupConfig.BRACKET_PAIRING_MANUAL.equalsIgnoreCase(pairing)) {
+            cfg.setBracketPairingMethod(Season.CupConfig.BRACKET_PAIRING_MANUAL);
+        } else {
+            cfg.setBracketPairingMethod(Season.CupConfig.BRACKET_PAIRING_CLASSIC);
+        }
         int targetSize = raw.getKnockoutTargetSize() != null ? raw.getKnockoutTargetSize() : 16;
         cfg.setKnockoutTargetSize(normalizeKnockoutSize(targetSize));
         cfg.setThirdPlaceMatch(raw.isThirdPlaceMatch());
@@ -1015,6 +1020,7 @@ public class SeasonService {
     }
 
     private int normalizeKnockoutSize(int size) {
+        if (size <= 2) return 2;
         if (size <= 4) return 4;
         if (size <= 8) return 8;
         if (size <= 16) return 16;
