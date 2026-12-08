@@ -95,6 +95,12 @@
 }
 
 .season-masthead-actions {
+  .spoda-gear-dropdown {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 32px);
+  }
+
   @media (max-width: 520px) {
     gap: 6px;
 
