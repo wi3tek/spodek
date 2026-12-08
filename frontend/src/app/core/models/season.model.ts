@@ -1,3 +1,5 @@
+import { LeagueMatchFormat } from './league.model';
+
 export type CompetitionType = 'SEASON' | 'CUP';
 export type CupBracketMode = 'CLUB_TEAMS' | 'PARTICIPANTS';
 export type CupPlayerFormat = 'ONE_VS_ONE' | 'TWO_VS_TWO' | 'MIXED' | 'PARTICIPANTS';
@@ -46,6 +48,7 @@ export interface CupBracketSlot {
 export interface CupConfig {
   presetId?: string | null;
   bracketMode: CupBracketMode;
+  matchFormat?: LeagueMatchFormat;
   playerFormat: CupPlayerFormat;
   stageStructure: CupStageStructure;
   bracketPairingMethod?: CupBracketPairingMethod;

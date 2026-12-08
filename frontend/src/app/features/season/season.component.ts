@@ -198,6 +198,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
     ),
   );
   isCup = computed(() => this.season()?.competitionType === 'CUP');
+  effectiveMatchFormat = computed(() => {
+    const s = this.season();
+    if (s?.competitionType === 'CUP') {
+      return s.cupConfig?.matchFormat ?? this.league()?.matchFormat ?? 'TWO_VS_TWO';
+    }
+    return this.league()?.matchFormat ?? 'TWO_VS_TWO';
+  });
   nextScheduleFixtureKey = computed(() => {
     const nf = this.cupSchedule()?.nextFixture;
     if (!nf) return null;

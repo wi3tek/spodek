@@ -286,9 +286,8 @@ export class SeasonMatchFormModalComponent implements OnInit {
   });
 
   matchFormat = computed<LeagueMatchFormat>(() => {
-    const cupFmt = this.cupConfig()?.playerFormat;
-    if (this.isCup() && (cupFmt === 'ONE_VS_ONE' || cupFmt === 'TWO_VS_TWO' || cupFmt === 'MIXED')) {
-      return cupFmt;
+    if (this.isCup()) {
+      return this.cupConfig()?.matchFormat ?? this.effectiveLeague()?.matchFormat ?? 'TWO_VS_TWO';
     }
     return this.effectiveLeague()?.matchFormat ?? 'TWO_VS_TWO';
   });

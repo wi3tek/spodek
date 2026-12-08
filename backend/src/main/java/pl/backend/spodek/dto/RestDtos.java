@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import pl.backend.spodek.model.LeagueMatchFormat;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -79,6 +80,7 @@ public final class RestDtos {
     public record CupConfigDto(
             @Size(max = 40) String presetId,
             @Size(max = 30) String bracketMode,
+            LeagueMatchFormat matchFormat,
             @Size(max = 30) String playerFormat,
             @Size(max = 30) String stageStructure,
             @Size(max = 30) String bracketPairingMethod,

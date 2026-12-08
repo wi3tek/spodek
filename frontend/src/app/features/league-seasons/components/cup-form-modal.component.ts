@@ -23,7 +23,7 @@ import {
   CupStageStructure,
   Season,
 } from '../../../core/models/season.model';
-import { League } from '../../../core/models/league.model';
+import { League, LeagueMatchFormat } from '../../../core/models/league.model';
 import { Player } from '../../../core/models/player.model';
 import { AdminService } from '../../../core/services/admin.service';
 import { CommonService } from '../../../core/services/common.service';
@@ -211,15 +211,7 @@ export class CupFormModalComponent implements OnInit {
   // Konfiguracja CupConfig
   presetId = signal<string>('WC_1998_2022');
   bracketMode = signal<CupBracketMode>('CLUB_TEAMS');
-  readonly leaguePlayerFormat = computed<CupPlayerFormat>(
-    () => (this.league()?.matchFormat as CupPlayerFormat) || 'TWO_VS_TWO',
-  );
-  readonly leagueFormatLabel = computed(() => {
-    const f = this.leaguePlayerFormat();
-    if (f === 'ONE_VS_ONE') return '1v1';
-    if (f === 'TWO_VS_TWO') return '2v2';
-    return this.i18n.pick('Mieszany', 'Mixed');
-  });
+  cupMatchFormat = signal<LeagueMatchFormat>('TWO_VS_TWO');
   stageStructure = signal<CupStageStructure>('GROUPS_PLUS_BRACKET');
   bracketPairingMethod = signal<CupBracketPairingMethod>('CLASSIC');
   knockoutTargetSize = signal<number>(16);
@@ -228,7 +220,7 @@ export class CupFormModalComponent implements OnInit {
   singleMatchFinal = signal<boolean>(true);
   groupTieBreaker = signal<CupGroupTieBreaker>('FIFA_GD_FIRST');
   crossGroupRankingMethod = signal<CupCrossGroupRankingMethod>('UEFA_DROP_LAST');
-  eloEnabled = signal<boolean>(true);
+  eloEnabled = signal<boolean>(false);
   playerTableEnabled = signal<boolean>(true);
   playerTableSortBy = signal<CupPlayerTableSortBy>('ELO');
 
@@ -268,7 +260,7 @@ export class CupFormModalComponent implements OnInit {
   fieldErrors = signal<{ name?: string; logoUrl?: string; groups?: string; entries?: string }>({});
 
   readonly playersPerSide = computed<number>(() => {
-    const fmt = this.leaguePlayerFormat();
+    const fmt = this.cupMatchFormat();
     if (fmt === 'ONE_VS_ONE') return 1;
     if (fmt === 'TWO_VS_TWO') return 2;
     return Math.max(1, this.league()?.maxPlayersPerSide ?? 2);
@@ -364,6 +356,7 @@ export class CupFormModalComponent implements OnInit {
     if (existing) {
       this.hydrateFromExisting(existing);
     } else {
+      this.cupMatchFormat.set(this.resolveDefaultCupMatchFormat());
       this.applyPreset('WC_1998_2022', true);
     }
     this.originalRulesSignature = this.computeRulesSignature();
@@ -391,6 +384,10 @@ export class CupFormModalComponent implements OnInit {
 
     this.presetId.set(cfg.presetId || 'CUSTOM');
     this.bracketMode.set(cfg.bracketMode || 'CLUB_TEAMS');
+    const resolvedFmt = cfg.matchFormat
+      ?? (cfg.playerFormat === 'ONE_VS_ONE' || cfg.playerFormat === 'TWO_VS_TWO' ? cfg.playerFormat : undefined)
+      ?? this.resolveDefaultCupMatchFormat();
+    this.cupMatchFormat.set(resolvedFmt);
     this.stageStructure.set(cfg.stageStructure || 'GROUPS_PLUS_BRACKET');
     this.bracketPairingMethod.set(cfg.bracketPairingMethod || 'CLASSIC');
     this.knockoutTargetSize.set(cfg.knockoutTargetSize || 16);
@@ -399,8 +396,8 @@ export class CupFormModalComponent implements OnInit {
     this.singleMatchFinal.set(cfg.singleMatchFinal !== false);
     this.groupTieBreaker.set(cfg.groupTieBreaker || 'UEFA_H2H_FIRST');
     this.crossGroupRankingMethod.set(cfg.crossGroupRankingMethod || 'UEFA_DROP_LAST');
-    this.eloEnabled.set(cfg.eloEnabled !== false);
-    this.playerTableEnabled.set(cfg.playerTableEnabled !== false);
+    this.eloEnabled.set(false);
+    this.playerTableEnabled.set(this.bracketMode() === 'CLUB_TEAMS');
     this.playerTableSortBy.set(cfg.playerTableSortBy || 'ELO');
     this.cupGroups.set(this.cloneGroups(cfg.cupGroups ?? []));
     this.entries.set(this.cloneEntries(cfg.entries ?? []));
@@ -522,12 +519,19 @@ export class CupFormModalComponent implements OnInit {
     }
   }
 
+  private resolveDefaultCupMatchFormat(): LeagueMatchFormat {
+    return this.league()?.matchFormat === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO';
+  }
+
+  onCupMatchFormatChange(format: LeagueMatchFormat): void {
+    this.cupMatchFormat.set(format === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO');
+    this.pendingPairPlayerIdsByKey.set({});
+  }
+
   onBracketModeChange(mode: CupBracketMode): void {
     this.bracketMode.set(mode);
-    if (mode === 'PARTICIPANTS') {
-      this.eloEnabled.set(false);
-      this.playerTableEnabled.set(false);
-    }
+    this.eloEnabled.set(false);
+    this.playerTableEnabled.set(mode === 'CLUB_TEAMS');
     this.pendingPairPlayerIdsByKey.set({});
   }
 
@@ -1723,7 +1727,8 @@ export class CupFormModalComponent implements OnInit {
     const cupConfig: CupConfig = {
       presetId: this.presetId(),
       bracketMode: this.bracketMode(),
-      playerFormat: this.leaguePlayerFormat(),
+      matchFormat: this.cupMatchFormat(),
+      playerFormat: this.cupMatchFormat() as CupPlayerFormat,
       stageStructure: this.stageStructure(),
       bracketPairingMethod: this.bracketPairingMethod(),
       knockoutTargetSize: this.knockoutTargetSize(),
@@ -1732,8 +1737,8 @@ export class CupFormModalComponent implements OnInit {
       singleMatchFinal: this.singleMatchFinal(),
       groupTieBreaker: this.groupTieBreaker(),
       crossGroupRankingMethod: this.crossGroupRankingMethod(),
-      eloEnabled: isClubTeams && this.eloEnabled(),
-      playerTableEnabled: isClubTeams && this.playerTableEnabled(),
+      eloEnabled: false,
+      playerTableEnabled: isClubTeams,
       playerTableSortBy: this.playerTableSortBy(),
       cupGroups: normalizedGroups,
       cupBracketSlots: this.cup()?.cupConfig?.cupBracketSlots ?? [],
@@ -1747,10 +1752,9 @@ export class CupFormModalComponent implements OnInit {
       image: trimmedLogo || null,
       logoUrl: trimmedLogo || undefined,
       uniqueTeams: this.bracketMode() === 'CLUB_TEAMS' ? this.uniqueTeams() : false,
-      minPlayerMatchAmount:
-        this.bracketMode() === 'CLUB_TEAMS' && this.playerTableEnabled()
-          ? Math.max(0, Number(this.minPlayerMatchAmount()) || 0)
-          : 0,
+      minPlayerMatchAmount: isClubTeams
+        ? Math.max(0, Number(this.minPlayerMatchAmount()) || 0)
+        : 0,
       matchmakingMode: 'FAIR_MIX',
       status: this.isEdit() ? this.status() : 'ACTIVE',
       endDate: this.isEdit() ? (this.endDate() ?? undefined) : undefined,
@@ -1933,7 +1937,8 @@ export class CupFormModalComponent implements OnInit {
       uniqueTeams: this.uniqueTeams(),
       minPlayerMatchAmount: this.minPlayerMatchAmount(),
       bracketMode: this.bracketMode(),
-      playerFormat: this.leaguePlayerFormat(),
+      matchFormat: this.cupMatchFormat(),
+      playerFormat: this.cupMatchFormat(),
       stageStructure: this.stageStructure(),
       bracketPairingMethod: this.bracketPairingMethod(),
       knockoutTargetSize: this.knockoutTargetSize(),

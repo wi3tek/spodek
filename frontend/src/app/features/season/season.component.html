@@ -807,7 +807,7 @@
           [leagueId]="season()?.leagueId"
           [seasonId]="seasonId()"
           [seasonCode]="season()?.liveCode"
-          [matchFormat]="league()?.matchFormat"
+          [matchFormat]="effectiveMatchFormat()"
           [isReadOnly]="isReadOnly()"
           [refreshTrigger]="statsRefreshTrigger()"
           (playerClickOut)="openPlayerProfile($event)"

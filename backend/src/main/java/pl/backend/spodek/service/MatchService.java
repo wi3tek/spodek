@@ -749,6 +749,13 @@ public class MatchService {
                 matchFormat = league.getEffectiveMatchFormat();
             }
         }
+        if (seasonId != null && !seasonId.isBlank()) {
+            Season season = seasonRepository.findById(seasonId).orElse(null);
+            if (season != null && season.isCup() && season.getCupConfig() != null
+                    && season.getCupConfig().getMatchFormat() != null) {
+                matchFormat = season.getCupConfig().getMatchFormat();
+            }
+        }
         return resolveSideBounds(sportType, matchFormat);
     }
 
@@ -766,9 +773,7 @@ public class MatchService {
             return false;
         }
         return seasonRepository.findById(seasonId)
-                .map(s -> s.isCup() && s.getCupConfig() != null
-                        && (!s.getCupConfig().isEloEnabled()
-                            || Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(s.getCupConfig().getBracketMode())))
+                .map(Season::isCup)
                 .orElse(false);
     }
 

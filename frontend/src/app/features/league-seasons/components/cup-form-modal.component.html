@@ -186,10 +186,16 @@
           </div>
 
           <div class="spoda-field">
-            <span class="spoda-label">{{ i18n.pick('Format graczy (dziedziczony z ligi)', 'Player format (inherited from league)') }}</span>
-            <div class="spoda-control" style="display: flex; align-items: center; opacity: 0.85;">
-              <strong>{{ leagueFormatLabel() }}</strong>
-            </div>
+            <label class="spoda-label" for="cupMatchFormat">{{ i18n.pick('Format graczy', 'Player format') }}</label>
+            <select
+              id="cupMatchFormat"
+              class="spoda-control"
+              [ngModel]="cupMatchFormat()"
+              (ngModelChange)="onCupMatchFormatChange($event)"
+            >
+              <option value="ONE_VS_ONE">1v1</option>
+              <option value="TWO_VS_TWO">2v2</option>
+            </select>
           </div>
 
           <div class="spoda-field">
@@ -364,21 +370,13 @@
           }
           @if (bracketMode() === 'CLUB_TEAMS') {
             <label class="cup-toggle-row">
-              <input type="checkbox" [ngModel]="eloEnabled()" (ngModelChange)="eloEnabled.set($event)" />
-              <span>{{ i18n.pick('Naliczaj ELO ligowe (z wzorem FIFA 0.75/0.5 dla karnych)', 'Enable league ELO (FIFA 0.75/0.5 for penalties)') }}</span>
-            </label>
-            <label class="cup-toggle-row">
               <input type="checkbox" [ngModel]="uniqueTeams()" (ngModelChange)="uniqueTeams.set($event)" />
               <span>{{ i18n.pick('Unikalne drużyny (blokuj powtórki w fazie)', 'Unique clubs in phase') }}</span>
-            </label>
-            <label class="cup-toggle-row">
-              <input type="checkbox" [ngModel]="playerTableEnabled()" (ngModelChange)="playerTableEnabled.set($event)" />
-              <span>{{ i18n.pick('Tabela graczy z ELO', 'Player standings table with ELO') }}</span>
             </label>
           }
         </div>
 
-        @if (bracketMode() === 'CLUB_TEAMS' && playerTableEnabled()) {
+        @if (bracketMode() === 'CLUB_TEAMS') {
           <div class="spoda-form-grid">
             <div class="spoda-field">
               <label class="spoda-label" for="cupPlayerSort">{{ i18n.pick('Sortowanie Tabeli Graczy', 'Player Table sorting') }}</label>

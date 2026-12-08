@@ -807,9 +807,12 @@ public class SeasonService {
 
     private Season.CupConfig normalizeCupConfig(Season.CupConfig raw, League league) {
         Season.CupConfig cfg = new Season.CupConfig();
-        String leagueFormat = league != null ? league.getEffectiveMatchFormat().name() : LeagueMatchFormat.DEFAULT.name();
+        LeagueMatchFormat leagueFormat = league != null ? league.getEffectiveMatchFormat() : LeagueMatchFormat.DEFAULT;
         if (raw == null) {
-            cfg.setPlayerFormat(leagueFormat);
+            cfg.setMatchFormat(leagueFormat);
+            cfg.setPlayerFormat(leagueFormat.name());
+            cfg.setEloEnabled(false);
+            cfg.setPlayerTableEnabled(true);
             return cfg;
         }
         cfg.setPresetId(InputSanitizer.trimBounded(raw.getPresetId(), "Preset pucharu", 40, false));
@@ -817,8 +820,10 @@ public class SeasonService {
                 ? Season.CupConfig.BRACKET_MODE_PARTICIPANTS
                 : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS;
         boolean participantsMode = Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equals(bracketMode);
+        LeagueMatchFormat effectiveFormat = raw.getMatchFormat() != null ? raw.getMatchFormat() : leagueFormat;
         cfg.setBracketMode(bracketMode);
-        cfg.setPlayerFormat(leagueFormat);
+        cfg.setMatchFormat(effectiveFormat);
+        cfg.setPlayerFormat(effectiveFormat.name());
         cfg.setStageStructure(normalizeStageStructure(raw.getStageStructure()));
         cfg.setBracketPairingMethod(Season.CupConfig.BRACKET_PAIRING_RANDOM.equalsIgnoreCase(raw.getBracketPairingMethod())
                 ? Season.CupConfig.BRACKET_PAIRING_RANDOM
@@ -834,7 +839,7 @@ public class SeasonService {
         cfg.setCrossGroupRankingMethod(Season.CupConfig.CROSS_GROUP_PPG.equalsIgnoreCase(raw.getCrossGroupRankingMethod())
                 ? Season.CupConfig.CROSS_GROUP_PPG
                 : Season.CupConfig.CROSS_GROUP_UEFA_DROP_LAST);
-        cfg.setEloEnabled(!participantsMode && raw.isEloEnabled());
+        cfg.setEloEnabled(false);
         cfg.setPlayerTableEnabled(!participantsMode);
         cfg.setPlayerTableSortBy(normalizePlayerTableSortBy(raw.getPlayerTableSortBy()));
 
@@ -1035,6 +1040,7 @@ public class SeasonService {
             return true;
         }
         return !Objects.equals(prev.getBracketMode(), next.getBracketMode())
+                || !Objects.equals(prev.getMatchFormat(), next.getMatchFormat())
                 || !Objects.equals(prev.getPlayerFormat(), next.getPlayerFormat())
                 || !Objects.equals(prev.getStageStructure(), next.getStageStructure())
                 || !Objects.equals(prev.getBracketPairingMethod(), next.getBracketPairingMethod())

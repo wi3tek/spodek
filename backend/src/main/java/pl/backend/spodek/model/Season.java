@@ -117,6 +117,7 @@ public class Season extends BaseDocument {
 
         private String presetId;
         private String bracketMode = BRACKET_MODE_CLUB_TEAMS;
+        private LeagueMatchFormat matchFormat;
         private String playerFormat = "TWO_VS_TWO";
         private String stageStructure = STAGE_GROUPS_PLUS_BRACKET;
         private String bracketPairingMethod = BRACKET_PAIRING_CLASSIC;
