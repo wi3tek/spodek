@@ -920,29 +920,18 @@
     }
     </div> <!-- /match-modal-scroll-body -->
 
-    <button
-      type="button"
-      class="match-fab match-fab--cancel"
-      [disabled]="isSaving()"
-      [attr.aria-label]="i18n.pick('Anuluj', 'Cancel')"
-      [title]="i18n.t('common.cancel')"
-      (click)="requestClose()"
-    >
-      <app-spoda-icon name="x" [size]="20" />
-    </button>
-
-    <button
-      type="button"
-      class="match-fab match-fab--save"
-      [disabled]="!isFormValid() || isSaving() || (newMatch.finished && hasUnresolvedPenalties())"
-      [attr.aria-label]="!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes')"
-      [title]="newMatch.finished && hasUnresolvedPenalties() ? i18n.pick('Wpisz rozstrzygnięcie rzutów karnych, aby zakończyć mecz', 'Enter penalty shootout result to finish match') : (!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes'))"
-      (click)="saveFullMatch()"
-    >
-      <app-spoda-icon name="check" [size]="22" />
-    </button>
-
     <div class="form-actions">
+      <button
+        type="button"
+        class="match-fab match-fab--cancel"
+        [disabled]="isSaving()"
+        [attr.aria-label]="i18n.pick('Anuluj', 'Cancel')"
+        [title]="i18n.t('common.cancel')"
+        (click)="requestClose()"
+      >
+        <app-spoda-icon name="x" [size]="18" />
+      </button>
+
       <div class="match-status-segment" role="group" [attr.aria-label]="i18n.pick('Status meczu', 'Match status')">
         <button
           type="button"
@@ -950,17 +939,39 @@
           [class.active]="!newMatch.finished"
           (click)="newMatch.finished = false"
         >
-          <app-spoda-icon name="football" [size]="13" /> {{ i18n.pick('Na żywo', 'Live') }}
+          <app-spoda-icon name="football" [size]="12" /> {{ i18n.pick('Na żywo', 'Live') }}
         </button>
+
+        <span class="status-whistle-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 3h6a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4h-1.5l-2.5 5H9a5 5 0 1 1 0-10h2V3z"/>
+            <circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+            <path d="M17 7h2"/>
+          </svg>
+        </span>
+
         <button
           type="button"
           class="status-seg-btn finished"
           [class.active]="newMatch.finished"
           (click)="newMatch.finished = true"
         >
-          <app-spoda-icon name="lock" [size]="13" /> {{ i18n.pick('Zakończony', 'Finished') }}
+          <app-spoda-icon name="lock" [size]="12" /> {{ i18n.pick('Koniec meczu', 'Full time') }}
         </button>
       </div>
+
+      <button
+        type="button"
+        class="match-fab match-fab--save"
+        [disabled]="!isFormValid() || isSaving() || (newMatch.finished && hasUnresolvedPenalties())"
+        [attr.aria-label]="!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes')"
+        [title]="newMatch.finished && hasUnresolvedPenalties() ? i18n.pick('Wpisz rozstrzygnięcie rzutów karnych, aby zakończyć mecz', 'Enter penalty shootout result to finish match') : (!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes'))"
+        (click)="saveFullMatch()"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </button>
     </div>
   </section>
 </div>
