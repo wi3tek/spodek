@@ -301,11 +301,16 @@ public class SeasonService {
         accessService.assertCanManageLeague(existing.getLeagueId());
 
         if (existing.isCup()) {
-            boolean hasActivity = matchRepository.existsBySeasonId(seasonId)
-                    || (cupScheduleService != null
-                        && cupScheduleService.hasPlayedOrWalkoverActivity(seasonId, existing.getCupConfig()));
-            if (hasActivity) {
-                throw new IllegalStateException("Nie można usunąć pucharu, ponieważ zawiera rozegrane mecze lub walkowery.");
+            Season.CupConfig cupConfig = existing.getCupConfig();
+            if (cupConfig != null && cupConfig.isEloEnabled()) {
+                boolean hasActivity = matchRepository.existsBySeasonId(seasonId)
+                        || (cupScheduleService != null
+                            && cupScheduleService.hasPlayedOrWalkoverActivity(seasonId, cupConfig));
+                if (hasActivity) {
+                    throw new IllegalStateException("Nie można usunąć pucharu, ponieważ zawiera rozegrane mecze lub walkowery.");
+                }
+            } else {
+                matchRepository.deleteBySeasonId(seasonId);
             }
         } else if (matchRepository.existsBySeasonId(seasonId)) {
             throw new IllegalStateException("Nie można usunąć sezonu, ponieważ zawiera rozegrane mecze.");
@@ -313,7 +318,7 @@ public class SeasonService {
 
         matchweekRepository.deleteBySeasonId(seasonId);
         seasonRepository.delete(existing);
-        log.info("🗑️ Usunięto pusty sezon {} z ligi {}", seasonId, existing.getLeagueId());
+        log.info("🗑️ Usunięto sezon {} z ligi {}", seasonId, existing.getLeagueId());
     }
 
     private Set<String> normalizeAndValidateEditors(

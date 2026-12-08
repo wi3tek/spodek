@@ -43,5 +43,7 @@ public interface MatchRepository extends MongoRepository<Match, String> {
 
     long countByLeagueIdAndCreatedAtGreaterThanEqual(String leagueId, LocalDateTime since);
 
+    void deleteBySeasonId(String seasonId);
+
     void deleteByLeagueId(String leagueId);
 }

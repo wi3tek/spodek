@@ -166,12 +166,12 @@
 
                   @if (canManageLeague()) {
                     <div class="season-card-actions" style="display: flex; align-items: center; gap: 4px;">
-                      @if (isEmptyCup(season)) {
+                      @if (isCup(season)) {
                         <button
                           type="button"
                           class="btn btn--danger btn--sm"
                           (click)="$event.stopPropagation(); deleteSeason(season)"
-                          [title]="i18n.pick('Usuń pusty puchar (0 meczów i 0 walkowerów)', 'Delete empty cup (0 matches & 0 walkovers)')"
+                          [title]="i18n.pick('Usuń puchar', 'Delete cup')"
                           [attr.aria-label]="i18n.pick('Usuń puchar', 'Delete cup')"
                         >
                           <app-spoda-icon name="trash" [size]="14" />
@@ -587,7 +587,7 @@
               class="btn btn--danger btn--sm"
               (click)="deleteSeason(editSeason)"
               [title]="editSeason.competitionType === 'CUP'
-                ? i18n.pick('Usuń pusty puchar (bez meczów i walkowerów)', 'Delete empty cup (no matches or walkovers)')
+                ? i18n.pick('Usuń puchar', 'Delete cup')
                 : i18n.pick('Usuń pusty sezon (bez meczów)', 'Delete empty season (no matches)')"
             >
               <app-spoda-icon name="trash" [size]="14" />
