@@ -920,6 +920,28 @@
     }
     </div> <!-- /match-modal-scroll-body -->
 
+    <button
+      type="button"
+      class="match-fab match-fab--cancel"
+      [disabled]="isSaving()"
+      [attr.aria-label]="i18n.pick('Anuluj', 'Cancel')"
+      [title]="i18n.t('common.cancel')"
+      (click)="requestClose()"
+    >
+      <app-spoda-icon name="x" [size]="20" />
+    </button>
+
+    <button
+      type="button"
+      class="match-fab match-fab--save"
+      [disabled]="!isFormValid() || isSaving() || (newMatch.finished && hasUnresolvedPenalties())"
+      [attr.aria-label]="!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes')"
+      [title]="newMatch.finished && hasUnresolvedPenalties() ? i18n.pick('Wpisz rozstrzygnięcie rzutów karnych, aby zakończyć mecz', 'Enter penalty shootout result to finish match') : (!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes'))"
+      (click)="saveFullMatch()"
+    >
+      <app-spoda-icon name="check" [size]="22" />
+    </button>
+
     <div class="form-actions">
       <div class="match-status-segment" role="group" [attr.aria-label]="i18n.pick('Status meczu', 'Match status')">
         <button
@@ -937,33 +959,6 @@
           (click)="newMatch.finished = true"
         >
           <app-spoda-icon name="lock" [size]="13" /> {{ i18n.pick('Zakończony', 'Finished') }}
-        </button>
-      </div>
-
-      <div class="btn-group">
-        <button type="button" class="btn-secondary btn-sm" (click)="requestClose()">{{ i18n.t('common.cancel') }}</button>
-        @if (editingMatch() && !newMatch.finished) {
-          <button
-            type="button"
-            class="btn-live-update btn-sm"
-            [disabled]="!isFormValid() || isSaving()"
-            (click)="saveLiveMatch()"
-          >
-            {{ i18n.pick('Zapisz (aktualizuj LIVE)', 'Save (update LIVE)') }}
-          </button>
-        }
-        <button
-          type="button"
-          class="btn-primary btn-sm"
-          [disabled]="!isFormValid() || isSaving() || (newMatch.finished && hasUnresolvedPenalties())"
-          [title]="newMatch.finished && hasUnresolvedPenalties() ? i18n.pick('Wpisz rozstrzygnięcie rzutów karnych, aby zakończyć mecz', 'Enter penalty shootout result to finish match') : ''"
-          (click)="saveFullMatch()"
-        >
-          {{
-            !newMatch.finished
-              ? i18n.pick('Zapisz i zamknij', 'Save & close')
-              : i18n.pick('Zapisz zmiany', 'Save changes')
-          }}
         </button>
       </div>
     </div>

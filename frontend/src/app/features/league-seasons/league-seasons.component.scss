@@ -5,6 +5,15 @@
   flex-wrap: wrap;
 }
 
+.masthead-actions .spoda-gear-dropdown {
+  max-width: calc(100vw - 32px);
+
+  @media (max-width: 920px) {
+    left: 0;
+    right: auto;
+  }
+}
+
 .row-emblem--cup {
   background: color-mix(in srgb, var(--beer-gold) 14%, var(--card-bg));
   border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));

@@ -681,6 +681,7 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
         display: flex;
         justify-content: space-between;
         align-items: center;
+        flex-wrap: wrap;
         gap: 10px;
         padding: 10px 12px;
         border-radius: 11px;
@@ -831,6 +832,8 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
 
       .row-left {
         min-width: 0;
+        flex: 1 1 auto;
+        max-width: 100%;
         display: flex;
         align-items: center;
 
@@ -845,7 +848,9 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
         display: inline-flex;
         align-items: center;
         gap: 8px;
+        flex-wrap: wrap;
         flex-shrink: 0;
+        max-width: 100%;
       }
 
       .meta-date,
@@ -895,6 +900,18 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
 
         &:disabled {
           cursor: default;
+        }
+
+        ::ng-deep .player-avatar-wrapper {
+          white-space: normal;
+        }
+
+        ::ng-deep .player-alias {
+          overflow: visible;
+          text-overflow: unset;
+          white-space: normal;
+          overflow-wrap: anywhere;
+          line-height: 1.25;
         }
       }
 
@@ -971,6 +988,7 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
         gap: 6px;
         flex-wrap: wrap;
         min-width: 0;
+        max-width: 100%;
       }
 
       .duo-sep {
