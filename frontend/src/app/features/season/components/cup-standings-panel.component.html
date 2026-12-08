@@ -81,6 +81,34 @@
     </section>
   } @else if (standings(); as data) {
 
+    @if (
+      data.requiresTieResolution &&
+      (data.tiedEntries?.length ?? 0) > 0 &&
+      !data.hasExistingBracket &&
+      hasPlayedGroupMatches() &&
+      !isReadOnly() &&
+      canEdit() &&
+      !isSeasonFinished()
+    ) {
+      <section class="card cup-tie-warning-banner animate-in">
+        <div class="cup-tie-warning-text">
+          <app-spoda-icon name="alert" [size]="18" />
+          <span>
+            {{
+              i18n.pick(
+                'Wykryto idealny remis na granicy awansu lub kolejności miejsc awansujących. Wskaż ręcznie kolejność uczestników, aby wygenerować drabinkę.',
+                'A perfect tie was detected on the qualification cutoff. Order participants manually to generate the bracket.'
+              )
+            }}
+          </span>
+        </div>
+        <button type="button" class="btn btn--primary btn--sm" (click)="openTieResolutionModal()">
+          <app-spoda-icon name="sliders" [size]="14" />
+          {{ i18n.pick('Rozstrzygnij remis ręcznie', 'Resolve tie manually') }}
+        </button>
+      </section>
+    }
+
     <!-- WIDOK SWISS (LM 2024+) -->
     @if (isSwiss()) {
       <section class="card cup-swiss-card">
@@ -438,4 +466,15 @@
       </div>
     </div>
   </div>
+}
+
+<!-- MODAL ROZSTRZYGNIĘCIA IDEALNEGO REMISU -->
+@if (showTieResolutionModal() && (standings()?.tiedEntries?.length ?? 0) > 0) {
+  <app-cup-tie-resolution-modal
+    [seasonId]="seasonId()"
+    [tiedEntries]="standings()!.tiedEntries!"
+    [overwriteExisting]="!!standings()?.hasExistingBracket"
+    (closeOut)="closeTieResolutionModal()"
+    (resolvedOut)="onTieResolved($event)"
+  />
 }

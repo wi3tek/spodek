@@ -285,80 +285,6 @@ public class CupBracketService {
             @CacheEvict(value = "seasonById", key = "#seasonId"),
             @CacheEvict(value = { "seasonByCode", "liveResponse" }, allEntries = true)
     })
-    public CupBracketResponse updateSlotParticipant(
-            String seasonId,
-            String slotId,
-            UpdateCupSlotParticipantRequest request
-    ) {
-        if (request == null || isBlank(request.side())) {
-            throw new IllegalArgumentException("Strona slotu (HOME / AWAY) jest wymagana.");
-        }
-        String side = normalizeSide(request.side());
-        Season season = loadCupSeasonOrThrow(seasonId);
-        Season.CupConfig cfg = season.getCupConfig();
-        List<Season.CupBracketSlot> slots = requireBracketSlots(cfg);
-        Season.CupBracketSlot slot = findSlotByIdOrThrow(slots, slotId);
-
-        List<Match> allMatches = matchRepository.findBySeasonId(seasonId);
-        List<Match> finishedKnockout = filterFinishedKnockout(allMatches);
-        Map<String, List<Match>> finishedByTie = groupMatchesByTie(finishedKnockout);
-
-        boolean exclude = "EXCLUDE".equalsIgnoreCase(request.action());
-        if (exclude) {
-            String excludedEntryId = getSideEntryId(slot, side);
-            if (excludedEntryId != null && excludedEntryId.equals(slot.getWinnerEntryId())) {
-                assertDownstreamEditable(cfg, slots, slot, finishedByTie);
-                slot.setWinnerEntryId(null);
-                slot.setWalkover(false);
-                slot.setWalkoverNote(null);
-            }
-            clearSide(slot, side);
-            setSideBye(slot, side, true);
-
-            if (request.autoAdvanceOpponent()) {
-                String opponentSide = "HOME".equals(side) ? "AWAY" : "HOME";
-                String opponentEntryId = getSideEntryId(slot, opponentSide);
-                if (!isBlank(opponentEntryId)) {
-                    assertDownstreamEditable(cfg, slots, slot, finishedByTie);
-                    slot.setWalkover(true);
-                    slot.setWalkoverNote("Walkower (wykluczenie przeciwnika)");
-                    slot.setWinnerEntryId(opponentEntryId);
-                }
-            }
-        } else {
-            String previousEntryId = getSideEntryId(slot, side);
-            String nextEntryId = !isBlank(request.entryId())
-                    ? InputSanitizer.trimBounded(request.entryId(), "ID uczestnika", 80, false)
-                    : (!isBlank(previousEntryId) ? previousEntryId : UUID.randomUUID().toString());
-            String teamId = InputSanitizer.trimBounded(request.teamId(), "ID drużyny", 80, false);
-            List<String> playerIds = sanitizePlayerIds(request.playerIds());
-            String displayName = resolveParticipantDisplayName(
-                    season.getLeagueId(),
-                    teamId,
-                    playerIds,
-                    InputSanitizer.trimBounded(request.displayName(), "Nazwa uczestnika", 120, false)
-            );
-
-            applySideData(slot, side, nextEntryId, teamId, displayName, playerIds);
-            setSideBye(slot, side, false);
-
-            if (!isBlank(previousEntryId) && previousEntryId.equals(slot.getWinnerEntryId())) {
-                slot.setWinnerEntryId(nextEntryId);
-            }
-            syncCupEntryDefinition(cfg, nextEntryId, teamId, displayName, playerIds);
-        }
-
-        slots.sort(slotOrderComparator());
-        reconcileSlotsInternal(cfg, slots, finishedKnockout);
-        Season saved = seasonRepository.save(season);
-        publishLive(saved);
-        return buildBracketResponse(saved, saved.getCupConfig(), saved.getCupConfig().getCupBracketSlots(), allMatches);
-    }
-
-    @Caching(evict = {
-            @CacheEvict(value = "seasonById", key = "#seasonId"),
-            @CacheEvict(value = { "seasonByCode", "liveResponse" }, allEntries = true)
-    })
     public CupBracketResponse swapSlotParticipants(String seasonId, SwapCupBracketSlotsRequest request) {
         if (request == null) {
             throw new IllegalArgumentException("Brak danych zamiany par.");
@@ -829,6 +755,7 @@ public class CupBracketService {
             ));
         }
 
+        boolean tieReq = orderedSlots.isEmpty() && cfg.isTieResolutionRequired();
         return new CupBracketResponse(
                 season.getId(),
                 cfg.getStageStructure(),
@@ -842,7 +769,9 @@ public class CupBracketService {
                 championName,
                 thirdPlaceEntryId,
                 thirdPlaceName,
-                rounds
+                rounds,
+                tieReq,
+                List.of()
         );
     }
 
@@ -1195,48 +1124,6 @@ public class CupBracketService {
         slot.setWinnerEntryId(null);
     }
 
-    private List<String> sanitizePlayerIds(List<String> raw) {
-        if (raw == null || raw.isEmpty()) {
-            return List.of();
-        }
-        return raw.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(s -> !s.isBlank())
-                .distinct()
-                .toList();
-    }
-
-    private String resolveParticipantDisplayName(
-            String leagueId,
-            String teamId,
-            List<String> playerIds,
-            String explicitName
-    ) {
-        if (!isBlank(explicitName)) {
-            return explicitName;
-        }
-        if (!isBlank(teamId)) {
-            Team team = adminService.getTeamsMap().get(teamId);
-            if (team != null) {
-                Map<String, String> aliases = leagueTeamAliasService.getAliasMap(leagueId);
-                return LeagueTeamAliasService.resolveDisplayName(team, aliases);
-            }
-        }
-        if (playerIds != null && !playerIds.isEmpty()) {
-            List<Player> players = playerRepository.findAllById(playerIds);
-            Map<String, String> aliasById = players.stream()
-                    .collect(Collectors.toMap(Player::getId, Player::getAlias, (a, b) -> a));
-            List<String> names = playerIds.stream()
-                    .map(id -> aliasById.getOrDefault(id, "Gracz"))
-                    .toList();
-            if (!names.isEmpty()) {
-                return String.join(" / ", names);
-            }
-        }
-        return "Uczestnik";
-    }
-
     private String resolveSlotDisplayName(
             String storedName,
             Team team,
@@ -1249,36 +1136,6 @@ public class CupBracketService {
             return LeagueTeamAliasService.resolveDisplayName(team, leagueAliases);
         }
         return null;
-    }
-
-    private void syncCupEntryDefinition(
-            Season.CupConfig cfg,
-            String entryId,
-            String teamId,
-            String displayName,
-            List<String> playerIds
-    ) {
-        if (cfg == null || isBlank(entryId)) {
-            return;
-        }
-        List<Season.CupEntry> allPools = new ArrayList<>();
-        if (cfg.getEntries() != null) {
-            allPools.addAll(cfg.getEntries());
-        }
-        if (cfg.getCupGroups() != null) {
-            for (Season.CupGroupConfig g : cfg.getCupGroups()) {
-                if (g.getEntries() != null) {
-                    allPools.addAll(g.getEntries());
-                }
-            }
-        }
-        for (Season.CupEntry e : allPools) {
-            if (entryId.equals(e.getEntryId())) {
-                e.setTeamId(teamId);
-                e.setDisplayName(displayName);
-                e.setPlayerIds(playerIds != null ? new ArrayList<>(playerIds) : new ArrayList<>());
-            }
-        }
     }
 
     private Map<String, SideSnapshot> collectKnownEntrySnapshots(

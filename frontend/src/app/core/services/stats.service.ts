@@ -343,6 +343,7 @@ export interface LeagueMilestonesResponse {
   achievedDuos?: AchievedDuoMilestone[];
   debutants?: SeasonDebutant[];
   presentTodayPlayerIds?: string[];
+  seasonPlayerIds: string[];
   seasonFinished?: boolean;
 }
 

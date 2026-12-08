@@ -103,7 +103,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        if ("GET".equalsIgnoreCase(method) && path.matches("^/api/leagues/[^/]+/candidate-users$")
+        if ("GET".equalsIgnoreCase(method) && path.matches("^/api/leagues/[^/]+/(addable-players|candidate-users)$")
                 && isRateLimited(publicCounters, "lcand:" + clientIp, 30)) {
             writeTooManyRequests(response);
             return;

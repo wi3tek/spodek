@@ -16,7 +16,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
-import pl.backend.spodek.dto.LeaguePlayerDtos.LeagueCandidateUser;
+import pl.backend.spodek.dto.LeaguePlayerDtos.LeagueAddablePlayerDto;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
 import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
 import pl.backend.spodek.dto.LeaguePlayerDtos.SharedLeaguePreview;
@@ -292,17 +292,34 @@ public class LeagueService {
         );
     }
 
-    public List<LeagueCandidateUser> getCandidateUsers(String leagueId, String rawQuery) {
-        return getCandidateUsers(leagueId, rawQuery, false);
-    }
-
-    public List<LeagueCandidateUser> getCandidateUsers(String leagueId, String rawQuery, boolean excludeInLeague) {
+    public List<LeagueAddablePlayerDto> searchAddablePlayers(String leagueId, String rawQuery) {
         AppUser currentUser = accessService.getCurrentUser();
         League league = accessService.getLeagueOrThrow(leagueId);
         assertCanManageOrEditLeague(currentUser, league);
 
         String query = rawQuery == null ? "" : rawQuery.trim();
         String queryLower = query.toLowerCase(Locale.ROOT);
+
+        Set<String> inLeaguePlayerIds = new LinkedHashSet<>(league.getRosterPlayerIdsSafe());
+        inLeaguePlayerIds.addAll(aggregatePlayerStatsInLeague(leagueId).keySet());
+        Map<String, String> leagueAliases = leaguePlayerAliasService.getAliases(leagueId);
+
+        if (query.length() < 2) {
+            return playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
+                    .filter(p -> !inLeaguePlayerIds.contains(p.getId()))
+                    .map(p -> new LeagueAddablePlayerDto(
+                            "GUEST",
+                            p.getId(),
+                            null,
+                            p.getAlias(),
+                            leagueAliases.get(p.getId()),
+                            currentUser.getName(),
+                            false
+                    ))
+                    .sorted(Comparator.comparing(d -> d.name() != null ? d.name().toLowerCase(Locale.ROOT) : ""))
+                    .limit(20)
+                    .toList();
+        }
 
         Set<String> friendIds = new LinkedHashSet<>();
         for (Friendship f : friendshipRepository.findByRequesterIdOrRecipientId(currentUser.getId(), currentUser.getId())) {
@@ -315,59 +332,168 @@ public class LeagueService {
         }
 
         Map<String, AppUser> candidateUsersById = new LinkedHashMap<>();
-        if (!accessService.isAdmin(currentUser) && matchesQuery(currentUser.getName(), queryLower)) {
+        if (!accessService.isAdmin(currentUser)) {
             candidateUsersById.put(currentUser.getId(), currentUser);
         }
         if (!friendIds.isEmpty()) {
             userRepository.findAllById(friendIds).stream()
                     .filter(u -> !accessService.isAdmin(u))
-                    .filter(u -> matchesQuery(u.getName(), queryLower))
                     .forEach(u -> candidateUsersById.put(u.getId(), u));
         }
-        if (query.length() >= 2) {
-            userRepository.findTop20ByNameContainingIgnoreCase(query).stream()
+        userRepository.findTop20ByNameContainingIgnoreCase(query).stream()
+                .filter(u -> !accessService.isAdmin(u))
+                .forEach(u -> candidateUsersById.putIfAbsent(u.getId(), u));
+
+        Set<String> aliasMatchedUserIds = new LinkedHashSet<>();
+        playerRepository.findTop20ByAliasNormalizedContainingAndUserIdIsNotNull(queryLower)
+                .forEach(p -> {
+                    if (p.getUserId() != null) {
+                        aliasMatchedUserIds.add(p.getUserId());
+                    }
+                });
+        List<String> matchingLeagueAliasPlayerIds = leagueAliases.entrySet().stream()
+                .filter(e -> matchesQuery(e.getValue(), queryLower))
+                .map(Map.Entry::getKey)
+                .toList();
+        if (!matchingLeagueAliasPlayerIds.isEmpty()) {
+            playerRepository.findAllById(matchingLeagueAliasPlayerIds).forEach(p -> {
+                if (p.getUserId() != null) {
+                    aliasMatchedUserIds.add(p.getUserId());
+                }
+            });
+        }
+        aliasMatchedUserIds.removeAll(candidateUsersById.keySet());
+        if (!aliasMatchedUserIds.isEmpty()) {
+            userRepository.findAllById(aliasMatchedUserIds).stream()
                     .filter(u -> !accessService.isAdmin(u))
                     .forEach(u -> candidateUsersById.putIfAbsent(u.getId(), u));
         }
 
-        if (candidateUsersById.isEmpty()) {
-            return List.of();
+        Map<String, Player> playerByUserId = candidateUsersById.isEmpty()
+                ? Map.of()
+                : playerRepository.findByUserIdIn(candidateUsersById.keySet()).stream()
+                        .filter(p -> p.getUserId() != null)
+                        .collect(Collectors.toMap(Player::getUserId, p -> p, (a, b) -> a));
+
+        List<LeagueAddablePlayerDto> results = new ArrayList<>();
+        for (AppUser u : candidateUsersById.values()) {
+            Player p = playerByUserId.get(u.getId());
+            String leagueAlias = p != null ? leagueAliases.get(p.getId()) : null;
+            boolean matches = matchesQuery(u.getName(), queryLower)
+                    || (p != null && (matchesQuery(p.getAlias(), queryLower) || matchesQuery(leagueAlias, queryLower)));
+            if (!matches) {
+                continue;
+            }
+            boolean alreadyInLeague = p != null && inLeaguePlayerIds.contains(p.getId());
+            results.add(new LeagueAddablePlayerDto(
+                    "USER",
+                    p != null ? p.getId() : null,
+                    u.getId(),
+                    u.getName(),
+                    leagueAlias,
+                    null,
+                    alreadyInLeague
+            ));
         }
 
-        Set<String> inLeaguePlayerIds = new LinkedHashSet<>(league.getRosterPlayerIdsSafe());
-        inLeaguePlayerIds.addAll(aggregatePlayerStatsInLeague(leagueId).keySet());
+        Set<String> allowedManagerIds = resolveAllowedGuestManagerIds(currentUser, league);
+        List<Player> matchedGuests = allowedManagerIds.isEmpty()
+                ? List.of()
+                : playerRepository.findByManagedByUserIdInAndUserIdIsNull(allowedManagerIds).stream()
+                        .filter(p -> !inLeaguePlayerIds.contains(p.getId()))
+                        .filter(p -> matchesQuery(p.getAlias(), queryLower)
+                                || matchesQuery(leagueAliases.get(p.getId()), queryLower))
+                        .toList();
 
-        Map<String, Player> playerByUserId = playerRepository.findByUserIdIn(candidateUsersById.keySet()).stream()
-                .filter(p -> p.getUserId() != null)
-                .collect(Collectors.toMap(Player::getUserId, p -> p, (a, b) -> a));
-        Map<String, String> leagueAliases = leaguePlayerAliasService.getAliases(leagueId);
+        if (!matchedGuests.isEmpty()) {
+            Set<String> managerIds = matchedGuests.stream()
+                    .map(Player::getManagedByUserId)
+                    .filter(id -> id != null && !id.isBlank())
+                    .collect(Collectors.toSet());
+            Map<String, String> managerAliases = managerIds.isEmpty()
+                    ? Map.of()
+                    : userRepository.findAllById(managerIds).stream()
+                            .collect(Collectors.toMap(AppUser::getId, u -> Objects.toString(u.getName(), ""), (a, b) -> a));
 
-        return candidateUsersById.values().stream()
-                .map(u -> {
-                    Player p = playerByUserId.get(u.getId());
-                    boolean hasPlayer = p != null;
-                    boolean alreadyInLeague = hasPlayer && inLeaguePlayerIds.contains(p.getId());
-                    String playerAlias = p != null
-                            ? leagueAliases.getOrDefault(p.getId(), p.getAlias())
-                            : u.getName();
-                    return new LeagueCandidateUser(
-                            u.getId(),
-                            u.getName(),
-                            u.getAvatarUrl(),
-                            friendIds.contains(u.getId()),
-                            hasPlayer,
-                            p != null ? p.getId() : null,
-                            playerAlias,
-                            alreadyInLeague
-                    );
-                })
-                .filter(c -> !excludeInLeague || !c.alreadyInLeague())
+            for (Player g : matchedGuests) {
+                results.add(new LeagueAddablePlayerDto(
+                        "GUEST",
+                        g.getId(),
+                        null,
+                        g.getAlias(),
+                        leagueAliases.get(g.getId()),
+                        managerAliases.get(g.getManagedByUserId()),
+                        false
+                ));
+            }
+        }
+
+        return results.stream()
                 .sorted(Comparator
-                        .comparing(LeagueCandidateUser::alreadyInLeague)
-                        .thenComparing(Comparator.comparing(LeagueCandidateUser::friend).reversed())
-                        .thenComparing(c -> c.name() != null ? c.name().toLowerCase(Locale.ROOT) : ""))
+                        .comparing(LeagueAddablePlayerDto::alreadyInLeague)
+                        .thenComparing(d -> d.name() != null ? d.name().toLowerCase(Locale.ROOT) : ""))
                 .limit(20)
                 .toList();
+    }
+
+    public Player addPlayerToRoster(String leagueId, String playerId, String rawLeagueAlias) {
+        AppUser currentUser = accessService.getCurrentUser();
+        League league = accessService.getLeagueOrThrow(leagueId);
+        assertCanManageOrEditLeague(currentUser, league);
+
+        Player player = playerRepository.findById(playerId)
+                .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje: " + playerId));
+        if (player.getUserId() != null && !player.getUserId().isBlank()) {
+            throw new IllegalArgumentException("Tylko profile gości mogą zostać dodane tym endpointem.");
+        }
+
+        Set<String> allowedManagerIds = resolveAllowedGuestManagerIds(currentUser, league);
+        if (player.getManagedByUserId() == null || !allowedManagerIds.contains(player.getManagedByUserId())) {
+            throw new AccessDeniedException("Brak uprawnień do dodania tego gościa do ligi.");
+        }
+
+        String validatedAlias = leaguePlayerAliasService.validateAvailableAlias(leagueId, player.getId(), rawLeagueAlias);
+        if (league.getRosterPlayerIdsSafe().contains(player.getId())) {
+            if (validatedAlias != null) {
+                leaguePlayerAliasService.applyAliasOnRosterAdd(leagueId, player.getId(), validatedAlias);
+                return player.copyWithAlias(validatedAlias);
+            }
+            String currentLeagueAlias = leaguePlayerAliasService.getAliases(leagueId).get(player.getId());
+            return currentLeagueAlias != null ? player.copyWithAlias(currentLeagueAlias) : player;
+        }
+
+        accessService.assertNewRosterAddition(league, currentUser);
+        if (league.getRosterPlayerIdsSafe().add(player.getId())) {
+            leagueRepository.save(league);
+        }
+        if (validatedAlias != null) {
+            leaguePlayerAliasService.applyAliasOnRosterAdd(leagueId, player.getId(), validatedAlias);
+            return player.copyWithAlias(validatedAlias);
+        }
+        String currentLeagueAlias = leaguePlayerAliasService.getAliases(leagueId).get(player.getId());
+        return currentLeagueAlias != null ? player.copyWithAlias(currentLeagueAlias) : player;
+    }
+
+    private Set<String> resolveAllowedGuestManagerIds(AppUser currentUser, League league) {
+        Set<String> managerIds = new LinkedHashSet<>();
+        if (currentUser != null && currentUser.getId() != null && !currentUser.getId().isBlank()) {
+            managerIds.add(currentUser.getId());
+        }
+        if (league.getOwnerId() != null && !league.getOwnerId().isBlank()) {
+            managerIds.add(league.getOwnerId());
+        }
+        seasonRepository.findByLeagueId(league.getId()).forEach(season ->
+                managerIds.addAll(season.getEditorUserIdsSafe())
+        );
+        Set<String> rosterIds = league.getRosterPlayerIdsSafe();
+        if (!rosterIds.isEmpty()) {
+            playerRepository.findAllById(rosterIds).forEach(p -> {
+                if (p.getUserId() != null && !p.getUserId().isBlank()) {
+                    managerIds.add(p.getUserId());
+                }
+            });
+        }
+        return managerIds;
     }
 
     public Player addUserToRoster(String leagueId, String userId) {

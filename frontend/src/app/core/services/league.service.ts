@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
   League,
-  LeagueCandidateUser,
+  LeagueAddablePlayer,
   LeaguePlayerEntry,
   PagedResponse,
   SharedLeaguePreview,
@@ -49,18 +49,24 @@ export class LeagueService {
     });
   }
 
-  getCandidateUsers(
-    leagueId: string,
-    query = '',
-    excludeInLeague = false,
-  ): Observable<LeagueCandidateUser[]> {
-    let params = new HttpParams().set('q', query);
-    if (excludeInLeague) {
-      params = params.set('excludeInLeague', 'true');
-    }
-    return this.http.get<LeagueCandidateUser[]>(
-      `${this.apiUrl}/${encodeURIComponent(leagueId)}/candidate-users`,
+  searchAddablePlayers(leagueId: string, query = ''): Observable<LeagueAddablePlayer[]> {
+    const params = new HttpParams().set('q', query);
+    return this.http.get<LeagueAddablePlayer[]>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/addable-players`,
       { params },
+    );
+  }
+
+  addPlayerToRoster(
+    leagueId: string,
+    playerId: string,
+    leagueAlias?: string | null,
+  ): Observable<Player> {
+    const trimmed = leagueAlias?.trim();
+    const body = trimmed ? { leagueAlias: trimmed } : {};
+    return this.http.post<Player>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/roster/players/${encodeURIComponent(playerId)}`,
+      body,
     );
   }
 

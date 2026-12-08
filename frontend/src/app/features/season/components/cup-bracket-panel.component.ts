@@ -16,6 +16,7 @@ import {
   CupBracketRoundDto,
   CupBracketSlotViewDto,
   CupMatchLaunchContext,
+  CupTiedEntryDto,
   Season,
   formatCupStageLabel,
 } from '../../../core/models/season.model';
@@ -25,11 +26,12 @@ import { SeasonService } from '../../../core/services/season.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
+import { CupTieResolutionModalComponent } from './cup-tie-resolution-modal.component';
 
 @Component({
   selector: 'app-cup-bracket-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent],
+  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent, CupTieResolutionModalComponent],
   templateUrl: './cup-bracket-panel.component.html',
   styleUrls: ['./cup-bracket-panel.component.scss'],
 })
@@ -71,15 +73,10 @@ export class CupBracketPanelComponent {
   walkoverWinnerSide = signal<'HOME' | 'AWAY'>('HOME');
   walkoverNote = signal<string>('');
 
-  /** Modal edycji uczestnika / składu w locie */
-  participantSlot = signal<CupBracketSlotViewDto | null>(null);
-  participantSide = signal<'HOME' | 'AWAY'>('HOME');
-  participantDisplayName = signal<string>('');
-  participantTeamId = signal<string>('');
-  participantPlayerIds = signal<string[]>([]);
-  participantPlayerQuery = signal<string>('');
-  participantTeamQuery = signal<string>('');
-  excludeAutoAdvance = signal<boolean>(true);
+  /** Modal ręcznego rozstrzygnięcia idealnego remisu */
+  showTieResolutionModal = signal<boolean>(false);
+  tieEntriesForModal = signal<CupTiedEntryDto[]>([]);
+  private tieModalDismissed = signal<boolean>(false);
 
   bracket = computed<CupBracketResponse | null>(() => {
     if (this.isReadOnly() && this.liveBracket()) {
@@ -118,31 +115,6 @@ export class CupBracketPanelComponent {
     return st === 'GROUPS_PLUS_BRACKET' || st === 'SWISS_PLUS_BRACKET';
   });
 
-  filteredTeamsForParticipant = computed(() => {
-    const q = this.participantTeamQuery().trim().toLowerCase();
-    const aliases = this.leagueTeamAliases();
-    return this.allTeams()
-      .filter((t) => {
-        if (!q) return true;
-        const alias = aliases[t.id] || '';
-        return (
-          alias.toLowerCase().includes(q) ||
-          (t.teamName || t.name || '').toLowerCase().includes(q) ||
-          (t.namePl || '').toLowerCase().includes(q) ||
-          (t.nameEn || '').toLowerCase().includes(q)
-        );
-      })
-      .slice(0, 25);
-  });
-
-  filteredPlayersForParticipant = computed(() => {
-    const q = this.participantPlayerQuery().trim().toLowerCase();
-    const selected = new Set(this.participantPlayerIds());
-    return this.allPlayers()
-      .filter((p) => !selected.has(p.id) && (!q || (p.alias || '').toLowerCase().includes(q)))
-      .slice(0, 15);
-  });
-
   constructor() {
     effect(() => {
       const sid = this.seasonId();
@@ -168,8 +140,6 @@ export class CupBracketPanelComponent {
     if (this.submittingAction()) return;
     if (this.walkoverSlot()) {
       this.closeWalkoverModal();
-    } else if (this.participantSlot()) {
-      this.closeParticipantModal();
     } else if (this.swapSource()) {
       this.swapSource.set(null);
     }
@@ -188,6 +158,16 @@ export class CupBracketPanelComponent {
       next: (res) => {
         this.fetchedBracket.set(res);
         this.loading.set(false);
+        if (
+          !res.hasBracket &&
+          res.requiresTieResolution &&
+          res.tiedEntries?.length &&
+          this.canManageBracket() &&
+          !this.tieModalDismissed()
+        ) {
+          this.tieEntriesForModal.set(res.tiedEntries);
+          this.showTieResolutionModal.set(true);
+        }
       },
       error: (err) => {
         this.error.set(
@@ -208,6 +188,12 @@ export class CupBracketPanelComponent {
         next: (res) => {
           this.fetchedBracket.set(res);
           this.generating.set(false);
+          if (!res.hasBracket && res.requiresTieResolution && res.tiedEntries?.length) {
+            this.tieModalDismissed.set(false);
+            this.tieEntriesForModal.set(res.tiedEntries);
+            this.showTieResolutionModal.set(true);
+            return;
+          }
           this.bracketChangedOut.emit();
           this.toast.show(this.i18n.pick('Wygenerowano drabinkę pucharową.', 'Cup bracket generated.'));
         },
@@ -220,6 +206,29 @@ export class CupBracketPanelComponent {
           );
         },
       });
+  }
+
+  openTieResolutionModal(): void {
+    const entries = this.bracket()?.tiedEntries ?? [];
+    if (entries.length === 0) return;
+    this.tieModalDismissed.set(false);
+    this.tieEntriesForModal.set(entries);
+    this.showTieResolutionModal.set(true);
+  }
+
+  closeTieResolutionModal(): void {
+    this.tieModalDismissed.set(true);
+    this.showTieResolutionModal.set(false);
+  }
+
+  onTieResolved(res: CupBracketResponse): void {
+    this.fetchedBracket.set(res);
+    this.showTieResolutionModal.set(false);
+    this.tieModalDismissed.set(false);
+    this.bracketChangedOut.emit();
+    this.toast.show(
+      this.i18n.pick('Rozstrzygnięto remis i wygenerowano drabinkę.', 'Tie resolved and bracket generated.'),
+    );
   }
 
   roundTitle(round: string): string {
@@ -434,129 +443,6 @@ export class CupBracketPanelComponent {
           this.toast.show(
             err?.error?.message ||
               this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
-            'error',
-          );
-        },
-      });
-  }
-
-  // ---- Edycja uczestnika / składu w locie ----
-
-  openParticipantModal(slot: CupBracketSlotViewDto, initialSide: 'HOME' | 'AWAY' = 'HOME'): void {
-    this.participantSlot.set(slot);
-    this.loadParticipantSideIntoForm(slot, initialSide);
-  }
-
-  selectParticipantSide(side: 'HOME' | 'AWAY'): void {
-    const slot = this.participantSlot();
-    if (!slot) return;
-    this.loadParticipantSideIntoForm(slot, side);
-  }
-
-  private loadParticipantSideIntoForm(slot: CupBracketSlotViewDto, side: 'HOME' | 'AWAY'): void {
-    this.participantSide.set(side);
-    this.participantDisplayName.set(
-      (side === 'HOME' ? slot.homeName : slot.awayName) || '',
-    );
-    this.participantTeamId.set(
-      (side === 'HOME' ? slot.homeTeamId : slot.awayTeamId) || '',
-    );
-    this.participantPlayerIds.set([
-      ...((side === 'HOME' ? slot.homePlayerIds : slot.awayPlayerIds) || []),
-    ]);
-    this.participantPlayerQuery.set('');
-    this.participantTeamQuery.set('');
-    this.excludeAutoAdvance.set(true);
-  }
-
-  closeParticipantModal(): void {
-    this.participantSlot.set(null);
-  }
-
-  addParticipantPlayer(playerId: string): void {
-    if (!playerId || this.participantPlayerIds().includes(playerId)) return;
-    this.participantPlayerIds.update((list) => [...list, playerId]);
-    this.participantPlayerQuery.set('');
-  }
-
-  removeParticipantPlayer(playerId: string): void {
-    this.participantPlayerIds.update((list) => list.filter((id) => id !== playerId));
-  }
-
-  getPlayerAlias(playerId: string): string {
-    return this.allPlayers().find((p) => p.id === playerId)?.alias || playerId;
-  }
-
-  getTeamNameById(teamId: string): string {
-    const team = this.allTeams().find((t) => t.id === teamId);
-    if (!team) return teamId;
-    return this.i18n.resolveTeamName(team, this.leagueTeamAliases()[team.id]);
-  }
-
-  saveParticipantUpdate(): void {
-    const slot = this.participantSlot();
-    if (!slot || this.submittingAction()) return;
-    const side = this.participantSide();
-    const existingEntryId = side === 'HOME' ? slot.homeEntryId : slot.awayEntryId;
-
-    this.submittingAction.set(true);
-    this.seasonService
-      .updateCupSlotParticipant(this.seasonId(), slot.slotId, {
-        side,
-        action: 'UPDATE',
-        entryId: existingEntryId ?? null,
-        teamId: this.participantTeamId() || null,
-        displayName: this.participantDisplayName().trim() || null,
-        playerIds: this.participantPlayerIds(),
-      })
-      .subscribe({
-        next: (res) => {
-          this.fetchedBracket.set(res);
-          this.submittingAction.set(false);
-          this.closeParticipantModal();
-          this.bracketChangedOut.emit();
-          this.toast.show(
-            this.i18n.pick('Zaktualizowano uczestnika w drabince.', 'Bracket participant updated.'),
-          );
-        },
-        error: (err) => {
-          this.submittingAction.set(false);
-          this.toast.show(
-            err?.error?.message ||
-              this.i18n.pick('Nie udało się zaktualizować uczestnika.', 'Failed to update participant.'),
-            'error',
-          );
-        },
-      });
-  }
-
-  excludeParticipant(): void {
-    const slot = this.participantSlot();
-    if (!slot || this.submittingAction()) return;
-    const side = this.participantSide();
-    this.submittingAction.set(true);
-
-    this.seasonService
-      .updateCupSlotParticipant(this.seasonId(), slot.slotId, {
-        side,
-        action: 'EXCLUDE',
-        autoAdvanceOpponent: this.excludeAutoAdvance(),
-      })
-      .subscribe({
-        next: (res) => {
-          this.fetchedBracket.set(res);
-          this.submittingAction.set(false);
-          this.closeParticipantModal();
-          this.bracketChangedOut.emit();
-          this.toast.show(
-            this.i18n.pick('Wykluczono uczestnika ze slotu.', 'Participant excluded from slot.'),
-          );
-        },
-        error: (err) => {
-          this.submittingAction.set(false);
-          this.toast.show(
-            err?.error?.message ||
-              this.i18n.pick('Nie udało się wykluczyć uczestnika.', 'Failed to exclude participant.'),
             'error',
           );
         },

@@ -25,6 +25,7 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
 import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
 
 type UpcomingFilter = 'ALL' | MilestoneCategory;
+type MilestoneScope = 'PRESENT' | 'SEASON';
 
 @Component({
   selector: 'app-season-milestones-panel',
@@ -65,18 +66,18 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
               <button
                 type="button"
                 class="filter-pill"
-                [class.active]="!showAllLeague()"
-                (click)="showAllLeague.set(false)"
+                [class.active]="scope() === 'PRESENT'"
+                (click)="scope.set('PRESENT')"
               >
                 {{ i18n.pick('Obecni dziś', 'Present today') }}
               </button>
               <button
                 type="button"
                 class="filter-pill"
-                [class.active]="showAllLeague()"
-                (click)="showAllLeague.set(true)"
+                [class.active]="scope() === 'SEASON'"
+                (click)="scope.set('SEASON')"
               >
-                {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
+                {{ i18n.pick('Obecny sezon', 'Current season') }}
               </button>
             </div>
           </div>
@@ -91,8 +92,8 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                   <h3><app-spoda-icon name="target" [size]="17" /> {{ i18n.pick('Tuż przed jubileuszem', 'Approaching Milestones') }}</h3>
                   <p class="milestone-subtitle">
                     {{
-                      showAllLeague()
-                        ? i18n.pick('Gracze najbliżej kolejnego progu w lidze', 'Players closest to the next league threshold')
+                      scope() === 'SEASON'
+                        ? i18n.pick('Gracze obecnego sezonu najbliżej kolejnego progu', 'Current season players closest to the next threshold')
                         : i18n.pick('Obecni dziś gracze najbliżej kolejnego progu', 'Players present today closest to the next threshold')
                     }}
                   </p>
@@ -161,22 +162,17 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                     </div>
                   </div>
                 } @empty {
-                  <div class="empty-inline empty-inline--action">
-                    <div class="empty-inline-text">
-                      <app-spoda-icon name="target" [size]="20" />
-                      <span>
-                        @if (!showAllLeague() && m.upcoming.length > 0) {
-                          {{ i18n.pick('Brak obecnych dziś graczy tuż przed progiem.', 'No players present today close to a milestone.') }}
-                        } @else {
-                          {{ i18n.pick('Brak graczy tuż przed progiem w wybranej kategorii.', 'No players close to a milestone in this category.') }}
-                        }
-                      </span>
-                    </div>
-                    @if (!showAllLeague() && m.upcoming.length > 0) {
-                      <button type="button" class="btn btn--secondary btn--sm" (click)="showAllLeague.set(true)">
-                        {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
-                      </button>
-                    }
+                  <div class="empty-inline">
+                    <app-spoda-icon name="target" [size]="20" />
+                    <span>
+                      @if (scope() === 'PRESENT' && scopedUpcoming().length === 0) {
+                        {{ i18n.pick('Brak obecnych dziś graczy tuż przed progiem.', 'No players present today close to a milestone.') }}
+                      } @else if (scope() === 'SEASON' && scopedUpcoming().length === 0) {
+                        {{ i18n.pick('Brak graczy obecnego sezonu tuż przed progiem.', 'No current season players close to a milestone.') }}
+                      } @else {
+                        {{ i18n.pick('Brak graczy tuż przed progiem w wybranej kategorii.', 'No players close to a milestone in this category.') }}
+                      }
+                    </span>
                   </div>
                 }
               </div>
@@ -246,8 +242,8 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                   <h3><app-spoda-icon name="flame" [size]="17" /> {{ i18n.pick('Aktywne serie', 'Active Streaks') }}</h3>
                   <p class="milestone-subtitle">
                     {{
-                      showAllLeague()
-                        ? i18n.pick('Trwające passy w lidze (min. 3 wygrane, 5 bez porażki, 3 z golem)', 'Ongoing league runs (3+ wins, 5+ unbeaten, 3+ scoring)')
+                      scope() === 'SEASON'
+                        ? i18n.pick('Aktywne serie graczy obecnego sezonu (3+ wygrane, 5+ bez porażki, 3+ z golem)', 'Active streaks of current season players (3+ wins, 5+ unbeaten, 3+ scoring)')
                         : i18n.pick('Aktywne serie obecnych dziś graczy (3+ wygrane, 5+ bez porażki, 3+ z golem)', 'Active streaks of players present today')
                     }}
                   </p>
@@ -284,22 +280,15 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                     </div>
                   </div>
                 } @empty {
-                  <div class="empty-inline empty-inline--action">
-                    <div class="empty-inline-text">
-                      <app-spoda-icon name="flame" [size]="20" />
-                      <span>
-                        @if (!showAllLeague() && m.activeStreaks.length > 0) {
-                          {{ i18n.pick('Brak aktywnych serii wśród obecnych dziś graczy.', 'No active streaks among players present today.') }}
-                        } @else {
-                          {{ i18n.pick('Brak aktywnych serii spełniających próg.', 'No active streaks meeting the threshold.') }}
-                        }
-                      </span>
-                    </div>
-                    @if (!showAllLeague() && m.activeStreaks.length > 0) {
-                      <button type="button" class="btn btn--secondary btn--sm" (click)="showAllLeague.set(true)">
-                        {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
-                      </button>
-                    }
+                  <div class="empty-inline">
+                    <app-spoda-icon name="flame" [size]="20" />
+                    <span>
+                      @if (scope() === 'PRESENT') {
+                        {{ i18n.pick('Brak aktywnych serii wśród obecnych dziś graczy.', 'No active streaks among players present today.') }}
+                      } @else {
+                        {{ i18n.pick('Brak aktywnych serii wśród graczy obecnego sezonu.', 'No active streaks among current season players.') }}
+                      }
+                    </span>
                   </div>
                 }
               </div>
@@ -311,16 +300,20 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                 <div class="milestone-title-group">
                   <h3><app-spoda-icon name="calendar" [size]="17" /> {{ i18n.pick('Rocznice w lidze', 'League Anniversaries') }}</h3>
                   <p class="milestone-subtitle">
-                    {{ i18n.pick('Okrągłe lata od debiutu w lidze (±14 dni)', 'Full years since league debut (±14 days)') }}
+                    {{
+                      scope() === 'SEASON'
+                        ? i18n.pick('Okrągłe lata od debiutu w lidze graczy obecnego sezonu (±14 dni)', 'Full years since league debut for current season players (±14 days)')
+                        : i18n.pick('Okrągłe lata od debiutu w lidze obecnych dziś graczy (±14 dni)', 'Full years since league debut for players present today (±14 days)')
+                    }}
                   </p>
                 </div>
-                @if (m.anniversaries.length > 0) {
-                  <span class="count-pill count-pill--teal">{{ m.anniversaries.length }}</span>
+                @if (filteredAnniversaries().length > 0) {
+                  <span class="count-pill count-pill--teal">{{ filteredAnniversaries().length }}</span>
                 }
               </div>
 
               <div class="milestone-list">
-                @for (ann of m.anniversaries; track ann.playerId + '-' + ann.years) {
+                @for (ann of filteredAnniversaries(); track ann.playerId + '-' + ann.years) {
                   <div class="milestone-row" [class.milestone-row--today]="ann.daysOffset === 0">
                     <div class="row-left row-left--col">
                       <div class="player-badge-wrap">
@@ -352,7 +345,13 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                 } @empty {
                   <div class="empty-inline">
                     <app-spoda-icon name="calendar" [size]="20" />
-                    <span>{{ i18n.pick('Brak rocznic debiutu w najbliższych tygodniach.', 'No debut anniversaries within ±14 days.') }}</span>
+                    <span>
+                      @if (scope() === 'PRESENT') {
+                        {{ i18n.pick('Brak rocznic debiutu wśród obecnych dziś graczy (±14 dni).', 'No debut anniversaries among players present today (±14 days).') }}
+                      } @else {
+                        {{ i18n.pick('Brak rocznic debiutu wśród graczy obecnego sezonu (±14 dni).', 'No debut anniversaries among current season players (±14 days).') }}
+                      }
+                    </span>
                   </div>
                 }
               </div>
@@ -368,8 +367,8 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                     <h3><app-spoda-icon name="handshake" [size]="17" /> {{ i18n.pick('Duety 2v2 — Tuż przed progiem', '2v2 Duos — Approaching') }}</h3>
                     <p class="milestone-subtitle">
                       {{
-                        showAllLeague()
-                          ? i18n.pick('Pary najbliżej progów meczów, wygranych i goli drużyny', 'Pairs closest to shared matches, wins & team goals')
+                        scope() === 'SEASON'
+                          ? i18n.pick('Pary obecnego sezonu najbliżej kolejnego progu 2v2', 'Current season pairs closest to the next 2v2 threshold')
                           : i18n.pick('Obecne dziś pary najbliżej kolejnego progu 2v2', 'Pairs present today closest to the next 2v2 threshold')
                       }}
                     </p>
@@ -434,22 +433,15 @@ type UpcomingFilter = 'ALL' | MilestoneCategory;
                       </div>
                     </div>
                   } @empty {
-                    <div class="empty-inline empty-inline--action">
-                      <div class="empty-inline-text">
-                        <app-spoda-icon name="handshake" [size]="20" />
-                        <span>
-                          @if (!showAllLeague() && (m.upcomingDuos?.length ?? 0) > 0) {
-                            {{ i18n.pick('Brak obecnych dziś duetów tuż przed progiem.', 'No duos present today close to a threshold.') }}
-                          } @else {
-                            {{ i18n.pick('Brak duetów 2v2 tuż przed progiem.', 'No 2v2 duos close to a milestone.') }}
-                          }
-                        </span>
-                      </div>
-                      @if (!showAllLeague() && (m.upcomingDuos?.length ?? 0) > 0) {
-                        <button type="button" class="btn btn--secondary btn--sm" (click)="showAllLeague.set(true)">
-                          {{ i18n.pick('Pokaż całą ligę', 'Show whole league') }}
-                        </button>
-                      }
+                    <div class="empty-inline">
+                      <app-spoda-icon name="handshake" [size]="20" />
+                      <span>
+                        @if (scope() === 'PRESENT') {
+                          {{ i18n.pick('Brak obecnych dziś duetów tuż przed progiem.', 'No duos present today close to a threshold.') }}
+                        } @else {
+                          {{ i18n.pick('Brak duetów obecnego sezonu tuż przed progiem.', 'No current season duos close to a threshold.') }}
+                        }
+                      </span>
                     </div>
                   }
                 </div>
@@ -1029,13 +1021,25 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
   error = signal(false);
   data = signal<LeagueMilestonesResponse | null>(null);
   upcomingFilter = signal<UpcomingFilter>('ALL');
-  showAllLeague = signal(false);
+  scope = signal<MilestoneScope>('PRESENT');
 
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private lastContextKey = '';
   private lastRefreshTrigger = 0;
 
   presentSet = computed(() => new Set(this.data()?.presentTodayPlayerIds ?? []));
+  seasonPlayerSet = computed(() => new Set(this.data()?.seasonPlayerIds ?? []));
+  activeScopeSet = computed(() => {
+    const present = this.presentSet();
+    if (this.scope() === 'PRESENT') {
+      return present;
+    }
+    const merged = new Set(this.seasonPlayerSet());
+    for (const id of present) {
+      merged.add(id);
+    }
+    return merged;
+  });
   debutantSet = computed(() => new Set((this.data()?.debutants ?? []).map((d) => d.playerId)));
   isFinished = computed(() => Boolean(this.data()?.seasonFinished));
   showDuoSections = computed(() => {
@@ -1046,11 +1050,8 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
 
   scopedUpcoming = computed(() => {
     const items = this.data()?.upcoming ?? [];
-    if (this.showAllLeague()) {
-      return items.slice(0, 20);
-    }
-    const present = this.presentSet();
-    return items.filter((item) => present.has(item.playerId)).slice(0, 20);
+    const allowed = this.activeScopeSet();
+    return items.filter((item) => allowed.has(item.playerId)).slice(0, 20);
   });
 
   filteredUpcoming = computed(() => {
@@ -1062,22 +1063,22 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
 
   filteredUpcomingDuos = computed<UpcomingDuoMilestone[]>(() => {
     const items = this.data()?.upcomingDuos ?? [];
-    if (this.showAllLeague()) {
-      return items.slice(0, 20);
-    }
-    const present = this.presentSet();
+    const allowed = this.activeScopeSet();
     return items
-      .filter((d) => present.has(d.playerOneId) && present.has(d.playerTwoId))
+      .filter((d) => allowed.has(d.playerOneId) && allowed.has(d.playerTwoId))
       .slice(0, 20);
   });
 
   filteredActiveStreaks = computed(() => {
     const items = this.data()?.activeStreaks ?? [];
-    if (this.showAllLeague()) {
-      return items;
-    }
-    const present = this.presentSet();
-    return items.filter((s) => present.has(s.playerId));
+    const allowed = this.activeScopeSet();
+    return items.filter((s) => allowed.has(s.playerId));
+  });
+
+  filteredAnniversaries = computed(() => {
+    const items = this.data()?.anniversaries ?? [];
+    const allowed = this.activeScopeSet();
+    return items.filter((a) => allowed.has(a.playerId));
   });
 
   constructor() {
@@ -1095,7 +1096,7 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
       if (contextKey !== this.lastContextKey) {
         this.lastContextKey = contextKey;
         this.lastRefreshTrigger = trigger;
-        this.showAllLeague.set(false);
+        this.scope.set('PRESENT');
         this.loadMilestones(false);
         return;
       }

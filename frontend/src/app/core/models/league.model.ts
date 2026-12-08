@@ -53,14 +53,13 @@ export interface LeaguePlayerEntry {
   inheritedGuest?: boolean;
 }
 
-export interface LeagueCandidateUser {
-  userId: string;
-  name: string;
-  avatarUrl?: string | null;
-  friend: boolean;
-  hasPlayer: boolean;
+export interface LeagueAddablePlayer {
+  type: 'USER' | 'GUEST';
   playerId?: string | null;
-  playerAlias?: string | null;
+  userId?: string | null;
+  name: string;
+  leagueAlias?: string | null;
+  managedByAlias?: string | null;
   alreadyInLeague: boolean;
 }
 

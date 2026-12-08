@@ -2241,3 +2241,13 @@
   font-size: 0.76rem;
 }
 
+.pk-warning-hint {
+  margin: 8px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--danger-color, #dc2626);
+}
+

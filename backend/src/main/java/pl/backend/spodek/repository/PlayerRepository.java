@@ -21,6 +21,8 @@ public interface PlayerRepository extends MongoRepository<Player, String> {
 
     List<Player> findByManagedByUserIdAndUserIdIsNull(String managedByUserId);
 
+    List<Player> findByManagedByUserIdInAndUserIdIsNull(Collection<String> managedByUserIds);
+
     List<Player> findByUserIdIsNull();
 
     List<Player> findByPreviousManagedByUserIdAndUserIdIsNotNull(String previousManagedByUserId);
@@ -30,6 +32,8 @@ public interface PlayerRepository extends MongoRepository<Player, String> {
     List<Player> findByAliasNormalized(String aliasNormalized);
 
     List<Player> findByAliasNormalizedAndUserIdIsNotNull(String aliasNormalized);
+
+    List<Player> findTop20ByAliasNormalizedContainingAndUserIdIsNotNull(String aliasNormalized);
 
     List<Player> findByAliasNormalizedAndManagedByUserId(String aliasNormalized, String managedByUserId);
 

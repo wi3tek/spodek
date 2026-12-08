@@ -1,0 +1,153 @@
+<div class="spoda-modal-overlay" (click)="!submitting() && closeOut.emit()">
+  <div
+    class="spoda-modal-card spoda-modal-card--md animate-in"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="cupTieModalTitle"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="spoda-modal-header">
+      <div>
+        <h3 id="cupTieModalTitle">
+          <app-spoda-icon name="trophy" [size]="18" />
+          {{ i18n.pick('Rozstrzygnięcie idealnego remisu', 'Resolve Perfect Tie') }}
+        </h3>
+        <p class="spoda-hint" style="margin: 2px 0 0;">
+          {{
+            i18n.pick(
+              'Wszystkie kryteria sportowe są identyczne. Ustaw kolejność uczestników, aby wskazać awansujących i wygenerować drabinkę.',
+              'All sporting tie-breakers are identical. Order the tied participants to confirm qualifiers and generate the bracket.'
+            )
+          }}
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn btn--icon"
+        [disabled]="submitting()"
+        (click)="closeOut.emit()"
+        [attr.aria-label]="i18n.t('common.close')"
+      >
+        <app-spoda-icon name="x" [size]="16" />
+      </button>
+    </div>
+
+    <div class="spoda-modal-body tie-modal-body">
+      @if (error()) {
+        <div class="tie-alert-error">
+          <app-spoda-icon name="alert" [size]="15" />
+          <span>{{ error() }}</span>
+        </div>
+      }
+
+      @for (group of groups(); track group.tieContext) {
+        <section class="tie-group-block">
+          <div class="tie-group-head">
+            <strong>{{ group.tieContextLabel }}</strong>
+            <span class="spoda-hint">
+              {{
+                i18n.pick(
+                  'Użyj strzałek ↑↓ lub kliknij „Wyżej”',
+                  'Use ↑↓ arrows or click "Move up"'
+                )
+              }}
+            </span>
+          </div>
+
+          <div class="tie-entries-list">
+            @for (entry of group.entries; track entry.entryId; let idx = $index) {
+              @let pos = group.fromPosition + idx;
+              @let qualifies = isQualifyingPosition(group, idx);
+              <div class="tie-entry-row" [class.tie-entry-row--qual]="qualifies">
+                <span class="tie-pos-badge" [class.tie-pos-badge--qual]="qualifies">
+                  {{ pos }}.
+                </span>
+
+                <div class="tie-entry-info">
+                  @if (entry.teamId || entry.shield || entry.assetId || entry.logoUrl) {
+                    <app-team-crest
+                      [teamId]="entry.teamId"
+                      [shield]="entry.shield"
+                      [assetId]="entry.assetId"
+                      [logoUrl]="entry.logoUrl"
+                      [teamName]="entry.displayName"
+                      [size]="22"
+                    />
+                  }
+                  <div class="tie-entry-texts">
+                    <strong>{{ entry.displayName }}</strong>
+                    <small>
+                      {{ entry.groupName }} · {{ entry.points }} {{ i18n.pick('pkt', 'pts') }} ·
+                      {{ entry.goalDifference > 0 ? '+' : '' }}{{ entry.goalDifference }} ·
+                      {{ entry.goalsFor }} {{ i18n.pick('br.', 'GF') }}
+                    </small>
+                  </div>
+                </div>
+
+                <span class="tie-status-pill" [class.tie-status-pill--qual]="qualifies">
+                  {{ qualifies ? i18n.pick('Awans', 'Qualifies') : i18n.pick('Poza', 'Out') }}
+                </span>
+
+                <div class="tie-order-actions">
+                  @if (idx > 0) {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--xs"
+                      [disabled]="submitting()"
+                      (click)="promoteToTop(group.tieContext, idx)"
+                      [title]="i18n.pick('Przesuń na 1. miejsce w remisie', 'Move to top of tie')"
+                    >
+                      {{ i18n.pick('Wyżej', 'Top') }}
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="btn btn--icon btn--xs"
+                    [disabled]="submitting() || idx === 0"
+                    (click)="moveEntry(group.tieContext, idx, -1)"
+                    [attr.aria-label]="i18n.pick('W górę', 'Move up')"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--icon btn--xs"
+                    [disabled]="submitting() || idx === group.entries.length - 1"
+                    (click)="moveEntry(group.tieContext, idx, 1)"
+                    [attr.aria-label]="i18n.pick('W dół', 'Move down')"
+                  >
+                    ↓
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+    </div>
+
+    <div class="spoda-modal-footer">
+      <button
+        type="button"
+        class="btn btn--secondary btn--sm"
+        [disabled]="submitting()"
+        (click)="closeOut.emit()"
+      >
+        {{ i18n.t('common.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn--primary btn--sm"
+        [disabled]="submitting() || groups().length === 0"
+        (click)="submit()"
+      >
+        <app-spoda-icon name="check" [size]="14" />
+        {{
+          submitting()
+            ? i18n.pick('Generowanie...', 'Generating...')
+            : i18n.pick('Zatwierdź kolejność i wygeneruj drabinkę', 'Confirm order & generate bracket')
+        }}
+      </button>
+    </div>
+  </div>
+</div>

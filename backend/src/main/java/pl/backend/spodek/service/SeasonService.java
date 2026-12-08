@@ -213,6 +213,16 @@ public class SeasonService {
                     Season.CupConfig normalizedNextCupConfig = null;
                     if (Season.COMPETITION_TYPE_CUP.equals(effectiveType) && season.getCupConfig() != null) {
                         normalizedNextCupConfig = normalizeCupConfig(season.getCupConfig(), league);
+                        if (previousCupConfig != null && !haveCupRulesChanged(
+                                previousCupConfig,
+                                normalizedNextCupConfig,
+                                previousUniqueTeams,
+                                existing.isUniqueTeams(),
+                                previousMinMatches,
+                                existing.getMinPlayerMatchAmount())) {
+                            normalizedNextCupConfig.setManualTieResolutions(previousCupConfig.getManualTieResolutions());
+                            normalizedNextCupConfig.setTieResolutionRequired(previousCupConfig.isTieResolutionRequired());
+                        }
                         existing.setCupConfig(normalizedNextCupConfig);
                     }
 
@@ -764,14 +774,16 @@ public class SeasonService {
             return cfg;
         }
         cfg.setPresetId(InputSanitizer.trimBounded(raw.getPresetId(), "Preset pucharu", 40, false));
-        cfg.setBracketMode(Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(raw.getBracketMode())
+        String bracketMode = Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(raw.getBracketMode())
                 ? Season.CupConfig.BRACKET_MODE_PARTICIPANTS
-                : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS);
+                : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS;
+        boolean participantsMode = Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equals(bracketMode);
+        cfg.setBracketMode(bracketMode);
         cfg.setPlayerFormat(leagueFormat);
-        cfg.setTeamPairingMode(Season.CupConfig.PAIRING_FIXED.equalsIgnoreCase(raw.getTeamPairingMode())
-                ? Season.CupConfig.PAIRING_FIXED
-                : Season.CupConfig.PAIRING_FLEXIBLE);
         cfg.setStageStructure(normalizeStageStructure(raw.getStageStructure()));
+        cfg.setBracketPairingMethod(Season.CupConfig.BRACKET_PAIRING_RANDOM.equalsIgnoreCase(raw.getBracketPairingMethod())
+                ? Season.CupConfig.BRACKET_PAIRING_RANDOM
+                : Season.CupConfig.BRACKET_PAIRING_CLASSIC);
         int targetSize = raw.getKnockoutTargetSize() != null ? raw.getKnockoutTargetSize() : 16;
         cfg.setKnockoutTargetSize(normalizeKnockoutSize(targetSize));
         cfg.setThirdPlaceMatch(raw.isThirdPlaceMatch());
@@ -783,8 +795,8 @@ public class SeasonService {
         cfg.setCrossGroupRankingMethod(Season.CupConfig.CROSS_GROUP_PPG.equalsIgnoreCase(raw.getCrossGroupRankingMethod())
                 ? Season.CupConfig.CROSS_GROUP_PPG
                 : Season.CupConfig.CROSS_GROUP_UEFA_DROP_LAST);
-        cfg.setEloEnabled(raw.isEloEnabled());
-        cfg.setPlayerTableEnabled(raw.isPlayerTableEnabled());
+        cfg.setEloEnabled(!participantsMode && raw.isEloEnabled());
+        cfg.setPlayerTableEnabled(!participantsMode && raw.isPlayerTableEnabled());
         cfg.setPlayerTableSortBy(normalizePlayerTableSortBy(raw.getPlayerTableSortBy()));
 
         List<Season.CupGroupConfig> normalizedGroups = new ArrayList<>();
@@ -801,8 +813,9 @@ public class SeasonService {
                 String gName = InputSanitizer.trimBounded(g.getName(), "Nazwa grupy", 80, false);
                 ng.setName(gName != null && !gName.isBlank() ? gName : "Grupa " + gId);
                 int maxSize = g.getMaxSize() != null ? Math.clamp(g.getMaxSize(), 1, 128) : 4;
-                ng.setMaxSize(maxSize);
-                ng.setEntries(normalizeCupEntries(g.getEntries()));
+                List<Season.CupEntry> normalizedGroupEntries = normalizeCupEntries(g.getEntries());
+                ng.setMaxSize(Math.max(maxSize, normalizedGroupEntries.size()));
+                ng.setEntries(normalizedGroupEntries);
                 normalizedGroups.add(ng);
                 groupIdx++;
             }
@@ -810,7 +823,74 @@ public class SeasonService {
         cfg.setCupGroups(normalizedGroups);
         cfg.setEntries(normalizeCupEntries(raw.getEntries()));
         cfg.setCupBracketSlots(normalizeBracketSlots(raw.getCupBracketSlots()));
+        validateCupQualificationConfig(cfg);
         return cfg;
+    }
+
+    private void validateCupQualificationConfig(Season.CupConfig cfg) {
+        String stage = cfg.getStageStructure();
+        int targetSize = cfg.getKnockoutTargetSize() != null ? cfg.getKnockoutTargetSize() : 16;
+
+        if (Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)) {
+            List<Season.CupGroupConfig> groups = cfg.getCupGroups() != null ? cfg.getCupGroups() : List.of();
+            if (groups.isEmpty()) {
+                throw new IllegalArgumentException("Faza grupowa wymaga zdefiniowania co najmniej jednej grupy.");
+            }
+            int groupCount = groups.size();
+            int totalParticipants = 0;
+            int minGroupSize = Integer.MAX_VALUE;
+            for (Season.CupGroupConfig g : groups) {
+                int size = g.getMaxSize() != null ? g.getMaxSize() : 0;
+                if (size < 1) {
+                    throw new IllegalArgumentException("Rozmiar każdej grupy musi wynosić co najmniej 1.");
+                }
+                totalParticipants += size;
+                if (size < minGroupSize) {
+                    minGroupSize = size;
+                }
+            }
+
+            if (targetSize > totalParticipants) {
+                throw new IllegalArgumentException(
+                        "Rozmiar drabinki (" + targetSize + ") nie może przekraczać liczby uczestników (" + totalParticipants + ")."
+                );
+            }
+
+            int direct = targetSize / groupCount;
+            int remaining = targetSize - direct * groupCount;
+
+            if (direct > minGroupSize) {
+                throw new IllegalArgumentException(
+                        "Liczba bezpośrednich awansów z grupy (" + direct + ") nie może przekraczać rozmiaru najmniejszej grupy (" + minGroupSize + ")."
+                );
+            }
+            if (remaining > groupCount) {
+                throw new IllegalArgumentException(
+                        "Liczba dodatkowych miejsc awansujących (" + remaining + ") nie może przekraczać liczby grup (" + groupCount + ")."
+                );
+            }
+            if (remaining > 0) {
+                long eligibleCrossGroups = groups.stream()
+                        .filter(g -> g.getMaxSize() != null && g.getMaxSize() >= direct + 1)
+                        .count();
+                if (eligibleCrossGroups < remaining) {
+                    throw new IllegalArgumentException(
+                            "Za mało grup ma co najmniej " + (direct + 1)
+                                    + " uczestników, aby wyłonić " + remaining + " dodatkowych awansujących."
+                    );
+                }
+            }
+        } else if (Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equalsIgnoreCase(stage)) {
+            List<Season.CupGroupConfig> groups = cfg.getCupGroups() != null ? cfg.getCupGroups() : List.of();
+            int totalParticipants = groups.stream()
+                    .mapToInt(g -> g.getMaxSize() != null ? g.getMaxSize() : 0)
+                    .sum();
+            if (totalParticipants > 0 && targetSize > totalParticipants) {
+                throw new IllegalArgumentException(
+                        "Rozmiar drabinki (" + targetSize + ") nie może przekraczać liczby uczestników (" + totalParticipants + ")."
+                );
+            }
+        }
     }
 
     private List<Season.CupEntry> normalizeCupEntries(List<Season.CupEntry> rawEntries) {
@@ -915,8 +995,8 @@ public class SeasonService {
         }
         return !Objects.equals(prev.getBracketMode(), next.getBracketMode())
                 || !Objects.equals(prev.getPlayerFormat(), next.getPlayerFormat())
-                || !Objects.equals(prev.getTeamPairingMode(), next.getTeamPairingMode())
                 || !Objects.equals(prev.getStageStructure(), next.getStageStructure())
+                || !Objects.equals(prev.getBracketPairingMethod(), next.getBracketPairingMethod())
                 || !Objects.equals(prev.getKnockoutTargetSize(), next.getKnockoutTargetSize())
                 || prev.isThirdPlaceMatch() != next.isThirdPlaceMatch()
                 || prev.isTwoLeggedKnockout() != next.isTwoLeggedKnockout()

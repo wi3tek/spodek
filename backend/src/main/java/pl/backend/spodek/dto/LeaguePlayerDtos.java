@@ -26,14 +26,13 @@ public final class LeaguePlayerDtos {
             boolean inheritedGuest
     ) {}
 
-    public record LeagueCandidateUser(
+    public record LeagueAddablePlayerDto(
+            String type,
+            String playerId,
             String userId,
             String name,
-            String avatarUrl,
-            boolean friend,
-            boolean hasPlayer,
-            String playerId,
-            String playerAlias,
+            String leagueAlias,
+            String managedByAlias,
             boolean alreadyInLeague
     ) {}
 

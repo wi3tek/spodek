@@ -252,8 +252,8 @@
             </button>
           </div>
           @if (canManageLeague() || league()?.editor) {
-            <button type="button" class="btn btn--secondary btn--sm" (click)="openRosterUserModal()">
-              <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Dodaj gracza z kontem', 'Add account player') }}
+            <button type="button" class="btn btn--secondary btn--sm" (click)="openAddPlayerModal()">
+              <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Dodaj gracza', 'Add player') }}
             </button>
           }
           @if (canManageLeague()) {
@@ -587,67 +587,12 @@
   ></app-player-modal>
 }
 
-@if (showRosterUserModal()) {
-  <div class="spoda-modal-overlay" (click)="closeRosterUserModal()">
-    <div
-      class="spoda-modal-card animate-in"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="i18n.pick('Dodaj gracza z kontem do ligi', 'Add registered player to league')"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="spoda-modal-header">
-        <h3><app-spoda-icon name="user-plus" [size]="18" /> {{ i18n.pick('Dodaj gracza z kontem do ligi', 'Add account player to league') }}</h3>
-        <button type="button" class="btn btn--icon" (click)="closeRosterUserModal()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
-      </div>
-      <div class="spoda-modal-body">
-        <div class="roster-search-bar">
-          <input
-            type="text"
-            class="spoda-control"
-            [ngModel]="rosterSearchQuery()"
-            (ngModelChange)="rosterSearchQuery.set($event); searchRosterCandidates()"
-            [placeholder]="i18n.pick('Szukaj znajomego lub dokładnej nazwy konta...', 'Search friend or exact account name...')"
-          />
-        </div>
-        <div class="roster-candidates-list">
-          @if (isLoadingRosterCandidates()) {
-            <p class="spoda-hint">{{ i18n.pick('Wyszukiwanie użytkowników...', 'Searching users...') }}</p>
-          } @else {
-            @for (c of rosterCandidates(); track c.userId) {
-              <div class="roster-candidate-row">
-                <div class="roster-candidate-info">
-                  <strong>{{ c.name }}</strong>
-                  <div class="roster-candidate-meta">
-                    @if (c.friend) {
-                      <span class="spoda-badge spoda-badge--active">{{ i18n.pick('Znajomy', 'Friend') }}</span>
-                    }
-                    @if (!c.hasPlayer) {
-                      <span class="spoda-hint">{{ i18n.pick('Utworzy profil gracza przy dodaniu', 'Will create player profile on add') }}</span>
-                    }
-                  </div>
-                </div>
-                @if (c.alreadyInLeague) {
-                  <span class="spoda-badge spoda-badge--verified">✓ {{ i18n.pick('Już w lidze', 'Already in league') }}</span>
-                } @else {
-                  <button
-                    type="button"
-                    class="btn btn--primary btn--sm"
-                    [disabled]="addingRosterUserId() === c.userId"
-                    (click)="addCandidateToLeague(c)"
-                  >
-                    {{ addingRosterUserId() === c.userId ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj do ligi', 'Add to league') }}
-                  </button>
-                }
-              </div>
-            } @empty {
-              <p class="spoda-hint">{{ i18n.pick('Brak pasujących użytkowników. Wpisz dokładną nazwę konta lub zaproś znajomego.', 'No matching users. Enter exact account name or add a friend.') }}</p>
-            }
-          }
-        </div>
-      </div>
-    </div>
-  </div>
+@if (showAddPlayerModal() && leagueId()) {
+  <app-add-player-modal
+    [leagueId]="leagueId()!"
+    (added)="onAddPlayerModalAdded($event)"
+    (closed)="closeAddPlayerModal()"
+  />
 }
 
 @if (canManageLeague() && showCupModal() && leagueId()) {

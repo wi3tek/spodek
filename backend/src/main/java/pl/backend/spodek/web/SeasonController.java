@@ -8,6 +8,7 @@ import pl.backend.spodek.dto.AdminUserDtos;
 import pl.backend.spodek.dto.CupBracketDtos.*;
 import pl.backend.spodek.dto.CupStandingsDtos.CupStandingsResponse;
 import pl.backend.spodek.dto.CupStandingsDtos.GenerateCupBracketRequest;
+import pl.backend.spodek.dto.CupStandingsDtos.ResolveCupTieRequest;
 import pl.backend.spodek.dto.RestDtos.SeasonResponse;
 import pl.backend.spodek.dto.RestDtos.SeasonUpsertRequest;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
@@ -144,7 +145,12 @@ public class SeasonController {
     @GetMapping("/{seasonId}/cup-bracket")
     public ResponseEntity<CupBracketResponse> getCupBracket(@PathVariable String seasonId) {
         accessService.assertCanViewSeason(seasonId);
-        return ResponseEntity.ok(cupBracketService.getBracket(seasonId));
+        CupBracketResponse bracket = cupBracketService.getBracket(seasonId);
+        if (!bracket.hasBracket() && bracket.requiresTieResolution()) {
+            CupStandingsResponse standings = cupStandingsService.computeStandings(seasonId, null, null);
+            return ResponseEntity.ok(bracket.withTieResolution(standings.requiresTieResolution(), standings.tiedEntries()));
+        }
+        return ResponseEntity.ok(bracket);
     }
 
     @PostMapping("/{seasonId}/cup-bracket/generate")
@@ -153,8 +159,28 @@ public class SeasonController {
             @Valid @RequestBody(required = false) GenerateCupBracketRequest request
     ) {
         accessService.assertCanEditSeasonMatches(seasonId);
-        cupStandingsService.generateBracket(seasonId, request);
-        return ResponseEntity.ok(cupBracketService.getBracket(seasonId));
+        Season saved = cupStandingsService.generateBracket(seasonId, request);
+        CupBracketResponse bracket = cupBracketService.getBracket(saved);
+        if (!bracket.hasBracket() && saved.getCupConfig() != null && saved.getCupConfig().isTieResolutionRequired()) {
+            CupStandingsResponse standings = cupStandingsService.computeStandings(saved, null, null);
+            return ResponseEntity.ok(bracket.withTieResolution(standings.requiresTieResolution(), standings.tiedEntries()));
+        }
+        return ResponseEntity.ok(bracket);
+    }
+
+    @PostMapping("/{seasonId}/cup-bracket/resolve-tie")
+    public ResponseEntity<CupBracketResponse> resolveCupTie(
+            @PathVariable String seasonId,
+            @Valid @RequestBody ResolveCupTieRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        Season saved = cupStandingsService.resolveTieAndGenerateBracket(seasonId, request);
+        CupBracketResponse bracket = cupBracketService.getBracket(saved);
+        if (!bracket.hasBracket() && saved.getCupConfig() != null && saved.getCupConfig().isTieResolutionRequired()) {
+            CupStandingsResponse standings = cupStandingsService.computeStandings(saved, null, null);
+            return ResponseEntity.ok(bracket.withTieResolution(standings.requiresTieResolution(), standings.tiedEntries()));
+        }
+        return ResponseEntity.ok(bracket);
     }
 
     @PostMapping("/{seasonId}/cup-bracket/slots/{slotId}/walkover")
@@ -165,16 +191,6 @@ public class SeasonController {
     ) {
         accessService.assertCanEditSeasonMatches(seasonId);
         return ResponseEntity.ok(cupBracketService.awardWalkover(seasonId, slotId, request));
-    }
-
-    @PutMapping("/{seasonId}/cup-bracket/slots/{slotId}/participant")
-    public ResponseEntity<CupBracketResponse> updateCupSlotParticipant(
-            @PathVariable String seasonId,
-            @PathVariable String slotId,
-            @Valid @RequestBody UpdateCupSlotParticipantRequest request
-    ) {
-        accessService.assertCanEditSeasonMatches(seasonId);
-        return ResponseEntity.ok(cupBracketService.updateSlotParticipant(seasonId, slotId, request));
     }
 
     @PutMapping("/{seasonId}/cup-bracket/slots/{slotId}/pairing")

@@ -84,24 +84,39 @@ public final class CupBracketDtos {
             String championName,
             String thirdPlaceEntryId,
             String thirdPlaceName,
-            List<CupBracketRoundDto> rounds
-    ) {}
+            List<CupBracketRoundDto> rounds,
+            boolean requiresTieResolution,
+            List<CupStandingsDtos.CupTiedEntryDto> tiedEntries
+    ) {
+        public CupBracketResponse withTieResolution(
+                boolean requiresTieResolution,
+                List<CupStandingsDtos.CupTiedEntryDto> tiedEntries
+        ) {
+            return new CupBracketResponse(
+                    seasonId,
+                    stageStructure,
+                    bracketMode,
+                    twoLeggedKnockout,
+                    singleMatchFinal,
+                    thirdPlaceMatch,
+                    eloEnabled,
+                    hasBracket,
+                    championEntryId,
+                    championName,
+                    thirdPlaceEntryId,
+                    thirdPlaceName,
+                    rounds,
+                    requiresTieResolution,
+                    tiedEntries != null ? tiedEntries : List.of()
+            );
+        }
+    }
 
     public record CupWalkoverRequest(
             @Size(max = 10) String winnerSide,
             @Size(max = 80) String winnerEntryId,
             @Size(max = 200) String note,
             boolean clearExisting
-    ) {}
-
-    public record UpdateCupSlotParticipantRequest(
-            @NotBlank @Size(max = 10) String side,
-            @Size(max = 20) String action,
-            @Size(max = 80) String entryId,
-            @Size(max = 80) String teamId,
-            @Size(max = 120) String displayName,
-            List<String> playerIds,
-            boolean autoAdvanceOpponent
     ) {}
 
     public record SwapCupBracketSlotsRequest(

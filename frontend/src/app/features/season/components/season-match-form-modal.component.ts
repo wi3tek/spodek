@@ -24,7 +24,7 @@ import { ConfirmDialogService } from '../../../core/services/confirm-dialog.serv
 import { I18nService } from '../../../core/services/i18n.service';
 import { SeasonPermissions } from '../../../core/services/season.service';
 import { MilestoneEvent } from '../../../core/services/stats.service';
-import { League, LeagueCandidateUser, LeagueMatchFormat, LeaguePlayerEntry } from '../../../core/models/league.model';
+import { League, LeagueMatchFormat, LeaguePlayerEntry } from '../../../core/models/league.model';
 import { Player } from '../../../core/models/player.model';
 import {
   CupBracketSlot,
@@ -39,6 +39,7 @@ import { QuickTeamModalComponent } from '../../../shared/components/quick-team-m
 import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
 import { PlayerPickerPanelComponent } from '../../../shared/components/player-picker-panel/player-picker-panel.component';
+import { AddPlayerModalComponent } from '../../../shared/components/add-player-modal/add-player-modal.component';
 import { extractTeamShield } from '../../../shared/components/team-shield/team-shield-svg.util';
 
 @Component({
@@ -55,6 +56,7 @@ import { extractTeamShield } from '../../../shared/components/team-shield/team-s
     SpodaIconComponent,
     TeamCrestComponent,
     PlayerPickerPanelComponent,
+    AddPlayerModalComponent,
   ],
   templateUrl: './season-match-form-modal.component.html',
   styleUrls: ['./season-match-form-modal.component.scss'],
@@ -131,12 +133,8 @@ export class SeasonMatchFormModalComponent implements OnInit {
   quickTeamInitialName = signal<string>('');
   showQuickPlayerModal = signal(false);
   pickerRefreshTrigger = signal(0);
-  showRosterUserModal = signal(false);
-  rosterTargetSide = signal<'home' | 'away' | null>(null);
-  rosterSearchQuery = signal('');
-  rosterCandidates = signal<LeagueCandidateUser[]>([]);
-  isLoadingRosterCandidates = signal(false);
-  addingRosterUserId = signal<string | null>(null);
+  showAddPlayerModal = signal(false);
+  addPlayerTargetSide = signal<'home' | 'away' | null>(null);
   resolvedLeague = signal<League | null>(null);
   showMatchmakingHelpModal = signal(false);
   activeMobileTab = signal<'squad' | 'home' | 'away' | 'comments'>('squad');
@@ -151,6 +149,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   searchNewPlayerQuery = signal('');
   newCommentText = signal('');
   matchFormError = signal<string | null>(null);
+  readonly goalsTouched = signal(false);
   matchStateTrigger = signal(0);
   isSaving = signal(false);
   swappingTarget = signal<{ side: 'home' | 'away'; playerId: string } | null>(null);
@@ -191,6 +190,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.goalsTouched.set(false);
     if (!this.league() && this.season()?.leagueId) {
       this.leagueService.getLeagueById(this.season().leagueId).subscribe((l) => this.resolvedLeague.set(l));
     }
@@ -238,8 +238,8 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.teamBrowserSide.set(null);
     } else if (this.quickTeamTargetSide()) {
       this.quickTeamTargetSide.set(null);
-    } else if (this.showRosterUserModal()) {
-      this.showRosterUserModal.set(false);
+    } else if (this.showAddPlayerModal()) {
+      this.closeAddPlayerModal();
     } else if (this.showQuickPlayerModal()) {
       this.showQuickPlayerModal.set(false);
     } else if (this.swappingTarget()) {
@@ -277,7 +277,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
   );
 
   minPlayersPerSide = computed(() => {
-    if (this.isParticipantsCup()) return 1;
     const format = this.matchFormat();
     if (format === 'ONE_VS_ONE') return 1;
     if (format === 'TWO_VS_TWO') return Math.min(2, this.sportMaxPlayersPerSide());
@@ -286,7 +285,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   maxPlayersPerSide = computed(() => {
     const sportMax = this.sportMaxPlayersPerSide();
-    if (this.isParticipantsCup()) return Math.max(sportMax, 11);
     const format = this.matchFormat();
     if (format === 'ONE_VS_ONE') return 1;
     if (format === 'TWO_VS_TWO') return Math.min(2, sportMax);
@@ -655,71 +653,30 @@ export class SeasonMatchFormModalComponent implements OnInit {
     return this.i18n.pick('Gość', 'Guest');
   }
 
-  openRosterUserModal(targetSide: 'home' | 'away' | null = null) {
-    this.rosterTargetSide.set(targetSide);
-    this.rosterSearchQuery.set('');
-    this.showRosterUserModal.set(true);
-    this.searchRosterCandidates();
+  openAddPlayerModal(targetSide: 'home' | 'away' | null = null) {
+    this.addPlayerTargetSide.set(targetSide);
+    this.showAddPlayerModal.set(true);
   }
 
-  closeRosterUserModal() {
-    this.showRosterUserModal.set(false);
-    this.rosterTargetSide.set(null);
+  closeAddPlayerModal() {
+    this.showAddPlayerModal.set(false);
+    this.addPlayerTargetSide.set(null);
   }
 
-  searchRosterCandidates() {
+  onAddPlayerModalAdded(added: Player) {
     const leagueId = this.season()?.leagueId;
     if (!leagueId) return;
-    this.isLoadingRosterCandidates.set(true);
-    this.leagueService.getCandidateUsers(leagueId, this.rosterSearchQuery()).subscribe({
-      next: (list) => {
-        this.rosterCandidates.set(list);
-        this.isLoadingRosterCandidates.set(false);
-      },
-      error: (err) => {
-        this.isLoadingRosterCandidates.set(false);
-        this.toast.show(
-          err?.error?.message || this.i18n.pick('Nie udało się pobrać listy użytkowników.', 'Failed to load users.'),
-          'error',
-        );
-      },
-    });
-  }
-
-  addCandidateToLeague(candidate: LeagueCandidateUser) {
-    const leagueId = this.season()?.leagueId;
-    if (!leagueId || candidate.alreadyInLeague || this.addingRosterUserId()) return;
-    this.addingRosterUserId.set(candidate.userId);
-    this.leagueService.addUserToRoster(leagueId, candidate.userId).subscribe({
-      next: (added) => {
-        this.addingRosterUserId.set(null);
-        this.rosterCandidates.update((list) =>
-          list.map((item) =>
-            item.userId === candidate.userId
-              ? { ...item, hasPlayer: true, playerId: added.id ?? item.playerId, playerAlias: added.alias, alreadyInLeague: true }
-              : item,
-          ),
-        );
-        this.adminService.getPlayers(leagueId).subscribe((players) => {
-          this.playersUpdatedOut.emit(players);
-          const resolved = players.find((p) => p.id === added.id) ?? added;
-          const side = this.rosterTargetSide();
-          if (side) {
-            this.addPlayerToSide(side, resolved);
-            this.closeRosterUserModal();
-          } else if (!this.editingMatch()) {
-            this.addPlayerToAttendanceAndSave(resolved);
-          }
-          this.toast.show(`${this.i18n.pick('Dodano do ligi:', 'Added to league:')} ${resolved.alias}`);
-        });
-      },
-      error: (err) => {
-        this.addingRosterUserId.set(null);
-        this.toast.show(
-          err?.error?.message || this.i18n.pick('Nie udało się dodać użytkownika do ligi.', 'Failed to add user to league.'),
-          'error',
-        );
-      },
+    this.pickerRefreshTrigger.update((v) => v + 1);
+    this.adminService.getPlayers(leagueId).subscribe((players) => {
+      this.playersUpdatedOut.emit(players);
+      const resolved = players.find((p) => p.id === added.id) ?? added;
+      const side = this.addPlayerTargetSide();
+      if (side) {
+        this.addPlayerToSide(side, resolved);
+        this.closeAddPlayerModal();
+      } else if (!this.editingMatch()) {
+        this.addPlayerToAttendanceAndSave(resolved);
+      }
     });
   }
 
@@ -915,9 +872,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const max = this.maxPlayersPerSide();
     const homeCount = m.homeSide?.players?.length ?? 0;
     const awayCount = m.awaySide?.players?.length ?? 0;
-    const teamsOk = this.isParticipantsCup()
-      ? true
-      : Boolean(m.homeSide?.teamId && m.awaySide?.teamId);
+    const teamsOk = Boolean(m.homeSide?.teamId && m.awaySide?.teamId);
     return !!(
       teamsOk &&
       homeCount >= min &&
@@ -934,6 +889,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   changePlayerGoals(player: any, delta: number | null, directValue?: number) {
     player.goals = this.clampStatValue(player.goals, delta, directValue, 99);
+    this.goalsTouched.set(true);
   }
 
   changePlayerAssists(player: any, delta: number | null, directValue?: number) {
@@ -942,6 +898,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   changePlayerOwnGoals(player: any, delta: number | null, directValue?: number) {
     player.ownGoals = this.clampStatValue(player.ownGoals, delta, directValue, 20);
+    this.goalsTouched.set(true);
   }
 
   changePlayerYellowCards(player: any, delta: number | null, directValue?: number) {
@@ -1118,6 +1075,15 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   saveFullMatch() {
     if (this.isSaving()) return;
+    if (this.newMatch.finished && this.hasUnresolvedPenalties()) {
+      this.matchFormError.set(
+        this.i18n.pick(
+          'Aby zakończyć mecz przy remisie, wpisz rozstrzygnięcie rzutów karnych (bez remisu).',
+          'To finish a tied knockout match, enter a non-tied penalty shootout result.'
+        )
+      );
+      return;
+    }
     const payload = this.buildValidatedMatchPayload();
     if (!payload) return;
 
@@ -1428,6 +1394,12 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   isPenaltiesEligible(): boolean {
     if (!this.isCup() || !isCupKnockoutStage(this.newMatch.cupStage)) return false;
+    const scoreEntered =
+      this.goalsTouched() ||
+      Boolean(this.newMatch.finished) ||
+      this.homeGoals > 0 ||
+      this.awayGoals > 0;
+    if (!scoreEntered) return false;
     if (!this.isCurrentTieTwoLegged()) {
       return this.homeGoals === this.awayGoals;
     }
@@ -1435,6 +1407,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const summary = this.previousLegSummary();
     if (!summary) return false;
     return summary.aggHome === summary.aggAway;
+  }
+
+  hasUnresolvedPenalties(): boolean {
+    if (!this.isPenaltiesEligible()) return false;
+    const ph = this.newMatch.penaltyHomeGoals;
+    const pa = this.newMatch.penaltyAwayGoals;
+    return ph == null || pa == null || ph === pa;
   }
 
   isPenaltiesRequired(): boolean {

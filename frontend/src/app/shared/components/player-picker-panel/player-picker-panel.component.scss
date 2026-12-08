@@ -272,3 +272,28 @@
 .ppp-candidate-alias-form input {
   flex: 1 1 180px;
 }
+
+.ppp-dup-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font-size: 0.78rem;
+  color: #fde68a;
+}
+
+.ppp-dup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ppp-dup-in-league {
+  font-size: 0.72rem;
+  color: var(--text-secondary, #94a3b8);
+}

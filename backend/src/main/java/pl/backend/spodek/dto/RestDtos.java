@@ -71,12 +71,13 @@ public final class RestDtos {
             String nextSlotSide
     ) {}
 
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
     public record CupConfigDto(
             @Size(max = 40) String presetId,
             @Size(max = 30) String bracketMode,
             @Size(max = 30) String playerFormat,
-            @Size(max = 30) String teamPairingMode,
             @Size(max = 30) String stageStructure,
+            @Size(max = 30) String bracketPairingMethod,
             @Min(2) @Max(64) Integer knockoutTargetSize,
             boolean thirdPlaceMatch,
             boolean twoLeggedKnockout,

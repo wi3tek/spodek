@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  CupBracketResponse,
   CupBracketSlot,
   CupCrossGroupRankingMethod,
   CupGroupTieBreaker,
@@ -25,11 +26,12 @@ import { SeasonService } from '../../../core/services/season.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
+import { CupTieResolutionModalComponent } from './cup-tie-resolution-modal.component';
 
 @Component({
   selector: 'app-cup-standings-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent],
+  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent, CupTieResolutionModalComponent],
   templateUrl: './cup-standings-panel.component.html',
   styleUrls: ['./cup-standings-panel.component.scss'],
 })
@@ -58,9 +60,17 @@ export class CupStandingsPanelComponent {
   selectedCrossMethod = signal<CupCrossGroupRankingMethod | null>(null);
 
   showPairingModal = signal<boolean>(false);
+  showTieResolutionModal = signal<boolean>(false);
   draftSlots = signal<CupBracketSlot[]>([]);
   selectedPick = signal<{ slotId: string; side: 'HOME' | 'AWAY' } | null>(null);
   generating = signal<boolean>(false);
+
+  hasPlayedGroupMatches = computed(() => {
+    const data = this.standings();
+    if (!data) return false;
+    if (data.swissStandings?.some((r) => r.played > 0)) return true;
+    return (data.groups ?? []).some((g) => g.standings.some((r) => r.played > 0));
+  });
 
   activeTieBreaker = computed<CupGroupTieBreaker>(() => {
     const picked = this.selectedTieBreaker();
@@ -201,11 +211,50 @@ export class CupStandingsPanelComponent {
   }
 
   openPairingModal(): void {
-    const suggested = this.standings()?.suggestedSlots ?? [];
+    const data = this.standings();
+    if (
+      data?.requiresTieResolution &&
+      (data.tiedEntries?.length ?? 0) > 0 &&
+      !data.hasExistingBracket &&
+      this.hasPlayedGroupMatches()
+    ) {
+      this.showTieResolutionModal.set(true);
+      return;
+    }
+    const suggested = data?.suggestedSlots ?? [];
     if (suggested.length === 0) return;
     this.draftSlots.set(this.cloneSlots(suggested));
     this.selectedPick.set(null);
     this.showPairingModal.set(true);
+  }
+
+  openTieResolutionModal(): void {
+    if ((this.standings()?.tiedEntries?.length ?? 0) === 0) return;
+    this.showTieResolutionModal.set(true);
+  }
+
+  closeTieResolutionModal(): void {
+    this.showTieResolutionModal.set(false);
+  }
+
+  onTieResolved(_res: CupBracketResponse): void {
+    this.showTieResolutionModal.set(false);
+    this.seasonService.getSeasonById(this.seasonId()).subscribe((s) => {
+      this.seasonUpdatedOut.emit(s);
+    });
+    this.fetchStandings(
+      this.seasonId(),
+      this.isReadOnly(),
+      this.season()?.liveCode ?? null,
+      this.selectedTieBreaker(),
+      this.selectedCrossMethod(),
+    );
+    this.toast.show(
+      this.i18n.pick(
+        'Rozstrzygnięto remis i wygenerowano drabinkę.',
+        'Tie resolved and bracket generated.',
+      ),
+    );
   }
 
   closePairingModal(): void {

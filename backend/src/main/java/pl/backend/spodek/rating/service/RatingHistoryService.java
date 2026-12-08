@@ -153,7 +153,9 @@ public class RatingHistoryService {
             return cache.get(seasonId);
         }
         boolean disabled = seasonRepository.findById(seasonId)
-                .map(s -> s.isCup() && s.getCupConfig() != null && !s.getCupConfig().isEloEnabled())
+                .map(s -> s.isCup() && s.getCupConfig() != null
+                        && (!s.getCupConfig().isEloEnabled()
+                            || pl.backend.spodek.model.Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(s.getCupConfig().getBracketMode())))
                 .orElse(false);
         if (cache != null) {
             cache.put(seasonId, disabled);

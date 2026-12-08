@@ -65,6 +65,12 @@ public class LiveService {
                 cupStandings = cupStandingsService.computeStandings(season, null, null);
             }
             cupBracket = cupBracketService.getBracket(season);
+            if (cupStandings != null && !cupBracket.hasBracket() && cupBracket.requiresTieResolution()) {
+                cupBracket = cupBracket.withTieResolution(
+                        cupStandings.requiresTieResolution(),
+                        cupStandings.tiedEntries()
+                );
+            }
         }
 
         List<MilestoneEventDto> recentMilestones = matchService.getRecentMilestonesForSeason(season.getId());

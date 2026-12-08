@@ -1,0 +1,95 @@
+<div class="spoda-modal-overlay" (click)="close()">
+  <div
+    class="spoda-modal-card animate-in"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="title() || i18n.pick('Dodaj gracza do ligi', 'Add player to league')"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="spoda-modal-header">
+      <h3>
+        <app-spoda-icon name="user-plus" [size]="18" />
+        {{ title() || i18n.pick('Dodaj gracza do ligi', 'Add player to league') }}
+      </h3>
+      <button
+        type="button"
+        class="btn btn--icon"
+        (click)="close()"
+        [attr.aria-label]="i18n.t('common.close')"
+      >
+        <app-spoda-icon name="x" [size]="16" />
+      </button>
+    </div>
+
+    <div class="spoda-modal-body">
+      <div class="apm-controls">
+        <input
+          type="text"
+          class="spoda-control"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="onSearchInput($event)"
+          [placeholder]="i18n.pick('Szukaj po nazwie konta, aliasie lub gościu...', 'Search by account name, alias or guest...')"
+        />
+        <input
+          type="text"
+          class="spoda-control spoda-control--sm"
+          maxlength="40"
+          [ngModel]="leagueAlias()"
+          (ngModelChange)="leagueAlias.set($event)"
+          [placeholder]="i18n.pick('Alias ligowy przy dodaniu (opcjonalnie)...', 'League alias on add (optional)...')"
+        />
+      </div>
+
+      @if (!searchQuery().trim()) {
+        <div class="apm-section-hint">
+          {{ i18n.pick('Moi goście spoza ligi (wpisz min. 2 znaki, aby szukać szerzej)', 'My guests outside league (type 2+ chars to search all)') }}
+        </div>
+      }
+
+      <div class="apm-list">
+        @if (isLoading()) {
+          <p class="spoda-hint">{{ i18n.pick('Wyszukiwanie graczy...', 'Searching players...') }}</p>
+        } @else {
+          @for (item of results(); track itemKey(item)) {
+            @let key = itemKey(item);
+            <div class="apm-row">
+              <div class="apm-info">
+                <strong>{{ item.name }}</strong>
+                <div class="apm-meta">
+                  @if (item.type === 'GUEST') {
+                    <span class="spoda-badge">{{ guestMetaLabel(item) }}</span>
+                  } @else {
+                    <span class="spoda-badge spoda-badge--active">{{ i18n.pick('Konto', 'Account') }}</span>
+                  }
+                  @if (item.leagueAlias && item.leagueAlias !== item.name) {
+                    <span class="spoda-hint">{{ i18n.pick('Alias:', 'Alias:') }} {{ item.leagueAlias }}</span>
+                  }
+                </div>
+              </div>
+              @if (item.alreadyInLeague) {
+                <span class="spoda-badge spoda-badge--verified">✓ {{ i18n.pick('Już w lidze', 'Already in league') }}</span>
+              } @else {
+                <button
+                  type="button"
+                  class="btn btn--primary btn--sm"
+                  [disabled]="addingKey() === key"
+                  (click)="addItem(item)"
+                >
+                  {{ addingKey() === key ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj', 'Add') }}
+                </button>
+              }
+            </div>
+          } @empty {
+            <p class="spoda-hint">
+              {{
+                searchQuery().trim().length >= 2
+                  ? i18n.pick('Brak pasujących graczy lub gości.', 'No matching players or guests.')
+                  : i18n.pick('Brak Twoich gości spoza ligi. Wpisz min. 2 znaki, aby wyszukać.', 'No guests of yours outside this league. Type 2+ chars to search.')
+              }}
+            </p>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</div>

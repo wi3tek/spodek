@@ -38,7 +38,29 @@
       <div class="spoda-form-grid">
         <div class="spoda-field spoda-field--full">
           <label class="spoda-label" for="playerAliasInput">{{ i18n.pick('Ksywka na boisku (alias) *', 'Pitch nickname (alias) *') }}</label>
-          <input id="playerAliasInput" [(ngModel)]="formData.alias" class="spoda-control" [placeholder]="i18n.pick('np. Kowal', 'e.g. Smithy')" maxlength="40">
+          <input id="playerAliasInput" [ngModel]="formData.alias" (ngModelChange)="onAliasChange($event)" class="spoda-control" [placeholder]="i18n.pick('np. Kowal', 'e.g. Smithy')" maxlength="40">
+          @if (!isEditMode && duplicateMatches().length > 0) {
+            <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 0.8rem; color: #fde68a;">
+              @for (match of duplicateMatches(); track duplicateMatchKey(match)) {
+                @let key = duplicateMatchKey(match);
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                  <span>{{ duplicateWarningLabel(match) }}</span>
+                  @if (!match.alreadyInLeague) {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      [disabled]="addingExistingKey() === key"
+                      (click)="addExistingDuplicate(match)"
+                    >
+                      {{ addingExistingKey() === key ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj istniejącego', 'Add existing') }}
+                    </button>
+                  } @else {
+                    <span class="spoda-hint">{{ i18n.pick('Już w lidze', 'Already in league') }}</span>
+                  }
+                </div>
+              }
+            </div>
+          }
         </div>
 
         <div class="spoda-field spoda-field--full">

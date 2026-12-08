@@ -5,7 +5,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { EditorCandidate, SeasonService } from '../../core/services/season.service';
 import { Season } from '../../core/models/season.model';
-import { League, LeagueCandidateUser, LeagueMatchFormat, LeaguePlayerEntry } from '../../core/models/league.model';
+import { League, LeagueMatchFormat, LeaguePlayerEntry } from '../../core/models/league.model';
 import { Player } from '../../core/models/player.model';
 import { AdminService } from '../../core/services/admin.service';
 import { PlayerModalComponent } from '../admin/player-modal/player-modal.component';
@@ -21,6 +21,7 @@ import { PermissionsMatrixComponent } from '../../shared/components/permissions-
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 import { LeagueFormModalComponent } from '../../shared/components/league-form-modal/league-form-modal.component';
 import { CupFormModalComponent } from './components/cup-form-modal.component';
+import { AddPlayerModalComponent } from '../../shared/components/add-player-modal/add-player-modal.component';
 
 @Component({
   selector: 'app-league-seasons',
@@ -34,6 +35,7 @@ import { CupFormModalComponent } from './components/cup-form-modal.component';
     SpodaIconComponent,
     LeagueFormModalComponent,
     CupFormModalComponent,
+    AddPlayerModalComponent,
   ],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
@@ -72,11 +74,7 @@ export class LeagueSeasonsComponent implements OnInit {
 
   showPlayerModal = signal(false);
   editingLeaguePlayer = signal<Player | null>(null);
-  showRosterUserModal = signal(false);
-  rosterSearchQuery = signal('');
-  rosterCandidates = signal<LeagueCandidateUser[]>([]);
-  isLoadingRosterCandidates = signal(false);
-  addingRosterUserId = signal<string | null>(null);
+  showAddPlayerModal = signal(false);
   showRulesTooltip = signal(false);
   showPermissionsModal = signal(false);
   showLeagueEditModal = signal(false);
@@ -132,8 +130,8 @@ export class LeagueSeasonsComponent implements OnInit {
     if (this.showPermissionsModal()) {
       this.showPermissionsModal.set(false);
     }
-    if (this.showRosterUserModal()) {
-      this.showRosterUserModal.set(false);
+    if (this.showAddPlayerModal()) {
+      this.showAddPlayerModal.set(false);
     }
   }
 
@@ -554,7 +552,7 @@ export class LeagueSeasonsComponent implements OnInit {
     return (l.rosterCount ?? 0) >= l.maxLeagueRoster;
   }
 
-  openRosterUserModal() {
+  openAddPlayerModal() {
     const l = this.league();
     if (l?.maxLeagueRoster && (l.rosterCount ?? 0) >= l.maxLeagueRoster) {
       this.toast.show(
@@ -566,60 +564,19 @@ export class LeagueSeasonsComponent implements OnInit {
       );
       return;
     }
-    this.rosterSearchQuery.set('');
-    this.showRosterUserModal.set(true);
-    this.searchRosterCandidates();
+    this.showAddPlayerModal.set(true);
   }
 
-  closeRosterUserModal() {
-    this.showRosterUserModal.set(false);
+  closeAddPlayerModal() {
+    this.showAddPlayerModal.set(false);
   }
 
-  searchRosterCandidates() {
+  onAddPlayerModalAdded(_added: Player) {
     const id = this.leagueId();
-    if (!id) return;
-    this.isLoadingRosterCandidates.set(true);
-    this.leagueService.getCandidateUsers(id, this.rosterSearchQuery()).subscribe({
-      next: (list) => {
-        this.rosterCandidates.set(list);
-        this.isLoadingRosterCandidates.set(false);
-      },
-      error: (err) => {
-        this.isLoadingRosterCandidates.set(false);
-        this.toast.show(
-          err?.error?.message || this.i18n.pick('Nie udało się pobrać listy użytkowników.', 'Failed to load users.'),
-          'error',
-        );
-      },
-    });
-  }
-
-  addCandidateToLeague(candidate: LeagueCandidateUser) {
-    const id = this.leagueId();
-    if (!id || candidate.alreadyInLeague || this.addingRosterUserId()) return;
-    this.addingRosterUserId.set(candidate.userId);
-    this.leagueService.addUserToRoster(id, candidate.userId).subscribe({
-      next: (added) => {
-        this.addingRosterUserId.set(null);
-        this.rosterCandidates.update((list) =>
-          list.map((item) =>
-            item.userId === candidate.userId
-              ? { ...item, hasPlayer: true, playerId: added.id ?? item.playerId, playerAlias: added.alias, alreadyInLeague: true }
-              : item,
-          ),
-        );
-        this.toast.show(`${this.i18n.pick('Dodano do ligi:', 'Added to league:')} ${added.alias}`);
-        this.league.update((curr) => (curr ? { ...curr, rosterCount: (curr.rosterCount ?? 0) + 1 } : curr));
-        this.loadLeaguePlayers(id, 0);
-      },
-      error: (err) => {
-        this.addingRosterUserId.set(null);
-        this.toast.show(
-          err?.error?.message || this.i18n.pick('Nie udało się dodać użytkownika do ligi.', 'Failed to add user to league.'),
-          'error',
-        );
-      },
-    });
+    this.league.update((curr) => (curr ? { ...curr, rosterCount: (curr.rosterCount ?? 0) + 1 } : curr));
+    if (id) {
+      this.loadLeaguePlayers(id, 0);
+    }
   }
 
   getGuestBadgeLabel(p: LeaguePlayerEntry): string {

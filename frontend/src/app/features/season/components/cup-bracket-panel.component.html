@@ -96,37 +96,60 @@
     @if (!br.hasBracket) {
       <section class="card cup-bracket-empty">
         <app-spoda-icon name="trophy" [size]="32" />
-        <p>
-          {{
-            isGroupOrSwissStage()
-              ? i18n.pick(
-                  'Drabinka nie została jeszcze wygenerowana. Przejdź do zakładki fazy przed-pucharowej, aby zatwierdzić pary.',
-                  'Bracket has not been generated yet. Go to the stage tab to confirm knockout pairs.'
-                )
-              : i18n.pick(
-                  'Drabinka nie została jeszcze wygenerowana.',
-                  'Knockout bracket has not been generated yet.'
-                )
-          }}
-        </p>
-        @if (canManageBracket()) {
-          <div class="empty-actions">
-            @if (isGroupOrSwissStage()) {
-              <button type="button" class="btn btn--primary btn--sm" (click)="goToGroupsOut.emit()">
-                {{ i18n.pick('Przejdź do Grup / Fazy ligowej →', 'Go to Groups / League Phase →') }}
-              </button>
-            } @else {
+        @if (br.requiresTieResolution && (br.tiedEntries?.length ?? 0) > 0) {
+          <p>
+            {{
+              i18n.pick(
+                'Wykryto idealny remis na granicy awansu lub kolejności miejsc awansujących. Wymagane ręczne wskazanie kolejności przed wygenerowaniem drabinki.',
+                'A perfect tie was detected on the qualification cutoff. Manual ordering is required before generating the bracket.'
+              )
+            }}
+          </p>
+          @if (canManageBracket()) {
+            <div class="empty-actions">
               <button
                 type="button"
                 class="btn btn--primary btn--sm"
-                [disabled]="generating()"
-                (click)="generateDirectBracket()"
+                (click)="openTieResolutionModal()"
               >
-                <app-spoda-icon name="trophy" [size]="14" />
-                {{ generating() ? i18n.pick('Generowanie...', 'Generating...') : i18n.pick('Wygeneruj drabinkę', 'Generate bracket') }}
+                <app-spoda-icon name="sliders" [size]="14" />
+                {{ i18n.pick('Rozstrzygnij remis i wygeneruj drabinkę', 'Resolve tie & generate bracket') }}
               </button>
-            }
-          </div>
+            </div>
+          }
+        } @else {
+          <p>
+            {{
+              isGroupOrSwissStage()
+                ? i18n.pick(
+                    'Drabinka nie została jeszcze wygenerowana. Przejdź do zakładki fazy przed-pucharowej, aby zatwierdzić pary.',
+                    'Bracket has not been generated yet. Go to the stage tab to confirm knockout pairs.'
+                  )
+                : i18n.pick(
+                    'Drabinka nie została jeszcze wygenerowana.',
+                    'Knockout bracket has not been generated yet.'
+                  )
+            }}
+          </p>
+          @if (canManageBracket()) {
+            <div class="empty-actions">
+              @if (isGroupOrSwissStage()) {
+                <button type="button" class="btn btn--primary btn--sm" (click)="goToGroupsOut.emit()">
+                  {{ i18n.pick('Przejdź do Grup / Fazy ligowej →', 'Go to Groups / League Phase →') }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="btn btn--primary btn--sm"
+                  [disabled]="generating()"
+                  (click)="generateDirectBracket()"
+                >
+                  <app-spoda-icon name="trophy" [size]="14" />
+                  {{ generating() ? i18n.pick('Generowanie...', 'Generating...') : i18n.pick('Wygeneruj drabinkę', 'Generate bracket') }}
+                </button>
+              }
+            </div>
+          }
         }
       </section>
     } @else {
@@ -333,15 +356,6 @@
                   WO
                 </button>
               }
-              <button
-                type="button"
-                class="btn btn--secondary btn--xs"
-                (click)="openParticipantModal(slot, 'HOME')"
-                [title]="i18n.pick('Edytuj uczestnika / skład w locie', 'Edit participant / squad on the fly')"
-              >
-                <app-spoda-icon name="edit" [size]="12" />
-                {{ i18n.pick('Skład', 'Edit') }}
-              </button>
             </div>
           }
         </article>
@@ -418,126 +432,13 @@
   </div>
 }
 
-<!-- MODAL EDYCJI UCZESTNIKA / SKŁADU W LOCIE -->
-@if (participantSlot(); as slot) {
-  <div class="spoda-modal-overlay" (click)="closeParticipantModal()">
-    <div
-      class="spoda-modal-card animate-in"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="i18n.pick('Edytuj uczestnika w locie', 'Edit participant on the fly')"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="spoda-modal-header">
-        <h3><app-spoda-icon name="edit" [size]="17" /> {{ i18n.pick('Edycja uczestnika / składu w locie', 'On-the-fly Participant Edit') }}</h3>
-        <button type="button" class="btn btn--icon" (click)="closeParticipantModal()" [attr.aria-label]="i18n.t('common.close')">
-          <app-spoda-icon name="x" [size]="16" />
-        </button>
-      </div>
-      <div class="spoda-modal-body bracket-modal-body">
-        <div class="cup-segmented" style="align-self: flex-start;">
-          <button
-            type="button"
-            class="cup-seg-btn"
-            [class.active]="participantSide() === 'HOME'"
-            (click)="selectParticipantSide('HOME')"
-          >
-            {{ i18n.pick('Gospodarze', 'Home') }}
-          </button>
-          <button
-            type="button"
-            class="cup-seg-btn"
-            [class.active]="participantSide() === 'AWAY'"
-            (click)="selectParticipantSide('AWAY')"
-          >
-            {{ i18n.pick('Goście', 'Away') }}
-          </button>
-        </div>
-
-        <label class="bracket-field">
-          <span>{{ i18n.pick('Nazwa wyświetlana', 'Display name') }}</span>
-          <input
-            type="text"
-            class="search-input"
-            maxlength="120"
-            [ngModel]="participantDisplayName()"
-            (ngModelChange)="participantDisplayName.set($event)"
-            [placeholder]="i18n.pick('Nazwa drużyny lub pary', 'Team or pair name')"
-          />
-        </label>
-
-        <div class="bracket-field">
-          <span>{{ i18n.pick('Klub (opcjonalnie)', 'Club (optional)') }}</span>
-          <input
-            type="text"
-            class="search-input"
-            [ngModel]="participantTeamQuery()"
-            (ngModelChange)="participantTeamQuery.set($event)"
-            [placeholder]="i18n.pick('Filtruj kluby...', 'Filter clubs...')"
-          />
-          <select
-            class="search-input"
-            [ngModel]="participantTeamId()"
-            (ngModelChange)="participantTeamId.set($event)"
-          >
-            <option value="">{{ i18n.pick('— Brak przypisanego klubu —', '— No club assigned —') }}</option>
-            @if (participantTeamId() && !filteredTeamsForParticipant().some(t => t.id === participantTeamId())) {
-              <option [value]="participantTeamId()">{{ getTeamNameById(participantTeamId()) }}</option>
-            }
-            @for (t of filteredTeamsForParticipant(); track t.id) {
-              <option [value]="t.id">{{ getTeamNameById(t.id) }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="bracket-field">
-          <span>{{ i18n.pick('Gracze w tym slocie', 'Players in this slot') }}</span>
-          <div class="participant-players-chips">
-            @for (pid of participantPlayerIds(); track pid) {
-              <span class="player-chip">
-                {{ getPlayerAlias(pid) }}
-                <button type="button" (click)="removeParticipantPlayer(pid)" [attr.aria-label]="i18n.pick('Usuń gracza', 'Remove player')">×</button>
-              </span>
-            } @empty {
-              <small class="spoda-hint">{{ i18n.pick('Brak przypisanych graczy', 'No players assigned') }}</small>
-            }
-          </div>
-          <input
-            type="text"
-            class="search-input"
-            [ngModel]="participantPlayerQuery()"
-            (ngModelChange)="participantPlayerQuery.set($event)"
-            [placeholder]="i18n.pick('Szukaj gracza z ligi, aby dodać...', 'Search league player to add...')"
-          />
-          @if (filteredPlayersForParticipant().length > 0 && participantPlayerQuery().trim().length > 0) {
-            <div class="participant-suggestions">
-              @for (p of filteredPlayersForParticipant(); track p.id) {
-                <button type="button" class="participant-suggestion-btn" (click)="addParticipantPlayer(p.id)">
-                  + {{ p.alias }}
-                </button>
-              }
-            </div>
-          }
-        </div>
-
-        <div class="exclude-box">
-          <label class="exclude-check">
-            <input type="checkbox" [ngModel]="excludeAutoAdvance()" (ngModelChange)="excludeAutoAdvance.set($event)" />
-            <span>{{ i18n.pick('Przy wykluczeniu automatycznie awansuj rywala walkowerem', 'Auto-advance opponent by walkover on exclude') }}</span>
-          </label>
-          <button type="button" class="btn btn--danger btn--sm" [disabled]="submittingAction()" (click)="excludeParticipant()">
-            {{ i18n.pick('Wyklucz z tego slotu', 'Exclude from slot') }}
-          </button>
-        </div>
-      </div>
-      <div class="spoda-modal-footer bracket-modal-footer">
-        <button type="button" class="btn btn--secondary btn--sm" (click)="closeParticipantModal()">
-          {{ i18n.t('common.cancel') }}
-        </button>
-        <button type="button" class="btn btn--primary btn--sm" [disabled]="submittingAction()" (click)="saveParticipantUpdate()">
-          {{ submittingAction() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.t('common.save') }}
-        </button>
-      </div>
-    </div>
-  </div>
+<!-- MODAL ROZSTRZYGNIĘCIA IDEALNEGO REMISU -->
+@if (showTieResolutionModal() && tieEntriesForModal().length > 0) {
+  <app-cup-tie-resolution-modal
+    [seasonId]="seasonId()"
+    [tiedEntries]="tieEntriesForModal()"
+    (closeOut)="closeTieResolutionModal()"
+    (resolvedOut)="onTieResolved($event)"
+  />
 }
+

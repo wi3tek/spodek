@@ -83,7 +83,7 @@ public class StatsService {
     private static final NavigableSet<Integer> DUO_GOAL_THRESHOLDS =
             Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(25, 50, 100, 250, 500)));
 
-    @Cacheable(value = "stats", key = "'milestones-' + #leagueId + '-' + (#seasonId != null && !#seasonId.isBlank() ? #seasonId : 'all') + '-' + T(java.time.LocalDate).now().toString()")
+    @Cacheable(value = "stats", key = "'milestones-v2-' + #leagueId + '-' + (#seasonId != null && !#seasonId.isBlank() ? #seasonId : 'all') + '-' + T(java.time.LocalDate).now().toString()")
     public StatsDto.LeagueMilestonesResponse generateLeagueMilestones(String leagueId, String seasonId) {
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
         boolean filterSeason = seasonId != null && !seasonId.isBlank();
@@ -111,8 +111,19 @@ public class StatsService {
 
         if (sortedMatches.isEmpty()) {
             return new StatsDto.LeagueMilestonesResponse(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(presentTodaySet), false
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(presentTodaySet), List.of(), false
             );
+        }
+
+        Set<String> seasonPlayerIds = new LinkedHashSet<>();
+        if (filterSeason) {
+            for (Match m : sortedMatches) {
+                if (!seasonId.equals(m.getSeasonId())) {
+                    continue;
+                }
+                collectPlayerIdsFromSide(m.getHomeSide(), seasonPlayerIds);
+                collectPlayerIdsFromSide(m.getAwaySide(), seasonPlayerIds);
+            }
         }
 
         MilestoneTimelineResult timeline = computeMilestoneTimeline(sortedMatches, filterSeason ? seasonId : null, playersMap);
@@ -232,8 +243,21 @@ public class StatsService {
                 timeline.achievedDuos,
                 timeline.debutants,
                 List.copyOf(presentTodaySet),
+                List.copyOf(seasonPlayerIds),
                 false
         );
+    }
+
+    private void collectPlayerIdsFromSide(Match.MatchSide side, Set<String> out) {
+        if (side == null || side.getPlayers() == null) {
+            return;
+        }
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            String playerId = ps.getPlayerId();
+            if (playerId != null && !playerId.isBlank()) {
+                out.add(playerId);
+            }
+        }
     }
 
     public Season.MilestonesSnapshot buildSeasonMilestonesSnapshot(String leagueId, String seasonId) {
@@ -308,6 +332,7 @@ public class StatsService {
                 List.of(),
                 achievedDuos,
                 debutants,
+                List.of(),
                 List.of(),
                 true
         );

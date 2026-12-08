@@ -11,7 +11,9 @@ import pl.backend.spodek.dto.StatsDto;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 // pl.backend.spodek.model.Season
@@ -96,8 +98,8 @@ public class Season extends BaseDocument {
         public static final String BRACKET_MODE_CLUB_TEAMS = "CLUB_TEAMS";
         public static final String BRACKET_MODE_PARTICIPANTS = "PARTICIPANTS";
 
-        public static final String PAIRING_FIXED = "FIXED";
-        public static final String PAIRING_FLEXIBLE = "FLEXIBLE";
+        public static final String BRACKET_PAIRING_RANDOM = "RANDOM";
+        public static final String BRACKET_PAIRING_CLASSIC = "CLASSIC";
 
         public static final String STAGE_BRACKET_ONLY = "BRACKET_ONLY";
         public static final String STAGE_GROUPS_PLUS_BRACKET = "GROUPS_PLUS_BRACKET";
@@ -116,8 +118,8 @@ public class Season extends BaseDocument {
         private String presetId;
         private String bracketMode = BRACKET_MODE_CLUB_TEAMS;
         private String playerFormat = "TWO_VS_TWO";
-        private String teamPairingMode = PAIRING_FLEXIBLE;
         private String stageStructure = STAGE_GROUPS_PLUS_BRACKET;
+        private String bracketPairingMethod = BRACKET_PAIRING_CLASSIC;
         private Integer knockoutTargetSize = 16;
         private boolean thirdPlaceMatch;
         private boolean twoLeggedKnockout;
@@ -131,6 +133,8 @@ public class Season extends BaseDocument {
         private List<CupGroupConfig> cupGroups = new ArrayList<>();
         private List<CupBracketSlot> cupBracketSlots = new ArrayList<>();
         private List<CupEntry> entries = new ArrayList<>();
+        private Map<String, List<String>> manualTieResolutions = new LinkedHashMap<>();
+        private boolean tieResolutionRequired;
     }
 
     @Data

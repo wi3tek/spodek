@@ -9,10 +9,10 @@ import {
   CupStandingsResponse,
   CupWalkoverRequest,
   GenerateCupBracketRequest,
+  ResolveCupTieRequest,
   Season,
   SwapCupBracketSlotsRequest,
   UpdateCupSlotPairingRequest,
-  UpdateCupSlotParticipantRequest,
 } from '../models/season.model';
 import { SeasonTableEntry } from '../models/season-table-entry-model';
 import { SKIP_LOADING } from '../interceptors/loading.interceptor';
@@ -108,6 +108,16 @@ export class SeasonService {
     );
   }
 
+  resolveCupTie(
+    seasonId: string,
+    request: ResolveCupTieRequest,
+  ): Observable<CupBracketResponse> {
+    return this.http.post<CupBracketResponse>(
+      `${this.apiUrl}/${seasonId}/cup-bracket/resolve-tie`,
+      request,
+    );
+  }
+
   awardCupWalkover(
     seasonId: string,
     slotId: string,
@@ -115,17 +125,6 @@ export class SeasonService {
   ): Observable<CupBracketResponse> {
     return this.http.post<CupBracketResponse>(
       `${this.apiUrl}/${seasonId}/cup-bracket/slots/${encodeURIComponent(slotId)}/walkover`,
-      request,
-    );
-  }
-
-  updateCupSlotParticipant(
-    seasonId: string,
-    slotId: string,
-    request: UpdateCupSlotParticipantRequest,
-  ): Observable<CupBracketResponse> {
-    return this.http.put<CupBracketResponse>(
-      `${this.apiUrl}/${seasonId}/cup-bracket/slots/${encodeURIComponent(slotId)}/participant`,
       request,
     );
   }

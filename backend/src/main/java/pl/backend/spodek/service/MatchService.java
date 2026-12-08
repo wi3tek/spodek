@@ -70,7 +70,7 @@ public class MatchService {
         validateMatchHeader(match);
         sanitizeAndValidateCupMatchFields(match);
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
-        validateMatchSides(match, leagueId);
+        validateMatchSides(match, leagueId, match.getSeasonId());
         validatePlayersAvailability(match, null);
         assertDailyMatchAndRosterLimits(leagueId, match, true);
         if (match.isFinished()) {
@@ -401,7 +401,7 @@ public class MatchService {
         validateMatchHeader(matchDetails);
         sanitizeAndValidateCupMatchFields(matchDetails);
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
-        validateMatchSides(matchDetails, existingMatch.getLeagueId());
+        validateMatchSides(matchDetails, existingMatch.getLeagueId(), existingMatch.getSeasonId());
         validatePlayersAvailability(matchDetails, matchId);
         assertDailyMatchAndRosterLimits(existingMatch.getLeagueId(), matchDetails, false);
 
@@ -723,27 +723,6 @@ public class MatchService {
                 matchFormat = league.getEffectiveMatchFormat();
             }
         }
-        if (seasonId != null && !seasonId.isBlank()) {
-            Season season = seasonRepository.findById(seasonId).orElse(null);
-            if (season != null && season.isCup() && season.getCupConfig() != null) {
-                String cupFormat = season.getCupConfig().getPlayerFormat();
-                int sportMax = sportType.getMaxPlayersPerSide();
-                if ("ONE_VS_ONE".equalsIgnoreCase(cupFormat)) {
-                    return new SideBounds(1, 1, "1v1");
-                }
-                if ("TWO_VS_TWO".equalsIgnoreCase(cupFormat)) {
-                    int size = Math.min(2, sportMax);
-                    return new SideBounds(size, size, "2v2");
-                }
-                if ("PARTICIPANTS".equalsIgnoreCase(cupFormat)
-                        || Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(season.getCupConfig().getBracketMode())) {
-                    return new SideBounds(1, Math.max(sportMax, 11), "PARTICIPANTS");
-                }
-                if ("MIXED".equalsIgnoreCase(cupFormat)) {
-                    return new SideBounds(1, sportMax, "MIXED");
-                }
-            }
-        }
         return resolveSideBounds(sportType, matchFormat);
     }
 
@@ -761,7 +740,9 @@ public class MatchService {
             return false;
         }
         return seasonRepository.findById(seasonId)
-                .map(s -> s.isCup() && s.getCupConfig() != null && !s.getCupConfig().isEloEnabled())
+                .map(s -> s.isCup() && s.getCupConfig() != null
+                        && (!s.getCupConfig().isEloEnabled()
+                            || Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(s.getCupConfig().getBracketMode())))
                 .orElse(false);
     }
 
@@ -808,10 +789,14 @@ public class MatchService {
         }
     }
 
-    private void validateMatchSides(Match match, String leagueId) {
-        SideBounds bounds = resolveSideBounds(leagueId, match.getSeasonId());
+    private void validateMatchSides(Match match, String leagueId, String seasonId) {
+        String effectiveSeasonId = (match.getSeasonId() != null && !match.getSeasonId().isBlank())
+                ? match.getSeasonId()
+                : seasonId;
+        SideBounds bounds = resolveSideBounds(leagueId, effectiveSeasonId);
         sanitizeSide(match.getHomeSide(), bounds);
         sanitizeSide(match.getAwaySide(), bounds);
+        validateParticipantsCupTeams(match, effectiveSeasonId);
 
         Set<String> seen = new HashSet<>();
         for (Match.MatchSide side : List.of(match.getHomeSide(), match.getAwaySide())) {
@@ -829,6 +814,24 @@ public class MatchService {
         }
 
         assertNoAdminParticipants(seen);
+    }
+
+    private void validateParticipantsCupTeams(Match match, String seasonId) {
+        if (seasonId == null || seasonId.isBlank()) {
+            return;
+        }
+        Season season = seasonRepository.findById(seasonId).orElse(null);
+        if (season == null || !season.isCup() || season.getCupConfig() == null) {
+            return;
+        }
+        if (!Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(season.getCupConfig().getBracketMode())) {
+            return;
+        }
+        String homeTeamId = match.getHomeSide() != null ? match.getHomeSide().getTeamId() : null;
+        String awayTeamId = match.getAwaySide() != null ? match.getAwaySide().getTeamId() : null;
+        if (homeTeamId == null || homeTeamId.isBlank() || awayTeamId == null || awayTeamId.isBlank()) {
+            throw new IllegalArgumentException("W trybie Puchar graczy wymagany jest wybór drużyny FIFA dla obu stron.");
+        }
     }
 
     private void assertNoAdminParticipants(Set<String> playerIds) {

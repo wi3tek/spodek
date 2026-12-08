@@ -16,15 +16,16 @@ import { LeagueService } from '../../../core/services/league.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
-import { LeagueCandidateUser, LeaguePlayerEntry } from '../../../core/models/league.model';
+import { LeagueAddablePlayer, LeaguePlayerEntry } from '../../../core/models/league.model';
 import { Player } from '../../../core/models/player.model';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
 import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
+import { AddPlayerModalComponent } from '../add-player-modal/add-player-modal.component';
 
 @Component({
   selector: 'app-player-picker-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, PlayerAvatarComponent, SpodaIconComponent],
+  imports: [CommonModule, FormsModule, PlayerAvatarComponent, SpodaIconComponent, AddPlayerModalComponent],
   templateUrl: './player-picker-panel.component.html',
   styleUrls: ['./player-picker-panel.component.scss'],
 })
@@ -54,17 +55,15 @@ export class PlayerPickerPanelComponent {
   currentPage = signal(0);
   searchQuery = signal('');
 
-  candidateUsers = signal<LeagueCandidateUser[]>([]);
-  isLoadingCandidates = signal(false);
-  activeCandidate = signal<LeagueCandidateUser | null>(null);
-  candidateAliasInput = signal('');
-  addingCandidateUserId = signal<string | null>(null);
+  showAddPlayerModal = signal(false);
 
   showGuestForm = signal(false);
   guestAliasInput = signal('');
   creatingGuest = signal(false);
+  guestDuplicateMatches = signal<LeagueAddablePlayer[]>([]);
+  addingExistingGuestKey = signal<string | null>(null);
 
-  private readonly candidateSearch$ = new Subject<string>();
+  private readonly guestDuplicateSearch$ = new Subject<string>();
 
   readonly sortedPlayers = computed(() => {
     const excluded = new Set(this.excludedPlayerIds());
@@ -102,14 +101,10 @@ export class PlayerPickerPanelComponent {
     return max !== null && this.selectedPlayerIds().length >= max;
   });
 
-  readonly outsideLeagueCandidates = computed(() =>
-    this.candidateUsers().filter((c) => !c.alreadyInLeague),
-  );
-
   constructor() {
-    this.candidateSearch$
-      .pipe(debounceTime(220), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe((q) => this.fetchCandidates(q));
+    this.guestDuplicateSearch$
+      .pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((q) => this.fetchGuestDuplicates(q));
 
     effect(() => {
       const lid = this.leagueId();
@@ -136,22 +131,11 @@ export class PlayerPickerPanelComponent {
   onSearchChange(value: string): void {
     this.searchQuery.set(value);
     this.currentPage.set(0);
-    if (this.canManageRoster()) {
-      const trimmed = value.trim();
-      if (trimmed.length >= 2) {
-        this.candidateSearch$.next(trimmed);
-      } else {
-        this.candidateUsers.set([]);
-        this.activeCandidate.set(null);
-      }
-    }
   }
 
   clearSearch(): void {
     this.searchQuery.set('');
     this.currentPage.set(0);
-    this.candidateUsers.set([]);
-    this.activeCandidate.set(null);
   }
 
   prevPage(): void {
@@ -174,69 +158,113 @@ export class PlayerPickerPanelComponent {
     this.playerToggle.emit({ player, selected: !selected });
   }
 
-  openCandidateAliasForm(candidate: LeagueCandidateUser): void {
-    this.activeCandidate.set(candidate);
-    this.candidateAliasInput.set('');
-  }
+  onAddPlayerModalAdded(added: Player): void {
+    this.showAddPlayerModal.set(false);
+    this.searchQuery.set('');
+    this.currentPage.set(0);
 
-  cancelCandidateAliasForm(): void {
-    this.activeCandidate.set(null);
-    this.candidateAliasInput.set('');
-  }
-
-  confirmAddCandidate(candidate: LeagueCandidateUser): void {
-    const lid = this.leagueId();
-    if (!lid || this.addingCandidateUserId()) return;
-    const customAlias = this.candidateAliasInput().trim() || null;
-
-    this.addingCandidateUserId.set(candidate.userId);
-    this.leagueService.addUserToRoster(lid, candidate.userId, customAlias).subscribe({
-      next: (added) => {
-        this.addingCandidateUserId.set(null);
-        this.activeCandidate.set(null);
-        this.candidateAliasInput.set('');
-        this.candidateUsers.update((list) =>
-          list.filter((c) => c.userId !== candidate.userId),
-        );
-        this.searchQuery.set('');
-        this.currentPage.set(0);
-
-        const entry = this.toLeaguePlayerEntry(added, customAlias);
-        this.leaguePlayers.update((list) => {
-          const exists = list.some((p) => p.id === entry.id);
-          return exists ? list.map((p) => (p.id === entry.id ? entry : p)) : [entry, ...list];
-        });
-
-        this.playerAddedToLeague.emit(added);
-        if (!this.isMaxReached() && !this.isSelected(entry.id)) {
-          this.playerToggle.emit({ player: entry, selected: true });
-        }
-        this.toast.show(
-          `${this.i18n.pick('Dodano do ligi:', 'Added to league:')} ${entry.alias}`,
-        );
-      },
-      error: (err) => {
-        this.addingCandidateUserId.set(null);
-        this.toast.show(
-          err?.error?.message ||
-            this.i18n.pick(
-              'Nie udało się dodać użytkownika do ligi.',
-              'Failed to add user to league.',
-            ),
-          'error',
-        );
-      },
+    const entry = this.toLeaguePlayerEntry(added, null);
+    this.leaguePlayers.update((list) => {
+      const exists = list.some((p) => p.id === entry.id);
+      return exists ? list.map((p) => (p.id === entry.id ? entry : p)) : [entry, ...list];
     });
+
+    this.playerAddedToLeague.emit(added);
+    if (!this.isMaxReached() && !this.isSelected(entry.id)) {
+      this.playerToggle.emit({ player: entry, selected: true });
+    }
   }
 
   openQuickGuest(): void {
-    this.guestAliasInput.set(this.searchQuery().trim());
+    const initial = this.searchQuery().trim();
+    this.guestAliasInput.set(initial);
+    this.guestDuplicateMatches.set([]);
     this.showGuestForm.set(true);
+    if (initial.length >= 2) {
+      this.fetchGuestDuplicates(initial);
+    }
+  }
+
+  onGuestAliasChange(value: string): void {
+    this.guestAliasInput.set(value);
+    const trimmed = value.trim();
+    if (trimmed.length >= 2) {
+      this.guestDuplicateSearch$.next(trimmed);
+    } else {
+      this.guestDuplicateMatches.set([]);
+    }
   }
 
   cancelQuickGuest(): void {
     this.showGuestForm.set(false);
     this.guestAliasInput.set('');
+    this.guestDuplicateMatches.set([]);
+  }
+
+  duplicateMatchKey(item: LeagueAddablePlayer): string {
+    return `${item.type}:${item.playerId ?? item.userId ?? item.name}`;
+  }
+
+  duplicateWarningLabel(item: LeagueAddablePlayer): string {
+    if (item.type === 'GUEST') {
+      const manager = item.managedByAlias
+        ? this.i18n.pick(`opiekun: ${item.managedByAlias}`, `manager: ${item.managedByAlias}`)
+        : this.i18n.pick('bez opiekuna', 'no manager');
+      return this.i18n.pick(
+        `Istnieje już: ${item.name} (gość, ${manager})`,
+        `Already exists: ${item.name} (guest, ${manager})`,
+      );
+    }
+    return this.i18n.pick(
+      `Istnieje już: ${item.name} (konto)`,
+      `Already exists: ${item.name} (account)`,
+    );
+  }
+
+  addExistingDuplicate(item: LeagueAddablePlayer): void {
+    const lid = this.leagueId();
+    if (!lid || item.alreadyInLeague || this.addingExistingGuestKey()) return;
+
+    const key = this.duplicateMatchKey(item);
+    const request$ =
+      item.type === 'GUEST' && item.playerId
+        ? this.leagueService.addPlayerToRoster(lid, item.playerId)
+        : item.userId
+          ? this.leagueService.addUserToRoster(lid, item.userId)
+          : null;
+
+    if (!request$) return;
+
+    this.addingExistingGuestKey.set(key);
+    request$.subscribe({
+      next: (added) => {
+        this.addingExistingGuestKey.set(null);
+        this.showGuestForm.set(false);
+        this.guestAliasInput.set('');
+        this.guestDuplicateMatches.set([]);
+        this.searchQuery.set('');
+        this.currentPage.set(0);
+
+        const entry = this.toLeaguePlayerEntry(added, null);
+        this.leaguePlayers.update((list) => {
+          const exists = list.some((p) => p.id === entry.id);
+          return exists ? list.map((p) => (p.id === entry.id ? entry : p)) : [entry, ...list];
+        });
+        this.playerAddedToLeague.emit(added);
+        if (!this.isMaxReached() && !this.isSelected(entry.id)) {
+          this.playerToggle.emit({ player: entry, selected: true });
+        }
+        this.toast.show(`${this.i18n.pick('Dodano do ligi:', 'Added to league:')} ${entry.alias}`);
+      },
+      error: (err) => {
+        this.addingExistingGuestKey.set(null);
+        this.toast.show(
+          err?.error?.message ||
+            this.i18n.pick('Nie udało się dodać istniejącego gracza.', 'Failed to add existing player.'),
+          'error',
+        );
+      },
+    });
   }
 
   submitQuickGuest(): void {
@@ -284,20 +312,18 @@ export class PlayerPickerPanelComponent {
     });
   }
 
-  private fetchCandidates(query: string): void {
+  private fetchGuestDuplicates(query: string): void {
     const lid = this.leagueId();
     if (!lid || query.length < 2) {
-      this.candidateUsers.set([]);
+      this.guestDuplicateMatches.set([]);
       return;
     }
-    this.isLoadingCandidates.set(true);
-    this.leagueService.getCandidateUsers(lid, query, true).subscribe({
+    this.leagueService.searchAddablePlayers(lid, query).subscribe({
       next: (list) => {
-        this.candidateUsers.set(list ?? []);
-        this.isLoadingCandidates.set(false);
+        this.guestDuplicateMatches.set(list ?? []);
       },
       error: () => {
-        this.isLoadingCandidates.set(false);
+        this.guestDuplicateMatches.set([]);
       },
     });
   }

@@ -4,7 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import pl.backend.spodek.dto.LeaguePlayerDtos.LeagueCandidateUser;
+import pl.backend.spodek.dto.LeaguePlayerDtos.LeagueAddablePlayerDto;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
 import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
 import pl.backend.spodek.dto.LeagueViewResponse;
@@ -70,13 +70,25 @@ public class LeagueController {
         return leagueService.getLeaguePlayers(leagueId, page, size, sort);
     }
 
-    @GetMapping("/{leagueId}/candidate-users")
-    public List<LeagueCandidateUser> getCandidateUsers(
+    @GetMapping({"/{leagueId}/addable-players", "/{leagueId}/candidate-users"})
+    public List<LeagueAddablePlayerDto> searchAddablePlayers(
             @PathVariable String leagueId,
-            @RequestParam(defaultValue = "") String q,
-            @RequestParam(defaultValue = "false") boolean excludeInLeague
+            @RequestParam(defaultValue = "") String q
     ) {
-        return leagueService.getCandidateUsers(leagueId, q, excludeInLeague);
+        return leagueService.searchAddablePlayers(leagueId, q);
+    }
+
+    @PostMapping("/{leagueId}/roster/players/{playerId}")
+    public PlayerResponse addPlayerToRoster(
+            @PathVariable String leagueId,
+            @PathVariable String playerId,
+            @RequestParam(required = false) String leagueAlias,
+            @Valid @RequestBody(required = false) AddUserToRosterRequest request
+    ) {
+        String effectiveAlias = (request != null && request.leagueAlias() != null)
+                ? request.leagueAlias()
+                : leagueAlias;
+        return adminService.toPlayerResponse(leagueService.addPlayerToRoster(leagueId, playerId, effectiveAlias), mapper);
     }
 
     @PostMapping("/{leagueId}/roster/{userId}")

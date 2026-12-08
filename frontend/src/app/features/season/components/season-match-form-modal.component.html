@@ -136,67 +136,6 @@
           </button>
         </div>
       </div>
-
-      @if (isPenaltiesEligible()) {
-        <div class="cup-penalties-card animate-in">
-          <div class="pk-card-header">
-            <h4><app-spoda-icon name="target" [size]="15" /> {{ i18n.pick('Rzuty karne (PK)', 'Penalty Shootout (PK)') }}</h4>
-            @if (newMatch.penaltyHomeGoals != null || newMatch.penaltyAwayGoals != null) {
-              <button type="button" class="btn-change-team" (click)="clearPenalties()">
-                {{ i18n.pick('Wyczyść PK', 'Clear PK') }}
-              </button>
-            }
-          </div>
-
-          <div class="pk-inputs-grid">
-            <div class="stat-stepper stat-stepper--primary">
-              <label>{{ i18n.pick('Karne Gospodarze', 'Home Penalties') }}</label>
-              <div class="stepper-controls">
-                <button type="button" (click)="changePenaltyGoals('home', -1)">-</button>
-                <input
-                  type="number"
-                  [ngModel]="newMatch.penaltyHomeGoals"
-                  (ngModelChange)="changePenaltyGoals('home', null, $event)"
-                  min="0"
-                  max="99"
-                  placeholder="0"
-                  (focus)="selectContent($event)"
-                />
-                <button type="button" (click)="changePenaltyGoals('home', 1)">+</button>
-              </div>
-            </div>
-
-            <span class="pk-colon">:</span>
-
-            <div class="stat-stepper stat-stepper--primary">
-              <label>{{ i18n.pick('Karne Goście', 'Away Penalties') }}</label>
-              <div class="stepper-controls">
-                <button type="button" (click)="changePenaltyGoals('away', -1)">-</button>
-                <input
-                  type="number"
-                  [ngModel]="newMatch.penaltyAwayGoals"
-                  (ngModelChange)="changePenaltyGoals('away', null, $event)"
-                  min="0"
-                  max="99"
-                  placeholder="0"
-                  (focus)="selectContent($event)"
-                />
-                <button type="button" (click)="changePenaltyGoals('away', 1)">+</button>
-              </div>
-            </div>
-          </div>
-
-          <p class="spoda-hint pk-hint">
-            <app-spoda-icon name="info" [size]="13" />
-            {{
-              i18n.pick(
-                'Rzuty karne (PK) rozstrzygają awans w pucharze (FIFA ELO: 0.75 / 0.50) i NIE zwiększają bramek zawodników.',
-                'Penalty shootouts decide cup advancement (FIFA ELO: 0.75 / 0.50) and do NOT add to player goals.'
-              )
-            }}
-          </p>
-        </div>
-      }
     </div>
 
     <div class="match-modal-scroll-body" [class.mobile-fill]="activeMobileTab() === 'home' || activeMobileTab() === 'away'">
@@ -372,8 +311,8 @@
                     </div>
                   }
                   @if (permissions().canManageLeague || permissions().canEditMatches) {
-                    <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 8px;" (click)="openRosterUserModal(null)">
-                      {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
+                    <button type="button" class="btn btn--secondary btn--sm" style="margin-top: 8px;" (click)="openAddPlayerModal(null)">
+                      <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Dodaj gracza', 'Add player') }}
                     </button>
                   }
                 </div>
@@ -948,6 +887,17 @@
               )
             }}
           </p>
+          @if (hasUnresolvedPenalties()) {
+            <p class="pk-warning-hint">
+              <app-spoda-icon name="alert-triangle" [size]="13" />
+              {{
+                i18n.pick(
+                  'Aby zakończyć mecz przy remisie, wpisz rozstrzygnięcie rzutów karnych (bez remisu).',
+                  'To finish a tied match, enter a non-tied penalty shootout result.'
+                )
+              }}
+            </p>
+          }
         </div>
       }
     </div>
@@ -1048,7 +998,8 @@
         <button
           type="button"
           class="btn-primary btn-sm"
-          [disabled]="!isFormValid() || isSaving()"
+          [disabled]="!isFormValid() || isSaving() || (newMatch.finished && hasUnresolvedPenalties())"
+          [title]="newMatch.finished && hasUnresolvedPenalties() ? i18n.pick('Wpisz rozstrzygnięcie rzutów karnych, aby zakończyć mecz', 'Enter penalty shootout result to finish match') : ''"
           (click)="saveFullMatch()"
         >
           {{
@@ -1110,127 +1061,12 @@
   </app-player-modal>
 }
 
-@if (showRosterUserModal()) {
-  <div class="spoda-modal-overlay" (click)="closeRosterUserModal()">
-    <div
-      class="spoda-modal-card animate-in"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="i18n.pick('Dodaj gracza z kontem do ligi', 'Add account player to league')"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="spoda-modal-header">
-        <h3><app-spoda-icon name="users" [size]="18" /> {{ i18n.pick('Dodaj gracza z kontem do ligi', 'Add account player to league') }}</h3>
-        <button type="button" class="btn btn--icon" (click)="closeRosterUserModal()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
-      </div>
-      <div class="spoda-modal-body">
-        <input
-          type="text"
-          class="search-input"
-          style="width: 100%; box-sizing: border-box; margin-bottom: 12px;"
-          [ngModel]="rosterSearchQuery()"
-          (ngModelChange)="rosterSearchQuery.set($event); searchRosterCandidates()"
-          [placeholder]="i18n.pick('Szukaj znajomego lub dokładnej nazwy konta...', 'Search friend or exact account name...')"
-        />
-        <div class="roster-candidates-list">
-          @if (isLoadingRosterCandidates()) {
-            <p class="empty-hint">{{ i18n.pick('Wyszukiwanie użytkowników...', 'Searching users...') }}</p>
-          } @else {
-            @for (c of rosterCandidates(); track c.userId) {
-              <div class="roster-candidate-row">
-                <div class="roster-candidate-info">
-                  <strong>{{ c.name }}</strong>
-                  <div class="roster-candidate-meta">
-                    @if (c.friend) {
-                      <span class="player-kind-pill player-kind-pill--verified">{{ i18n.pick('Znajomy', 'Friend') }}</span>
-                    }
-                    @if (!c.hasPlayer) {
-                      <small>{{ i18n.pick('Utworzy profil gracza przy dodaniu', 'Will create player profile on add') }}</small>
-                    }
-                  </div>
-                </div>
-                @if (c.alreadyInLeague) {
-                  <span class="player-kind-pill player-kind-pill--verified">✓ {{ i18n.pick('Już w lidze', 'Already in league') }}</span>
-                } @else {
-                  <button
-                    type="button"
-                    class="btn btn--primary btn--sm"
-                    [disabled]="addingRosterUserId() === c.userId"
-                    (click)="addCandidateToLeague(c)"
-                  >
-                    {{ addingRosterUserId() === c.userId ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj do ligi', 'Add to league') }}
-                  </button>
-                }
-              </div>
-            } @empty {
-              <p class="empty-hint">{{ i18n.pick('Brak pasujących użytkowników. Wpisz dokładną nazwę konta lub zaproś znajomego.', 'No matching users. Enter exact account name or add a friend.') }}</p>
-            }
-          }
-        </div>
-      </div>
-
-      @if (isPenaltiesEligible()) {
-        <div class="cup-penalties-card animate-in">
-          <div class="pk-card-header">
-            <h4><app-spoda-icon name="target" [size]="15" /> {{ i18n.pick('Rzuty karne (PK)', 'Penalty Shootout (PK)') }}</h4>
-            @if (newMatch.penaltyHomeGoals != null || newMatch.penaltyAwayGoals != null) {
-              <button type="button" class="btn-change-team" (click)="clearPenalties()">
-                {{ i18n.pick('Wyczyść PK', 'Clear PK') }}
-              </button>
-            }
-          </div>
-
-          <div class="pk-inputs-grid">
-            <div class="stat-stepper stat-stepper--primary">
-              <label>{{ i18n.pick('Karne Gospodarze', 'Home Penalties') }}</label>
-              <div class="stepper-controls">
-                <button type="button" (click)="changePenaltyGoals('home', -1)">-</button>
-                <input
-                  type="number"
-                  [ngModel]="newMatch.penaltyHomeGoals"
-                  (ngModelChange)="changePenaltyGoals('home', null, $event)"
-                  min="0"
-                  max="99"
-                  placeholder="0"
-                  (focus)="selectContent($event)"
-                />
-                <button type="button" (click)="changePenaltyGoals('home', 1)">+</button>
-              </div>
-            </div>
-
-            <span class="pk-colon">:</span>
-
-            <div class="stat-stepper stat-stepper--primary">
-              <label>{{ i18n.pick('Karne Goście', 'Away Penalties') }}</label>
-              <div class="stepper-controls">
-                <button type="button" (click)="changePenaltyGoals('away', -1)">-</button>
-                <input
-                  type="number"
-                  [ngModel]="newMatch.penaltyAwayGoals"
-                  (ngModelChange)="changePenaltyGoals('away', null, $event)"
-                  min="0"
-                  max="99"
-                  placeholder="0"
-                  (focus)="selectContent($event)"
-                />
-                <button type="button" (click)="changePenaltyGoals('away', 1)">+</button>
-              </div>
-            </div>
-          </div>
-
-          <p class="spoda-hint pk-hint">
-            <app-spoda-icon name="info" [size]="13" />
-            {{
-              i18n.pick(
-                'Rzuty karne (PK) rozstrzygają awans w pucharze (FIFA ELO: 0.75 / 0.50) i NIE zwiększają bramek zawodników.',
-                'Penalty shootouts decide cup advancement (FIFA ELO: 0.75 / 0.50) and do NOT add to player goals.'
-              )
-            }}
-          </p>
-        </div>
-      }
-    </div>
-  </div>
+@if (showAddPlayerModal() && season()?.leagueId) {
+  <app-add-player-modal
+    [leagueId]="season()!.leagueId"
+    (added)="onAddPlayerModalAdded($event)"
+    (closed)="closeAddPlayerModal()"
+  />
 }
 
 @if (quickTeamTargetSide() && season()?.leagueId) {

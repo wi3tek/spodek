@@ -321,6 +321,7 @@ public class StatsDto {
             List<AchievedDuoMilestone> achievedDuos,
             List<SeasonDebutant> debutants,
             List<String> presentTodayPlayerIds,
+            List<String> seasonPlayerIds,
             boolean seasonFinished
     ) {}
 }

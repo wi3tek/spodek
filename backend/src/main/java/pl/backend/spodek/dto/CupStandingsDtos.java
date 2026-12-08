@@ -1,6 +1,8 @@
 package pl.backend.spodek.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -85,6 +87,27 @@ public final class CupStandingsDtos {
             List<CupCrossGroupRowDto> entries
     ) {}
 
+    public record CupTiedEntryDto(
+            String entryId,
+            String groupId,
+            String groupName,
+            String teamId,
+            Integer assetId,
+            String logoUrl,
+            TeamShieldDto shield,
+            String displayName,
+            List<String> playerIds,
+            int points,
+            int goalDifference,
+            int goalsFor,
+            int played,
+            String tieContext,
+            String tieContextLabel,
+            int fromPosition,
+            int toPosition,
+            int qualifyingCutoff
+    ) {}
+
     public record CupStandingsResponse(
             String seasonId,
             String stageStructure,
@@ -97,11 +120,18 @@ public final class CupStandingsDtos {
             List<CupGroupStandingsDto> groups,
             CupCrossGroupRankingDto crossGroupRanking,
             List<CupStandingRowDto> swissStandings,
-            List<RestDtos.CupBracketSlotDto> suggestedSlots
+            List<RestDtos.CupBracketSlotDto> suggestedSlots,
+            boolean requiresTieResolution,
+            List<CupTiedEntryDto> tiedEntries
     ) {}
 
     public record GenerateCupBracketRequest(
             @Valid List<RestDtos.CupBracketSlotDto> slots,
+            boolean overwriteExisting
+    ) {}
+
+    public record ResolveCupTieRequest(
+            @NotEmpty List<@NotBlank String> entryIds,
             boolean overwriteExisting
     ) {}
 }

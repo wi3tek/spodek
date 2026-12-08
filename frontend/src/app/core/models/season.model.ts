@@ -1,7 +1,7 @@
 export type CompetitionType = 'SEASON' | 'CUP';
 export type CupBracketMode = 'CLUB_TEAMS' | 'PARTICIPANTS';
 export type CupPlayerFormat = 'ONE_VS_ONE' | 'TWO_VS_TWO' | 'MIXED' | 'PARTICIPANTS';
-export type CupTeamPairingMode = 'FIXED' | 'FLEXIBLE';
+export type CupBracketPairingMethod = 'RANDOM' | 'CLASSIC';
 export type CupStageStructure = 'BRACKET_ONLY' | 'GROUPS_PLUS_BRACKET' | 'SWISS_PLUS_BRACKET';
 export type CupGroupTieBreaker = 'UEFA_H2H_FIRST' | 'FIFA_GD_FIRST';
 export type CupCrossGroupRankingMethod = 'UEFA_DROP_LAST' | 'PPG';
@@ -47,8 +47,8 @@ export interface CupConfig {
   presetId?: string | null;
   bracketMode: CupBracketMode;
   playerFormat: CupPlayerFormat;
-  teamPairingMode: CupTeamPairingMode;
   stageStructure: CupStageStructure;
+  bracketPairingMethod?: CupBracketPairingMethod;
   knockoutTargetSize: number;
   thirdPlaceMatch: boolean;
   twoLeggedKnockout: boolean;
@@ -164,6 +164,27 @@ export interface CupCrossGroupRanking {
   entries: CupCrossGroupRow[];
 }
 
+export interface CupTiedEntryDto {
+  entryId: string;
+  groupId: string;
+  groupName: string;
+  teamId?: string | null;
+  assetId?: number | null;
+  logoUrl?: string | null;
+  shield?: any | null;
+  displayName: string;
+  playerIds: string[];
+  points: number;
+  goalDifference: number;
+  goalsFor: number;
+  played: number;
+  tieContext: string;
+  tieContextLabel: string;
+  fromPosition: number;
+  toPosition: number;
+  qualifyingCutoff: number;
+}
+
 export interface CupStandingsResponse {
   seasonId: string;
   stageStructure: CupStageStructure | string;
@@ -177,11 +198,18 @@ export interface CupStandingsResponse {
   crossGroupRanking?: CupCrossGroupRanking | null;
   swissStandings: CupStandingRow[];
   suggestedSlots: CupBracketSlot[];
+  requiresTieResolution?: boolean;
+  tiedEntries?: CupTiedEntryDto[];
 }
 
 export interface GenerateCupBracketRequest {
   slots: CupBracketSlot[];
   overwriteExisting: boolean;
+}
+
+export interface ResolveCupTieRequest {
+  entryIds: string[];
+  overwriteExisting?: boolean;
 }
 
 export interface CupBracketMatchDto {
@@ -256,6 +284,8 @@ export interface CupBracketResponse {
   thirdPlaceEntryId?: string | null;
   thirdPlaceName?: string | null;
   rounds: CupBracketRoundDto[];
+  requiresTieResolution?: boolean;
+  tiedEntries?: CupTiedEntryDto[];
 }
 
 export interface CupWalkoverRequest {
@@ -263,16 +293,6 @@ export interface CupWalkoverRequest {
   winnerEntryId?: string | null;
   note?: string | null;
   clearExisting?: boolean;
-}
-
-export interface UpdateCupSlotParticipantRequest {
-  side: 'HOME' | 'AWAY';
-  action?: 'UPDATE' | 'EXCLUDE' | string;
-  entryId?: string | null;
-  teamId?: string | null;
-  displayName?: string | null;
-  playerIds?: string[];
-  autoAdvanceOpponent?: boolean;
 }
 
 export interface SwapCupBracketSlotsRequest {

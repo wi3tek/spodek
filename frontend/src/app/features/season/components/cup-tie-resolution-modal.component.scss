@@ -1,0 +1,123 @@
+.tie-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 68dvh;
+  overflow-y: auto;
+}
+
+.tie-alert-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #dc2626;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.tie-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+}
+
+.tie-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  strong {
+    font-size: 0.92rem;
+    color: var(--heading-color);
+  }
+}
+
+.tie-entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tie-entry-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+
+  &--qual {
+    border-color: color-mix(in srgb, #22c55e 45%, var(--border-color));
+    background: color-mix(in srgb, #22c55e 6%, var(--card-bg));
+  }
+}
+
+.tie-pos-badge {
+  min-width: 24px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-align: center;
+
+  &--qual {
+    color: #16a34a;
+  }
+}
+
+.tie-entry-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.tie-entry-texts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    font-size: 0.86rem;
+    color: var(--heading-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+}
+
+.tie-status-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-bg);
+  color: var(--text-muted);
+
+  &--qual {
+    background: rgba(34, 197, 94, 0.14);
+    color: #16a34a;
+  }
+}
+
+.tie-order-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
