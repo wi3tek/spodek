@@ -403,6 +403,7 @@ ensureLineChartRegistered();
             th:nth-child(2),
             td:nth-child(2) {
               width: auto;
+              min-width: 115px;
             }
 
             th:nth-child(3),
@@ -423,12 +424,16 @@ ensureLineChartRegistered();
             }
 
             th:nth-child(1),
+            td:nth-child(1) {
+              min-width: 0;
+            }
+
+            th:nth-child(1),
             td:nth-child(1),
             th:nth-child(2),
             td:nth-child(2) {
               position: static;
               left: auto;
-              min-width: 0;
               box-shadow: none;
             }
 
@@ -453,9 +458,9 @@ ensureLineChartRegistered();
             }
 
             .clickable-player-btn {
-              max-width: 100%;
-              overflow: hidden;
-              text-overflow: ellipsis;
+              flex: 1 1 auto;
+              min-width: max-content;
+              white-space: nowrap;
             }
           }
         }
@@ -486,12 +491,16 @@ ensureLineChartRegistered();
             }
 
             th:nth-child(1),
+            td:nth-child(1) {
+              min-width: 0;
+            }
+
+            th:nth-child(1),
             td:nth-child(1),
             th:nth-child(2),
             td:nth-child(2) {
               position: static;
               left: auto;
-              min-width: 0;
               box-shadow: none;
             }
           }
@@ -674,8 +683,8 @@ ensureLineChartRegistered();
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        max-width: 100%;
-        min-width: 0;
+        min-width: max-content;
+        white-space: nowrap;
       }
 
       .debutant-badge {
@@ -701,7 +710,9 @@ ensureLineChartRegistered();
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        min-width: 0;
+        flex: 1 1 auto;
+        min-width: max-content;
+        white-space: nowrap;
         background: transparent;
         border: none;
         padding: 2px 4px;
