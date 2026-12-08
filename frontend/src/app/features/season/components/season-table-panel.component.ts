@@ -56,10 +56,12 @@ ensureLineChartRegistered();
               <th (click)="toggleSort('goalsScored')" class="sortable center col-secondary" [title]="i18n.pick('Gole', 'Goals')">
                 <app-spoda-icon name="football" [size]="13" /> @if (sortKey() === 'goalsScored') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('assists')" class="sortable center col-secondary" [title]="i18n.pick('Asysty', 'Assists')">
-                <app-spoda-icon name="assist" [size]="13" /> @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-              </th>
-              @if (hasAnyOwnGoal()) {
+              @if (full) {
+                <th (click)="toggleSort('assists')" class="sortable center col-secondary" [title]="i18n.pick('Asysty', 'Assists')">
+                  <app-spoda-icon name="assist" [size]="13" /> @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+              }
+              @if (full && hasAnyOwnGoal()) {
                 <th (click)="toggleSort('ownGoals')" class="sortable center col-secondary" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">
                   {{ i18n.pick('SB', 'OG') }} @if (sortKey() === 'ownGoals') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
                 </th>
@@ -70,12 +72,14 @@ ensureLineChartRegistered();
               <th (click)="toggleSort('goalDifference')" class="sortable center col-secondary">
                 +/- @if (sortKey() === 'goalDifference') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('yellowCards')" class="sortable center col-secondary" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">
-                <app-spoda-icon name="card-yellow" [size]="13" /> @if (sortKey() === 'yellowCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-              </th>
-              <th (click)="toggleSort('redCards')" class="sortable center col-secondary" [title]="i18n.pick('Czerwone kartki', 'Red cards')">
-                <app-spoda-icon name="card-red" [size]="13" /> @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-              </th>
+              @if (full) {
+                <th (click)="toggleSort('yellowCards')" class="sortable center col-secondary" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">
+                  <app-spoda-icon name="card-yellow" [size]="13" /> @if (sortKey() === 'yellowCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th (click)="toggleSort('redCards')" class="sortable center col-secondary" [title]="i18n.pick('Czerwone kartki', 'Red cards')">
+                  <app-spoda-icon name="card-red" [size]="13" /> @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+              }
               @if (isPlayerEloEnabled()) {
                 <th
                   (click)="toggleSort('currentElo')"
@@ -139,8 +143,10 @@ ensureLineChartRegistered();
                 <td class="col-secondary" style="color: var(--text-muted);">{{ row.draws }}</td>
                 <td class="col-secondary" style="color: #ef4444;">{{ row.losses }}</td>
                 <td class="col-secondary">{{ row.goalsScored }}</td>
-                <td class="col-secondary">{{ row.assists }}</td>
-                @if (hasAnyOwnGoal()) {
+                @if (full) {
+                  <td class="col-secondary">{{ row.assists }}</td>
+                }
+                @if (full && hasAnyOwnGoal()) {
                   <td class="col-secondary">{{ row.ownGoals || 0 }}</td>
                 }
                 <td class="col-secondary">{{ row.goalsLost }}</td>
@@ -150,8 +156,10 @@ ensureLineChartRegistered();
                 >
                   {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
                 </td>
-                <td class="col-secondary">{{ row.yellowCards }}</td>
-                <td class="col-secondary">{{ row.redCards }}</td>
+                @if (full) {
+                  <td class="col-secondary">{{ row.yellowCards }}</td>
+                  <td class="col-secondary">{{ row.redCards }}</td>
+                }
                 @if (isPlayerEloEnabled()) {
                   <td class="center col-rating" style="font-weight: 700;">
                     <div style="display: flex; flex-direction: column; align-items: center; line-height: 1;">
@@ -318,6 +326,12 @@ ensureLineChartRegistered();
   `,
   styles: [
     `
+      .stats-panel {
+        @media (max-width: 640px) {
+          padding-inline: 8px;
+        }
+      }
+
       .stats-panel .panel-header {
         display: flex;
         justify-content: space-between;
@@ -375,6 +389,17 @@ ensureLineChartRegistered();
         border-spacing: 0;
         min-width: 540px;
 
+        @media (min-width: 769px) {
+          &:not(.wietek-table--full) {
+            min-width: 0;
+
+            th,
+            td {
+              padding: 9px 4px;
+            }
+          }
+        }
+
         @media (min-width: 1120px) {
           min-width: 0;
 
@@ -388,7 +413,6 @@ ensureLineChartRegistered();
           &:not(.wietek-table--full) {
             min-width: 0;
             width: 100%;
-            table-layout: fixed;
 
             .col-secondary {
               display: none;
@@ -404,6 +428,8 @@ ensureLineChartRegistered();
             td:nth-child(2) {
               width: auto;
               min-width: 115px;
+              padding-right: 8px;
+              white-space: nowrap;
             }
 
             th:nth-child(3),
@@ -682,7 +708,7 @@ ensureLineChartRegistered();
       .player-cell-wrap {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 6px;
         min-width: max-content;
         white-space: nowrap;
       }
@@ -715,8 +741,8 @@ ensureLineChartRegistered();
         white-space: nowrap;
         background: transparent;
         border: none;
-        padding: 2px 4px;
-        margin: -2px -4px;
+        padding: 2px 0;
+        margin: 0;
         border-radius: 8px;
         color: inherit;
         font: inherit;
