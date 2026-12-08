@@ -328,6 +328,19 @@ export class CupFormModalComponent implements OnInit {
     return this.cupGroups().reduce((sum, g) => sum + (g.entries?.length ?? 0), 0);
   });
 
+  expectedEntriesCount = computed(() => {
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      return Math.max(0, Number(this.plannedParticipantsCount()) || 0);
+    }
+    return this.cupGroups().reduce((sum, g) => sum + Math.max(0, Number(g.maxSize) || 0), 0);
+  });
+
+  isRosterComplete = computed(() => {
+    const expected = this.expectedEntriesCount();
+    const added = this.totalEntriesCount();
+    return expected >= 2 && added === expected;
+  });
+
   isValidHttpLogoUrl = computed(() => {
     const trimmed = this.logoUrl().trim();
     if (!trimmed) return false;

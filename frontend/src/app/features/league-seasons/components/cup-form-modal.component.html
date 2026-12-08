@@ -1135,13 +1135,23 @@
     </div>
 
     <div class="spoda-modal-footer">
+      @if (!isRosterComplete()) {
+        <span class="spoda-hint" style="margin-right: auto;">
+          {{
+            i18n.pick(
+              'Dodano ' + totalEntriesCount() + ' / ' + expectedEntriesCount() + ' drużyn — uzupełnij skład, aby zapisać',
+              'Added ' + totalEntriesCount() + ' / ' + expectedEntriesCount() + ' entries — complete the roster to save'
+            )
+          }}
+        </span>
+      }
       <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
         {{ i18n.t('common.cancel') }}
       </button>
       <button
         type="button"
         class="btn btn--primary btn--sm"
-        [disabled]="saving()"
+        [disabled]="saving() || !isRosterComplete()"
         (click)="submit()"
       >
         <app-spoda-icon [name]="isEdit() ? 'check' : 'trophy'" [size]="14" />
