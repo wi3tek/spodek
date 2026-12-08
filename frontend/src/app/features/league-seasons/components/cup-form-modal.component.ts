@@ -196,9 +196,13 @@ export class CupFormModalComponent implements OnInit {
   readonly presets = CUP_PRESETS;
   readonly isEdit = computed(() => Boolean(this.cup()?.id));
 
-  activeSection = signal<'rules' | 'participants'>('rules');
+  activeSection = signal<'basics' | 'rules' | 'participants'>('basics');
   saving = signal(false);
   error = signal<string | null>(null);
+
+  readonly canProceedFromBasics = computed(
+    () => this.name().trim().length > 0 && this.plannedParticipantsCount() >= 2,
+  );
 
   // Podstawowe metadane turnieju
   name = signal('');
@@ -501,6 +505,46 @@ export class CupFormModalComponent implements OnInit {
   @HostListener('document:keydown.escape')
   onEscape(): void {
     this.closeOut.emit();
+  }
+
+  goToStep(step: 'basics' | 'rules' | 'participants'): void {
+    if (!this.isEdit() && step !== 'basics' && !this.canProceedFromBasics()) {
+      if (!this.name().trim()) {
+        this.fieldErrors.update((e) => ({
+          ...e,
+          name: this.i18n.pick('Podaj nazwę pucharu.', 'Enter cup name.'),
+        }));
+      }
+      return;
+    }
+    this.activeSection.set(step);
+  }
+
+  prevStep(): void {
+    const current = this.activeSection();
+    if (current === 'participants') {
+      this.activeSection.set('rules');
+    } else if (current === 'rules') {
+      this.activeSection.set('basics');
+    }
+  }
+
+  nextStep(): void {
+    const current = this.activeSection();
+    if (current === 'basics') {
+      if (!this.canProceedFromBasics()) {
+        if (!this.name().trim()) {
+          this.fieldErrors.update((e) => ({
+            ...e,
+            name: this.i18n.pick('Podaj nazwę pucharu.', 'Enter cup name.'),
+          }));
+        }
+        return;
+      }
+      this.activeSection.set('rules');
+    } else if (current === 'rules') {
+      this.activeSection.set('participants');
+    }
   }
 
   private hydrateFromExisting(existing: Season): void {
