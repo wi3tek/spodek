@@ -451,6 +451,43 @@ ensureLineChartRegistered();
           }
         }
 
+        @media (max-height: 540px) and (orientation: landscape) {
+          &.wietek-table--full {
+            min-width: 0;
+            width: 100%;
+
+            th,
+            td {
+              padding: 4px 3px;
+              font-size: 0.72rem;
+            }
+
+            th {
+              font-size: 0.6rem;
+              letter-spacing: 0.01em;
+            }
+
+            td.highlight-val {
+              font-size: 0.76rem;
+            }
+
+            th.highlight,
+            td.highlight-val {
+              padding-right: 4px;
+            }
+
+            th:nth-child(1),
+            td:nth-child(1),
+            th:nth-child(2),
+            td:nth-child(2) {
+              position: static;
+              left: auto;
+              min-width: 0;
+              box-shadow: none;
+            }
+          }
+        }
+
         th {
           text-align: left;
           font-size: 0.7rem;

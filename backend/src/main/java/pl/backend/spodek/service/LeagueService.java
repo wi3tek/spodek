@@ -55,7 +55,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class LeagueService {
 
-    private static final int MAX_PLAYERS_PAGE_SIZE = 10;
+    private static final int MAX_PLAYERS_PAGE_SIZE = 500;
     private static final int SHARE_CODE_LENGTH = 8;
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Pattern SHARE_CODE_PATTERN = Pattern.compile("^[A-Z0-9]{6,12}$");
@@ -84,6 +84,7 @@ public class LeagueService {
     public List<LeagueViewResponse> getVisibleLeagues() {
         AppUser user = accessService.getCurrentUser();
         Set<String> memberLeagueIds = accessService.getMemberLeagueIds(user.getId());
+        Set<String> playedLeagueIds = accessService.getPlayedLeagueIds(user.getId());
         Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
 
         List<League> visibleRaw = leagueRepository.findAll().stream()
@@ -123,6 +124,7 @@ public class LeagueService {
                         league,
                         user,
                         memberLeagueIds,
+                        playedLeagueIds,
                         editorLeagueIds,
                         seasonsByLeague.getOrDefault(league.getId(), List.of()),
                         seasonIdsWithMatches,
@@ -291,6 +293,10 @@ public class LeagueService {
     }
 
     public List<LeagueCandidateUser> getCandidateUsers(String leagueId, String rawQuery) {
+        return getCandidateUsers(leagueId, rawQuery, false);
+    }
+
+    public List<LeagueCandidateUser> getCandidateUsers(String leagueId, String rawQuery, boolean excludeInLeague) {
         AppUser currentUser = accessService.getCurrentUser();
         League league = accessService.getLeagueOrThrow(leagueId);
         assertCanManageOrEditLeague(currentUser, league);
@@ -309,16 +315,18 @@ public class LeagueService {
         }
 
         Map<String, AppUser> candidateUsersById = new LinkedHashMap<>();
-        if (matchesQuery(currentUser.getName(), queryLower)) {
+        if (!accessService.isAdmin(currentUser) && matchesQuery(currentUser.getName(), queryLower)) {
             candidateUsersById.put(currentUser.getId(), currentUser);
         }
         if (!friendIds.isEmpty()) {
             userRepository.findAllById(friendIds).stream()
+                    .filter(u -> !accessService.isAdmin(u))
                     .filter(u -> matchesQuery(u.getName(), queryLower))
                     .forEach(u -> candidateUsersById.put(u.getId(), u));
         }
         if (query.length() >= 2) {
-            userRepository.findByNameIgnoreCase(query)
+            userRepository.findTop20ByNameContainingIgnoreCase(query).stream()
+                    .filter(u -> !accessService.isAdmin(u))
                     .forEach(u -> candidateUsersById.putIfAbsent(u.getId(), u));
         }
 
@@ -353,6 +361,7 @@ public class LeagueService {
                             alreadyInLeague
                     );
                 })
+                .filter(c -> !excludeInLeague || !c.alreadyInLeague())
                 .sorted(Comparator
                         .comparing(LeagueCandidateUser::alreadyInLeague)
                         .thenComparing(Comparator.comparing(LeagueCandidateUser::friend).reversed())
@@ -362,16 +371,34 @@ public class LeagueService {
     }
 
     public Player addUserToRoster(String leagueId, String userId) {
+        return addUserToRoster(leagueId, userId, null);
+    }
+
+    public Player addUserToRoster(String leagueId, String userId, String rawLeagueAlias) {
         AppUser currentUser = accessService.getCurrentUser();
         League league = accessService.getLeagueOrThrow(leagueId);
         assertCanManageOrEditLeague(currentUser, league);
 
         AppUser targetUser = userRepository.findById(userId)
                 .orElseThrow(() -> new NoSuchElementException("Użytkownik nie istnieje"));
+        if (accessService.isAdmin(targetUser)) {
+            throw new IllegalArgumentException("Konto administratora nie może zostać dodane do składu ligi.");
+        }
 
         Player existingPlayer = playerRepository.findFirstByUserId(targetUser.getId()).orElse(null);
+        String validatedAlias = leaguePlayerAliasService.validateAvailableAlias(
+                leagueId,
+                existingPlayer != null ? existingPlayer.getId() : null,
+                rawLeagueAlias
+        );
+
         if (existingPlayer != null && league.getRosterPlayerIdsSafe().contains(existingPlayer.getId())) {
-            return existingPlayer;
+            if (validatedAlias != null) {
+                leaguePlayerAliasService.applyAliasOnRosterAdd(leagueId, existingPlayer.getId(), validatedAlias);
+                return existingPlayer.copyWithAlias(validatedAlias);
+            }
+            String currentLeagueAlias = leaguePlayerAliasService.getAliases(leagueId).get(existingPlayer.getId());
+            return currentLeagueAlias != null ? existingPlayer.copyWithAlias(currentLeagueAlias) : existingPlayer;
         }
         accessService.assertNewRosterAddition(league, currentUser);
 
@@ -379,7 +406,12 @@ public class LeagueService {
         if (league.getRosterPlayerIdsSafe().add(player.getId())) {
             leagueRepository.save(league);
         }
-        return player;
+        if (validatedAlias != null) {
+            leaguePlayerAliasService.applyAliasOnRosterAdd(leagueId, player.getId(), validatedAlias);
+            return player.copyWithAlias(validatedAlias);
+        }
+        String currentLeagueAlias = leaguePlayerAliasService.getAliases(leagueId).get(player.getId());
+        return currentLeagueAlias != null ? player.copyWithAlias(currentLeagueAlias) : player;
     }
 
     private Player createLazyPlayerForUser(AppUser targetUser) {
@@ -550,7 +582,7 @@ public class LeagueService {
                 .build();
 
         League saved = leagueRepository.save(sanitized);
-        return toViewResponse(saved, user, Set.of(), Set.of(), List.of(), Set.of(), saved.getLastMatchAt(), user.getEffectivePlan(), 0L);
+        return toViewResponse(saved, user, Set.of(), Set.of(), Set.of(), List.of(), Set.of(), saved.getLastMatchAt(), user.getEffectivePlan(), 0L);
     }
 
     public LeagueViewResponse updateLeague(String leagueId, League update) {
@@ -615,6 +647,7 @@ public class LeagueService {
 
     private LeagueViewResponse buildSingleLeagueResponse(League league, AppUser user) {
         Set<String> memberLeagueIds = accessService.getMemberLeagueIds(user.getId());
+        Set<String> playedLeagueIds = accessService.getPlayedLeagueIds(user.getId());
         Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
         List<Season> seasons = seasonRepository.findByLeagueId(league.getId());
         LocalDateTime effectiveLastMatchAt = resolveEffectiveLastMatchMap(List.of(league)).get(league.getId());
@@ -625,6 +658,7 @@ public class LeagueService {
                 league,
                 user,
                 memberLeagueIds,
+                playedLeagueIds,
                 editorLeagueIds,
                 seasons,
                 getSeasonIdsWithMatches(seasons),
@@ -664,9 +698,73 @@ public class LeagueService {
                 new Update().pull("watchedLeagueIds", leagueId),
                 AppUser.class
         );
+        mongoTemplate.updateMulti(
+                new Query(Criteria.where("hiddenLeagueIds").is(leagueId)),
+                new Update().pull("hiddenLeagueIds", leagueId),
+                AppUser.class
+        );
 
         leagueRepository.delete(league);
         log.info("🗑️ Usunięto ligę {} wraz z {} pustymi sezonami.", leagueId, seasons.size());
+    }
+
+    public void removePlayerFromRoster(String leagueId, String playerId) {
+        League league = accessService.assertCanManageLeague(leagueId);
+        if (hasPlayerPlayedInLeague(leagueId, playerId)) {
+            throw new IllegalStateException("Nie można usunąć gracza z ligi, ponieważ rozegrał już w niej mecze.");
+        }
+        if (league.getRosterPlayerIdsSafe().remove(playerId)) {
+            leagueRepository.save(league);
+            clearPlayersAndStatsCaches();
+        }
+    }
+
+    public void leaveLeague(String leagueId) {
+        AppUser user = accessService.getCurrentUser();
+        League league = accessService.getLeagueOrThrow(leagueId);
+        if (user.getId().equals(league.getOwnerId())) {
+            throw new IllegalStateException("Właściciel ligi nie może jej opuścić.");
+        }
+        Player player = playerRepository.findFirstByUserId(user.getId()).orElse(null);
+        if (player != null && hasPlayerPlayedInLeague(leagueId, player.getId())) {
+            throw new IllegalStateException("Nie możesz opuścić ligi, w której masz rozegrane mecze. Możesz ją ukryć.");
+        }
+        if (player != null && league.getRosterPlayerIdsSafe().remove(player.getId())) {
+            leagueRepository.save(league);
+            clearPlayersAndStatsCaches();
+        }
+        user.getWatchedLeagueIdsSafe().remove(leagueId);
+        user.getHiddenLeagueIdsSafe().remove(leagueId);
+        userRepository.save(user);
+    }
+
+    public Set<String> hideLeague(String leagueId) {
+        AppUser user = accessService.getCurrentUser();
+        accessService.assertCanViewLeague(user, leagueId);
+        user.getHiddenLeagueIdsSafe().add(leagueId);
+        userRepository.save(user);
+        return user.getHiddenLeagueIdsSafe();
+    }
+
+    public Set<String> unhideLeague(String leagueId) {
+        AppUser user = accessService.getCurrentUser();
+        user.getHiddenLeagueIdsSafe().remove(leagueId);
+        userRepository.save(user);
+        return user.getHiddenLeagueIdsSafe();
+    }
+
+    private boolean hasPlayerPlayedInLeague(String leagueId, String playerId) {
+        if (leagueId == null || leagueId.isBlank() || playerId == null || playerId.isBlank()) {
+            return false;
+        }
+        Query q = new Query(new Criteria().andOperator(
+                Criteria.where(FIELD_LEAGUE_ID).is(leagueId),
+                new Criteria().orOperator(
+                        Criteria.where("homeSide.players.playerId").is(playerId),
+                        Criteria.where("awaySide.players.playerId").is(playerId)
+                )
+        ));
+        return mongoTemplate.exists(q, Match.class);
     }
 
     public Set<String> watchLeague(String leagueId) {
@@ -735,6 +833,7 @@ public class LeagueService {
             League league,
             AppUser user,
             Set<String> memberLeagueIds,
+            Set<String> playedLeagueIds,
             Set<String> editorLeagueIds,
             List<Season> seasons,
             Set<String> seasonIdsWithMatches,
@@ -747,6 +846,9 @@ public class LeagueService {
         boolean isMember = memberLeagueIds.contains(league.getId());
         boolean isEditor = editorLeagueIds.contains(league.getId());
         boolean isWatched = user.getWatchedLeagueIdsSafe().contains(league.getId());
+        boolean isHidden = user.getHiddenLeagueIdsSafe().contains(league.getId());
+        boolean hasPlayedInLeague = playedLeagueIds.contains(league.getId());
+        boolean canLeave = !isOwner && (isMember || isWatched) && !hasPlayedInLeague;
         boolean canDelete = canManage
                 && seasons.stream().allMatch(s -> "FINISHED".equalsIgnoreCase(s.getStatus()) && !seasonIdsWithMatches.contains(s.getId()));
 
@@ -789,7 +891,9 @@ public class LeagueService {
                 planLimits.maxSeasonsPerLeague(),
                 planLimits.maxEditorsPerSeason(),
                 planLimits.maxMatchesPerDay(),
-                todayMatchesCount
+                todayMatchesCount,
+                isHidden,
+                canLeave
         );
     }
 

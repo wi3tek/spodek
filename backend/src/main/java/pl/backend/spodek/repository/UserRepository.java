@@ -15,4 +15,6 @@ public interface UserRepository extends MongoRepository<AppUser, String> {
     Optional<AppUser> findByGoogleSub(String googleSub);
 
     List<AppUser> findByNameIgnoreCase(String name);
+
+    List<AppUser> findTop20ByNameContainingIgnoreCase(String name);
 }

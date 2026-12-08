@@ -20,7 +20,8 @@ public record MatchDTO(
         Integer legNumber,
         Integer penaltyHomeGoals,
         Integer penaltyAwayGoals,
-        String penaltyWinnerSide
+        String penaltyWinnerSide,
+        String createdBy
 ) {
     public record SideDTO(
             String assetId,

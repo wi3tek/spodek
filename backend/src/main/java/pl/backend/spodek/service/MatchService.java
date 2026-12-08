@@ -24,6 +24,7 @@ import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
+import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
 
@@ -42,6 +43,7 @@ public class MatchService {
     private final SeasonRepository seasonRepository;
     private final AdminService adminService;
     private final PlayerRepository playerRepository;
+    private final UserRepository userRepository;
     private final RatingHistoryService ratingHistoryService;
     private final SeasonService seasonService;
     private final LiveEventPublisher liveEventPublisher;
@@ -823,6 +825,26 @@ public class MatchService {
                 if (!seen.add(ps.getPlayerId())) {
                     throw new IllegalArgumentException("Ten sam gracz nie może wystąpić w meczu więcej niż raz.");
                 }
+            }
+        }
+
+        assertNoAdminParticipants(seen);
+    }
+
+    private void assertNoAdminParticipants(Set<String> playerIds) {
+        if (playerIds == null || playerIds.isEmpty()) {
+            return;
+        }
+        Set<String> userIds = playerRepository.findAllById(playerIds).stream()
+                .map(Player::getUserId)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(java.util.stream.Collectors.toSet());
+        if (userIds.isEmpty()) {
+            return;
+        }
+        for (AppUser u : userRepository.findAllById(userIds)) {
+            if (accessService.isAdmin(u)) {
+                throw new IllegalArgumentException("Konto administratora nie może brać udziału w meczu.");
             }
         }
     }

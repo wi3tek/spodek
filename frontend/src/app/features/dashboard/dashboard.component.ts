@@ -65,17 +65,23 @@ export class DashboardComponent implements OnInit {
     }
   }
 
-  myLeagues = computed(() => this.leagues().filter((l) => l.owner || l.member || l.editor));
+  showHiddenLeagues = signal(false);
+
+  myLeagues = computed(() =>
+    this.leagues().filter((l) => !l.hidden && (l.owner || l.member || l.editor)),
+  );
 
   watchedLeagues = computed(() =>
-    this.leagues().filter((l) => l.watched && !l.owner && !l.member && !l.editor),
+    this.leagues().filter((l) => !l.hidden && l.watched && !l.owner && !l.member && !l.editor),
   );
 
   publicLeagues = computed(() =>
     this.leagues().filter(
-      (l) => l.visibility === 'PUBLIC' && !l.watched && !l.owner && !l.member && !l.editor,
+      (l) => !l.hidden && l.visibility === 'PUBLIC' && !l.watched && !l.owner && !l.member && !l.editor,
     ),
   );
+
+  hiddenLeagues = computed(() => this.leagues().filter((l) => Boolean(l.hidden)));
 
   ngOnInit() {
     this.headerService.setState({
@@ -225,6 +231,52 @@ export class DashboardComponent implements OnInit {
       },
       error: (err) =>
         this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się przestać obserwować ligi.', 'Failed to unfollow league.'), 'error'),
+    });
+  }
+
+  async leaveLeague(league: League) {
+    if (!league.id) return;
+    const ok = await this.confirmDialog.confirm({
+      title: this.i18n.pick('Opuszczenie ligi', 'Leave league'),
+      message: this.i18n.pick(
+        `Czy na pewno chcesz opuścić ligę "${league.name}"?`,
+        `Are you sure you want to leave "${league.name}"?`,
+      ),
+      confirmText: this.i18n.pick('Opuść ligę', 'Leave league'),
+      variant: 'danger',
+    });
+    if (!ok) return;
+    this.leagueService.leaveLeague(league.id).subscribe({
+      next: () => {
+        this.toast.show(this.i18n.pick(`Opuszczono ligę "${league.name}".`, `Left league "${league.name}".`));
+        this.loadLeagues();
+      },
+      error: (err) =>
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się opuścić ligi.', 'Failed to leave league.'), 'error'),
+    });
+  }
+
+  hideLeague(league: League) {
+    if (!league.id) return;
+    this.leagueService.hideLeague(league.id).subscribe({
+      next: () => {
+        this.toast.show(this.i18n.pick(`Ukryto ligę "${league.name}".`, `Hidden league "${league.name}".`));
+        this.loadLeagues();
+      },
+      error: (err) =>
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się ukryć ligi.', 'Failed to hide league.'), 'error'),
+    });
+  }
+
+  unhideLeague(league: League) {
+    if (!league.id) return;
+    this.leagueService.unhideLeague(league.id).subscribe({
+      next: () => {
+        this.toast.show(this.i18n.pick(`Odkryto ligę "${league.name}".`, `Unhidden league "${league.name}".`));
+        this.loadLeagues();
+      },
+      error: (err) =>
+        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się odkryć ligi.', 'Failed to unhide league.'), 'error'),
     });
   }
 

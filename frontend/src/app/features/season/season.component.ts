@@ -11,7 +11,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, forkJoin, of } from 'rxjs';
 import { QRCodeComponent } from 'angularx-qrcode';
 
 import { SeasonPermissions, SeasonService } from '../../core/services/season.service';
@@ -113,6 +113,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
   showQrModal = signal(false);
   showRulesPopover = signal(false);
   showSeasonDetailsModal = signal(false);
+  showSeasonActionsMenu = signal(false);
+  isSeasonLoading = signal(true);
   selectedProfilePlayerId = signal<string | null>(null);
   viewingMatch = signal<any | null>(null);
   modalCommentText = signal('');
@@ -212,11 +214,16 @@ export class SeasonComponent implements OnInit, OnDestroy {
   @HostListener('document:click')
   onDocumentClick() {
     this.activeTooltip.set(null);
+    if (this.showSeasonActionsMenu()) {
+      this.showSeasonActionsMenu.set(false);
+    }
   }
 
   @HostListener('document:keydown.escape')
   onEscapeKey() {
-    if (this.activeMilestones().length > 0) {
+    if (this.showSeasonActionsMenu()) {
+      this.showSeasonActionsMenu.set(false);
+    } else if (this.activeMilestones().length > 0) {
       this.closeMilestoneModal();
     } else if (this.selectedProfilePlayerId()) {
       this.selectedProfilePlayerId.set(null);
@@ -252,6 +259,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
         });
       },
       error: () => {
+        this.isSeasonLoading.set(false);
         this.liveError.set('NOT_FOUND');
       },
     });
@@ -268,6 +276,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.tableData.set(res.table);
     this.liveCupStandings.set(res?.cupStandings ?? null);
     this.liveCupBracket.set(res?.cupBracket ?? null);
+    this.isSeasonLoading.set(false);
     this.statsRefreshTrigger.update((v) => v + 1);
     if (Array.isArray(res?.recentMilestones) && res.recentMilestones.length > 0) {
       this.enqueueMilestones(res.recentMilestones);
@@ -275,27 +284,31 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   loadSeasonData(id: string) {
+    this.isSeasonLoading.set(true);
     this.seasonService.getPermissions(id).subscribe((p) => this.permissions.set(p));
-    this.seasonService.getSeasonById(id).subscribe((s) => {
-      this.season.set(s);
-      if (s.leagueId) {
-        this.leagueService.getLeagueById(s.leagueId).subscribe((l) => this.league.set(l));
-        this.adminService.getPlayers(s.leagueId).subscribe((p) => this.allPlayers.set(p));
-        this.leagueService.getLeagueTeamAliases(s.leagueId).subscribe((map) => {
-          this.leagueTeamAliases.set(map || {});
-        });
+
+    forkJoin({
+      season: this.seasonService.getSeasonById(id).pipe(catchError(() => of(null))),
+      matches: this.matchService.getMatchesBySeason(id).pipe(catchError(() => of([]))),
+      table: this.seasonService.getSeasonTable(id).pipe(catchError(() => of([]))),
+    }).subscribe(({ season, matches, table }) => {
+      if (season) {
+        this.season.set(season);
+        if (season.leagueId) {
+          this.leagueService.getLeagueById(season.leagueId).subscribe((l) => this.league.set(l));
+          this.adminService.getPlayers(season.leagueId).subscribe((p) => this.allPlayers.set(p));
+          this.leagueService.getLeagueTeamAliases(season.leagueId).subscribe((map) => {
+            this.leagueTeamAliases.set(map || {});
+          });
+        }
       }
-    });
-    this.matchService.getMatchesBySeason(id).subscribe((m) => {
-      const sorted = m.sort(
+      const sorted = (matches || []).sort(
         (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       );
       this.matches.set(sorted);
       if (sorted.length > 0) this.activeMatchweek.set(sorted[0].matchweek);
-    });
-    this.seasonService.getSeasonTable(id).subscribe({
-      next: (table) => this.tableData.set(table),
-      error: (err) => console.error('Błąd pobierania tabeli:', err),
+      this.tableData.set(table || []);
+      this.isSeasonLoading.set(false);
     });
   }
 

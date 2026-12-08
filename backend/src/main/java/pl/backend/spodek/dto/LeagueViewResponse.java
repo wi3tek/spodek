@@ -31,5 +31,7 @@ public record LeagueViewResponse(
         int maxSeasonsPerLeague,
         int maxEditorsPerSeason,
         int maxMatchesPerDay,
-        long todayMatchesCount
+        long todayMatchesCount,
+        boolean hidden,
+        boolean canLeave
 ) {}

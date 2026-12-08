@@ -45,6 +45,9 @@ public class AppUser implements UserDetails {
     @Builder.Default
     private Set<String> watchedLeagueIds = new HashSet<>();
 
+    @Builder.Default
+    private Set<String> hiddenLeagueIds = new HashSet<>();
+
     private String authProvider; // "LOCAL" | "GOOGLE" (null traktowane jako "LOCAL")
 
     @Indexed(unique = true, sparse = true)
@@ -80,6 +83,13 @@ public class AppUser implements UserDetails {
             watchedLeagueIds = new HashSet<>();
         }
         return watchedLeagueIds;
+    }
+
+    public Set<String> getHiddenLeagueIdsSafe() {
+        if (hiddenLeagueIds == null) {
+            hiddenLeagueIds = new HashSet<>();
+        }
+        return hiddenLeagueIds;
     }
 
     @Override

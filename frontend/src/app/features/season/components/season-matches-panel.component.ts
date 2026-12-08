@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { MatchBannerComponent } from '../../../shared/components/match-banner/match-banner.component';
 import { I18nService } from '../../../core/services/i18n.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { formatCupStageLabel } from '../../../core/models/season.model';
 
@@ -62,11 +63,14 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
               <div class="header-right-actions">
                 <button type="button" class="btn btn--icon" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')" [attr.aria-label]="i18n.pick('Szczegóły meczu', 'Match details')"><app-spoda-icon name="eye" [size]="15" /></button>
                 @if (m.finished) {
-                  @if (canEdit() && season()?.status !== 'FINISHED') {
+                  @if (canDeleteMatch(m)) {
                     <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
                   }
                 } @else if (canEdit() && season()?.status !== 'FINISHED') {
                   <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz', 'Edit match')" [attr.aria-label]="i18n.pick('Edytuj mecz', 'Edit match')"><app-spoda-icon name="edit" [size]="15" /></button>
+                  @if (canDeleteMatch(m)) {
+                    <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
+                  }
                 }
               </div>
             </div>
@@ -481,10 +485,12 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
 })
 export class SeasonMatchesPanelComponent {
   public i18n = inject(I18nService);
+  private authService = inject(AuthService);
   matches = input<any[]>([]);
   season = input<any | null>(null);
   activeMatchweek = input<number>(1);
   canEdit = input<boolean>(false);
+  canManageLeague = input<boolean>(false);
   showMatchForm = input<boolean>(false);
   teams = input<any[]>([]);
   leagueTeamAliases = input<Record<string, string>>({});
@@ -515,6 +521,13 @@ export class SeasonMatchesPanelComponent {
     if (this.currentPage() > 1) {
       this.currentPage.update((p) => p - 1);
     }
+  }
+
+  canDeleteMatch(m: any): boolean {
+    if (!this.canEdit() || this.season()?.status === 'FINISHED') return false;
+    if (this.canManageLeague()) return true;
+    const uid = this.authService.userId();
+    return Boolean(uid && m?.createdBy && m.createdBy === uid);
   }
 
   toggleTooltip(id: string, side: 'home' | 'away', event: Event) {

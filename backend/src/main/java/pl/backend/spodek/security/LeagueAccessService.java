@@ -148,6 +148,19 @@ public class LeagueAccessService {
         return leagueIds;
     }
 
+    public Set<String> getPlayedLeagueIds(String userId) {
+        List<Player> linkedPlayers = playerRepository.findByUserId(userId);
+        if (linkedPlayers.isEmpty()) {
+            return Set.of();
+        }
+        List<String> allPlayerIds = linkedPlayers.stream().map(Player::getId).toList();
+        Query matchQuery = new Query(new Criteria().orOperator(
+                Criteria.where("homeSide.players.playerId").in(allPlayerIds),
+                Criteria.where("awaySide.players.playerId").in(allPlayerIds)
+        ));
+        return new HashSet<>(mongoTemplate.findDistinct(matchQuery, "leagueId", Match.class, String.class));
+    }
+
     public Set<String> getEditorLeagueIds(String userId) {
         Query q = new Query(Criteria.where("editorUserIds").is(userId));
         return new HashSet<>(mongoTemplate.findDistinct(q, "leagueId", Season.class, String.class));
@@ -220,6 +233,28 @@ public class LeagueAccessService {
             return season;
         }
         throw new AccessDeniedException("Brak uprawnień do edycji meczów w tym sezonie");
+    }
+
+    public void assertCanDeleteMatch(Match match) {
+        if (match == null) {
+            throw new NoSuchElementException("Mecz nie istnieje");
+        }
+        AppUser user = getCurrentUser();
+        Season season = getSeasonOrThrow(match.getSeasonId());
+        if (Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus())) {
+            throw new IllegalStateException("Nie można usuwać meczów w zakończonym sezonie.");
+        }
+        League league = getLeagueOrThrow(season.getLeagueId());
+        if (canManageLeague(user, league)) {
+            return;
+        }
+        if (!isAdmin(user) && season.getEditorUserIdsSafe().contains(user.getId())) {
+            if (user.getId() != null && user.getId().equals(match.getCreatedBy())) {
+                return;
+            }
+            throw new AccessDeniedException("Edytor sezonu może usuwać wyłącznie mecze dodane przez siebie.");
+        }
+        throw new AccessDeniedException("Brak uprawnień do usunięcia tego meczu");
     }
 
     /** 1 konto = 1 profil: alias ligowy (jeśli ustawiony) albo globalny alias profilu, w ostateczności nazwa konta. */

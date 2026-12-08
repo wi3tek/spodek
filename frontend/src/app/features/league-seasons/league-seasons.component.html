@@ -40,38 +40,58 @@
     </div>
 
     <div class="masthead-actions">
-      @if (canManageLeague()) {
+      <div class="spoda-gear-menu-wrap" (click)="$event.stopPropagation()">
         <button
           type="button"
           class="btn-glass"
-          (click)="showLeagueEditModal.set(true)"
-          [title]="i18n.pick('Edytuj ustawienia ligi', 'Edit league settings')"
+          (click)="showLeagueActionsMenu.set(!showLeagueActionsMenu())"
+          [attr.aria-expanded]="showLeagueActionsMenu()"
+          aria-haspopup="menu"
+          [title]="i18n.pick('Ustawienia i akcje ligi', 'League settings & actions')"
         >
-          <app-spoda-icon name="edit" [size]="15" /> {{ i18n.pick('Edytuj ligę', 'Edit league') }}
+          <app-spoda-icon name="settings" [size]="15" /> {{ i18n.pick('Ustawienia', 'Settings') }}
         </button>
-      }
-      @if (league()?.shareCode) {
-        <button type="button" class="btn-glass" (click)="shareLeague()" [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')">
-          <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="15" /> {{ linkCopied() ? i18n.pick('Skopiowano', 'Copied') : i18n.pick('Udostępnij', 'Share') }}
-        </button>
-      }
-      <button
-        type="button"
-        class="btn-glass"
-        (click)="showPermissionsModal.set(true)"
-        [title]="i18n.pick('Macierz uprawnień w lidze i sezonach', 'Permissions matrix')"
-      >
-        <app-spoda-icon name="shield" [size]="15" /> {{ i18n.pick('Uprawnienia', 'Permissions') }}
-      </button>
-      <button
-        type="button"
-        class="btn-glass btn-glass--icon"
-        (click)="showRulesTooltip.set(!showRulesTooltip())"
-        [title]="i18n.pick('Zasady i wytyczne ligi', 'League rules & guidelines')"
-        [attr.aria-label]="i18n.pick('Zasady i wytyczne ligi', 'League rules & guidelines')"
-      >
-        ?
-      </button>
+        @if (showLeagueActionsMenu()) {
+          <div class="spoda-gear-dropdown animate-in" role="menu">
+            @if (canManageLeague()) {
+              <button
+                type="button"
+                class="spoda-gear-item"
+                role="menuitem"
+                (click)="showLeagueActionsMenu.set(false); showLeagueEditModal.set(true)"
+              >
+                <app-spoda-icon name="edit" [size]="15" /> {{ i18n.pick('Edytuj ligę', 'Edit league') }}
+              </button>
+            }
+            @if (league()?.shareCode) {
+              <button
+                type="button"
+                class="spoda-gear-item"
+                role="menuitem"
+                (click)="showLeagueActionsMenu.set(false); shareLeague()"
+              >
+                <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="15" /> {{ linkCopied() ? i18n.pick('Skopiowano link', 'Link copied') : i18n.pick('Udostępnij ligę', 'Share league') }}
+              </button>
+            }
+            <button
+              type="button"
+              class="spoda-gear-item"
+              role="menuitem"
+              (click)="showLeagueActionsMenu.set(false); showPermissionsModal.set(true)"
+            >
+              <app-spoda-icon name="shield" [size]="15" /> {{ i18n.pick('Uprawnienia', 'Permissions') }}
+            </button>
+            <button
+              type="button"
+              class="spoda-gear-item"
+              role="menuitem"
+              (click)="showLeagueActionsMenu.set(false); showRulesTooltip.set(!showRulesTooltip())"
+            >
+              <app-spoda-icon name="book" [size]="15" /> {{ i18n.pick('Zasady i wytyczne', 'Rules & guidelines') }}
+            </button>
+          </div>
+        }
+      </div>
     </div>
   </section>
   @if (showRulesTooltip()) {
@@ -182,8 +202,10 @@
           </div>
         } @empty {
           @if (isLoadingSeasons()) {
-            <div class="empty-box" style="opacity: 0.7;">
-              <p>{{ i18n.pick('Wczytywanie sezonów...', 'Loading seasons...') }}</p>
+            <div style="display: flex; flex-direction: column; gap: 10px;" aria-busy="true">
+              <div class="spoda-skeleton spoda-skeleton--card"></div>
+              <div class="spoda-skeleton spoda-skeleton--card"></div>
+              <div class="spoda-skeleton spoda-skeleton--card"></div>
             </div>
           } @else {
             <div class="empty-box">
@@ -313,13 +335,23 @@
                 @if (p.matchesCount === 0) {
                   <button class="btn btn--icon btn--danger" (click)="deleteLeaguePlayer(p)" [title]="i18n.t('common.delete')"><app-spoda-icon name="trash" [size]="15" /></button>
                 }
+              } @else if (canManageLeague() && p.verifiedAccount && p.matchesCount === 0) {
+                <button class="btn btn--icon btn--danger" (click)="removePlayerFromRoster(p)" [title]="i18n.pick('Usuń z kadry ligi', 'Remove from league roster')"><app-spoda-icon name="trash" [size]="15" /></button>
               }
             </div>
           </div>
         } @empty {
-          <div class="empty-state">
-            {{ isLoadingPlayers() ? i18n.pick('Wczytywanie graczy...', 'Loading players...') : i18n.pick('Brak graczy w tej lidze.', 'No players in this league.') }}
-          </div>
+          @if (isLoadingPlayers()) {
+            <div style="display: flex; flex-direction: column; gap: 10px;" aria-busy="true">
+              <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+              <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+              <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+            </div>
+          } @else {
+            <div class="empty-state">
+              {{ i18n.pick('Brak graczy w tej lidze.', 'No players in this league.') }}
+            </div>
+          }
         }
       </div>
 
@@ -369,26 +401,38 @@
           <div class="spoda-field">
             <label class="spoda-label" for="newSeasonName">{{ i18n.pick('Nazwa sezonu *', 'Season name *') }}</label>
             <input id="newSeasonName" type="text" class="spoda-control"
+                   [class.spoda-control--error]="newSeasonErrors().name"
                    maxlength="50"
                    [ngModel]="newSeasonName()"
-                   (ngModelChange)="newSeasonName.set($event)"
+                   (ngModelChange)="newSeasonName.set($event); newSeasonErrors.update(e => ({ ...e, name: undefined }))"
                    [placeholder]="i18n.pick('np. Wiosna 2027...', 'e.g. Spring 2027...')">
+            @if (newSeasonErrors().name) {
+              <span class="spoda-field-error">{{ newSeasonErrors().name }}</span>
+            }
           </div>
 
           <div class="spoda-field">
             <label class="spoda-label" for="newSeasonMinMatches">{{ i18n.pick('Min. meczów (do klasyfikacji)', 'Min. matches (standings)') }}</label>
             <input id="newSeasonMinMatches" type="number" min="0" max="200" class="spoda-control"
+                   [class.spoda-control--error]="newSeasonErrors().minMatches"
                    [ngModel]="newSeasonMinMatches()"
-                   (ngModelChange)="newSeasonMinMatches.set($event)"
+                   (ngModelChange)="newSeasonMinMatches.set($event); newSeasonErrors.update(e => ({ ...e, minMatches: undefined }))"
                    [placeholder]="i18n.pick('np. 10', 'e.g. 10')">
+            @if (newSeasonErrors().minMatches) {
+              <span class="spoda-field-error">{{ newSeasonErrors().minMatches }}</span>
+            }
           </div>
 
           <div class="spoda-field spoda-field--full">
             <label class="spoda-label" for="newSeasonLogo">{{ i18n.pick('Logo sezonu (URL)', 'Season logo (URL)') }}</label>
             <input id="newSeasonLogo" type="url" class="spoda-control"
+                   [class.spoda-control--error]="newSeasonErrors().logoUrl"
                    [ngModel]="newSeasonLogoUrl()"
-                   (ngModelChange)="newSeasonLogoUrl.set($event)"
+                   (ngModelChange)="newSeasonLogoUrl.set($event); newSeasonErrors.update(e => ({ ...e, logoUrl: undefined }))"
                    [placeholder]="i18n.pick('Podaj URL loga i tła sezonu (https://...)', 'Enter season logo & background URL (https://...)')">
+            @if (newSeasonErrors().logoUrl) {
+              <span class="spoda-field-error">{{ newSeasonErrors().logoUrl }}</span>
+            }
           </div>
 
           <div class="spoda-field spoda-field--full">
@@ -414,7 +458,7 @@
 
       <div class="spoda-modal-footer">
         <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">{{ i18n.t('common.cancel') }}</button>
-        <button type="button" class="btn btn--primary btn--sm" [disabled]="!newSeasonName().trim()" (click)="saveSeason()">{{ i18n.pick('Stwórz sezon', 'Create season') }}</button>
+        <button type="button" class="btn btn--primary btn--sm" [disabled]="creatingSeason()" (click)="saveSeason()">{{ creatingSeason() ? i18n.pick('Tworzenie...', 'Creating...') : i18n.pick('Stwórz sezon', 'Create season') }}</button>
       </div>
     </div>
   </div>
@@ -444,12 +488,18 @@
         <div class="spoda-form-grid">
           <div class="spoda-field">
             <label class="spoda-label" for="editSeasonName">{{ i18n.pick('Nazwa sezonu *', 'Season name *') }}</label>
-            <input id="editSeasonName" type="text" class="spoda-control" maxlength="50" [(ngModel)]="editSeason.name" [disabled]="editSeason.status === 'FINISHED'">
+            <input id="editSeasonName" type="text" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().name" maxlength="50" [(ngModel)]="editSeason.name" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, name: undefined }))" [disabled]="editSeason.status === 'FINISHED'">
+            @if (editSeasonErrors().name) {
+              <span class="spoda-field-error">{{ editSeasonErrors().name }}</span>
+            }
           </div>
 
           <div class="spoda-field">
             <label class="spoda-label" for="editSeasonMinMatches">{{ i18n.pick('Min. meczów (do tabeli)', 'Min. matches (standings)') }}</label>
-            <input id="editSeasonMinMatches" type="number" min="0" max="200" class="spoda-control" [(ngModel)]="editSeason.minPlayerMatchAmount" [disabled]="editSeason.status === 'FINISHED'">
+            <input id="editSeasonMinMatches" type="number" min="0" max="200" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().minMatches" [(ngModel)]="editSeason.minPlayerMatchAmount" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, minMatches: undefined }))" [disabled]="editSeason.status === 'FINISHED'">
+            @if (editSeasonErrors().minMatches) {
+              <span class="spoda-field-error">{{ editSeasonErrors().minMatches }}</span>
+            }
           </div>
 
           @if (editSeason.status === 'FINISHED') {
@@ -461,7 +511,10 @@
 
           <div class="spoda-field spoda-field--full">
             <label class="spoda-label" for="editSeasonLogo">{{ i18n.pick('Logo sezonu (URL)', 'Season logo (URL)') }}</label>
-            <input id="editSeasonLogo" type="url" class="spoda-control" [(ngModel)]="editSeason.logoUrl" [placeholder]="i18n.pick('Podaj URL loga i tła sezonu (https://...)', 'Enter season logo & background URL (https://...)')" [disabled]="editSeason.status === 'FINISHED'">
+            <input id="editSeasonLogo" type="url" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().logoUrl" [(ngModel)]="editSeason.logoUrl" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, logoUrl: undefined }))" [placeholder]="i18n.pick('Podaj URL loga i tła sezonu (https://...)', 'Enter season logo & background URL (https://...)')" [disabled]="editSeason.status === 'FINISHED'">
+            @if (editSeasonErrors().logoUrl) {
+              <span class="spoda-field-error">{{ editSeasonErrors().logoUrl }}</span>
+            }
           </div>
 
           <div class="spoda-field spoda-field--full">
@@ -518,7 +571,7 @@
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button type="button" class="btn btn--secondary btn--sm" (click)="cancelEdit()">{{ i18n.t('common.cancel') }}</button>
-          <button type="button" class="btn btn--primary btn--sm" [disabled]="!hasChanges(editSeason) || !(editSeason.name || '').trim()" (click)="saveEdit(editSeason)"><app-spoda-icon name="check" [size]="14" /> {{ i18n.t('common.save') }}</button>
+          <button type="button" class="btn btn--primary btn--sm" [disabled]="!hasChanges(editSeason) || savingEditSeason()" (click)="saveEdit(editSeason)"><app-spoda-icon name="check" [size]="14" /> {{ savingEditSeason() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.t('common.save') }}</button>
         </div>
       </div>
     </div>

@@ -57,34 +57,48 @@
     </div>
 
     <div class="masthead-actions season-masthead-actions">
-      @if (!isReadOnly() && season()?.liveCode) {
+      <div class="spoda-gear-menu-wrap" (click)="$event.stopPropagation()">
         <button
           type="button"
           class="btn-glass"
-          (click)="showQrModal.set(true)"
-          [title]="i18n.pick('Udostępnij sezon (kod QR i kod na żywo)', 'Share season (QR & live code)')"
-          aria-label="Udostępnij sezon i kod QR"
+          (click)="showSeasonActionsMenu.set(!showSeasonActionsMenu())"
+          [attr.aria-expanded]="showSeasonActionsMenu()"
+          aria-haspopup="menu"
+          [title]="i18n.pick('Ustawienia i opcje sezonu', 'Season settings & options')"
         >
-          <app-spoda-icon name="share" [size]="15" /> {{ i18n.pick('Udostępnij', 'Share') }}
+          <app-spoda-icon name="settings" [size]="15" /> {{ i18n.pick('Opcje', 'Options') }}
         </button>
-      }
-      <button
-        type="button"
-        class="btn-glass"
-        (click)="showSeasonDetailsModal.set(true)"
-        [title]="i18n.pick('Szczegóły i ustawienia sezonu', 'Season details & settings')"
-      >
-        <app-spoda-icon name="settings" [size]="15" /> {{ i18n.pick('Szczegóły', 'Details') }}
-      </button>
-      <button
-        type="button"
-        class="btn-glass btn-glass--icon"
-        (click)="showRulesPopover.set(!showRulesPopover())"
-        [title]="i18n.pick('Wytyczne i zasady', 'Rules & guidelines')"
-        aria-label="Zasady rozgrywek"
-      >
-        ?
-      </button>
+        @if (showSeasonActionsMenu()) {
+          <div class="spoda-gear-dropdown animate-in" role="menu">
+            @if (!isReadOnly() && season()?.liveCode) {
+              <button
+                type="button"
+                class="spoda-gear-item"
+                role="menuitem"
+                (click)="showSeasonActionsMenu.set(false); showQrModal.set(true)"
+              >
+                <app-spoda-icon name="share" [size]="15" /> {{ i18n.pick('Udostępnij (QR / Live)', 'Share (QR / Live)') }}
+              </button>
+            }
+            <button
+              type="button"
+              class="spoda-gear-item"
+              role="menuitem"
+              (click)="showSeasonActionsMenu.set(false); showSeasonDetailsModal.set(true)"
+            >
+              <app-spoda-icon name="settings" [size]="15" /> {{ i18n.pick('Szczegóły i ustawienia', 'Details & settings') }}
+            </button>
+            <button
+              type="button"
+              class="spoda-gear-item"
+              role="menuitem"
+              (click)="showSeasonActionsMenu.set(false); showRulesPopover.set(!showRulesPopover())"
+            >
+              <app-spoda-icon name="book" [size]="15" /> {{ i18n.pick('Zasady rozgrywek', 'Competition rules') }}
+            </button>
+          </div>
+        }
+      </div>
     </div>
   </section>
 
@@ -163,6 +177,19 @@
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'milestones'" (click)="setActiveTab('milestones')"><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Jubileusze', 'Milestones') }}</button>
     </div>
 
+    @if (isSeasonLoading()) {
+      <div class="grid-layout" aria-busy="true">
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+          <div class="spoda-skeleton spoda-skeleton--line" style="width: 45%; height: 18px;"></div>
+          <div class="spoda-skeleton spoda-skeleton--card"></div>
+          <div class="spoda-skeleton spoda-skeleton--card"></div>
+        </div>
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 12px;">
+          <div class="spoda-skeleton spoda-skeleton--line" style="width: 50%; height: 18px;"></div>
+          <div class="spoda-skeleton spoda-skeleton--card" style="height: 180px;"></div>
+        </div>
+      </div>
+    } @else {
     <div class="grid-layout">
 
       @if (activeTab() === 'all' || activeTab() === 'matches') {
@@ -172,6 +199,7 @@
           [season]="season()"
           [activeMatchweek]="activeMatchweek()"
           [canEdit]="canEdit()"
+          [canManageLeague]="!isReadOnly() && permissions().canManageLeague"
           [showMatchForm]="showMatchForm()"
           [teams]="allTeams()"
           [leagueTeamAliases]="leagueTeamAliases()"
@@ -286,6 +314,7 @@
           <p>{{ i18n.pick('Jubileusze będą dostępne po załadowaniu sezonu.', 'Milestones will be available once the season loads.') }}</p>
         </div>
       }
+    }
     }
 
   </div>

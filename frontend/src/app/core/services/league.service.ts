@@ -49,19 +49,50 @@ export class LeagueService {
     });
   }
 
-  getCandidateUsers(leagueId: string, query = ''): Observable<LeagueCandidateUser[]> {
-    const params = new HttpParams().set('q', query);
+  getCandidateUsers(
+    leagueId: string,
+    query = '',
+    excludeInLeague = false,
+  ): Observable<LeagueCandidateUser[]> {
+    let params = new HttpParams().set('q', query);
+    if (excludeInLeague) {
+      params = params.set('excludeInLeague', 'true');
+    }
     return this.http.get<LeagueCandidateUser[]>(
       `${this.apiUrl}/${encodeURIComponent(leagueId)}/candidate-users`,
       { params },
     );
   }
 
-  addUserToRoster(leagueId: string, userId: string): Observable<Player> {
+  addUserToRoster(
+    leagueId: string,
+    userId: string,
+    leagueAlias?: string | null,
+  ): Observable<Player> {
+    const trimmed = leagueAlias?.trim();
+    const body = trimmed ? { leagueAlias: trimmed } : {};
     return this.http.post<Player>(
       `${this.apiUrl}/${encodeURIComponent(leagueId)}/roster/${encodeURIComponent(userId)}`,
-      {},
+      body,
     );
+  }
+
+  removePlayerFromRoster(leagueId: string, playerId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/roster/players/${encodeURIComponent(playerId)}`,
+    );
+  }
+
+  leaveLeague(leagueId: string): Observable<void> {
+    return this.http.post<void>(`${this.apiUrl}/${encodeURIComponent(leagueId)}/leave`, {});
+  }
+
+  hideLeague(leagueId: string): Observable<string[]> {
+    return this.http.post<string[]>(`${this.apiUrl}/${encodeURIComponent(leagueId)}/hide`, {});
+  }
+
+  unhideLeague(leagueId: string): Observable<string[]> {
+    return this.http.delete<string[]>(`${this.apiUrl}/${encodeURIComponent(leagueId)}/hide`);
   }
 
   getSharedLeaguePreview(shareCode: string): Observable<SharedLeaguePreview> {

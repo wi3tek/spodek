@@ -73,17 +73,49 @@ public class LeagueController {
     @GetMapping("/{leagueId}/candidate-users")
     public List<LeagueCandidateUser> getCandidateUsers(
             @PathVariable String leagueId,
-            @RequestParam(defaultValue = "") String q
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "false") boolean excludeInLeague
     ) {
-        return leagueService.getCandidateUsers(leagueId, q);
+        return leagueService.getCandidateUsers(leagueId, q, excludeInLeague);
     }
 
     @PostMapping("/{leagueId}/roster/{userId}")
     public PlayerResponse addUserToRoster(
             @PathVariable String leagueId,
-            @PathVariable String userId
+            @PathVariable String userId,
+            @Valid @RequestBody(required = false) AddUserToRosterRequest request
     ) {
-        return adminService.toPlayerResponse(leagueService.addUserToRoster(leagueId, userId), mapper);
+        String leagueAlias = request != null ? request.leagueAlias() : null;
+        return adminService.toPlayerResponse(leagueService.addUserToRoster(leagueId, userId, leagueAlias), mapper);
+    }
+
+    public record AddUserToRosterRequest(
+            @jakarta.validation.constraints.Size(max = 40, message = "Alias w lidze może mieć maksymalnie 40 znaków") String leagueAlias
+    ) {}
+
+    @DeleteMapping("/{leagueId}/roster/players/{playerId}")
+    public ResponseEntity<Void> removePlayerFromRoster(
+            @PathVariable String leagueId,
+            @PathVariable String playerId
+    ) {
+        leagueService.removePlayerFromRoster(leagueId, playerId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{leagueId}/leave")
+    public ResponseEntity<Void> leaveLeague(@PathVariable String leagueId) {
+        leagueService.leaveLeague(leagueId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{leagueId}/hide")
+    public Set<String> hideLeague(@PathVariable String leagueId) {
+        return leagueService.hideLeague(leagueId);
+    }
+
+    @DeleteMapping("/{leagueId}/hide")
+    public Set<String> unhideLeague(@PathVariable String leagueId) {
+        return leagueService.unhideLeague(leagueId);
     }
 
     @PutMapping("/{leagueId}/players/{playerId}/alias")

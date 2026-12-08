@@ -24,7 +24,8 @@ import { ConfirmDialogService } from '../../../core/services/confirm-dialog.serv
 import { I18nService } from '../../../core/services/i18n.service';
 import { SeasonPermissions } from '../../../core/services/season.service';
 import { MilestoneEvent } from '../../../core/services/stats.service';
-import { League, LeagueCandidateUser, LeagueMatchFormat } from '../../../core/models/league.model';
+import { League, LeagueCandidateUser, LeagueMatchFormat, LeaguePlayerEntry } from '../../../core/models/league.model';
+import { Player } from '../../../core/models/player.model';
 import {
   CupBracketSlot,
   CupMatchLaunchContext,
@@ -37,6 +38,7 @@ import { PlayerModalComponent } from '../../admin/player-modal/player-modal.comp
 import { QuickTeamModalComponent } from '../../../shared/components/quick-team-modal/quick-team-modal.component';
 import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
+import { PlayerPickerPanelComponent } from '../../../shared/components/player-picker-panel/player-picker-panel.component';
 import { extractTeamShield } from '../../../shared/components/team-shield/team-shield-svg.util';
 
 @Component({
@@ -52,6 +54,7 @@ import { extractTeamShield } from '../../../shared/components/team-shield/team-s
     QuickTeamModalComponent,
     SpodaIconComponent,
     TeamCrestComponent,
+    PlayerPickerPanelComponent,
   ],
   templateUrl: './season-match-form-modal.component.html',
   styleUrls: ['./season-match-form-modal.component.scss'],
@@ -127,6 +130,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   quickTeamTargetSide = signal<'home' | 'away' | null>(null);
   quickTeamInitialName = signal<string>('');
   showQuickPlayerModal = signal(false);
+  pickerRefreshTrigger = signal(0);
   showRosterUserModal = signal(false);
   rosterTargetSide = signal<'home' | 'away' | null>(null);
   rosterSearchQuery = signal('');
@@ -596,6 +600,33 @@ export class SeasonMatchFormModalComponent implements OnInit {
       redCards: 0,
     });
     this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  homePlayerIds(): string[] {
+    this.matchStateTrigger();
+    return (this.newMatch?.homeSide?.players ?? []).map((p: any) => p.playerId).filter(Boolean);
+  }
+
+  awayPlayerIds(): string[] {
+    this.matchStateTrigger();
+    return (this.newMatch?.awaySide?.players ?? []).map((p: any) => p.playerId).filter(Boolean);
+  }
+
+  onSidePickerToggle(side: 'home' | 'away', event: { player: LeaguePlayerEntry; selected: boolean }) {
+    if (event.selected) {
+      this.addPlayerToSide(side, event.player);
+    } else {
+      this.removePlayer(side, event.player.id);
+    }
+  }
+
+  onPickerPlayerAddedToLeague(_player: Player) {
+    const leagueId = this.season()?.leagueId || this.league()?.id;
+    this.pickerRefreshTrigger.update((v) => v + 1);
+    if (!leagueId) return;
+    this.adminService.getPlayers(leagueId).subscribe((players) => {
+      this.playersUpdatedOut.emit(players);
+    });
   }
 
   getPlayerById(playerId: string) {

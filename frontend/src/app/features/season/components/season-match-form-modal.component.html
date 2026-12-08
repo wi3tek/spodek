@@ -1,4 +1,4 @@
-<div class="spoda-modal-overlay match-modal-overlay" (click)="requestClose()">
+<div class="spoda-modal-overlay match-modal-overlay">
   <section
     class="card match-form-panel spoda-modal-card spoda-modal-card--lg animate-in"
     role="dialog"
@@ -671,43 +671,18 @@
                 }
               </div>
             }
-            @if (newMatch.homeSide.players.length < maxPlayersPerSide()) {
-              <div class="input-group">
-                <input class="search-input" type="text"
-                       [ngModel]="searchHomePlayerQuery()"
-                       (ngModelChange)="searchHomePlayerQuery.set($event); activeHomePlayerIndex.set(-1)"
-                       (keydown)="onPlayerKeyDown($event, 'home')"
-                       (focus)="showHomePlayerDropdown.set(true)"
-                       (blur)="hideDropdown('homePlayer')"
-                       [placeholder]="i18n.pick('+ Dodaj gracza do składu...', '+ Add player to squad...')">
-                @if (showHomePlayerDropdown() && homePlayerSuggestions().length > 0) {
-                  <div class="suggestions">
-                    @for (p of homePlayerSuggestions(); track p.id; let i = $index) {
-                      <div class="s-item s-item--with-meta"
-                           [class.keyboard-active]="activeHomePlayerIndex() === i"
-                           (mouseenter)="activeHomePlayerIndex.set(i)"
-                           (click)="addPlayerToSide('home', p); searchHomePlayerQuery.set('')">
-                        <span>{{ p.alias }}</span>
-                        <span class="player-kind-pill" [class.player-kind-pill--verified]="p.verifiedAccount" [class.player-kind-pill--guest]="!p.verifiedAccount">
-                          {{ getPlayerKindLabel(p) }}
-                        </span>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-              <div class="side-roster-actions">
-                @if (permissions().canManageLeague || permissions().canEditMatches) {
-                  <button type="button" class="btn btn--secondary btn--sm" (click)="openRosterUserModal('home')">
-                    {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
-                  </button>
-                }
-                @if (permissions().canManageLeague) {
-                  <button type="button" class="btn btn--secondary btn--sm" (click)="showQuickPlayerModal.set(true)">
-                    {{ i18n.pick('+ Nowy gracz w lidze', '+ New player in league') }}
-                  </button>
-                }
-              </div>
+            @if (newMatch.homeSide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
+              <app-player-picker-panel
+                [leagueId]="season()?.leagueId || league()?.id!"
+                [selectedPlayerIds]="homePlayerIds()"
+                [excludedPlayerIds]="awayPlayerIds()"
+                [maxSelected]="maxPlayersPerSide()"
+                [canManageRoster]="permissions().canManageLeague || permissions().canEditMatches"
+                [canCreateGuest]="permissions().canManageLeague"
+                [refreshTrigger]="pickerRefreshTrigger()"
+                (playerToggle)="onSidePickerToggle('home', $event)"
+                (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
+              />
             }
           </div>
         </div>
@@ -898,38 +873,18 @@
                 }
               </div>
             }
-            @if (newMatch.awaySide.players.length < maxPlayersPerSide()) {
-              <div class="input-group">
-                <input class="search-input" type="text"
-                       [ngModel]="searchAwayPlayerQuery()"
-                       (ngModelChange)="searchAwayPlayerQuery.set($event); activeAwayPlayerIndex.set(-1)"
-                       (keydown)="onPlayerKeyDown($event, 'away')"
-                       (focus)="showAwayPlayerDropdown.set(true)"
-                       (blur)="hideDropdown('awayPlayer')"
-                       [placeholder]="i18n.pick('+ Dodaj gracza do składu...', '+ Add player to squad...')">
-                @if (showAwayPlayerDropdown() && awayPlayerSuggestions().length > 0) {
-                  <div class="suggestions">
-                    @for (p of awayPlayerSuggestions(); track p.id; let i = $index) {
-                      <div class="s-item s-item--with-meta"
-                           [class.keyboard-active]="activeAwayPlayerIndex() === i"
-                           (mouseenter)="activeAwayPlayerIndex.set(i)"
-                           (click)="addPlayerToSide('away', p); searchAwayPlayerQuery.set('')">
-                        <span>{{ p.alias }}</span>
-                        <span class="player-kind-pill" [class.player-kind-pill--verified]="p.verifiedAccount" [class.player-kind-pill--guest]="!p.verifiedAccount">
-                          {{ getPlayerKindLabel(p) }}
-                        </span>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-              @if (permissions().canManageLeague || permissions().canEditMatches) {
-                <div class="side-roster-actions">
-                  <button type="button" class="btn btn--secondary btn--sm" (click)="openRosterUserModal('away')">
-                    {{ i18n.pick('+ Dodaj gracza z kontem do ligi', '+ Add account player to league') }}
-                  </button>
-                </div>
-              }
+            @if (newMatch.awaySide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
+              <app-player-picker-panel
+                [leagueId]="season()?.leagueId || league()?.id!"
+                [selectedPlayerIds]="awayPlayerIds()"
+                [excludedPlayerIds]="homePlayerIds()"
+                [maxSelected]="maxPlayersPerSide()"
+                [canManageRoster]="permissions().canManageLeague || permissions().canEditMatches"
+                [canCreateGuest]="permissions().canManageLeague"
+                [refreshTrigger]="pickerRefreshTrigger()"
+                (playerToggle)="onSidePickerToggle('away', $event)"
+                (playerAddedToLeague)="onPickerPlayerAddedToLeague($event)"
+              />
             }
           </div>
         </div>

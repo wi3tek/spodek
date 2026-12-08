@@ -85,6 +85,30 @@ public class LeaguePlayerAliasService {
         return alias;
     }
 
+    public String validateAvailableAlias(String leagueId, String playerId, String rawAlias) {
+        String alias = InputSanitizer.trimBounded(rawAlias, "Alias w lidze", MAX_ALIAS_LENGTH, false);
+        if (alias != null) {
+            assertUniqueInLeague(leagueId, playerId, alias);
+        }
+        return alias;
+    }
+
+    @Caching(evict = {
+            @CacheEvict(value = "leaguePlayerAliases", key = "#leagueId"),
+            @CacheEvict(value = {"liveResponse", "stats", "teamStats", "playerProfileStats"}, allEntries = true)
+    })
+    public String applyAliasOnRosterAdd(String leagueId, String playerId, String rawAlias) {
+        String alias = validateAvailableAlias(leagueId, playerId, rawAlias);
+        if (alias == null) {
+            return null;
+        }
+        LeaguePlayerAlias entry = aliasRepository.findByLeagueIdAndPlayerId(leagueId, playerId)
+                .orElseGet(() -> LeaguePlayerAlias.builder().leagueId(leagueId).playerId(playerId).build());
+        entry.setLeagueAlias(alias);
+        aliasRepository.save(entry);
+        return alias;
+    }
+
     @Caching(evict = {
             @CacheEvict(value = "leaguePlayerAliases", key = "#leagueId"),
             @CacheEvict(value = {"liveResponse", "stats", "teamStats", "playerProfileStats"}, allEntries = true)

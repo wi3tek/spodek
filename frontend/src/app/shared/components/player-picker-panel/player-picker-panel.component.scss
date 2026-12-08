@@ -1,0 +1,274 @@
+.ppp-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.02));
+}
+
+.ppp-root--compact {
+  padding: 8px;
+  gap: 6px;
+}
+
+.ppp-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ppp-search-wrap {
+  position: relative;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ppp-search-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 28px 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  background: var(--bg-input, rgba(0, 0, 0, 0.2));
+  color: var(--text-primary, #f1f5f9);
+  font-size: 0.84rem;
+}
+
+.ppp-search-input:focus {
+  outline: none;
+  border-color: var(--accent, #22c55e);
+}
+
+.ppp-clear-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 1rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+.ppp-guest-btn {
+  white-space: nowrap;
+}
+
+.ppp-inline-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ppp-inline-form input {
+  flex: 1 1 160px;
+}
+
+.ppp-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 520px) {
+  .ppp-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ppp-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--bg-card, rgba(255, 255, 255, 0.03));
+  color: var(--text-primary, #f1f5f9);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  min-width: 0;
+}
+
+.ppp-card:hover:not(:disabled) {
+  border-color: var(--accent, #22c55e);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.ppp-card--selected {
+  border-color: var(--accent, #22c55e);
+  background: rgba(34, 197, 94, 0.16);
+}
+
+.ppp-card--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ppp-card-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.ppp-card-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ppp-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.ppp-kind-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.ppp-kind-dot--account {
+  background: #22c55e;
+}
+
+.ppp-card-check {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent, #22c55e);
+  flex-shrink: 0;
+}
+
+.ppp-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ppp-page-btn {
+  width: 28px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  background: transparent;
+  color: var(--text-primary, #f1f5f9);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ppp-page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ppp-page-info {
+  font-size: 0.76rem;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.ppp-empty {
+  padding: 10px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.ppp-outside-section {
+  border-top: 1px dashed var(--border-subtle, rgba(255, 255, 255, 0.12));
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ppp-outside-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.ppp-outside-hint {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.ppp-candidates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ppp-candidate-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.ppp-candidate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ppp-candidate-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.83rem;
+}
+
+.ppp-candidate-info strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ppp-friend-tag {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+}
+
+.ppp-candidate-alias-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ppp-candidate-alias-form input {
+  flex: 1 1 180px;
+}

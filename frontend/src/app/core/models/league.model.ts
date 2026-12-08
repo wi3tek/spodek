@@ -30,6 +30,8 @@ export interface League {
   maxEditorsPerSeason?: number;
   maxMatchesPerDay?: number;
   todayMatchesCount?: number;
+  hidden?: boolean;
+  canLeave?: boolean;
 }
 
 export interface LeaguePlayerEntry {

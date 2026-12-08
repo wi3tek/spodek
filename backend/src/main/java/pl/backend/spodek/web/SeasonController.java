@@ -220,9 +220,10 @@ public class SeasonController {
 
     @GetMapping("/league/{leagueId}/editor-candidates")
     public List<AdminUserDtos.UserLookupResponse> getEditorCandidates(@PathVariable String leagueId) {
-        accessService.assertCanManageLeague(leagueId);
+        League league = accessService.assertCanManageLeague(leagueId);
         return userRepository.findAll().stream()
                 .filter(accessService::canPlayOrOrganize)
+                .filter(u -> league.getOwnerId() == null || !league.getOwnerId().equals(u.getId()))
                 .sorted(Comparator.comparing(AppUser::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(u -> new AdminUserDtos.UserLookupResponse(u.getId(), u.getName()))
                 .toList();

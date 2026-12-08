@@ -6,17 +6,38 @@ import { HeaderService } from '../../core/services/header.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PlayerCareerStatsResponse, StatsService } from '../../core/services/stats.service';
 import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.config';
-import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
 
 @Component({
   selector: 'app-player-career-stats',
   standalone: true,
-  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink, SpodaLoaderComponent],
+  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink],
   template: `
     <div class="dashboard-container career-page">
       @if (loading()) {
-        <div class="card center-box">
-          <spoda-loader></spoda-loader>
+        <section class="masthead-card" aria-busy="true">
+          <div class="masthead-main" style="width: 100%; display: flex; flex-direction: column; gap: 12px;">
+            <div class="spoda-skeleton spoda-skeleton--line" style="width: 140px;"></div>
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <div class="spoda-skeleton" style="width: 48px; height: 48px; border-radius: 50%;"></div>
+              <div class="spoda-skeleton spoda-skeleton--line" style="width: 220px; height: 24px;"></div>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <div class="spoda-skeleton spoda-skeleton--pill"></div>
+              <div class="spoda-skeleton spoda-skeleton--pill"></div>
+              <div class="spoda-skeleton spoda-skeleton--pill"></div>
+            </div>
+          </div>
+        </section>
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 14px;" aria-busy="true">
+          <div class="spoda-skeleton spoda-skeleton--line" style="width: 180px; height: 18px;"></div>
+          <div class="totals-grid">
+            <div class="spoda-skeleton spoda-skeleton--card"></div>
+            <div class="spoda-skeleton spoda-skeleton--card"></div>
+            <div class="spoda-skeleton spoda-skeleton--card"></div>
+            <div class="spoda-skeleton spoda-skeleton--card"></div>
+            <div class="spoda-skeleton spoda-skeleton--card"></div>
+            <div class="spoda-skeleton spoda-skeleton--card"></div>
+          </div>
         </div>
       } @else if (error()) {
         <div class="card center-box">
@@ -69,7 +90,44 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
           </div>
         </section>
 
+        <!-- ZAKŁADKI PROFILU GRACZA -->
+        <div class="career-tabs-bar" role="tablist" [attr.aria-label]="i18n.pick('Sekcje profilu gracza', 'Player profile sections')">
+          <button
+            type="button"
+            class="career-tab-btn"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'stats'"
+            [class.active]="activeTab() === 'stats'"
+            (click)="activeTab.set('stats')"
+          >
+            🎯 {{ i18n.pick('Statystyki', 'Stats') }}
+          </button>
+          <button
+            type="button"
+            class="career-tab-btn"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'leagues'"
+            [class.active]="activeTab() === 'leagues'"
+            (click)="activeTab.set('leagues')"
+          >
+            🏟️ {{ i18n.pick('Ligi i trofea', 'Leagues & trophies') }}
+          </button>
+          @if (c.funFacts.length > 0) {
+            <button
+              type="button"
+              class="career-tab-btn"
+              role="tab"
+              [attr.aria-selected]="activeTab() === 'trivia'"
+              [class.active]="activeTab() === 'trivia'"
+              (click)="activeTab.set('trivia')"
+            >
+              ✨ {{ i18n.pick('Rekordy i ciekawostki', 'Records & trivia') }}
+            </button>
+          }
+        </div>
+
         <!-- PODSUMOWANIE CAŁEJ KARIERY -->
+        @if (activeTab() === 'stats') {
         <section class="card career-totals-card animate-in">
           <div class="section-head-with-note">
             <h2>🎯 {{ i18n.pick('Statystyki ogólne', 'Overall stats') }}</h2>
@@ -123,9 +181,10 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
             </div>
           </div>
         </section>
+        }
 
         <!-- CIEKAWOSTKI -->
-        @if (c.funFacts.length > 0) {
+        @if (activeTab() === 'trivia' && c.funFacts.length > 0) {
           <section class="card fun-facts-section animate-in">
             <h2>✨ {{ i18n.pick('Ciekawostki i rekordy', 'Trivia & records') }}</h2>
             <div class="fun-facts-grid">
@@ -151,6 +210,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
         }
 
         <!-- LIGI ORAZ SEZON PO SEZONIE -->
+        @if (activeTab() === 'leagues') {
         <section class="leagues-breakdown">
           <h2>🏟️ {{ i18n.pick('Statystyki w ligach (sezon po sezonie)', 'League stats (season by season)') }}</h2>
           @for (l of c.leagues; track l.leagueId) {
@@ -276,6 +336,7 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
             </div>
           }
         </section>
+        }
       }
     </div>
   `,
@@ -285,6 +346,37 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
         display: flex;
         flex-direction: column;
         gap: 20px;
+      }
+      .career-tabs-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .career-tab-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 15px;
+        border-radius: 999px;
+        border: 1px solid var(--border-color);
+        background: var(--card-bg);
+        color: var(--text-muted);
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+
+        &:hover {
+          color: var(--heading-color);
+          border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        }
+
+        &.active {
+          background: var(--beer-gold-soft);
+          border-color: var(--beer-gold);
+          color: var(--heading-color);
+        }
       }
       .center-box {
         display: flex;
@@ -658,6 +750,7 @@ export class PlayerCareerStatsComponent implements OnInit {
   public i18n = inject(I18nService);
 
   readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
+  activeTab = signal<'stats' | 'leagues' | 'trivia'>('stats');
   showSinceNote = signal(false);
   loading = signal(true);
   error = signal<string | null>(null);

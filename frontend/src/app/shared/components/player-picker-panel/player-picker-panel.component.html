@@ -1,0 +1,189 @@
+<div class="ppp-root" [class.ppp-root--compact]="compact()">
+  <div class="ppp-toolbar">
+    <div class="ppp-search-wrap">
+      <input
+        type="text"
+        class="ppp-search-input"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearchChange($event)"
+        [placeholder]="i18n.pick('Szukaj gracza lub użytkownika...', 'Search player or user...')"
+      />
+      @if (searchQuery()) {
+        <button
+          type="button"
+          class="ppp-clear-btn"
+          (click)="clearSearch()"
+          [title]="i18n.pick('Wyczyść', 'Clear')"
+        >×</button>
+      }
+    </div>
+
+    @if (canCreateGuest() && !showGuestForm()) {
+      <button type="button" class="btn btn--secondary btn--sm ppp-guest-btn" (click)="openQuickGuest()">
+        {{ i18n.pick('+ Szybki gość', '+ Quick guest') }}
+      </button>
+    }
+  </div>
+
+  @if (showGuestForm()) {
+    <div class="ppp-inline-form">
+      <input
+        type="text"
+        class="spoda-control spoda-control--sm"
+        maxlength="40"
+        [ngModel]="guestAliasInput()"
+        (ngModelChange)="guestAliasInput.set($event)"
+        (keydown.enter)="submitQuickGuest()"
+        [placeholder]="i18n.pick('Alias nowego gościa w lidze...', 'New guest alias in league...')"
+      />
+      <button
+        type="button"
+        class="btn btn--primary btn--sm"
+        [disabled]="!guestAliasInput().trim() || creatingGuest()"
+        (click)="submitQuickGuest()"
+      >
+        {{ creatingGuest() ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj gościa', 'Add guest') }}
+      </button>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="cancelQuickGuest()">
+        {{ i18n.pick('Anuluj', 'Cancel') }}
+      </button>
+    </div>
+  }
+
+  @if (isLoadingPlayers()) {
+    <div class="ppp-empty">{{ i18n.pick('Ładowanie graczy ligi...', 'Loading league players...') }}</div>
+  } @else if (pagedPlayers().length > 0) {
+    <div class="ppp-cards-grid">
+      @for (p of pagedPlayers(); track p.id) {
+        @let selected = isSelected(p.id);
+        @let disabled = !selected && isMaxReached();
+        <button
+          type="button"
+          class="ppp-card"
+          [class.ppp-card--selected]="selected"
+          [class.ppp-card--disabled]="disabled"
+          [disabled]="disabled"
+          (click)="onCardClick(p)"
+        >
+          <div class="ppp-card-body">
+            <app-player-avatar [imageUrl]="p.imageUrl" [alias]="p.alias" fontSize="0.84rem" />
+            <span class="ppp-card-meta">
+              <span
+                class="ppp-kind-dot"
+                [class.ppp-kind-dot--account]="p.verifiedAccount"
+                [title]="p.verifiedAccount ? i18n.pick('Konto', 'Account') : i18n.pick('Gość', 'Guest')"
+              ></span>
+              {{ p.verifiedAccount ? i18n.pick('Konto', 'Account') : i18n.pick('Gość', 'Guest') }}
+              · {{ formatLastMatchShort(p.lastMatchAt) }}
+            </span>
+          </div>
+          @if (selected) {
+            <span class="ppp-card-check">✓</span>
+          }
+        </button>
+      }
+    </div>
+
+    @if (totalPages() > 1) {
+      <div class="ppp-pagination">
+        <button
+          type="button"
+          class="ppp-page-btn"
+          [disabled]="safePage() === 0"
+          (click)="prevPage()"
+          [attr.aria-label]="i18n.pick('Poprzednia strona', 'Previous page')"
+        >&lt;</button>
+        <span class="ppp-page-info">{{ safePage() + 1 }} / {{ totalPages() }}</span>
+        <button
+          type="button"
+          class="ppp-page-btn"
+          [disabled]="safePage() >= totalPages() - 1"
+          (click)="nextPage()"
+          [attr.aria-label]="i18n.pick('Następna strona', 'Next page')"
+        >&gt;</button>
+      </div>
+    }
+  } @else {
+    <div class="ppp-empty">
+      {{
+        searchQuery().trim()
+          ? i18n.pick('Brak pasujących graczy w lidze.', 'No matching players in league.')
+          : i18n.pick('Brak dostępnych graczy w lidze.', 'No available players in league.')
+      }}
+    </div>
+  }
+
+  @if (canManageRoster() && searchQuery().trim().length >= 2) {
+    <div class="ppp-outside-section">
+      <div class="ppp-outside-header">
+        <app-spoda-icon name="user-plus" [size]="13" />
+        <span>{{ i18n.pick('Spoza ligi (konta)', 'Outside league (accounts)') }}</span>
+      </div>
+
+      @if (isLoadingCandidates()) {
+        <div class="ppp-outside-hint">{{ i18n.pick('Szukam użytkowników...', 'Searching users...') }}</div>
+      } @else if (outsideLeagueCandidates().length > 0) {
+        <div class="ppp-candidates-list">
+          @for (c of outsideLeagueCandidates(); track c.userId) {
+            <div class="ppp-candidate-item">
+              <div class="ppp-candidate-row">
+                <div class="ppp-candidate-info">
+                  <app-player-avatar [imageUrl]="c.avatarUrl" [alias]="c.name" fontSize="0.82rem" />
+                  @if (c.friend) {
+                    <span class="ppp-friend-tag">{{ i18n.pick('Znajomy', 'Friend') }}</span>
+                  }
+                </div>
+                @if (activeCandidate()?.userId !== c.userId) {
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--sm"
+                    (click)="openCandidateAliasForm(c)"
+                  >
+                    {{ i18n.pick('+ Do ligi', '+ Add') }}
+                  </button>
+                }
+              </div>
+
+              @if (activeCandidate()?.userId === c.userId) {
+                <div class="ppp-candidate-alias-form">
+                  <input
+                    type="text"
+                    class="spoda-control spoda-control--sm"
+                    maxlength="40"
+                    [ngModel]="candidateAliasInput()"
+                    (ngModelChange)="candidateAliasInput.set($event)"
+                    (keydown.enter)="confirmAddCandidate(c)"
+                    [placeholder]="i18n.pick('Alias ligowy (opcjonalnie, domyślnie: ', 'League alias (optional, default: ') + c.name + ')'"
+                  />
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--sm"
+                    [disabled]="addingCandidateUserId() === c.userId"
+                    (click)="confirmAddCandidate(c)"
+                  >
+                    {{
+                      addingCandidateUserId() === c.userId
+                        ? i18n.pick('Dodawanie...', 'Adding...')
+                        : i18n.pick('Dodaj i wybierz', 'Add & select')
+                    }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    (click)="cancelCandidateAliasForm()"
+                  >
+                    {{ i18n.pick('Anuluj', 'Cancel') }}
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="ppp-outside-hint">
+          {{ i18n.pick('Brak pasujących kont spoza ligi.', 'No matching accounts outside league.') }}
+        </div>
+      }
+    </div>
+  }
+</div>

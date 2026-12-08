@@ -11,6 +11,7 @@ import pl.backend.spodek.dto.SeasonTableEntryDTO;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
@@ -147,7 +148,7 @@ public class SeasonService {
         season.setId(null);
         season.setCompetitionType(normalizeCompetitionType(season.getCompetitionType()));
         if (Season.COMPETITION_TYPE_CUP.equals(season.getCompetitionType())) {
-            season.setCupConfig(normalizeCupConfig(season.getCupConfig()));
+            season.setCupConfig(normalizeCupConfig(season.getCupConfig(), league));
         } else {
             season.setCupConfig(null);
         }
@@ -157,7 +158,8 @@ public class SeasonService {
         season.setMatchmakingMode(normalizeMatchmakingMode(season.getMatchmakingMode()));
         season.setMinPlayerMatchAmount(season.getMinPlayerMatchAmount() == null ? 0 : Math.clamp(season.getMinPlayerMatchAmount(), 0, 200));
         if (season.getEditorUserIds() != null) {
-            season.setEditorUserIds(normalizeAndValidateEditors(season.getEditorUserIds(), ownerPlan, planLimits.maxEditorsPerSeason()));
+            season.setEditorUserIds(normalizeAndValidateEditors(
+                    season.getEditorUserIds(), league.getOwnerId(), ownerPlan, planLimits.maxEditorsPerSeason()));
         }
 
         season.setStartDate(LocalDateTime.now());
@@ -199,12 +201,13 @@ public class SeasonService {
                         existing.setMatchmakingMode(normalizeMatchmakingMode(season.getMatchmakingMode()));
                     }
                     if (season.getEditorUserIds() != null) {
-                        existing.setEditorUserIds(normalizeAndValidateEditors(season.getEditorUserIds(), ownerPlan, planLimits.maxEditorsPerSeason()));
+                        existing.setEditorUserIds(normalizeAndValidateEditors(
+                                season.getEditorUserIds(), league.getOwnerId(), ownerPlan, planLimits.maxEditorsPerSeason()));
                     }
 
                     Season.CupConfig normalizedNextCupConfig = null;
                     if (Season.COMPETITION_TYPE_CUP.equals(effectiveType) && season.getCupConfig() != null) {
-                        normalizedNextCupConfig = normalizeCupConfig(season.getCupConfig());
+                        normalizedNextCupConfig = normalizeCupConfig(season.getCupConfig(), league);
                         existing.setCupConfig(normalizedNextCupConfig);
                     }
 
@@ -260,11 +263,17 @@ public class SeasonService {
         log.info("🗑️ Usunięto pusty sezon {} z ligi {}", seasonId, existing.getLeagueId());
     }
 
-    private Set<String> normalizeAndValidateEditors(Set<String> rawEditorIds, String ownerPlan, int maxEditors) {
+    private Set<String> normalizeAndValidateEditors(
+            Set<String> rawEditorIds,
+            String ownerId,
+            String ownerPlan,
+            int maxEditors
+    ) {
         Set<String> cleaned = rawEditorIds.stream()
                 .filter(Objects::nonNull)
                 .map(String::trim)
                 .filter(s -> !s.isBlank())
+                .filter(s -> ownerId == null || !ownerId.equals(s))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         if (cleaned.size() > maxEditors) {
             String hint = AppUser.PLAN_FREE.equals(ownerPlan)
@@ -661,16 +670,18 @@ public class SeasonService {
         return Season.COMPETITION_TYPE_SEASON;
     }
 
-    private Season.CupConfig normalizeCupConfig(Season.CupConfig raw) {
+    private Season.CupConfig normalizeCupConfig(Season.CupConfig raw, League league) {
         Season.CupConfig cfg = new Season.CupConfig();
+        String leagueFormat = league != null ? league.getEffectiveMatchFormat().name() : LeagueMatchFormat.DEFAULT.name();
         if (raw == null) {
+            cfg.setPlayerFormat(leagueFormat);
             return cfg;
         }
         cfg.setPresetId(InputSanitizer.trimBounded(raw.getPresetId(), "Preset pucharu", 40, false));
         cfg.setBracketMode(Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(raw.getBracketMode())
                 ? Season.CupConfig.BRACKET_MODE_PARTICIPANTS
                 : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS);
-        cfg.setPlayerFormat(normalizeCupPlayerFormat(raw.getPlayerFormat()));
+        cfg.setPlayerFormat(leagueFormat);
         cfg.setTeamPairingMode(Season.CupConfig.PAIRING_FIXED.equalsIgnoreCase(raw.getTeamPairingMode())
                 ? Season.CupConfig.PAIRING_FIXED
                 : Season.CupConfig.PAIRING_FLEXIBLE);
@@ -773,15 +784,6 @@ public class SeasonService {
             list.add(ns);
         }
         return list;
-    }
-
-    private String normalizeCupPlayerFormat(String raw) {
-        if (raw == null || raw.isBlank()) return "TWO_VS_TWO";
-        String upper = raw.trim().toUpperCase(Locale.ROOT);
-        if ("ONE_VS_ONE".equals(upper) || "TWO_VS_TWO".equals(upper) || "MIXED".equals(upper) || "PARTICIPANTS".equals(upper)) {
-            return upper;
-        }
-        return "TWO_VS_TWO";
     }
 
     private String normalizeStageStructure(String raw) {

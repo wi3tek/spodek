@@ -73,7 +73,7 @@ public class MatchController {
     public ResponseEntity<Void> deleteMatch(@PathVariable String id) {
         Match existing = matchRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Mecz nie istnieje: " + id));
-        accessService.assertCanEditSeasonMatches(existing.getSeasonId());
+        accessService.assertCanDeleteMatch(existing);
         matchService.deleteMatch(id);
         return ResponseEntity.noContent().build();
     }
