@@ -1,0 +1,543 @@
+<div class="cup-bracket-root">
+  @if (loading() && !bracket()) {
+    <div class="card cup-bracket-empty">
+      <p>{{ i18n.pick('Ładowanie drabinki pucharowej...', 'Loading cup bracket...') }}</p>
+    </div>
+  } @else if (error() && !bracket()) {
+    <div class="card cup-bracket-empty cup-bracket-empty--error">
+      <app-spoda-icon name="alert" [size]="24" />
+      <p>{{ error() }}</p>
+    </div>
+  } @else if (bracket(); as br) {
+    <!-- CHAMPION / PODIUM BANNER -->
+    @if (br.championName || br.thirdPlaceName) {
+      <section class="card cup-champion-banner animate-in">
+        @if (br.championName) {
+          <div class="champion-item">
+            <span class="champion-crown"><app-spoda-icon name="trophy" [size]="24" /></span>
+            <div class="champion-meta">
+              <small>{{ i18n.pick('Zwycięzca Pucharu', 'Cup Champion') }}</small>
+              <strong>{{ br.championName }}</strong>
+            </div>
+          </div>
+        }
+        @if (br.thirdPlaceName) {
+          <div class="champion-item champion-item--bronze">
+            <span class="champion-crown"><app-spoda-icon name="star" [size]="18" /></span>
+            <div class="champion-meta">
+              <small>{{ i18n.pick('3. miejsce', '3rd Place') }}</small>
+              <strong>{{ br.thirdPlaceName }}</strong>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- TOOLBAR -->
+    <section class="card cup-bracket-toolbar">
+      <div class="bracket-toolbar-head">
+        <div class="bracket-toolbar-title">
+          <h2>
+            <app-spoda-icon name="trophy" [size]="18" />
+            <span>{{ i18n.pick('Drabinka pucharowa', 'Knockout Bracket') }}</span>
+          </h2>
+          <div class="bracket-badges">
+            <span class="cup-chip cup-chip--info">
+              {{ br.twoLeggedKnockout ? i18n.pick('Dwumecze', 'Two-legged') : i18n.pick('1 mecz', 'Single match') }}
+            </span>
+            @if (br.twoLeggedKnockout && br.singleMatchFinal) {
+              <span class="cup-chip">{{ i18n.pick('Finał: 1 mecz', 'Single-leg Final') }}</span>
+            }
+            @if (br.thirdPlaceMatch) {
+              <span class="cup-chip">{{ i18n.pick('Mecz o 3. miejsce', '3rd place match') }}</span>
+            }
+            @if (!br.eloEnabled) {
+              <span class="cup-chip">{{ i18n.pick('Bez ELO', 'ELO off') }}</span>
+            }
+          </div>
+        </div>
+
+        @if (swapSource(); as src) {
+          <div class="swap-active-pill">
+            <span>
+              {{ i18n.pick('Zamiana:', 'Swapping:') }} <strong>{{ src.label }}</strong> — {{ i18n.pick('kliknij drugi slot (⇄)', 'click target slot (⇄)') }}
+            </span>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="swapSource.set(null)">
+              {{ i18n.t('common.cancel') }}
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (br.hasBracket && rounds().length > 1) {
+        <div class="bracket-round-pills" role="tablist" [attr.aria-label]="i18n.pick('Filtr rund drabinki', 'Bracket round filter')">
+          <button
+            type="button"
+            class="round-pill"
+            [class.active]="selectedRoundFilter() === 'ALL'"
+            (click)="selectedRoundFilter.set('ALL')"
+          >
+            {{ i18n.pick('Całe drzewko', 'Full tree') }}
+          </button>
+          @for (r of rounds(); track r.round) {
+            <button
+              type="button"
+              class="round-pill"
+              [class.active]="selectedRoundFilter() === r.round"
+              (click)="selectedRoundFilter.set(r.round)"
+            >
+              {{ roundTitle(r.round) }}
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    @if (!br.hasBracket) {
+      <section class="card cup-bracket-empty">
+        <app-spoda-icon name="trophy" [size]="32" />
+        <p>
+          {{
+            isGroupOrSwissStage()
+              ? i18n.pick(
+                  'Drabinka nie została jeszcze wygenerowana. Przejdź do zakładki fazy przed-pucharowej, aby zatwierdzić pary.',
+                  'Bracket has not been generated yet. Go to the stage tab to confirm knockout pairs.'
+                )
+              : i18n.pick(
+                  'Drabinka nie została jeszcze wygenerowana.',
+                  'Knockout bracket has not been generated yet.'
+                )
+          }}
+        </p>
+        @if (canManageBracket()) {
+          <div class="empty-actions">
+            @if (isGroupOrSwissStage()) {
+              <button type="button" class="btn btn--primary btn--sm" (click)="goToGroupsOut.emit()">
+                {{ i18n.pick('Przejdź do Grup / Fazy ligowej →', 'Go to Groups / League Phase →') }}
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="generating()"
+                (click)="generateDirectBracket()"
+              >
+                <app-spoda-icon name="trophy" [size]="14" />
+                {{ generating() ? i18n.pick('Generowanie...', 'Generating...') : i18n.pick('Wygeneruj drabinkę', 'Generate bracket') }}
+              </button>
+            }
+          </div>
+        }
+      </section>
+    } @else {
+      <!-- DRZEWKO DRABINKI -->
+      <div class="cup-bracket-scroll" [class.single-round-mode]="selectedRoundFilter() !== 'ALL'">
+        <div class="cup-bracket-tree">
+          @for (round of visibleRounds(); track round.round; let rIdx = $index) {
+            <section class="bracket-round-col" [attr.data-round]="round.round">
+              <header class="round-col-header">
+                <h3>{{ roundTitle(round.round) }}</h3>
+                @if (round.twoLegged) {
+                  <span class="round-leg-badge">{{ i18n.pick('Dwumecz', '2 legs') }}</span>
+                }
+              </header>
+
+              <div class="round-slots-stack" [style.--round-depth]="selectedRoundFilter() === 'ALL' ? rIdx : 0">
+                @for (slot of round.slots; track slot.slotId) {
+                  <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: false }" />
+                }
+              </div>
+            </section>
+          }
+        </div>
+      </div>
+
+      <!-- MECZ O 3. MIEJSCE (w widoku Całe drzewko jako osobna karta pod drzewkiem) -->
+      @if (selectedRoundFilter() === 'ALL' && thirdPlaceRound(); as thirdRound) {
+        <section class="card third-place-card">
+          <div class="round-col-header">
+            <h3>{{ roundTitle(thirdRound.round) }}</h3>
+            @if (thirdRound.twoLegged) {
+              <span class="round-leg-badge">{{ i18n.pick('Dwumecz', '2 legs') }}</span>
+            }
+          </div>
+          <div class="third-place-slots">
+            @for (slot of thirdRound.slots; track slot.slotId) {
+              <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: true }" />
+            }
+          </div>
+        </section>
+      }
+
+      <ng-template #slotCardTpl let-slot let-isThirdPlace="isThirdPlace">
+        <article
+          class="bracket-slot-card"
+          [class.is-resolved]="slot.tieResolved"
+          [class.is-live]="!!slotLiveMatch(slot)"
+          [class.is-penalties-req]="slot.penaltiesRequired"
+          [class.is-walkover]="slot.walkover"
+        >
+          <div class="slot-card-top">
+            <span class="slot-index">
+              {{ isThirdPlace ? i18n.pick('O 3. miejsce', '3rd Place') : '#' + (slot.slotIndex + 1) }}
+            </span>
+            <div class="slot-badges">
+              @if (slotLiveMatch(slot)) {
+                <span class="slot-pill slot-pill--live">{{ i18n.pick('LIVE', 'LIVE') }}</span>
+              } @else if (slot.walkover) {
+                <span class="slot-pill slot-pill--wo" [title]="slot.walkoverNote || ''">{{ i18n.pick('Walkower', 'WO') }}</span>
+              } @else if (slot.homeBye || slot.awayBye) {
+                <span class="slot-pill slot-pill--bye">BYE</span>
+              } @else if (slot.penaltiesRequired) {
+                <span class="slot-pill slot-pill--pk">{{ i18n.pick('Wymagane PK', 'PK req.') }}</span>
+              }
+              @if (latestPenaltyBadge(slot); as pkBadge) {
+                <span class="slot-pill slot-pill--pk-done">{{ i18n.pick('k.', 'pen.') }} {{ pkBadge }}</span>
+              }
+            </div>
+          </div>
+
+          <!-- HOME SIDE -->
+          <div
+            class="slot-team-row"
+            [class.is-winner]="slot.winnerSide === 'HOME'"
+            [class.is-bye]="slot.homeBye"
+            [class.is-swap-selected]="isSwapSelected(slot.slotId, 'HOME')"
+          >
+            <div class="slot-team-identity">
+              @if (hasClubCrest(slot, 'HOME')) {
+                <app-team-crest
+                  [team]="crestInputForSide(slot, 'HOME')"
+                  [teamName]="sideDisplayName(slot, 'HOME')"
+                  [size]="22"
+                />
+              } @else {
+                <span class="slot-participant-icon"><app-spoda-icon [name]="slot.homeBye ? 'lock' : 'users'" [size]="14" /></span>
+              }
+              <div class="slot-team-texts">
+                <span class="slot-team-name" [title]="sideDisplayName(slot, 'HOME')">{{ sideDisplayName(slot, 'HOME') }}</span>
+                @if (slot.homePlayerIds.length > 0 && hasClubCrest(slot, 'HOME')) {
+                  <small class="slot-team-players">{{ resolvePlayerNames(slot.homePlayerIds) }}</small>
+                }
+              </div>
+            </div>
+
+            <div class="slot-score-cells">
+              @if (slot.twoLegged) {
+                @for (m of slot.matches; track m.matchId) {
+                  <span class="score-cell score-cell--leg" [title]="i18n.pick('Mecz', 'Leg') + ' ' + (m.legNumber || 1)">
+                    {{ matchGoalsForSlotSide(slot, m, 'HOME') }}
+                  </span>
+                }
+                @if (slot.aggregateHomeGoals != null) {
+                  <span class="score-cell score-cell--agg" [class.is-winner]="slot.winnerSide === 'HOME'">
+                    {{ slot.aggregateHomeGoals }}
+                  </span>
+                }
+              } @else if (slot.matches.length > 0) {
+                <span class="score-cell" [class.is-winner]="slot.winnerSide === 'HOME'">
+                  {{ matchGoalsForSlotSide(slot, slot.matches[0], 'HOME') }}
+                </span>
+              }
+              @if (canManageBracket() && !isThirdPlace) {
+                <button
+                  type="button"
+                  class="slot-mini-btn"
+                  [class.active]="isSwapSelected(slot.slotId, 'HOME')"
+                  (click)="onSwapClick(slot, 'HOME')"
+                  [title]="i18n.pick('Zamień miejsce w drabince', 'Swap bracket position')"
+                  [attr.aria-label]="i18n.pick('Zamień gospodarza', 'Swap home')"
+                >⇄</button>
+              }
+            </div>
+          </div>
+
+          <!-- AWAY SIDE -->
+          <div
+            class="slot-team-row"
+            [class.is-winner]="slot.winnerSide === 'AWAY'"
+            [class.is-bye]="slot.awayBye"
+            [class.is-swap-selected]="isSwapSelected(slot.slotId, 'AWAY')"
+          >
+            <div class="slot-team-identity">
+              @if (hasClubCrest(slot, 'AWAY')) {
+                <app-team-crest
+                  [team]="crestInputForSide(slot, 'AWAY')"
+                  [teamName]="sideDisplayName(slot, 'AWAY')"
+                  [size]="22"
+                />
+              } @else {
+                <span class="slot-participant-icon"><app-spoda-icon [name]="slot.awayBye ? 'lock' : 'users'" [size]="14" /></span>
+              }
+              <div class="slot-team-texts">
+                <span class="slot-team-name" [title]="sideDisplayName(slot, 'AWAY')">{{ sideDisplayName(slot, 'AWAY') }}</span>
+                @if (slot.awayPlayerIds.length > 0 && hasClubCrest(slot, 'AWAY')) {
+                  <small class="slot-team-players">{{ resolvePlayerNames(slot.awayPlayerIds) }}</small>
+                }
+              </div>
+            </div>
+
+            <div class="slot-score-cells">
+              @if (slot.twoLegged) {
+                @for (m of slot.matches; track m.matchId) {
+                  <span class="score-cell score-cell--leg" [title]="i18n.pick('Mecz', 'Leg') + ' ' + (m.legNumber || 1)">
+                    {{ matchGoalsForSlotSide(slot, m, 'AWAY') }}
+                  </span>
+                }
+                @if (slot.aggregateAwayGoals != null) {
+                  <span class="score-cell score-cell--agg" [class.is-winner]="slot.winnerSide === 'AWAY'">
+                    {{ slot.aggregateAwayGoals }}
+                  </span>
+                }
+              } @else if (slot.matches.length > 0) {
+                <span class="score-cell" [class.is-winner]="slot.winnerSide === 'AWAY'">
+                  {{ matchGoalsForSlotSide(slot, slot.matches[0], 'AWAY') }}
+                </span>
+              }
+              @if (canManageBracket() && !isThirdPlace) {
+                <button
+                  type="button"
+                  class="slot-mini-btn"
+                  [class.active]="isSwapSelected(slot.slotId, 'AWAY')"
+                  (click)="onSwapClick(slot, 'AWAY')"
+                  [title]="i18n.pick('Zamień miejsce w drabince', 'Swap bracket position')"
+                  [attr.aria-label]="i18n.pick('Zamień gościa', 'Swap away')"
+                >⇄</button>
+              }
+            </div>
+          </div>
+
+          @if (slot.walkover && slot.walkoverNote) {
+            <div class="slot-wo-note">{{ slot.walkoverNote }}</div>
+          }
+
+          @if (canManageBracket()) {
+            <div class="slot-card-actions">
+              @if (canPlaySlotMatch(slot)) {
+                <button
+                  type="button"
+                  class="btn btn--primary btn--xs"
+                  (click)="onPlaySlot(slot)"
+                >
+                  <app-spoda-icon name="football" [size]="12" />
+                  {{ playButtonLabel(slot) }}
+                </button>
+              }
+              @if (canOpenWalkover(slot)) {
+                <button
+                  type="button"
+                  class="btn btn--secondary btn--xs"
+                  (click)="openWalkoverModal(slot)"
+                  [title]="i18n.pick('Walkower / awans ręczny', 'Walkover / manual advance')"
+                >
+                  WO
+                </button>
+              }
+              <button
+                type="button"
+                class="btn btn--secondary btn--xs"
+                (click)="openParticipantModal(slot, 'HOME')"
+                [title]="i18n.pick('Edytuj uczestnika / skład w locie', 'Edit participant / squad on the fly')"
+              >
+                <app-spoda-icon name="edit" [size]="12" />
+                {{ i18n.pick('Skład', 'Edit') }}
+              </button>
+            </div>
+          }
+        </article>
+      </ng-template>
+    }
+  }
+</div>
+
+<!-- MODAL WALKOWERA / AWANSU RĘCZNEGO -->
+@if (walkoverSlot(); as slot) {
+  <div class="spoda-modal-overlay" (click)="closeWalkoverModal()">
+    <div
+      class="spoda-modal-card spoda-modal-card--sm animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Walkower / awans ręczny', 'Walkover / manual advance')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Walkower / Awans ręczny', 'Walkover / Manual Advance') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="closeWalkoverModal()" [attr.aria-label]="i18n.t('common.close')">
+          <app-spoda-icon name="x" [size]="16" />
+        </button>
+      </div>
+      <div class="spoda-modal-body bracket-modal-body">
+        <p class="spoda-hint">{{ i18n.pick('Wybierz stronę, która awansuje do kolejnej rundy:', 'Select the side advancing to the next round:') }}</p>
+        <div class="wo-side-picker">
+          <button
+            type="button"
+            class="wo-side-btn"
+            [class.active]="walkoverWinnerSide() === 'HOME'"
+            [disabled]="!slot.homeEntryId"
+            (click)="walkoverWinnerSide.set('HOME')"
+          >
+            {{ sideDisplayName(slot, 'HOME') }}
+          </button>
+          <button
+            type="button"
+            class="wo-side-btn"
+            [class.active]="walkoverWinnerSide() === 'AWAY'"
+            [disabled]="!slot.awayEntryId"
+            (click)="walkoverWinnerSide.set('AWAY')"
+          >
+            {{ sideDisplayName(slot, 'AWAY') }}
+          </button>
+        </div>
+
+        <label class="bracket-field">
+          <span>{{ i18n.pick('Powód / notatka (opcjonalnie)', 'Reason / note (optional)') }}</span>
+          <input
+            type="text"
+            class="search-input"
+            maxlength="200"
+            [ngModel]="walkoverNote()"
+            (ngModelChange)="walkoverNote.set($event)"
+            [placeholder]="i18n.pick('np. Walkower 3:0 lub rezygnacja', 'e.g. Walkover 3:0 or withdrawal')"
+          />
+        </label>
+      </div>
+      <div class="spoda-modal-footer bracket-modal-footer">
+        @if (slot.walkover) {
+          <button type="button" class="btn btn--secondary btn--sm" [disabled]="submittingAction()" (click)="submitWalkover(true)">
+            {{ i18n.pick('Cofnij walkower', 'Clear walkover') }}
+          </button>
+        }
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeWalkoverModal()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn--primary btn--sm" [disabled]="submittingAction()" (click)="submitWalkover(false)">
+          {{ submittingAction() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zatwierdź awans', 'Confirm advance') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL EDYCJI UCZESTNIKA / SKŁADU W LOCIE -->
+@if (participantSlot(); as slot) {
+  <div class="spoda-modal-overlay" (click)="closeParticipantModal()">
+    <div
+      class="spoda-modal-card animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Edytuj uczestnika w locie', 'Edit participant on the fly')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3><app-spoda-icon name="edit" [size]="17" /> {{ i18n.pick('Edycja uczestnika / składu w locie', 'On-the-fly Participant Edit') }}</h3>
+        <button type="button" class="btn btn--icon" (click)="closeParticipantModal()" [attr.aria-label]="i18n.t('common.close')">
+          <app-spoda-icon name="x" [size]="16" />
+        </button>
+      </div>
+      <div class="spoda-modal-body bracket-modal-body">
+        <div class="cup-segmented" style="align-self: flex-start;">
+          <button
+            type="button"
+            class="cup-seg-btn"
+            [class.active]="participantSide() === 'HOME'"
+            (click)="selectParticipantSide('HOME')"
+          >
+            {{ i18n.pick('Gospodarze', 'Home') }}
+          </button>
+          <button
+            type="button"
+            class="cup-seg-btn"
+            [class.active]="participantSide() === 'AWAY'"
+            (click)="selectParticipantSide('AWAY')"
+          >
+            {{ i18n.pick('Goście', 'Away') }}
+          </button>
+        </div>
+
+        <label class="bracket-field">
+          <span>{{ i18n.pick('Nazwa wyświetlana', 'Display name') }}</span>
+          <input
+            type="text"
+            class="search-input"
+            maxlength="120"
+            [ngModel]="participantDisplayName()"
+            (ngModelChange)="participantDisplayName.set($event)"
+            [placeholder]="i18n.pick('Nazwa drużyny lub pary', 'Team or pair name')"
+          />
+        </label>
+
+        <div class="bracket-field">
+          <span>{{ i18n.pick('Klub (opcjonalnie)', 'Club (optional)') }}</span>
+          <input
+            type="text"
+            class="search-input"
+            [ngModel]="participantTeamQuery()"
+            (ngModelChange)="participantTeamQuery.set($event)"
+            [placeholder]="i18n.pick('Filtruj kluby...', 'Filter clubs...')"
+          />
+          <select
+            class="search-input"
+            [ngModel]="participantTeamId()"
+            (ngModelChange)="participantTeamId.set($event)"
+          >
+            <option value="">{{ i18n.pick('— Brak przypisanego klubu —', '— No club assigned —') }}</option>
+            @if (participantTeamId() && !filteredTeamsForParticipant().some(t => t.id === participantTeamId())) {
+              <option [value]="participantTeamId()">{{ getTeamNameById(participantTeamId()) }}</option>
+            }
+            @for (t of filteredTeamsForParticipant(); track t.id) {
+              <option [value]="t.id">{{ getTeamNameById(t.id) }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="bracket-field">
+          <span>{{ i18n.pick('Gracze w tym slocie', 'Players in this slot') }}</span>
+          <div class="participant-players-chips">
+            @for (pid of participantPlayerIds(); track pid) {
+              <span class="player-chip">
+                {{ getPlayerAlias(pid) }}
+                <button type="button" (click)="removeParticipantPlayer(pid)" [attr.aria-label]="i18n.pick('Usuń gracza', 'Remove player')">×</button>
+              </span>
+            } @empty {
+              <small class="spoda-hint">{{ i18n.pick('Brak przypisanych graczy', 'No players assigned') }}</small>
+            }
+          </div>
+          <input
+            type="text"
+            class="search-input"
+            [ngModel]="participantPlayerQuery()"
+            (ngModelChange)="participantPlayerQuery.set($event)"
+            [placeholder]="i18n.pick('Szukaj gracza z ligi, aby dodać...', 'Search league player to add...')"
+          />
+          @if (filteredPlayersForParticipant().length > 0 && participantPlayerQuery().trim().length > 0) {
+            <div class="participant-suggestions">
+              @for (p of filteredPlayersForParticipant(); track p.id) {
+                <button type="button" class="participant-suggestion-btn" (click)="addParticipantPlayer(p.id)">
+                  + {{ p.alias }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="exclude-box">
+          <label class="exclude-check">
+            <input type="checkbox" [ngModel]="excludeAutoAdvance()" (ngModelChange)="excludeAutoAdvance.set($event)" />
+            <span>{{ i18n.pick('Przy wykluczeniu automatycznie awansuj rywala walkowerem', 'Auto-advance opponent by walkover on exclude') }}</span>
+          </label>
+          <button type="button" class="btn btn--danger btn--sm" [disabled]="submittingAction()" (click)="excludeParticipant()">
+            {{ i18n.pick('Wyklucz z tego slotu', 'Exclude from slot') }}
+          </button>
+        </div>
+      </div>
+      <div class="spoda-modal-footer bracket-modal-footer">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeParticipantModal()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn--primary btn--sm" [disabled]="submittingAction()" (click)="saveParticipantUpdate()">
+          {{ submittingAction() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.t('common.save') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

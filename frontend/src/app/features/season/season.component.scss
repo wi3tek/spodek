@@ -279,3 +279,57 @@
     display: none;
   }
 }
+
+.cup-winner-banner {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.04));
+
+  .cup-winner-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .cup-winner-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(245, 158, 11, 0.2);
+    color: var(--beer-gold);
+    font-size: 1.25rem;
+    flex-shrink: 0;
+  }
+
+  .cup-winner-item--player .cup-winner-ico {
+    background: rgba(234, 179, 8, 0.16);
+  }
+
+  .cup-winner-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+
+    small {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    strong {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-dark);
+    }
+  }
+}

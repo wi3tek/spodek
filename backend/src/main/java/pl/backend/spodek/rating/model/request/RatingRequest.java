@@ -20,4 +20,6 @@ public class RatingRequest {
 
     private BigDecimal matchWeightIndex;
 
+    private String penaltyWinnerSide; // "HOME" | "AWAY" (wzór FIFA: 0.75 / 0.5)
+
 }

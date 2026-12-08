@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatchBannerComponent } from '../../../shared/components/match-banner/match-banner.component';
 import { I18nService } from '../../../core/services/i18n.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
+import { formatCupStageLabel } from '../../../core/models/season.model';
 
 @Component({
   selector: 'app-season-matches-panel',
@@ -34,7 +35,11 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
           <div class="match-element animate-in" [attr.data-match-id]="m.id" [class.finished]="m.finished">
             <div class="match-header-row">
               <div class="match-meta-left">
-                <span class="match-week-label">{{ i18n.t('season.matchweek') }} {{ m.matchweek }}</span>
+                @if (getCupStageBadge(m); as stageBadge) {
+                  <span class="cup-stage-badge">{{ stageBadge }}</span>
+                } @else {
+                  <span class="match-week-label">{{ i18n.t('season.matchweek') }} {{ m.matchweek }}</span>
+                }
                 @if (m.createdAt) {
                   <span class="meta-sep" aria-hidden="true">·</span>
                   <time class="match-date-mini">{{ m.createdAt | date:'dd.MM, HH:mm' }}</time>
@@ -45,6 +50,11 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                   <span class="spoda-badge spoda-badge--active">
                     <span class="blinking-ball"><img src="/trionda.png" alt="" /></span>
                     {{ i18n.pick('Na żywo', 'Live') }}
+                  </span>
+                }
+                @if (m.penaltyHomeGoals != null && m.penaltyAwayGoals != null) {
+                  <span class="cup-pk-inline">
+                    {{ m.homeSide.goals }}:{{ m.awaySide.goals }} ({{ i18n.pick('k.', 'pen.') }} {{ m.penaltyHomeGoals }}:{{ m.penaltyAwayGoals }})
                   </span>
                 }
               </div>
@@ -63,8 +73,8 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
 
             <div class="scoreboard-container">
               <app-match-banner
-                [homeTeamName]="m.homeSide.teamName"
-                [awayTeamName]="m.awaySide.teamName"
+                [homeTeamName]="resolveSideDisplayName(m.homeSide)"
+                [awayTeamName]="resolveSideDisplayName(m.awaySide)"
                 [homeAssetId]="m.homeSide.assetId"
                 [awayAssetId]="m.awaySide.assetId"
                 [homeLogoUrl]="m.homeSide.logoUrl"
@@ -75,12 +85,15 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                 [awayTeamId]="m.awaySide.teamId"
                 [homeGoals]="m.homeSide.goals"
                 [awayGoals]="m.awaySide.goals"
+                [penaltyHomeGoals]="m.penaltyHomeGoals"
+                [penaltyAwayGoals]="m.penaltyAwayGoals"
+                [penaltyWinnerSide]="m.penaltyWinnerSide"
                 [matchDate]="m.createdAt"
                 [seasonLogoUrl]="season()?.logoUrl || season()?.image"
                 [isFinished]="m.finished"
                 [compact]="true"
-                [homeDetails]="getFullTeamDetails(m.homeSide.teamId, m.homeSide.teamName)"
-                [awayDetails]="getFullTeamDetails(m.awaySide.teamId, m.awaySide.teamName)"
+                [homeDetails]="getFullTeamDetails(m.homeSide.teamId, resolveSideDisplayName(m.homeSide))"
+                [awayDetails]="getFullTeamDetails(m.awaySide.teamId, resolveSideDisplayName(m.awaySide))"
                 [activeTooltipSide]="
                   activeTooltip() === m.id + '-home'
                     ? 'home'
@@ -267,6 +280,27 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.03em;
+      }
+
+      .cup-stage-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        background: color-mix(in srgb, var(--beer-gold) 16%, var(--surface-bg));
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        color: var(--heading-color);
+      }
+
+      .cup-pk-inline {
+        font-size: 0.7rem;
+        font-weight: 800;
+        color: var(--heading-color);
+        font-variant-numeric: tabular-nums;
       }
 
       .meta-sep {
@@ -497,5 +531,41 @@ export class SeasonMatchesPanelComponent {
       name: this.i18n.resolveTeamName(team, null, fallbackName),
       alias: leagueAlias || team?.alias || null,
     };
+  }
+
+  resolveSideDisplayName(side: any): string {
+    if (!side) return '';
+    if (side.teamId || (side.teamName && side.teamName !== 'Unknown')) {
+      return side.teamName || '';
+    }
+    if (Array.isArray(side.players) && side.players.length > 0) {
+      return side.players.map((p: any) => p.alias).join(' / ');
+    }
+    return side.teamName || '';
+  }
+
+  getCupStageBadge(match: any): string | null {
+    const s = this.season();
+    if (!s || s.competitionType !== 'CUP' || !match?.cupStage) {
+      return null;
+    }
+    const groups = s.cupConfig?.cupGroups || [];
+    const groupName = match.cupGroupId
+      ? groups.find((g: any) => g.groupId === match.cupGroupId)?.name || match.cupGroupId
+      : null;
+    const slots = s.cupConfig?.cupBracketSlots || [];
+    const slot = match.cupTieId
+      ? slots.find((sl: any) => (sl.tieId || sl.slotId) === match.cupTieId)
+      : null;
+    const isTwoLegged =
+      Boolean(s.cupConfig?.twoLeggedKnockout) &&
+      !(s.cupConfig?.singleMatchFinal && match.cupStage === 'FINAL') &&
+      match.cupStage !== 'THIRD_PLACE';
+
+    return formatCupStageLabel(match.cupStage, this.i18n.lang() === 'pl', {
+      groupName,
+      legNumber: match.legNumber,
+      twoLegged: slot ? isTwoLegged : match.legNumber === 1 || match.legNumber === 2,
+    });
   }
 }

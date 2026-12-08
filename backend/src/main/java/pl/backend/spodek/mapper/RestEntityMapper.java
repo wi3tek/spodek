@@ -30,7 +30,21 @@ public interface RestEntityMapper {
     Season toSeason(SeasonUpsertRequest request);
 
     @Mapping(target = "matchmakingMode", expression = "java(season.getEffectiveMatchmakingMode())")
+    @Mapping(target = "competitionType", expression = "java(season.getEffectiveCompetitionType())")
+    @Mapping(target = "hasPlayedMatches", constant = "false")
+    @Mapping(target = "cupChampionName", ignore = true)
+    @Mapping(target = "cupPlayerChampionId", ignore = true)
+    @Mapping(target = "cupPlayerChampionAlias", ignore = true)
     SeasonResponse toSeasonResponse(Season season);
+
+    Season.CupConfig toCupConfig(CupConfigDto dto);
+    CupConfigDto toCupConfigDto(Season.CupConfig config);
+    Season.CupGroupConfig toCupGroupConfig(CupGroupConfigDto dto);
+    CupGroupConfigDto toCupGroupConfigDto(Season.CupGroupConfig group);
+    Season.CupEntry toCupEntry(CupEntryDto dto);
+    CupEntryDto toCupEntryDto(Season.CupEntry entry);
+    Season.CupBracketSlot toCupBracketSlot(CupBracketSlotDto dto);
+    CupBracketSlotDto toCupBracketSlotDto(Season.CupBracketSlot slot);
 
     // ---- Match ----
     @Mapping(target = "id", ignore = true)
@@ -59,7 +73,14 @@ public interface RestEntityMapper {
                 base.comments(),
                 base.createdAt(),
                 base.updatedAt(),
-                milestones == null ? java.util.List.of() : java.util.List.copyOf(milestones)
+                milestones == null ? java.util.List.of() : java.util.List.copyOf(milestones),
+                base.cupStage(),
+                base.cupGroupId(),
+                base.cupTieId(),
+                base.legNumber(),
+                base.penaltyHomeGoals(),
+                base.penaltyAwayGoals(),
+                base.penaltyWinnerSide()
         );
     }
 

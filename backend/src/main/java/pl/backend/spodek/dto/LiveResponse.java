@@ -7,7 +7,9 @@ public record LiveResponse(
         RestDtos.SeasonResponse season,
         List<MatchDTO> matches,
         List<SeasonTableEntryDTO> table,
-        List<MilestoneEventDto> recentMilestones
+        List<MilestoneEventDto> recentMilestones,
+        CupStandingsDtos.CupStandingsResponse cupStandings,
+        CupBracketDtos.CupBracketResponse cupBracket
 ) {
     public LiveResponse {
         recentMilestones = recentMilestones == null ? List.of() : List.copyOf(recentMilestones);
@@ -23,6 +25,6 @@ public record LiveResponse(
         if (active.size() == recentMilestones.size()) {
             return this;
         }
-        return new LiveResponse(season, matches, table, active);
+        return new LiveResponse(season, matches, table, active, cupStandings, cupBracket);
     }
 }

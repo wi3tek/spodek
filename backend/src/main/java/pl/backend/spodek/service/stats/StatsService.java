@@ -589,7 +589,7 @@ public class StatsService {
                     player.getAlias(),
                     player.getImageUrl(),
                     ownedByCurrentUser,
-                    new StatsDto.PlayerCareerTotals(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000), 0, 0, 0),
+                    new StatsDto.PlayerCareerTotals(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000), 0, 0),
                     List.of(),
                     List.of(),
                     List.of()
@@ -606,13 +606,24 @@ public class StatsService {
 
         Map<String, Map<String, PlayerRatingHistory>> ratingByLeagueAndMatch = new HashMap<>();
         Map<String, BigDecimal> currentEloByLeague = new HashMap<>();
+        Map<String, Map<String, BigDecimal>> allPlayersLatestEloByLeague = new HashMap<>();
+        Map<String, Map<String, Map<String, BigDecimal>>> allPlayersEloByMatchByLeague = new HashMap<>();
         Map<String, Map<String, String>> aliasesByLeague = new HashMap<>();
 
         for (String lId : leagueIdsPlayed) {
             List<PlayerRatingHistory> hist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(lId);
             Map<String, PlayerRatingHistory> byMatch = new HashMap<>();
+            Map<String, BigDecimal> latestByPlayer = new HashMap<>();
+            Map<String, Map<String, BigDecimal>> eloByMatchAll = new HashMap<>();
             BigDecimal lastElo = BigDecimal.valueOf(1000);
             for (PlayerRatingHistory rh : hist) {
+                if (rh.getPlayerId() != null && rh.getRatingAfter() != null) {
+                    latestByPlayer.put(rh.getPlayerId(), rh.getRatingAfter());
+                    if (rh.getMatchId() != null) {
+                        eloByMatchAll.computeIfAbsent(rh.getMatchId(), k -> new HashMap<>())
+                                .put(rh.getPlayerId(), rh.getRatingAfter());
+                    }
+                }
                 if (playerId.equals(rh.getPlayerId())) {
                     if (rh.getMatchId() != null) {
                         byMatch.put(rh.getMatchId(), rh);
@@ -624,6 +635,8 @@ public class StatsService {
             }
             ratingByLeagueAndMatch.put(lId, byMatch);
             currentEloByLeague.put(lId, lastElo);
+            allPlayersLatestEloByLeague.put(lId, latestByPlayer);
+            allPlayersEloByMatchByLeague.put(lId, eloByMatchAll);
             aliasesByLeague.put(lId, leagueTeamAliasService.getAliasMap(lId));
         }
 
@@ -688,9 +701,8 @@ public class StatsService {
         List<StatsDto.PlayerLeagueCareerStats> leaguesList = new ArrayList<>();
         Map<String, List<SeasonTableEntryDTO>> seasonStandingsCache = new HashMap<>();
         int totalSeasonsCount = 0;
-        int totalTitlesCount = 0;
-        int totalRunnerUpCount = 0;
-        int totalThirdPlaceCount = 0;
+        int totalSeasonTitlesCount = 0;
+        int totalCupTitlesCount = 0;
         for (Map.Entry<String, CareerAccumulator> entry : leagueTotals.entrySet()) {
             String lId = entry.getKey();
             CareerAccumulator lAcc = entry.getValue();
@@ -698,9 +710,8 @@ public class StatsService {
             String leagueName = league != null ? league.getName() : "Liga";
             Map<String, Player> leaguePlayersMap = adminService.getPlayersMapForLeague(lId);
 
-            int leagueTitles = 0;
-            int leagueRunnerUps = 0;
-            int leagueThirdPlaces = 0;
+            int leagueSeasonTitles = 0;
+            int leagueCupTitles = 0;
 
             List<StatsDto.PlayerSeasonCareerStats> seasonStatsList = new ArrayList<>();
             Map<String, CareerAccumulator> bySeason = seasonTotals.getOrDefault(lId, Map.of());
@@ -708,6 +719,8 @@ public class StatsService {
                 String sId = sEntry.getKey();
                 CareerAccumulator sAcc = sEntry.getValue();
                 Season season = seasonsMap.get(sId);
+                String competitionType = season != null ? season.getEffectiveCompetitionType() : Season.COMPETITION_TYPE_SEASON;
+                boolean isCup = Season.COMPETITION_TYPE_CUP.equals(competitionType);
                 String seasonStatus = season != null && season.getStatus() != null
                         ? season.getStatus()
                         : Season.STATUS_FINISHED;
@@ -717,33 +730,78 @@ public class StatsService {
                 Integer rank = null;
                 boolean qualified = minMatchesRequired <= 0;
                 if (!"unknown".equals(sId)) {
-                    List<SeasonTableEntryDTO> standings = seasonStandingsCache.computeIfAbsent(sId, id ->
-                            SeasonService.computeRankedStandings(
-                                    matchRepository.findBySeasonIdAndFinished(id, true),
+                    if (!isCup) {
+                        List<SeasonTableEntryDTO> standings = seasonStandingsCache.computeIfAbsent(sId, id ->
+                                SeasonService.computeRankedStandings(
+                                        matchRepository.findBySeasonIdAndFinished(id, true),
+                                        leaguePlayersMap,
+                                        minMatchesRequired,
+                                        seasonFinished
+                                )
+                        );
+                        SeasonTableEntryDTO playerRow = standings.stream()
+                                .filter(row -> playerId.equals(row.getPlayerId()))
+                                .findFirst()
+                                .orElse(null);
+                        if (playerRow != null) {
+                            rank = playerRow.getRank();
+                            qualified = playerRow.isQualified();
+                        }
+                        if (seasonFinished && qualified && rank != null && rank == 1) {
+                            leagueSeasonTitles++;
+                        }
+                    } else if (season != null && season.getCupConfig() != null
+                            && Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(season.getCupConfig().getBracketMode())) {
+                        rank = resolveParticipantsCupRank(season.getCupConfig(), playerId);
+                        qualified = true;
+                        if (seasonFinished && rank != null && rank == 1) {
+                            leagueCupTitles++;
+                        }
+                    } else if (SeasonService.isPlayerTableEnabled(season)) {
+                        String sortBy = season.getCupConfig().getPlayerTableSortBy();
+                        List<SeasonTableEntryDTO> standings = seasonStandingsCache.computeIfAbsent(sId, id -> {
+                            List<Match> cupMatches = matchRepository.findBySeasonIdAndFinished(id, true).stream()
+                                    .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                                    .toList();
+                            Map<String, BigDecimal> cupEloMap = new HashMap<>(
+                                    allPlayersLatestEloByLeague.getOrDefault(lId, Map.of())
+                            );
+                            Map<String, Map<String, BigDecimal>> eloByMatch = allPlayersEloByMatchByLeague.getOrDefault(lId, Map.of());
+                            for (Match cm : cupMatches) {
+                                Map<String, BigDecimal> mElo = eloByMatch.get(cm.getId());
+                                if (mElo != null) {
+                                    cupEloMap.putAll(mElo);
+                                }
+                            }
+                            return SeasonService.computeRankedStandings(
+                                    cupMatches,
                                     leaguePlayersMap,
                                     minMatchesRequired,
-                                    seasonFinished
-                            )
-                    );
-                    SeasonTableEntryDTO playerRow = standings.stream()
-                            .filter(row -> playerId.equals(row.getPlayerId()))
-                            .findFirst()
-                            .orElse(null);
-                    if (playerRow != null) {
-                        rank = playerRow.getRank();
-                        qualified = playerRow.isQualified();
+                                    seasonFinished,
+                                    sortBy,
+                                    cupEloMap
+                            );
+                        });
+                        SeasonTableEntryDTO playerRow = standings.stream()
+                                .filter(row -> playerId.equals(row.getPlayerId()))
+                                .findFirst()
+                                .orElse(null);
+                        if (playerRow != null) {
+                            rank = playerRow.getRank();
+                            qualified = playerRow.isQualified();
+                        }
+                        if (seasonFinished && qualified && rank != null && rank == 1) {
+                            leagueCupTitles++;
+                        }
+                    } else {
+                        qualified = false;
                     }
-                }
-
-                if (seasonFinished && qualified && rank != null) {
-                    if (rank == 1) leagueTitles++;
-                    else if (rank == 2) leagueRunnerUps++;
-                    else if (rank == 3) leagueThirdPlaces++;
                 }
 
                 seasonStatsList.add(new StatsDto.PlayerSeasonCareerStats(
                         sId,
                         season != null ? season.getName() : "Sezon",
+                        competitionType,
                         seasonStatus,
                         season != null ? season.getStartDate() : null,
                         season != null ? season.getEndDate() : null,
@@ -767,9 +825,8 @@ public class StatsService {
             seasonStatsList.sort(Comparator.comparing(StatsDto.PlayerSeasonCareerStats::startDate,
                     Comparator.nullsLast(Comparator.reverseOrder())));
             totalSeasonsCount += seasonStatsList.size();
-            totalTitlesCount += leagueTitles;
-            totalRunnerUpCount += leagueRunnerUps;
-            totalThirdPlaceCount += leagueThirdPlaces;
+            totalSeasonTitlesCount += leagueSeasonTitles;
+            totalCupTitlesCount += leagueCupTitles;
 
             leaguesList.add(new StatsDto.PlayerLeagueCareerStats(
                     lId,
@@ -786,9 +843,8 @@ public class StatsService {
                     lAcc.redCards,
                     computeWinRatio(lAcc.wins, lAcc.draws, lAcc.matches),
                     computeWinPercentage(lAcc.wins, lAcc.matches),
-                    leagueTitles,
-                    leagueRunnerUps,
-                    leagueThirdPlaces,
+                    leagueSeasonTitles,
+                    leagueCupTitles,
                     seasonStatsList
             ));
         }
@@ -885,14 +941,45 @@ public class StatsService {
                         computeWinRatio(totalWins, totalDraws, totalMatches),
                         computeWinPercentage(totalWins, totalMatches),
                         highestElo,
-                        totalTitlesCount,
-                        totalRunnerUpCount,
-                        totalThirdPlaceCount
+                        totalSeasonTitlesCount,
+                        totalCupTitlesCount
                 ),
                 leaguesList,
                 recentMatches,
                 careerFacts
         );
+    }
+
+    private Integer resolveParticipantsCupRank(Season.CupConfig cfg, String playerId) {
+        if (cfg == null || cfg.getCupBracketSlots() == null || playerId == null) {
+            return null;
+        }
+        for (Season.CupBracketSlot slot : cfg.getCupBracketSlots()) {
+            String winnerId = slot.getWinnerEntryId();
+            if (winnerId == null || winnerId.isBlank()) {
+                continue;
+            }
+            boolean homeWon = winnerId.equals(slot.getHomeEntryId());
+            boolean awayWon = winnerId.equals(slot.getAwayEntryId());
+            if (!homeWon && !awayWon) {
+                continue;
+            }
+            List<String> winningPlayers = homeWon ? slot.getHomePlayerIds() : slot.getAwayPlayerIds();
+            List<String> losingPlayers = homeWon ? slot.getAwayPlayerIds() : slot.getHomePlayerIds();
+            if ("FINAL".equalsIgnoreCase(slot.getRound())) {
+                if (winningPlayers != null && winningPlayers.contains(playerId)) {
+                    return 1;
+                }
+                if (losingPlayers != null && losingPlayers.contains(playerId)) {
+                    return 2;
+                }
+            } else if ("THIRD_PLACE".equalsIgnoreCase(slot.getRound())) {
+                if (winningPlayers != null && winningPlayers.contains(playerId)) {
+                    return 3;
+                }
+            }
+        }
+        return null;
     }
 
     private List<FunFact> buildCareerFunFacts(

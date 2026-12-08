@@ -20,11 +20,21 @@ import { I18nService } from '../../core/services/i18n.service';
 import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 import { LeagueFormModalComponent } from '../../shared/components/league-form-modal/league-form-modal.component';
+import { CupFormModalComponent } from './components/cup-form-modal.component';
 
 @Component({
   selector: 'app-league-seasons',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, PlayerModalComponent, PermissionsMatrixComponent, SpodaIconComponent, LeagueFormModalComponent],
+  imports: [
+    CommonModule,
+    RouterLink,
+    FormsModule,
+    PlayerModalComponent,
+    PermissionsMatrixComponent,
+    SpodaIconComponent,
+    LeagueFormModalComponent,
+    CupFormModalComponent,
+  ],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
 })
@@ -74,6 +84,8 @@ export class LeagueSeasonsComponent implements OnInit {
   isLoadingPlayers = signal(true);
 
   showAddForm = signal(false);
+  showCupModal = signal(false);
+  editingCup = signal<Season | null>(null);
 
   // Zmienne/Sygnały dla nowego sezonu
   newSeasonName = signal<string>('');
@@ -97,6 +109,9 @@ export class LeagueSeasonsComponent implements OnInit {
     }
     if (this.showAddForm()) {
       this.showAddForm.set(false);
+    }
+    if (this.showCupModal()) {
+      this.closeCupModal();
     }
     if (this.showPermissionsModal()) {
       this.showPermissionsModal.set(false);
@@ -273,6 +288,49 @@ export class LeagueSeasonsComponent implements OnInit {
     this.showAddForm.set(true);
   }
 
+  openNewCupModal() {
+    const maxSeasons = this.league()?.maxSeasonsPerLeague;
+    if (maxSeasons && this.seasons().length >= maxSeasons) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto limit ${maxSeasons} rozgrywek w tej lidze.`,
+          `Reached limit of ${maxSeasons} competitions in this league.`,
+        ),
+        'error',
+      );
+      return;
+    }
+    this.editingCup.set(null);
+    this.showCupModal.set(true);
+  }
+
+  openEditCupModal(cup: Season) {
+    this.editingCup.set(cup);
+    this.showCupModal.set(true);
+  }
+
+  closeCupModal() {
+    this.showCupModal.set(false);
+    this.editingCup.set(null);
+  }
+
+  onCupSaved() {
+    const wasEdit = Boolean(this.editingCup()?.id);
+    this.closeCupModal();
+    this.toast.show(
+      wasEdit
+        ? this.i18n.pick('Zapisano ustawienia pucharu', 'Cup settings saved')
+        : this.i18n.pick('Utworzono nowy puchar', 'New cup created'),
+    );
+    if (this.leagueId()) {
+      this.loadData(this.leagueId()!);
+    }
+  }
+
+  isCup(season: Season): boolean {
+    return season.competitionType === 'CUP';
+  }
+
   saveSeason() {
     const id = this.leagueId();
     const name = this.newSeasonName().trim();
@@ -306,6 +364,10 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   startEditing(season: Season) {
+    if (this.isCup(season)) {
+      this.openEditCupModal(season);
+      return;
+    }
     const unifiedLogo = (season.logoUrl || season.image || '').trim();
     season.logoUrl = unifiedLogo;
     season.image = unifiedLogo;

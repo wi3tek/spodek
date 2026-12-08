@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.PlayerRatingHistory;
+import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.SportType;
 import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.rating.model.enums.RatingMode;
@@ -16,6 +17,7 @@ import pl.backend.spodek.rating.model.response.RatingResponse;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
+import pl.backend.spodek.repository.SeasonRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -31,6 +33,7 @@ public class RatingHistoryService {
     private final PlayerRatingHistoryRepository historyRepository;
     private final MatchRepository matchRepository;
     private final LeagueRepository leagueRepository;
+    private final SeasonRepository seasonRepository;
     private final RatingService ratingService;
     private final RatingProperties ratingProperties;
 
@@ -41,15 +44,19 @@ public class RatingHistoryService {
     }
 
     public void applyMatchRating(Match match) {
-        if (match == null || !isPlayerEloEnabled(match.getLeagueId()) || hasMissingPlayers(match)) {
+        if (match == null
+                || !isPlayerEloEnabled(match.getLeagueId())
+                || isCupEloDisabled(match.getSeasonId(), null)
+                || hasMissingPlayers(match)) {
             return;
         }
-        applyMatchRating(match, new HashMap<>());
+        applyMatchRating(match, new HashMap<>(), null);
     }
 
-    private void applyMatchRating(Match match, Map<String, BigDecimal> ratingCache) {
-        if (match == null || hasMissingPlayers(match)) {
-            log.debug("Pomijam przeliczenie ELO dla meczu {} z powodu braku pełnych składów.", match != null ? match.getId() : null);
+    private void applyMatchRating(Match match, Map<String, BigDecimal> ratingCache, Map<String, Boolean> cupEloDisabledCache) {
+        if (match == null || isCupEloDisabled(match.getSeasonId(), cupEloDisabledCache) || hasMissingPlayers(match)) {
+            log.debug("Pomijam przeliczenie ELO dla meczu {} (wyłączone ELO w pucharze lub brak pełnych składów).",
+                    match != null ? match.getId() : null);
             return;
         }
         RatingRequest request = buildRatingRequest(match, ratingCache);
@@ -72,8 +79,9 @@ public class RatingHistoryService {
                 .findByLeagueIdAndFinishedAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(leagueId, true, changeTime);
 
         Map<String, BigDecimal> ratingCache = new HashMap<>();
+        Map<String, Boolean> cupEloDisabledCache = new HashMap<>();
         for (Match match : matchesToRecalculate) {
-            applyMatchRating(match, ratingCache);
+            applyMatchRating(match, ratingCache, cupEloDisabledCache);
         }
     }
 
@@ -83,6 +91,7 @@ public class RatingHistoryService {
                 .teamB(mapToTeamData(match.getAwaySide(), match.getLeagueId(), ratingCache))
                 .mode(RatingMode.TEAM.name())
                 .matchWeightIndex(ratingProperties.getMatchWeightIndexDefault())
+                .penaltyWinnerSide(match.getPenaltyWinnerSide())
                 .build();
     }
 
@@ -123,7 +132,10 @@ public class RatingHistoryService {
     }
 
     public void enrichMatchWithLiveRating(Match match) {
-        if (match == null || !isPlayerEloEnabled(match.getLeagueId()) || hasMissingPlayers(match)) {
+        if (match == null
+                || !isPlayerEloEnabled(match.getLeagueId())
+                || isCupEloDisabled(match.getSeasonId(), null)
+                || hasMissingPlayers(match)) {
             return;
         }
         RatingRequest request = buildRatingRequest(match, new HashMap<>());
@@ -131,6 +143,22 @@ public class RatingHistoryService {
 
         updateSideWithLiveRatings(match.getHomeSide(), response);
         updateSideWithLiveRatings(match.getAwaySide(), response);
+    }
+
+    private boolean isCupEloDisabled(String seasonId, Map<String, Boolean> cache) {
+        if (seasonId == null || seasonId.isBlank() || seasonRepository == null) {
+            return false;
+        }
+        if (cache != null && cache.containsKey(seasonId)) {
+            return cache.get(seasonId);
+        }
+        boolean disabled = seasonRepository.findById(seasonId)
+                .map(s -> s.isCup() && s.getCupConfig() != null && !s.getCupConfig().isEloEnabled())
+                .orElse(false);
+        if (cache != null) {
+            cache.put(seasonId, disabled);
+        }
+        return disabled;
     }
 
     private boolean isPlayerEloEnabled(String leagueId) {

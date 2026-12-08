@@ -20,6 +20,7 @@ import pl.backend.spodek.rating.model.response.RatingResponse;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
+import pl.backend.spodek.repository.SeasonRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -39,6 +40,8 @@ class RatingHistoryServiceTest {
     private MatchRepository matchRepository;
     @Mock
     private LeagueRepository leagueRepository;
+    @Mock
+    private SeasonRepository seasonRepository;
 
     private RatingService ratingService;
     private RatingProperties ratingProperties;
@@ -60,6 +63,7 @@ class RatingHistoryServiceTest {
                 historyRepository,
                 matchRepository,
                 leagueRepository,
+                seasonRepository,
                 ratingService,
                 ratingProperties
         );

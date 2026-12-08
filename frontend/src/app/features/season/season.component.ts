@@ -36,6 +36,13 @@ import { SeasonMatchesPanelComponent } from './components/season-matches-panel.c
 import { SeasonTablePanelComponent } from './components/season-table-panel.component';
 import { SeasonMatchFormModalComponent } from './components/season-match-form-modal.component';
 import { SeasonMilestonesPanelComponent } from './components/season-milestones-panel.component';
+import { CupStandingsPanelComponent } from './components/cup-standings-panel.component';
+import { CupBracketPanelComponent } from './components/cup-bracket-panel.component';
+import {
+  CupBracketResponse,
+  CupMatchLaunchContext,
+  CupStandingsResponse,
+} from '../../core/models/season.model';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 import { MilestoneConfettiModalComponent } from '../../shared/components/milestone-confetti-modal/milestone-confetti-modal.component';
 
@@ -55,6 +62,8 @@ import { MilestoneConfettiModalComponent } from '../../shared/components/milesto
     SeasonTablePanelComponent,
     SeasonMatchFormModalComponent,
     SeasonMilestonesPanelComponent,
+    CupStandingsPanelComponent,
+    CupBracketPanelComponent,
     SpodaIconComponent,
     MilestoneConfettiModalComponent,
   ],
@@ -89,7 +98,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   tableData = signal<any[]>([]);
   leagueTeamAliases = signal<Record<string, string>>({});
 
-  activeTab = signal<'all' | 'matches' | 'table' | 'stats' | 'milestones'>('all');
+  activeTab = signal<'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'stats' | 'milestones'>('all');
   activeMatchweek = signal<number>(1);
   isReadOnly = signal<boolean>(false);
   liveError = signal<string | null>(null);
@@ -97,6 +106,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   showMatchForm = signal(false);
   editingMatch = signal<any | null>(null);
+  cupMatchContext = signal<CupMatchLaunchContext | null>(null);
+  liveCupStandings = signal<CupStandingsResponse | null>(null);
+  liveCupBracket = signal<CupBracketResponse | null>(null);
 
   showQrModal = signal(false);
   showRulesPopover = signal(false);
@@ -118,6 +130,22 @@ export class SeasonComponent implements OnInit, OnDestroy {
   canEdit = computed(() => !this.isReadOnly() && this.permissions().canEditMatches);
   canComment = computed(
     () => !this.isReadOnly() && !this.isSeasonFinished() && this.permissions().canComment,
+  );
+  showCupGroupsTab = computed(() => {
+    const s = this.season();
+    if (!s || s.competitionType !== 'CUP') return false;
+    const stage = s.cupConfig?.stageStructure;
+    return stage === 'GROUPS_PLUS_BRACKET' || stage === 'SWISS_PLUS_BRACKET';
+  });
+  isSwissCup = computed(() => this.season()?.cupConfig?.stageStructure === 'SWISS_PLUS_BRACKET');
+  showCupBracketTab = computed(() => this.season()?.competitionType === 'CUP');
+  showPlayerTable = computed(() => {
+    const s = this.season();
+    if (!s || s.competitionType !== 'CUP') return true;
+    return s.cupConfig?.bracketMode === 'CLUB_TEAMS' && s.cupConfig?.playerTableEnabled !== false;
+  });
+  hasCupBracket = computed(() =>
+    Boolean(this.liveCupBracket()?.hasBracket || this.season()?.cupConfig?.cupBracketSlots?.length),
   );
 
   liveUrl = computed(() => {
@@ -142,6 +170,12 @@ export class SeasonComponent implements OnInit, OnDestroy {
           isReadOnly: readOnly,
           logoUrl: currentSeason.logoUrl,
         });
+      }
+    });
+
+    effect(() => {
+      if (!this.showPlayerTable() && this.activeTab() === 'table') {
+        this.activeTab.set('all');
       }
     });
   }
@@ -232,6 +266,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.matches.set(sorted);
     if (sorted.length > 0) this.activeMatchweek.set(sorted[0].matchweek);
     this.tableData.set(res.table);
+    this.liveCupStandings.set(res?.cupStandings ?? null);
+    this.liveCupBracket.set(res?.cupBracket ?? null);
     this.statsRefreshTrigger.update((v) => v + 1);
     if (Array.isArray(res?.recentMilestones) && res.recentMilestones.length > 0) {
       this.enqueueMilestones(res.recentMilestones);
@@ -287,8 +323,49 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
   }
 
-  setActiveTab(tab: 'all' | 'matches' | 'table' | 'stats' | 'milestones') {
+  setActiveTab(tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'stats' | 'milestones') {
     this.activeTab.set(tab);
+  }
+
+  onCupSeasonUpdated(updatedSeason: any) {
+    if (updatedSeason) {
+      this.season.set(updatedSeason);
+      this.statsRefreshTrigger.update((v) => v + 1);
+    }
+  }
+
+  onCupBracketChanged() {
+    const sid = this.seasonId();
+    if (sid) {
+      this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+      this.refreshMatchesAndTableSilently(sid);
+    }
+    this.statsRefreshTrigger.update((v) => v + 1);
+  }
+
+  onPlayBracketSlotMatch(ctx: CupMatchLaunchContext) {
+    if (ctx.existingMatchId) {
+      const existing = this.matches().find((m) => m.id === ctx.existingMatchId);
+      if (existing && !existing.finished) {
+        this.cupMatchContext.set(ctx);
+        this.editMatch(existing);
+        return;
+      }
+    }
+    const l = this.league();
+    if (l?.maxMatchesPerDay && (l.todayMatchesCount ?? 0) >= l.maxMatchesPerDay) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto dzienny limit ${l.maxMatchesPerDay} meczów w tej lidze.`,
+          `Reached daily limit of ${l.maxMatchesPerDay} matches in this league.`,
+        ),
+        'error',
+      );
+      return;
+    }
+    this.editingMatch.set(null);
+    this.cupMatchContext.set(ctx);
+    this.showMatchForm.set(true);
   }
 
   codeCopied = signal(false);
@@ -348,6 +425,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       }
     }
     this.editingMatch.set(null);
+    this.cupMatchContext.set(null);
     this.showMatchForm.set(true);
   }
 
@@ -361,6 +439,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   closeForm() {
     this.showMatchForm.set(false);
     this.editingMatch.set(null);
+    this.cupMatchContext.set(null);
   }
 
   onMilestonesDetected(events: MilestoneEvent[]) {
@@ -415,8 +494,12 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   onMatchFormSaved(savedMatchId?: string) {
     this.closeForm();
-    if (this.seasonId()) {
-      this.refreshMatchesAndTableSilently(this.seasonId()!, savedMatchId ?? null);
+    const sid = this.seasonId();
+    if (sid) {
+      this.refreshMatchesAndTableSilently(sid, savedMatchId ?? null);
+      if (this.season()?.competitionType === 'CUP') {
+        this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+      }
     }
     const leagueId = this.league()?.id;
     if (leagueId) {
@@ -458,8 +541,12 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
     this.matchService.deleteMatch(matchId, true).subscribe({
       next: () => {
-        if (this.seasonId()) {
-          this.refreshMatchesAndTableSilently(this.seasonId()!);
+        const sid = this.seasonId();
+        if (sid) {
+          this.refreshMatchesAndTableSilently(sid);
+          if (this.season()?.competitionType === 'CUP') {
+            this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+          }
         }
         if (this.editingMatch()?.id === matchId) this.closeForm();
         this.statsRefreshTrigger.update((v) => v + 1);
@@ -506,5 +593,16 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   closeMatchDetails() {
     this.viewingMatch.set(null);
+  }
+
+  resolveMatchSideName(side: any): string {
+    if (!side) return '';
+    if (side.teamId || (side.teamName && side.teamName !== 'Unknown')) {
+      return side.teamName || '';
+    }
+    if (Array.isArray(side.players) && side.players.length > 0) {
+      return side.players.map((p: any) => p.alias).join(' / ');
+    }
+    return side.teamName || '';
   }
 }

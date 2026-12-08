@@ -712,9 +712,22 @@ export class SeasonTablePanelComponent implements OnDestroy {
 
   private readonly resolvedLeague = signal<League | null>(null);
   private lastFetchedLeagueId: string | null = null;
+  private lastDefaultSortKeySig: string | null = null;
 
   effectiveLeague = computed(() => this.league() ?? this.resolvedLeague());
   isPlayerEloEnabled = computed(() => this.effectiveLeague()?.playerEloEnabled !== false);
+  defaultSortKey = computed<'winRatio' | 'currentElo' | 'points'>(() => {
+    const s = this.season();
+    if (s?.competitionType === 'CUP' && s?.cupConfig?.playerTableSortBy) {
+      if (s.cupConfig.playerTableSortBy === 'ELO') {
+        return this.isPlayerEloEnabled() ? 'currentElo' : 'winRatio';
+      }
+      if (s.cupConfig.playerTableSortBy === 'POINTS') {
+        return 'points';
+      }
+    }
+    return 'winRatio';
+  });
   showMixedEloNote = computed(
     () => this.isPlayerEloEnabled() && this.effectiveLeague()?.matchFormat === 'MIXED',
   );
@@ -781,7 +794,7 @@ export class SeasonTablePanelComponent implements OnDestroy {
     if (this.isFinishedSeason()) {
       return row?.rank ?? index + 1;
     }
-    if (this.sortKey() === 'winRatio' && this.sortDirection() === 'desc' && !this.filterByMinMatches()) {
+    if (this.sortKey() === this.defaultSortKey() && this.sortDirection() === 'desc' && !this.filterByMinMatches()) {
       return row?.rank ?? index + 1;
     }
     return index + 1;
@@ -819,7 +832,7 @@ export class SeasonTablePanelComponent implements OnDestroy {
     }
 
     return data.sort((a, b) => {
-      if (isFinished && min > 0 && key === 'winRatio' && dir === 'desc') {
+      if (isFinished && min > 0 && key === this.defaultSortKey() && dir === 'desc') {
         const qA = this.isQualified(a);
         const qB = this.isQualified(b);
         if (qA !== qB) return qA ? -1 : 1;
@@ -862,6 +875,17 @@ export class SeasonTablePanelComponent implements OnDestroy {
           next: (l) => this.resolvedLeague.set(l),
           error: () => {},
         });
+      }
+    });
+
+    effect(() => {
+      const s = this.season();
+      const targetKey = this.defaultSortKey();
+      const sig = `${s?.id ?? ''}:${targetKey}`;
+      if (s && sig !== this.lastDefaultSortKeySig) {
+        this.lastDefaultSortKeySig = sig;
+        this.sortKey.set(targetKey);
+        this.sortDirection.set('desc');
       }
     });
 

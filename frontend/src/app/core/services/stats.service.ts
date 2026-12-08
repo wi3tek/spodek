@@ -183,6 +183,7 @@ export interface PlayerRecentMatch {
 export interface PlayerSeasonCareerStats {
   seasonId: string;
   seasonName: string;
+  competitionType?: 'SEASON' | 'CUP' | string;
   status: string;
   startDate?: string | null;
   endDate?: string | null;
@@ -218,9 +219,8 @@ export interface PlayerLeagueCareerStats {
   redCards: number;
   winRatio: number;
   winPercentage: number;
-  titlesCount: number;
-  runnerUpCount: number;
-  thirdPlaceCount: number;
+  seasonTitlesCount: number;
+  cupTitlesCount: number;
   seasons: PlayerSeasonCareerStats[];
 }
 
@@ -239,9 +239,8 @@ export interface PlayerCareerTotals {
   winRatio: number;
   winPercentage: number;
   highestCurrentElo: number;
-  titlesCount: number;
-  runnerUpCount: number;
-  thirdPlaceCount: number;
+  seasonTitlesCount: number;
+  cupTitlesCount: number;
 }
 
 export interface PlayerCareerStatsResponse {

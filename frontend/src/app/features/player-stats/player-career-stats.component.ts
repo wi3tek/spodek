@@ -49,23 +49,17 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
               <span class="masthead-pill">🏟️ {{ i18n.pick('Ligi:', 'Leagues:') }} {{ c.totals.leaguesCount }}</span>
               <span class="masthead-pill">📅 {{ i18n.pick('Sezony:', 'Seasons:') }} {{ c.totals.seasonsCount }}</span>
               <span class="masthead-pill masthead-pill--gold">⭐ Max ELO: {{ c.totals.highestCurrentElo | number: '1.0-0' }}</span>
-              @if (c.totals.titlesCount > 0) {
+              @if (c.totals.seasonTitlesCount > 0) {
                 <span
                   class="masthead-pill trophy-pill trophy-pill--gold"
-                  [title]="i18n.pick('Mistrzostwo', 'Championship')"
-                >🏆 ×{{ c.totals.titlesCount }}</span>
+                  [title]="i18n.pick('Mistrzostwo Sezonu', 'Season Championship')"
+                >👑 ×{{ c.totals.seasonTitlesCount }}</span>
               }
-              @if (c.totals.runnerUpCount > 0) {
+              @if (c.totals.cupTitlesCount > 0) {
                 <span
-                  class="masthead-pill trophy-pill trophy-pill--silver"
-                  [title]="i18n.pick('2. miejsce', '2nd place')"
-                >🥈 ×{{ c.totals.runnerUpCount }}</span>
-              }
-              @if (c.totals.thirdPlaceCount > 0) {
-                <span
-                  class="masthead-pill trophy-pill trophy-pill--bronze"
-                  [title]="i18n.pick('3. miejsce', '3rd place')"
-                >🥉 ×{{ c.totals.thirdPlaceCount }}</span>
+                  class="masthead-pill trophy-pill trophy-pill--gold"
+                  [title]="i18n.pick('Wygrany Puchar', 'Cup Winner')"
+                >🏆 ×{{ c.totals.cupTitlesCount }}</span>
               }
             </div>
           </div>
@@ -172,23 +166,17 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                     <span class="mini-pill">⚽ <strong>{{ l.goals }}</strong></span>
                     <span class="mini-pill">👟 <strong>{{ l.assists }}</strong></span>
                     <span class="mini-pill mini-pill--gold">ELO: <strong>{{ l.currentElo | number: '1.0-0' }}</strong></span>
-                    @if (l.titlesCount > 0) {
+                    @if (l.seasonTitlesCount > 0) {
                       <span
                         class="mini-pill trophy-pill trophy-pill--gold"
-                        [title]="i18n.pick('Mistrzostwo', 'Championship')"
-                      >🏆 <strong>×{{ l.titlesCount }}</strong></span>
+                        [title]="i18n.pick('Mistrzostwo Sezonu', 'Season Championship')"
+                      >👑 <strong>×{{ l.seasonTitlesCount }}</strong></span>
                     }
-                    @if (l.runnerUpCount > 0) {
+                    @if (l.cupTitlesCount > 0) {
                       <span
-                        class="mini-pill trophy-pill trophy-pill--silver"
-                        [title]="i18n.pick('2. miejsce', '2nd place')"
-                      >🥈 <strong>×{{ l.runnerUpCount }}</strong></span>
-                    }
-                    @if (l.thirdPlaceCount > 0) {
-                      <span
-                        class="mini-pill trophy-pill trophy-pill--bronze"
-                        [title]="i18n.pick('3. miejsce', '3rd place')"
-                      >🥉 <strong>×{{ l.thirdPlaceCount }}</strong></span>
+                        class="mini-pill trophy-pill trophy-pill--gold"
+                        [title]="i18n.pick('Wygrany Puchar', 'Cup Winner')"
+                      >🏆 <strong>×{{ l.cupTitlesCount }}</strong></span>
                     }
                   </div>
                 </div>
@@ -226,7 +214,11 @@ import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda
                           @if (s.status === 'FINISHED') {
                             @if (s.qualified && s.rank != null) {
                               @if (s.rank === 1) {
-                                <span class="rank-badge rank-badge--gold" [title]="i18n.pick('Mistrzostwo', 'Championship')">🏆 1.</span>
+                                @if (s.competitionType === 'CUP') {
+                                  <span class="rank-badge rank-badge--gold" [title]="i18n.pick('Wygrany Puchar', 'Cup Winner')">🏆 1.</span>
+                                } @else {
+                                  <span class="rank-badge rank-badge--gold" [title]="i18n.pick('Mistrzostwo Sezonu', 'Season Championship')">👑 1.</span>
+                                }
                               } @else if (s.rank === 2) {
                                 <span class="rank-badge rank-badge--silver" [title]="i18n.pick('2. miejsce', '2nd place')">🥈 2.</span>
                               } @else if (s.rank === 3) {

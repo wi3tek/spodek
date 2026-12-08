@@ -47,6 +47,11 @@
               <span class="ms-sep">:</span>
               <span class="ms-digit">{{ awayGoals }}</span>
             </div>
+            @if (newMatch.penaltyHomeGoals != null && newMatch.penaltyAwayGoals != null) {
+              <span class="ms-pk-pill">
+                ({{ i18n.pick('k.', 'pen.') }} {{ newMatch.penaltyHomeGoals }}:{{ newMatch.penaltyAwayGoals }})
+              </span>
+            }
             <span class="ms-status-pill" [class.finished]="newMatch.finished">
               <app-spoda-icon [name]="newMatch.finished ? 'lock' : 'football'" [size]="11" />
               {{ newMatch.finished ? i18n.pick('Koniec', 'FT') : i18n.pick('Live', 'Live') }}
@@ -131,9 +136,170 @@
           </button>
         </div>
       </div>
+
+      @if (isPenaltiesEligible()) {
+        <div class="cup-penalties-card animate-in">
+          <div class="pk-card-header">
+            <h4><app-spoda-icon name="target" [size]="15" /> {{ i18n.pick('Rzuty karne (PK)', 'Penalty Shootout (PK)') }}</h4>
+            @if (newMatch.penaltyHomeGoals != null || newMatch.penaltyAwayGoals != null) {
+              <button type="button" class="btn-change-team" (click)="clearPenalties()">
+                {{ i18n.pick('Wyczyść PK', 'Clear PK') }}
+              </button>
+            }
+          </div>
+
+          <div class="pk-inputs-grid">
+            <div class="stat-stepper stat-stepper--primary">
+              <label>{{ i18n.pick('Karne Gospodarze', 'Home Penalties') }}</label>
+              <div class="stepper-controls">
+                <button type="button" (click)="changePenaltyGoals('home', -1)">-</button>
+                <input
+                  type="number"
+                  [ngModel]="newMatch.penaltyHomeGoals"
+                  (ngModelChange)="changePenaltyGoals('home', null, $event)"
+                  min="0"
+                  max="99"
+                  placeholder="0"
+                  (focus)="selectContent($event)"
+                />
+                <button type="button" (click)="changePenaltyGoals('home', 1)">+</button>
+              </div>
+            </div>
+
+            <span class="pk-colon">:</span>
+
+            <div class="stat-stepper stat-stepper--primary">
+              <label>{{ i18n.pick('Karne Goście', 'Away Penalties') }}</label>
+              <div class="stepper-controls">
+                <button type="button" (click)="changePenaltyGoals('away', -1)">-</button>
+                <input
+                  type="number"
+                  [ngModel]="newMatch.penaltyAwayGoals"
+                  (ngModelChange)="changePenaltyGoals('away', null, $event)"
+                  min="0"
+                  max="99"
+                  placeholder="0"
+                  (focus)="selectContent($event)"
+                />
+                <button type="button" (click)="changePenaltyGoals('away', 1)">+</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="spoda-hint pk-hint">
+            <app-spoda-icon name="info" [size]="13" />
+            {{
+              i18n.pick(
+                'Rzuty karne (PK) rozstrzygają awans w pucharze (FIFA ELO: 0.75 / 0.50) i NIE zwiększają bramek zawodników.',
+                'Penalty shootouts decide cup advancement (FIFA ELO: 0.75 / 0.50) and do NOT add to player goals.'
+              )
+            }}
+          </p>
+        </div>
+      }
     </div>
 
     <div class="match-modal-scroll-body" [class.mobile-fill]="activeMobileTab() === 'home' || activeMobileTab() === 'away'">
+      @if (isCup()) {
+        <div class="cup-context-bar">
+          <div class="cup-context-row">
+            <label class="cup-ctx-field">
+              <span><app-spoda-icon name="trophy" [size]="12" /> {{ i18n.pick('Etap pucharu', 'Cup stage') }}</span>
+              <select
+                class="search-input"
+                [disabled]="!!editingMatch()"
+                [ngModel]="newMatch.cupStage || ''"
+                (ngModelChange)="onCupStageChange($event)"
+              >
+                @for (st of availableCupStages(); track st.value) {
+                  <option [value]="st.value">{{ st.label }}</option>
+                }
+              </select>
+            </label>
+
+            @if (newMatch.cupStage === 'GROUP_STAGE' && cupGroups().length > 0) {
+              <label class="cup-ctx-field">
+                <span>{{ i18n.pick('Grupa', 'Group') }}</span>
+                <select
+                  class="search-input"
+                  [disabled]="!!editingMatch()"
+                  [ngModel]="newMatch.cupGroupId || ''"
+                  (ngModelChange)="newMatch.cupGroupId = $event || null"
+                >
+                  @for (g of cupGroups(); track g.groupId) {
+                    <option [value]="g.groupId">{{ g.name }}</option>
+                  }
+                </select>
+              </label>
+
+              @if (!editingMatch() && selectedGroupEntries().length > 0) {
+                <label class="cup-ctx-field">
+                  <span>{{ i18n.pick('Gospodarze z grupy', 'Group Home') }}</span>
+                  <select class="search-input" [ngModel]="''" (ngModelChange)="applyGroupEntryToSide('home', $event)">
+                    <option value="">{{ i18n.pick('— Wybierz z grupy —', '— Pick from group —') }}</option>
+                    @for (e of selectedGroupEntries(); track e.entryId) {
+                      <option [value]="e.entryId">{{ e.displayName }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="cup-ctx-field">
+                  <span>{{ i18n.pick('Goście z grupy', 'Group Away') }}</span>
+                  <select class="search-input" [ngModel]="''" (ngModelChange)="applyGroupEntryToSide('away', $event)">
+                    <option value="">{{ i18n.pick('— Wybierz z grupy —', '— Pick from group —') }}</option>
+                    @for (e of selectedGroupEntries(); track e.entryId) {
+                      <option [value]="e.entryId">{{ e.displayName }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            }
+
+            @if (slotsForSelectedStage().length > 0) {
+              <label class="cup-ctx-field cup-ctx-field--wide">
+                <span>{{ i18n.pick('Para drabinki', 'Bracket tie') }}</span>
+                <select
+                  class="search-input"
+                  [disabled]="!!editingMatch()"
+                  [ngModel]="newMatch.cupTieId || ''"
+                  (ngModelChange)="onCupSlotSelected($event)"
+                >
+                  <option value="">{{ i18n.pick('— Wybierz parę —', '— Select tie —') }}</option>
+                  @for (sl of slotsForSelectedStage(); track sl.slotId) {
+                    <option [value]="sl.tieId || sl.slotId">{{ formatSlotLabel(sl) }}</option>
+                  }
+                </select>
+              </label>
+
+              @if (isCurrentTieTwoLegged()) {
+                <label class="cup-ctx-field">
+                  <span>{{ i18n.pick('Mecz dwumeczu', 'Leg') }}</span>
+                  <select
+                    class="search-input"
+                    [disabled]="!!editingMatch()"
+                    [ngModel]="newMatch.legNumber || 1"
+                    (ngModelChange)="onLegNumberChange($event)"
+                  >
+                    <option [ngValue]="1">{{ i18n.pick('1. mecz', '1st leg') }}</option>
+                    <option [ngValue]="2">{{ i18n.pick('Rewanż (2. mecz)', '2nd leg') }}</option>
+                  </select>
+                </label>
+              }
+            }
+          </div>
+
+          @if (previousLegSummary(); as agg) {
+            <div class="cup-agg-pill">
+              <span>{{ i18n.pick('1. mecz:', '1st leg:') }} <strong>{{ agg.prevHomeGoals }}:{{ agg.prevAwayGoals }}</strong></span>
+              <span class="agg-sep">•</span>
+              <span>{{ i18n.pick('Łącznie w dwumeczu:', 'Aggregate:') }} <strong>{{ agg.aggHome }}:{{ agg.aggAway }}</strong></span>
+              @if (agg.aggHome === agg.aggAway) {
+                <span class="agg-pk-tag">{{ i18n.pick('Remis — wymagane karne (PK) przy końcu!', 'Draw — penalties (PK) required on finish!') }}</span>
+              }
+            </div>
+          }
+        </div>
+      }
+
       @if (!editingMatch()) {
         <div class="squad-setup-wrap" [class.mobile-hidden]="activeMobileTab() !== 'squad'">
           <div class="form-section-squad">
@@ -337,6 +503,13 @@
             {{ i18n.pick('Gospodarze', 'Home') }}
             <span class="side-format-count">({{ newMatch.homeSide.players.length }}/{{ minPlayersPerSide() === maxPlayersPerSide() ? maxPlayersPerSide() : '1–' + maxPlayersPerSide() }})</span>
           </h3>
+
+          @if (isParticipantsCup() && !newMatch.homeSide.teamId) {
+            <div class="participant-side-pill">
+              <app-spoda-icon name="users" [size]="15" />
+              <span>{{ newMatch.homeSide.teamName || formatSidePlayersPreview(newMatch.homeSide.players) }}</span>
+            </div>
+          }
 
           @if (!newMatch.homeSide.teamId) {
             <div class="input-group team-input-row">
@@ -558,6 +731,13 @@
             <span class="side-format-count">({{ newMatch.awaySide.players.length }}/{{ minPlayersPerSide() === maxPlayersPerSide() ? maxPlayersPerSide() : '1–' + maxPlayersPerSide() }})</span>
           </h3>
 
+          @if (isParticipantsCup() && !newMatch.awaySide.teamId) {
+            <div class="participant-side-pill">
+              <app-spoda-icon name="users" [size]="15" />
+              <span>{{ newMatch.awaySide.teamName || formatSidePlayersPreview(newMatch.awaySide.players) }}</span>
+            </div>
+          }
+
           @if (!newMatch.awaySide.teamId) {
             <div class="input-group team-input-row">
               <input class="search-input" type="text"
@@ -754,6 +934,67 @@
           </div>
         </div>
       </div>
+
+      @if (isPenaltiesEligible()) {
+        <div class="cup-penalties-card animate-in">
+          <div class="pk-card-header">
+            <h4><app-spoda-icon name="target" [size]="15" /> {{ i18n.pick('Rzuty karne (PK)', 'Penalty Shootout (PK)') }}</h4>
+            @if (newMatch.penaltyHomeGoals != null || newMatch.penaltyAwayGoals != null) {
+              <button type="button" class="btn-change-team" (click)="clearPenalties()">
+                {{ i18n.pick('Wyczyść PK', 'Clear PK') }}
+              </button>
+            }
+          </div>
+
+          <div class="pk-inputs-grid">
+            <div class="stat-stepper stat-stepper--primary">
+              <label>{{ i18n.pick('Karne Gospodarze', 'Home Penalties') }}</label>
+              <div class="stepper-controls">
+                <button type="button" (click)="changePenaltyGoals('home', -1)">-</button>
+                <input
+                  type="number"
+                  [ngModel]="newMatch.penaltyHomeGoals"
+                  (ngModelChange)="changePenaltyGoals('home', null, $event)"
+                  min="0"
+                  max="99"
+                  placeholder="0"
+                  (focus)="selectContent($event)"
+                />
+                <button type="button" (click)="changePenaltyGoals('home', 1)">+</button>
+              </div>
+            </div>
+
+            <span class="pk-colon">:</span>
+
+            <div class="stat-stepper stat-stepper--primary">
+              <label>{{ i18n.pick('Karne Goście', 'Away Penalties') }}</label>
+              <div class="stepper-controls">
+                <button type="button" (click)="changePenaltyGoals('away', -1)">-</button>
+                <input
+                  type="number"
+                  [ngModel]="newMatch.penaltyAwayGoals"
+                  (ngModelChange)="changePenaltyGoals('away', null, $event)"
+                  min="0"
+                  max="99"
+                  placeholder="0"
+                  (focus)="selectContent($event)"
+                />
+                <button type="button" (click)="changePenaltyGoals('away', 1)">+</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="spoda-hint pk-hint">
+            <app-spoda-icon name="info" [size]="13" />
+            {{
+              i18n.pick(
+                'Rzuty karne (PK) rozstrzygają awans w pucharze (FIFA ELO: 0.75 / 0.50) i NIE zwiększają bramek zawodników.',
+                'Penalty shootouts decide cup advancement (FIFA ELO: 0.75 / 0.50) and do NOT add to player goals.'
+              )
+            }}
+          </p>
+        </div>
+      }
     </div>
 
     <div class="comments-input-section" [class.mobile-hidden]="activeMobileTab() !== 'comments'">
@@ -972,6 +1213,67 @@
           }
         </div>
       </div>
+
+      @if (isPenaltiesEligible()) {
+        <div class="cup-penalties-card animate-in">
+          <div class="pk-card-header">
+            <h4><app-spoda-icon name="target" [size]="15" /> {{ i18n.pick('Rzuty karne (PK)', 'Penalty Shootout (PK)') }}</h4>
+            @if (newMatch.penaltyHomeGoals != null || newMatch.penaltyAwayGoals != null) {
+              <button type="button" class="btn-change-team" (click)="clearPenalties()">
+                {{ i18n.pick('Wyczyść PK', 'Clear PK') }}
+              </button>
+            }
+          </div>
+
+          <div class="pk-inputs-grid">
+            <div class="stat-stepper stat-stepper--primary">
+              <label>{{ i18n.pick('Karne Gospodarze', 'Home Penalties') }}</label>
+              <div class="stepper-controls">
+                <button type="button" (click)="changePenaltyGoals('home', -1)">-</button>
+                <input
+                  type="number"
+                  [ngModel]="newMatch.penaltyHomeGoals"
+                  (ngModelChange)="changePenaltyGoals('home', null, $event)"
+                  min="0"
+                  max="99"
+                  placeholder="0"
+                  (focus)="selectContent($event)"
+                />
+                <button type="button" (click)="changePenaltyGoals('home', 1)">+</button>
+              </div>
+            </div>
+
+            <span class="pk-colon">:</span>
+
+            <div class="stat-stepper stat-stepper--primary">
+              <label>{{ i18n.pick('Karne Goście', 'Away Penalties') }}</label>
+              <div class="stepper-controls">
+                <button type="button" (click)="changePenaltyGoals('away', -1)">-</button>
+                <input
+                  type="number"
+                  [ngModel]="newMatch.penaltyAwayGoals"
+                  (ngModelChange)="changePenaltyGoals('away', null, $event)"
+                  min="0"
+                  max="99"
+                  placeholder="0"
+                  (focus)="selectContent($event)"
+                />
+                <button type="button" (click)="changePenaltyGoals('away', 1)">+</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="spoda-hint pk-hint">
+            <app-spoda-icon name="info" [size]="13" />
+            {{
+              i18n.pick(
+                'Rzuty karne (PK) rozstrzygają awans w pucharze (FIFA ELO: 0.75 / 0.50) i NIE zwiększają bramek zawodników.',
+                'Penalty shootouts decide cup advancement (FIFA ELO: 0.75 / 0.50) and do NOT add to player goals.'
+              )
+            }}
+          </p>
+        </div>
+      }
     </div>
   </div>
 }

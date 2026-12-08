@@ -5,6 +5,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.AdminUserDtos;
+import pl.backend.spodek.dto.CupBracketDtos.*;
+import pl.backend.spodek.dto.CupStandingsDtos.CupStandingsResponse;
+import pl.backend.spodek.dto.CupStandingsDtos.GenerateCupBracketRequest;
 import pl.backend.spodek.dto.RestDtos.SeasonResponse;
 import pl.backend.spodek.dto.RestDtos.SeasonUpsertRequest;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
@@ -14,6 +17,8 @@ import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
+import pl.backend.spodek.service.CupBracketService;
+import pl.backend.spodek.service.CupStandingsService;
 import pl.backend.spodek.service.SeasonService;
 
 import java.util.Comparator;
@@ -26,6 +31,8 @@ import java.util.Set;
 public class SeasonController {
 
     private final SeasonService seasonService;
+    private final CupStandingsService cupStandingsService;
+    private final CupBracketService cupBracketService;
     private final LeagueAccessService accessService;
     private final UserRepository userRepository;
     private final RestEntityMapper mapper;
@@ -41,12 +48,16 @@ public class SeasonController {
 
     @PostMapping
     public SeasonResponse createSeason(@Valid @RequestBody SeasonUpsertRequest request) {
-        return mapper.toSeasonResponse(seasonService.createSeason(mapper.toSeason(request)));
+        Season created = seasonService.createSeason(mapper.toSeason(request));
+        League league = accessService.getLeagueOrThrow(created.getLeagueId());
+        return toScopedSeasonResponse(created, league, accessService.getCurrentUser());
     }
 
     @PutMapping("/{id}")
     public SeasonResponse updateSeason(@PathVariable String id, @Valid @RequestBody SeasonUpsertRequest request) {
-        return mapper.toSeasonResponse(seasonService.updateSeason(id, mapper.toSeason(request)));
+        Season updated = seasonService.updateSeason(id, mapper.toSeason(request));
+        League league = accessService.getLeagueOrThrow(updated.getLeagueId());
+        return toScopedSeasonResponse(updated, league, accessService.getCurrentUser());
     }
 
     @DeleteMapping("/{id}")
@@ -71,6 +82,10 @@ public class SeasonController {
 
         String exposedLiveCode = (isPublic || canManage || isEditor) ? base.liveCode() : null;
         Set<String> exposedEditors = canManage ? base.editorUserIds() : Set.of();
+        boolean hasPlayedMatches = season.isCup() && seasonService.hasPlayedMatches(season.getId());
+        SeasonService.CupChampions champions = season.isCup()
+                ? seasonService.resolveCupChampions(season)
+                : SeasonService.CupChampions.EMPTY;
 
         return new SeasonResponse(
                 base.id(),
@@ -89,7 +104,13 @@ public class SeasonController {
                 exposedEditors,
                 base.createdAt(),
                 base.updatedAt(),
-                base.lastMatchAt()
+                base.lastMatchAt(),
+                base.competitionType(),
+                base.cupConfig(),
+                hasPlayedMatches,
+                champions.cupChampionName(),
+                champions.cupPlayerChampionId(),
+                champions.cupPlayerChampionAlias()
         );
     }
 
@@ -97,6 +118,82 @@ public class SeasonController {
     public ResponseEntity<List<SeasonTableEntryDTO>> getSeasonTable(@PathVariable String seasonId) {
         accessService.assertCanViewSeason(seasonId);
         return ResponseEntity.ok(seasonService.getSeasonTable(seasonId));
+    }
+
+    @GetMapping("/{seasonId}/cup-standings")
+    public ResponseEntity<CupStandingsResponse> getCupStandings(
+            @PathVariable String seasonId,
+            @RequestParam(required = false) String tieBreaker,
+            @RequestParam(required = false) String crossGroupMethod
+    ) {
+        accessService.assertCanViewSeason(seasonId);
+        return ResponseEntity.ok(cupStandingsService.computeStandings(seasonId, tieBreaker, crossGroupMethod));
+    }
+
+    @PostMapping("/{seasonId}/cup-standings/generate-bracket")
+    public ResponseEntity<SeasonResponse> generateCupBracket(
+            @PathVariable String seasonId,
+            @Valid @RequestBody(required = false) GenerateCupBracketRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        Season saved = cupStandingsService.generateBracket(seasonId, request);
+        League league = accessService.getLeagueOrThrow(saved.getLeagueId());
+        return ResponseEntity.ok(toScopedSeasonResponse(saved, league, accessService.getCurrentUser()));
+    }
+
+    @GetMapping("/{seasonId}/cup-bracket")
+    public ResponseEntity<CupBracketResponse> getCupBracket(@PathVariable String seasonId) {
+        accessService.assertCanViewSeason(seasonId);
+        return ResponseEntity.ok(cupBracketService.getBracket(seasonId));
+    }
+
+    @PostMapping("/{seasonId}/cup-bracket/generate")
+    public ResponseEntity<CupBracketResponse> generateCupBracketView(
+            @PathVariable String seasonId,
+            @Valid @RequestBody(required = false) GenerateCupBracketRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        cupStandingsService.generateBracket(seasonId, request);
+        return ResponseEntity.ok(cupBracketService.getBracket(seasonId));
+    }
+
+    @PostMapping("/{seasonId}/cup-bracket/slots/{slotId}/walkover")
+    public ResponseEntity<CupBracketResponse> awardCupWalkover(
+            @PathVariable String seasonId,
+            @PathVariable String slotId,
+            @Valid @RequestBody(required = false) CupWalkoverRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupBracketService.awardWalkover(seasonId, slotId, request));
+    }
+
+    @PutMapping("/{seasonId}/cup-bracket/slots/{slotId}/participant")
+    public ResponseEntity<CupBracketResponse> updateCupSlotParticipant(
+            @PathVariable String seasonId,
+            @PathVariable String slotId,
+            @Valid @RequestBody UpdateCupSlotParticipantRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupBracketService.updateSlotParticipant(seasonId, slotId, request));
+    }
+
+    @PutMapping("/{seasonId}/cup-bracket/slots/{slotId}/pairing")
+    public ResponseEntity<CupBracketResponse> updateCupSlotPairing(
+            @PathVariable String seasonId,
+            @PathVariable String slotId,
+            @Valid @RequestBody UpdateCupSlotPairingRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupBracketService.updateSlotPairing(seasonId, slotId, request));
+    }
+
+    @PutMapping("/{seasonId}/cup-bracket/slots/swap")
+    public ResponseEntity<CupBracketResponse> swapCupBracketSlots(
+            @PathVariable String seasonId,
+            @Valid @RequestBody SwapCupBracketSlotsRequest request
+    ) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupBracketService.swapSlotParticipants(seasonId, request));
     }
 
     public record SeasonPermissionsResponse(

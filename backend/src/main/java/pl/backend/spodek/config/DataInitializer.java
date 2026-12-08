@@ -37,8 +37,15 @@ public class DataInitializer implements CommandLineRunner {
     @Value("${app.admin.name:admin}")
     private String adminName;
 
+    @Value("${app.dev.test-user.enabled:false}")
+    private boolean testUserEnabled;
+
     @Override
     public void run(String... args) {
+        if (testUserEnabled) {
+            ensureTestUser();
+        }
+
         Set<String> targetEmails = new LinkedHashSet<>();
         if (adminEmails != null && !adminEmails.isBlank()) {
             Arrays.stream(adminEmails.split(","))
@@ -140,6 +147,28 @@ public class DataInitializer implements CommandLineRunner {
 
         userRepository.save(admin);
         log.info(">>> Predefined admin ensured: {}", email);
+    }
+
+    private void ensureTestUser() {
+        String email = "test@spodek.local";
+        if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
+            return;
+        }
+
+        String name = userRepository.findByEmailOrName(email, "test").isPresent() ? email : "test";
+
+        AppUser testUser = AppUser.builder()
+                .email(email)
+                .name(name)
+                .password(passwordEncoder.encode("test123"))
+                .role(AppUser.ROLE_USER)
+                .plan(AppUser.PLAN_PRO)
+                .onboardingCompleted(true)
+                .authProvider("LOCAL")
+                .build();
+
+        userRepository.save(testUser);
+        log.info(">>> Dev test user ensured: {} (PRO)", email);
     }
 
     private String generateRandomPassword() {

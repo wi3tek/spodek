@@ -42,6 +42,15 @@ public class Match extends BaseDocument {
     private boolean finished;
     private List<String> comments = new ArrayList<>();
 
+    // Opcjonalne pola turniejowe (tryb CUP)
+    private String cupStage;
+    private String cupGroupId;
+    private String cupTieId;
+    private Integer legNumber;
+    private Integer penaltyHomeGoals;
+    private Integer penaltyAwayGoals;
+    private String penaltyWinnerSide; // "HOME" | "AWAY"
+
     @Data
     public static class MatchSide {
         private String teamId;

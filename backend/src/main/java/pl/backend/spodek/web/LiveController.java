@@ -6,11 +6,15 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import pl.backend.spodek.dto.CupBracketDtos.CupBracketResponse;
+import pl.backend.spodek.dto.CupStandingsDtos.CupStandingsResponse;
 import pl.backend.spodek.dto.LiveResponse;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.dto.TeamStatsDto;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.SeasonRepository;
+import pl.backend.spodek.service.CupBracketService;
+import pl.backend.spodek.service.CupStandingsService;
 import pl.backend.spodek.service.LiveService;
 import pl.backend.spodek.service.LiveStreamService;
 import pl.backend.spodek.service.SeasonService;
@@ -27,6 +31,8 @@ public class LiveController {
     private final LiveService liveService;
     private final LiveStreamService liveStreamService;
     private final SeasonService seasonService;
+    private final CupStandingsService cupStandingsService;
+    private final CupBracketService cupBracketService;
     private final SeasonRepository seasonRepository;
     private final TeamStatsService teamStatsService;
     private final StatsService statsService;
@@ -70,5 +76,21 @@ public class LiveController {
     public ResponseEntity<StatsDto.LeagueMilestonesResponse> getMilestonesByCode(@PathVariable String seasonCode) {
         Season season = seasonService.getBySeasonCode(seasonCode);
         return ResponseEntity.ok(statsService.generateLeagueMilestones(season.getLeagueId(), season.getId()));
+    }
+
+    @GetMapping("/cup-standings/code/{seasonCode}")
+    public ResponseEntity<CupStandingsResponse> getCupStandingsByCode(
+            @PathVariable String seasonCode,
+            @RequestParam(required = false) String tieBreaker,
+            @RequestParam(required = false) String crossGroupMethod
+    ) {
+        Season season = seasonService.getBySeasonCode(seasonCode);
+        return ResponseEntity.ok(cupStandingsService.computeStandings(season, tieBreaker, crossGroupMethod));
+    }
+
+    @GetMapping("/cup-bracket/code/{seasonCode}")
+    public ResponseEntity<CupBracketResponse> getCupBracketByCode(@PathVariable String seasonCode) {
+        Season season = seasonService.getBySeasonCode(seasonCode);
+        return ResponseEntity.ok(cupBracketService.getBracket(season));
     }
 }

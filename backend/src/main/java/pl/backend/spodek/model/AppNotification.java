@@ -27,6 +27,7 @@ public class AppNotification {
     public static final String TYPE_PLAYER_CLAIM_ACCEPTED = "PLAYER_CLAIM_ACCEPTED";
     public static final String TYPE_PLAYER_CLAIM_REJECTED = "PLAYER_CLAIM_REJECTED";
     public static final String TYPE_PLAYER_CLAIM_UNDONE = "PLAYER_CLAIM_UNDONE";
+    public static final String TYPE_CUP_RULES_CHANGED = "CUP_RULES_CHANGED";
 
     @Id
     private String id;

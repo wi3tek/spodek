@@ -10,6 +10,7 @@ const ICON_TONES: Partial<Record<string, ResolvedTone>> = {
   football: 'green', check: 'green', target: 'green', chart: 'green',
   assist: 'blue', users: 'blue', 'user-plus': 'blue', user: 'blue', handshake: 'blue',
   share: 'blue', link: 'blue', globe: 'blue', info: 'blue', mail: 'blue', 'message-square': 'blue',
+  upload: 'blue', download: 'teal',
   calendar: 'teal', clock: 'teal', table: 'teal',
   shield: 'violet', lock: 'violet', moon: 'violet',
   trash: 'red', 'bell-off': 'red', alert: 'orange', flame: 'orange', sun: 'orange', bell: 'orange',
@@ -63,6 +64,8 @@ export type SpodaIconName =
   | 'target'
   | 'link'
   | 'crown'
+  | 'upload'
+  | 'download'
   | 'x';
 
 @Component({
@@ -299,6 +302,16 @@ export type SpodaIconName =
         }
         @case ('crown') {
           <path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14" />
+        }
+        @case ('upload') {
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        }
+        @case ('download') {
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
         }
         @case ('x') {
           <line x1="18" y1="6" x2="6" y2="18" />

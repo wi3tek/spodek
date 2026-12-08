@@ -1,3 +1,26 @@
+.seasons-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.row-emblem--cup {
+  background: color-mix(in srgb, var(--beer-gold) 14%, var(--card-bg));
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+  color: var(--beer-gold);
+
+  &.active {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--beer-gold) 18%, transparent);
+  }
+}
+
+.spoda-badge--cup {
+  background: color-mix(in srgb, var(--beer-gold) 15%, transparent);
+  color: var(--heading-color);
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 42%, transparent);
+}
+
 .code-badge {
   cursor: pointer;
   border: 1px dashed var(--border-color);

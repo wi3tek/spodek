@@ -34,7 +34,8 @@ public class RatingService {
         GameTeamData teamA = request.getTeamA();
         GameTeamData teamB = request.getTeamB();
 
-        Map<String, BigDecimal> actualScores = actualScoreService.calculateActualScores( teamA, teamB );
+        Map<String, BigDecimal> actualScores = actualScoreService.calculateActualScores(
+                teamA, teamB, request.getPenaltyWinnerSide() );
         Map<String, BigDecimal> expectedScores = expectedScoreService.calculateExpectedScores( teamA, teamB,
                 RatingMode.valueOf( request.getMode() ));
         BigDecimal goalsDifferenceIndex = goalsService.calculateGoalsDifferenceIndex( teamA, teamB );

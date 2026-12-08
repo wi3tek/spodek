@@ -25,6 +25,12 @@ import { I18nService } from '../../../core/services/i18n.service';
 import { SeasonPermissions } from '../../../core/services/season.service';
 import { MilestoneEvent } from '../../../core/services/stats.service';
 import { League, LeagueCandidateUser, LeagueMatchFormat } from '../../../core/models/league.model';
+import {
+  CupBracketSlot,
+  CupMatchLaunchContext,
+  formatCupStageLabel,
+  isCupKnockoutStage,
+} from '../../../core/models/season.model';
 import { SpodaLoaderComponent } from '../../../shared/components/spoda-loader/spoda-loader.component';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { PlayerModalComponent } from '../../admin/player-modal/player-modal.component';
@@ -78,6 +84,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   isSeasonFinished = input<boolean>(false);
   initialMatchweek = input<number>(1);
   editingMatch = input<any | null>(null);
+  cupMatchContext = input<CupMatchLaunchContext | null>(null);
 
   closeOut = output<void>();
   matchweekChangeOut = output<number>();
@@ -164,6 +171,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
     awaySide: { teamId: '', assetId: '', logoUrl: null, shield: null, teamName: '', goals: 0, players: [] },
     finished: false,
     comments: [],
+    cupStage: null,
+    cupGroupId: null,
+    cupTieId: null,
+    legNumber: null,
+    penaltyHomeGoals: null,
+    penaltyAwayGoals: null,
+    penaltyWinnerSide: null,
   };
 
   constructor() {
@@ -188,7 +202,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
     } else {
       this.activeMatchweek.set(this.initialMatchweek());
       this.newMatch.matchweek = this.initialMatchweek();
-      this.activeMobileTab.set('squad');
+      const ctx = this.cupMatchContext();
+      if (ctx) {
+        this.applyCupLaunchContext(ctx);
+      } else {
+        this.initDefaultCupStage();
+        this.activeMobileTab.set('squad');
+      }
       this.loadAttendanceForWeek(this.activeMatchweek());
     }
     this.initialSnapshot = this.buildMatchSnapshot();
@@ -227,15 +247,33 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   effectiveLeague = computed(() => this.league() ?? this.resolvedLeague());
 
-  matchFormat = computed<LeagueMatchFormat>(
-    () => this.effectiveLeague()?.matchFormat ?? 'TWO_VS_TWO',
+  isCup = computed(
+    () => this.season()?.competitionType === 'CUP' && Boolean(this.season()?.cupConfig),
   );
+
+  cupConfig = computed(() => this.season()?.cupConfig ?? null);
+
+  isParticipantsCup = computed(
+    () =>
+      this.isCup() &&
+      (this.cupConfig()?.bracketMode === 'PARTICIPANTS' ||
+        this.cupConfig()?.playerFormat === 'PARTICIPANTS'),
+  );
+
+  matchFormat = computed<LeagueMatchFormat>(() => {
+    const cupFmt = this.cupConfig()?.playerFormat;
+    if (this.isCup() && (cupFmt === 'ONE_VS_ONE' || cupFmt === 'TWO_VS_TWO' || cupFmt === 'MIXED')) {
+      return cupFmt;
+    }
+    return this.effectiveLeague()?.matchFormat ?? 'TWO_VS_TWO';
+  });
 
   sportMaxPlayersPerSide = computed(
     () => this.effectiveLeague()?.maxPlayersPerSide ?? 4,
   );
 
   minPlayersPerSide = computed(() => {
+    if (this.isParticipantsCup()) return 1;
     const format = this.matchFormat();
     if (format === 'ONE_VS_ONE') return 1;
     if (format === 'TWO_VS_TWO') return Math.min(2, this.sportMaxPlayersPerSide());
@@ -243,8 +281,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
   });
 
   maxPlayersPerSide = computed(() => {
-    const format = this.matchFormat();
     const sportMax = this.sportMaxPlayersPerSide();
+    if (this.isParticipantsCup()) return Math.max(sportMax, 11);
+    const format = this.matchFormat();
     if (format === 'ONE_VS_ONE') return 1;
     if (format === 'TWO_VS_TWO') return Math.min(2, sportMax);
     return sportMax;
@@ -845,9 +884,11 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const max = this.maxPlayersPerSide();
     const homeCount = m.homeSide?.players?.length ?? 0;
     const awayCount = m.awaySide?.players?.length ?? 0;
+    const teamsOk = this.isParticipantsCup()
+      ? true
+      : Boolean(m.homeSide?.teamId && m.awaySide?.teamId);
     return !!(
-      m.homeSide?.teamId &&
-      m.awaySide?.teamId &&
+      teamsOk &&
       homeCount >= min &&
       homeCount <= max &&
       awayCount >= min &&
@@ -899,6 +940,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
       homeSide: mapSide(this.newMatch?.homeSide),
       awaySide: mapSide(this.newMatch?.awaySide),
       comments: (this.newMatch?.comments || []).map((c: any) => String(c)),
+      cupStage: this.newMatch?.cupStage || null,
+      cupGroupId: this.newMatch?.cupGroupId || null,
+      cupTieId: this.newMatch?.cupTieId || null,
+      legNumber: this.newMatch?.legNumber ?? null,
+      penaltyHomeGoals: this.newMatch?.penaltyHomeGoals ?? null,
+      penaltyAwayGoals: this.newMatch?.penaltyAwayGoals ?? null,
+      penaltyWinnerSide: this.newMatch?.penaltyWinnerSide || null,
     });
   }
 
@@ -944,10 +992,61 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.newMatch.awaySide.goals = this.awayGoals;
     this.newMatch.matchweek = this.activeMatchweek();
 
+    const pkEligible = this.isPenaltiesEligible();
+    let penaltyHomeGoals: number | null = null;
+    let penaltyAwayGoals: number | null = null;
+    let penaltyWinnerSide: string | null = null;
+
+    if (pkEligible) {
+      const ph = this.newMatch.penaltyHomeGoals;
+      const pa = this.newMatch.penaltyAwayGoals;
+      if ((ph != null) !== (pa != null)) {
+        this.matchFormError.set(
+          this.i18n.pick(
+            'Podaj wynik rzutów karnych (PK) dla obu drużyn.',
+            'Enter penalty shootout score for both sides.',
+          ),
+        );
+        return null;
+      }
+      if (ph != null && pa != null) {
+        if (Number(ph) === Number(pa)) {
+          this.matchFormError.set(
+            this.i18n.pick(
+              'Wynik rzutów karnych (PK) nie może być remisowy.',
+              'Penalty shootout score cannot be a draw.',
+            ),
+          );
+          return null;
+        }
+        penaltyHomeGoals = Number(ph);
+        penaltyAwayGoals = Number(pa);
+        penaltyWinnerSide = penaltyHomeGoals > penaltyAwayGoals ? 'HOME' : 'AWAY';
+      } else if (this.isPenaltiesRequired()) {
+        this.matchFormError.set(
+          this.i18n.pick(
+            'Remis w fazie pucharowej — przed zakończeniem meczu podaj wynik rzutów karnych (PK).',
+            'Knockout draw — enter penalty shootout result before finishing the match.',
+          ),
+        );
+        return null;
+      }
+    }
+
     return {
       ...this.newMatch,
       seasonId: this.seasonId(),
       comments: this.newMatch.comments || [],
+      cupStage: this.isCup() ? this.newMatch.cupStage || null : null,
+      cupGroupId: this.isCup() && this.newMatch.cupStage === 'GROUP_STAGE' ? this.newMatch.cupGroupId || null : null,
+      cupTieId: this.isCup() && isCupKnockoutStage(this.newMatch.cupStage) ? this.newMatch.cupTieId || null : null,
+      legNumber:
+        this.isCup() && isCupKnockoutStage(this.newMatch.cupStage) && this.isCurrentTieTwoLegged()
+          ? this.newMatch.legNumber || 1
+          : null,
+      penaltyHomeGoals,
+      penaltyAwayGoals,
+      penaltyWinnerSide,
     };
   }
 
@@ -1149,5 +1248,343 @@ export class SeasonMatchFormModalComponent implements OnInit {
   selectContent(event: FocusEvent) {
     const input = event.target as HTMLInputElement;
     if (input) input.select();
+  }
+
+  // ==================== TRYB PUCHAROWY & KARNE (PK) ====================
+
+  availableCupStages = computed<Array<{ value: string; label: string }>>(() => {
+    if (!this.isCup()) return [];
+    const cfg = this.cupConfig();
+    const isPl = this.i18n.lang() === 'pl';
+    const stages: Array<{ value: string; label: string }> = [];
+    const seen = new Set<string>();
+    const addStage = (val: string) => {
+      if (!val || seen.has(val)) return;
+      seen.add(val);
+      stages.push({ value: val, label: formatCupStageLabel(val, isPl) });
+    };
+
+    if (cfg?.stageStructure === 'GROUPS_PLUS_BRACKET') {
+      addStage('GROUP_STAGE');
+    } else if (cfg?.stageStructure === 'SWISS_PLUS_BRACKET') {
+      addStage('SWISS');
+    }
+
+    const bracketSlots: CupBracketSlot[] = cfg?.cupBracketSlots || [];
+    for (const sl of bracketSlots) {
+      if (sl.round) addStage(sl.round);
+    }
+
+    if (bracketSlots.length === 0) {
+      if (cfg?.stageStructure === 'SWISS_PLUS_BRACKET') addStage('PLAYOFF_16');
+      addStage('ROUND_OF_16');
+      addStage('QUARTER_FINAL');
+      addStage('SEMI_FINAL');
+      if (cfg?.thirdPlaceMatch) addStage('THIRD_PLACE');
+      addStage('FINAL');
+    }
+    return stages;
+  });
+
+  cupGroups = computed(() => this.cupConfig()?.cupGroups ?? []);
+
+  selectedGroupEntries = computed(() => {
+    const gid = this.newMatch.cupGroupId;
+    if (!gid) return [];
+    return this.cupGroups().find((g: any) => g.groupId === gid)?.entries ?? [];
+  });
+
+  slotsForSelectedStage = computed<CupBracketSlot[]>(() => {
+    if (!this.isCup() || !isCupKnockoutStage(this.newMatch.cupStage)) return [];
+    const stage = (this.newMatch.cupStage || '').toUpperCase();
+    return (this.cupConfig()?.cupBracketSlots ?? []).filter(
+      (s: CupBracketSlot) =>
+        (s.round || '').toUpperCase() === stage &&
+        !s.homeBye &&
+        !s.awayBye &&
+        Boolean(s.homeEntryId && s.awayEntryId),
+    );
+  });
+
+  activeCupSlot = computed(() => {
+    this.matchStateTrigger();
+    const ctxSlot = this.cupMatchContext()?.slot;
+    if (ctxSlot && (!this.newMatch.cupTieId || this.newMatch.cupTieId === (ctxSlot.tieId || ctxSlot.slotId))) {
+      return ctxSlot;
+    }
+    const tieId = this.newMatch.cupTieId;
+    if (!tieId) return null;
+    return (
+      (this.cupConfig()?.cupBracketSlots ?? []).find(
+        (s: CupBracketSlot) => (s.tieId || s.slotId) === tieId,
+      ) ?? null
+    );
+  });
+
+  isCurrentTieTwoLegged(): boolean {
+    if (!this.isCup() || !isCupKnockoutStage(this.newMatch.cupStage)) return false;
+    const ctx = this.cupMatchContext();
+    if (ctx?.twoLegged !== undefined && this.newMatch.cupTieId === (ctx.cupTieId || ctx.slot?.slotId)) {
+      return Boolean(ctx.twoLegged);
+    }
+    const cfg = this.cupConfig();
+    if (!cfg?.twoLeggedKnockout) return false;
+    const stage = (this.newMatch.cupStage || '').toUpperCase();
+    if (stage === 'THIRD_PLACE') return false;
+    if (stage === 'FINAL' && cfg.singleMatchFinal) return false;
+    return true;
+  }
+
+  previousLegSummary(): { prevHomeGoals: number; prevAwayGoals: number; aggHome: number; aggAway: number } | null {
+    if (!this.isCurrentTieTwoLegged() || Number(this.newMatch.legNumber) !== 2 || !this.newMatch.cupTieId) {
+      return null;
+    }
+    const tieId = this.newMatch.cupTieId;
+    const editingId = this.editingMatch()?.id;
+    const priorMatches = this.matches().filter(
+      (m) => m.finished && m.cupTieId === tieId && m.id !== editingId,
+    );
+    if (priorMatches.length === 0) return null;
+
+    let prevHomeGoals = 0;
+    let prevAwayGoals = 0;
+    const curHomeTeamId = this.newMatch.homeSide?.teamId;
+    const curAwayTeamId = this.newMatch.awaySide?.teamId;
+    const curHomePlayers = new Set((this.newMatch.homeSide?.players || []).map((p: any) => p.playerId));
+    const curAwayPlayers = new Set((this.newMatch.awaySide?.players || []).map((p: any) => p.playerId));
+
+    for (const m of priorMatches) {
+      const mh = Number(m.homeSide?.goals ?? 0);
+      const ma = Number(m.awaySide?.goals ?? 0);
+      const mHomeTeamId = m.homeSide?.teamId;
+      const mAwayTeamId = m.awaySide?.teamId;
+
+      let priorHomeMatchesCurrentHome: boolean;
+      if (curHomeTeamId && mHomeTeamId === curHomeTeamId) {
+        priorHomeMatchesCurrentHome = true;
+      } else if (curAwayTeamId && mHomeTeamId === curAwayTeamId) {
+        priorHomeMatchesCurrentHome = false;
+      } else {
+        const mHomePlayers = (m.homeSide?.players || []).map((p: any) => p.playerId);
+        const matchesHome = mHomePlayers.some((id: string) => curHomePlayers.has(id));
+        const matchesAway = mHomePlayers.some((id: string) => curAwayPlayers.has(id));
+        if (matchesHome && !matchesAway) {
+          priorHomeMatchesCurrentHome = true;
+        } else if (matchesAway && !matchesHome) {
+          priorHomeMatchesCurrentHome = false;
+        } else {
+          // Standardowo rewanż ma odwróconych gospodarzy względem 1. meczu
+          priorHomeMatchesCurrentHome = m.legNumber === 2;
+        }
+      }
+
+      if (priorHomeMatchesCurrentHome) {
+        prevHomeGoals += mh;
+        prevAwayGoals += ma;
+      } else {
+        prevHomeGoals += ma;
+        prevAwayGoals += mh;
+      }
+    }
+
+    return {
+      prevHomeGoals,
+      prevAwayGoals,
+      aggHome: prevHomeGoals + this.homeGoals,
+      aggAway: prevAwayGoals + this.awayGoals,
+    };
+  }
+
+  isPenaltiesEligible(): boolean {
+    if (!this.isCup() || !isCupKnockoutStage(this.newMatch.cupStage)) return false;
+    if (!this.isCurrentTieTwoLegged()) {
+      return this.homeGoals === this.awayGoals;
+    }
+    if (Number(this.newMatch.legNumber) !== 2) return false;
+    const summary = this.previousLegSummary();
+    if (!summary) return false;
+    return summary.aggHome === summary.aggAway;
+  }
+
+  isPenaltiesRequired(): boolean {
+    return Boolean(this.newMatch.finished) && this.isPenaltiesEligible();
+  }
+
+  changePenaltyGoals(side: 'home' | 'away', delta: number | null, directValue?: number) {
+    const key = side === 'home' ? 'penaltyHomeGoals' : 'penaltyAwayGoals';
+    const otherKey = side === 'home' ? 'penaltyAwayGoals' : 'penaltyHomeGoals';
+    const current = Number(this.newMatch[key] ?? 0);
+    const next = this.clampStatValue(current, delta, directValue, 99);
+    this.newMatch[key] = next;
+    if (this.newMatch[otherKey] == null) {
+      this.newMatch[otherKey] = 0;
+    }
+    this.syncPenaltyWinnerSide();
+  }
+
+  clearPenalties() {
+    this.newMatch.penaltyHomeGoals = null;
+    this.newMatch.penaltyAwayGoals = null;
+    this.newMatch.penaltyWinnerSide = null;
+  }
+
+  private syncPenaltyWinnerSide() {
+    const ph = this.newMatch.penaltyHomeGoals;
+    const pa = this.newMatch.penaltyAwayGoals;
+    if (ph != null && pa != null && ph !== pa) {
+      this.newMatch.penaltyWinnerSide = ph > pa ? 'HOME' : 'AWAY';
+    } else {
+      this.newMatch.penaltyWinnerSide = null;
+    }
+  }
+
+  onCupStageChange(stage: string) {
+    this.newMatch.cupStage = stage || null;
+    if (stage === 'GROUP_STAGE') {
+      this.newMatch.cupTieId = null;
+      this.newMatch.legNumber = null;
+      if (!this.newMatch.cupGroupId && this.cupGroups().length > 0) {
+        this.newMatch.cupGroupId = this.cupGroups()[0].groupId;
+      }
+    } else if (isCupKnockoutStage(stage)) {
+      this.newMatch.cupGroupId = null;
+      this.newMatch.legNumber = this.isCurrentTieTwoLegged() ? 1 : null;
+      const firstSlot = this.slotsForSelectedStage()[0];
+      if (firstSlot) {
+        this.onCupSlotSelected(firstSlot.tieId || firstSlot.slotId);
+      } else {
+        this.newMatch.cupTieId = null;
+      }
+    } else {
+      this.newMatch.cupGroupId = null;
+      this.newMatch.cupTieId = null;
+      this.newMatch.legNumber = null;
+    }
+    this.clearPenalties();
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  onCupSlotSelected(tieId: string) {
+    this.newMatch.cupTieId = tieId || null;
+    const slot = (this.cupConfig()?.cupBracketSlots ?? []).find(
+      (s: CupBracketSlot) => (s.tieId || s.slotId) === tieId,
+    );
+    if (!slot) {
+      this.matchStateTrigger.update((v) => v + 1);
+      return;
+    }
+    const existingForTie = this.matches().filter((m) => m.cupTieId === tieId);
+    const legNumber: 1 | 2 =
+      this.isCurrentTieTwoLegged() && existingForTie.some((m) => m.finished && (m.legNumber ?? 1) === 1)
+        ? 2
+        : 1;
+    this.newMatch.legNumber = this.isCurrentTieTwoLegged() ? legNumber : null;
+    this.populateSidesFromSlot(slot, legNumber);
+  }
+
+  onLegNumberChange(leg: number) {
+    const legNum: 1 | 2 = leg === 2 ? 2 : 1;
+    this.newMatch.legNumber = legNum;
+    const slot = this.activeCupSlot();
+    if (slot && !this.editingMatch()) {
+      this.populateSidesFromSlot(slot, legNum);
+    }
+    this.clearPenalties();
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  applyGroupEntryToSide(side: 'home' | 'away', entryId: string) {
+    if (!entryId) return;
+    const entry = this.selectedGroupEntries().find((e: any) => e.entryId === entryId);
+    if (!entry) return;
+    this.applyCupEntryToSide(side, entry.teamId, entry.displayName, entry.playerIds || []);
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  formatSlotLabel(slot: CupBracketSlot): string {
+    return `${slot.homeName || '?'} vs ${slot.awayName || '?'}`;
+  }
+
+  private initDefaultCupStage() {
+    if (!this.isCup()) return;
+    const stages = this.availableCupStages();
+    if (stages.length === 0) return;
+    const st = this.cupConfig()?.stageStructure;
+    if (st === 'GROUPS_PLUS_BRACKET') {
+      const hasBracket = (this.cupConfig()?.cupBracketSlots?.length ?? 0) > 0;
+      this.onCupStageChange(hasBracket ? stages[0].value : 'GROUP_STAGE');
+    } else if (st === 'SWISS_PLUS_BRACKET') {
+      this.onCupStageChange('SWISS');
+    } else {
+      this.onCupStageChange(stages[0].value);
+    }
+  }
+
+  private applyCupLaunchContext(ctx: CupMatchLaunchContext) {
+    this.newMatch.cupStage = ctx.cupStage;
+    this.newMatch.cupGroupId = ctx.cupGroupId ?? null;
+    this.newMatch.cupTieId = ctx.cupTieId ?? null;
+    this.newMatch.legNumber = ctx.twoLegged ? (ctx.legNumber ?? 1) : null;
+
+    if (ctx.slot) {
+      this.populateSidesFromSlot(ctx.slot, ctx.legNumber ?? 1);
+    }
+    this.activeMobileTab.set('home');
+    this.matchStateTrigger.update((v) => v + 1);
+  }
+
+  private populateSidesFromSlot(slot: any, legNumber: 1 | 2) {
+    // W rewanżu (2. mecz dwumeczu) zamieniamy gospodarza z gościem względem 1. meczu
+    const swap = legNumber === 2;
+    const homeData = swap
+      ? { teamId: slot.awayTeamId, name: slot.awayName, playerIds: slot.awayPlayerIds || [] }
+      : { teamId: slot.homeTeamId, name: slot.homeName, playerIds: slot.homePlayerIds || [] };
+    const awayData = swap
+      ? { teamId: slot.homeTeamId, name: slot.homeName, playerIds: slot.homePlayerIds || [] }
+      : { teamId: slot.awayTeamId, name: slot.awayName, playerIds: slot.awayPlayerIds || [] };
+
+    this.applyCupEntryToSide('home', homeData.teamId, homeData.name, homeData.playerIds);
+    this.applyCupEntryToSide('away', awayData.teamId, awayData.name, awayData.playerIds);
+  }
+
+  private applyCupEntryToSide(
+    side: 'home' | 'away',
+    teamId: string | null | undefined,
+    displayName: string | null | undefined,
+    playerIds: string[],
+  ) {
+    if (teamId) {
+      const team = this.allTeams().find((t) => t.id === teamId);
+      if (team) {
+        this.selectTeam(side, team);
+      } else {
+        const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+        targetSide.teamId = teamId;
+        targetSide.teamName = displayName || '';
+      }
+    } else {
+      this.clearTeam(side);
+      const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+      targetSide.teamName = displayName || '';
+    }
+
+    const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    targetSide.players = [];
+    for (const pid of playerIds || []) {
+      const player = this.allPlayers().find((p) => p.id === pid);
+      if (player) {
+        this.addPlayerToSide(side, player);
+      } else if (pid) {
+        targetSide.players.push({
+          playerId: pid,
+          alias: pid,
+          goals: 0,
+          ownGoals: 0,
+          assists: 0,
+          yellowCards: 0,
+          redCards: 0,
+        });
+      }
+    }
   }
 }

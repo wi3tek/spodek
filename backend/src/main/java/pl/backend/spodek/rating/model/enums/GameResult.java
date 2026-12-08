@@ -7,7 +7,9 @@ public enum GameResult {
 
     WIN(1),
     LOSE(0),
-    DRAW(0.5);
+    DRAW(0.5),
+    PENALTY_WIN(0.75),
+    PENALTY_LOSE(0.5);
 
     private final double resultValue;
 

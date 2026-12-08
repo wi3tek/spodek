@@ -17,6 +17,8 @@ public class LiveService {
 
     private final SeasonService seasonService;
     private final MatchService matchService;
+    private final CupStandingsService cupStandingsService;
+    private final CupBracketService cupBracketService;
     private final RestEntityMapper restEntityMapper;
 
     @Cacheable(value = "liveResponse", key = "#seasonCode")
@@ -25,6 +27,9 @@ public class LiveService {
         List<MatchDTO> matchesBySeason = matchService.getMatchesBySeason( season.getId() );
         List<SeasonTableEntryDTO> seasonTable = seasonService.getSeasonTable( season.getId() );
         RestDtos.SeasonResponse base = restEntityMapper.toSeasonResponse(season);
+        SeasonService.CupChampions champions = season.isCup()
+                ? seasonService.resolveCupChampions(season, seasonTable)
+                : SeasonService.CupChampions.EMPTY;
         RestDtos.SeasonResponse sanitizedSeason = new RestDtos.SeasonResponse(
                 base.id(),
                 base.name(),
@@ -42,11 +47,28 @@ public class LiveService {
                 Set.of(),
                 base.createdAt(),
                 base.updatedAt(),
-                base.lastMatchAt()
+                base.lastMatchAt(),
+                base.competitionType(),
+                base.cupConfig(),
+                !matchesBySeason.isEmpty(),
+                champions.cupChampionName(),
+                champions.cupPlayerChampionId(),
+                champions.cupPlayerChampionAlias()
         );
 
+        CupStandingsDtos.CupStandingsResponse cupStandings = null;
+        CupBracketDtos.CupBracketResponse cupBracket = null;
+        if (season.isCup() && season.getCupConfig() != null) {
+            String stageStructure = season.getCupConfig().getStageStructure();
+            if (Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stageStructure)
+                    || Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equalsIgnoreCase(stageStructure)) {
+                cupStandings = cupStandingsService.computeStandings(season, null, null);
+            }
+            cupBracket = cupBracketService.getBracket(season);
+        }
+
         List<MilestoneEventDto> recentMilestones = matchService.getRecentMilestonesForSeason(season.getId());
-        return new LiveResponse(sanitizedSeason, matchesBySeason, seasonTable, recentMilestones);
+        return new LiveResponse(sanitizedSeason, matchesBySeason, seasonTable, recentMilestones, cupStandings, cupBracket);
     }
 
     // Metoda do wyrzucania starych danych po golu!

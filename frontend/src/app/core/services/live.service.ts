@@ -1,8 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LeagueMilestonesResponse } from './stats.service';
+import {
+  CupBracketResponse,
+  CupCrossGroupRankingMethod,
+  CupGroupTieBreaker,
+  CupStandingsResponse,
+} from '../models/season.model';
 
 @Injectable({ providedIn: 'root' })
 export class LiveService {
@@ -15,6 +21,26 @@ export class LiveService {
   getLiveMilestones(seasonCode: string): Observable<LeagueMilestonesResponse> {
     return this.http.get<LeagueMilestonesResponse>(
       `${environment.apiUrl}/public/live/milestones/code/${encodeURIComponent(seasonCode)}`,
+    );
+  }
+
+  getLiveCupStandings(
+    seasonCode: string,
+    tieBreaker?: CupGroupTieBreaker | string | null,
+    crossGroupMethod?: CupCrossGroupRankingMethod | string | null,
+  ): Observable<CupStandingsResponse> {
+    let params = new HttpParams();
+    if (tieBreaker) params = params.set('tieBreaker', tieBreaker);
+    if (crossGroupMethod) params = params.set('crossGroupMethod', crossGroupMethod);
+    return this.http.get<CupStandingsResponse>(
+      `${environment.apiUrl}/public/live/cup-standings/code/${encodeURIComponent(seasonCode)}`,
+      { params },
+    );
+  }
+
+  getLiveCupBracket(seasonCode: string): Observable<CupBracketResponse> {
+    return this.http.get<CupBracketResponse>(
+      `${environment.apiUrl}/public/live/cup-bracket/code/${encodeURIComponent(seasonCode)}`,
     );
   }
 

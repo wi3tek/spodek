@@ -69,14 +69,25 @@ export interface TeamTooltipDetails {
         </button>
 
         <!-- Centralna kapsuła wyniku ŚPODA•FC -->
-        <div class="score-pill" [class.live-pill]="!isFinished()">
-          <span class="spoda-score-digit" [class.leading]="winner() === 'home'">
-            {{ homeGoals() }}
-          </span>
-          <span class="score-divider" aria-hidden="true"></span>
-          <span class="spoda-score-digit" [class.leading]="winner() === 'away'">
-            {{ awayGoals() }}
-          </span>
+        <div class="score-pill-wrap">
+          <div class="score-pill" [class.live-pill]="!isFinished()">
+            <span class="spoda-score-digit" [class.leading]="winner() === 'home'">
+              {{ homeGoals() }}
+            </span>
+            <span class="score-divider" aria-hidden="true"></span>
+            <span class="spoda-score-digit" [class.leading]="winner() === 'away'">
+              {{ awayGoals() }}
+            </span>
+          </div>
+          @if (penaltyHomeGoals() != null && penaltyAwayGoals() != null) {
+            <span class="penalty-pill" [title]="i18n.pick('Rzuty karne (PK)', 'Penalty shootout')">
+              ({{ i18n.pick('k.', 'pen.') }} {{ penaltyHomeGoals() }}:{{ penaltyAwayGoals() }})
+            </span>
+          } @else if (penaltyWinnerSide()) {
+            <span class="penalty-pill">
+              ({{ i18n.pick('k.', 'pen.') }} {{ penaltyWinnerSide() === 'HOME' ? '←' : '→' }})
+            </span>
+          }
         </div>
 
         <!-- Goście -->
@@ -310,6 +321,26 @@ export interface TeamTooltipDetails {
         word-break: break-word;
       }
 
+      .score-pill-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .penalty-pill {
+        font-size: 0.7rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--heading-color);
+        background: color-mix(in srgb, var(--beer-gold) 18%, var(--surface-bg));
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        padding: 1px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+
       .score-pill {
         display: inline-flex;
         align-items: center;
@@ -441,7 +472,27 @@ export interface TeamTooltipDetails {
           line-height: 1.15;
         }
 
-        .score-pill {
+        .score-pill-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+
+      .penalty-pill {
+        font-size: 0.7rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--heading-color);
+        background: color-mix(in srgb, var(--beer-gold) 18%, var(--surface-bg));
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        padding: 1px 7px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+
+      .score-pill {
           min-width: 74px;
           padding: 7px 10px;
           gap: 7px;
@@ -478,6 +529,9 @@ export class MatchBannerComponent {
   awayTeamId = input<string | null | undefined>(null);
   homeGoals = input.required<number>();
   awayGoals = input.required<number>();
+  penaltyHomeGoals = input<number | null | undefined>(null);
+  penaltyAwayGoals = input<number | null | undefined>(null);
+  penaltyWinnerSide = input<string | null | undefined>(null);
   matchDate = input<string | Date | null | undefined>(null);
   seasonLogoUrl = input<string | null | undefined>(null);
   isFinished = input<boolean>(false);
@@ -494,6 +548,9 @@ export class MatchBannerComponent {
     const a = Number(this.awayGoals() ?? 0);
     if (h > a) return 'home';
     if (a > h) return 'away';
+    const pkSide = this.penaltyWinnerSide()?.toUpperCase();
+    if (pkSide === 'HOME') return 'home';
+    if (pkSide === 'AWAY') return 'away';
     return 'draw';
   });
 

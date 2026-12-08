@@ -115,6 +115,9 @@ app:
     emails: ${ADMIN_EMAILS:dev@spodek.local}
     password: ${ADMIN_PASSWORD:dev123}
     name: dev
+  dev:
+    test-user:
+      enabled: true
   cors:
     allowed-origins: http://localhost:4200
 ---

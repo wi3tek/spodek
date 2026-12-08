@@ -146,6 +146,7 @@ public class StatsDto {
     public record PlayerSeasonCareerStats(
             String seasonId,
             String seasonName,
+            String competitionType,
             String status,
             LocalDateTime startDate,
             LocalDateTime endDate,
@@ -181,9 +182,8 @@ public class StatsDto {
             int redCards,
             double winRatio,
             double winPercentage,
-            int titlesCount,
-            int runnerUpCount,
-            int thirdPlaceCount,
+            int seasonTitlesCount,
+            int cupTitlesCount,
             List<PlayerSeasonCareerStats> seasons
     ) {}
 
@@ -202,9 +202,8 @@ public class StatsDto {
             double winRatio,
             double winPercentage,
             BigDecimal highestCurrentElo,
-            int titlesCount,
-            int runnerUpCount,
-            int thirdPlaceCount
+            int seasonTitlesCount,
+            int cupTitlesCount
     ) {}
 
     public record PlayerCareerStatsResponse(

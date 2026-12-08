@@ -7,7 +7,9 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 // pl.backend.spodek.model.Season
@@ -46,7 +48,23 @@ public class Season extends BaseDocument {
     public static final String MATCHMAKING_ROTATION_ONLY = "ROTATION_ONLY";
     public static final String MATCHMAKING_BALANCED_ELO = "BALANCED_ELO";
 
+    public static final String COMPETITION_TYPE_SEASON = "SEASON";
+    public static final String COMPETITION_TYPE_CUP = "CUP";
+
+    private String competitionType = COMPETITION_TYPE_SEASON; // "SEASON" | "CUP"
+    private CupConfig cupConfig;
+
     private Set<String> editorUserIds = new HashSet<>();
+
+    public String getEffectiveCompetitionType() {
+        return COMPETITION_TYPE_CUP.equalsIgnoreCase(competitionType)
+                ? COMPETITION_TYPE_CUP
+                : COMPETITION_TYPE_SEASON;
+    }
+
+    public boolean isCup() {
+        return COMPETITION_TYPE_CUP.equalsIgnoreCase(getEffectiveCompetitionType());
+    }
 
     public String getEffectiveMatchmakingMode() {
         if (MATCHMAKING_SEASON_RESET.equalsIgnoreCase(matchmakingMode)) return MATCHMAKING_SEASON_RESET;
@@ -60,5 +78,88 @@ public class Season extends BaseDocument {
             editorUserIds = new HashSet<>();
         }
         return editorUserIds;
+    }
+
+    @Data
+    public static class CupConfig {
+        public static final String BRACKET_MODE_CLUB_TEAMS = "CLUB_TEAMS";
+        public static final String BRACKET_MODE_PARTICIPANTS = "PARTICIPANTS";
+
+        public static final String PAIRING_FIXED = "FIXED";
+        public static final String PAIRING_FLEXIBLE = "FLEXIBLE";
+
+        public static final String STAGE_BRACKET_ONLY = "BRACKET_ONLY";
+        public static final String STAGE_GROUPS_PLUS_BRACKET = "GROUPS_PLUS_BRACKET";
+        public static final String STAGE_SWISS_PLUS_BRACKET = "SWISS_PLUS_BRACKET";
+
+        public static final String TIE_BREAKER_UEFA_H2H_FIRST = "UEFA_H2H_FIRST";
+        public static final String TIE_BREAKER_FIFA_GD_FIRST = "FIFA_GD_FIRST";
+
+        public static final String CROSS_GROUP_UEFA_DROP_LAST = "UEFA_DROP_LAST";
+        public static final String CROSS_GROUP_PPG = "PPG";
+
+        public static final String SORT_BY_ELO = "ELO";
+        public static final String SORT_BY_WIN_RATIO = "WIN_RATIO";
+        public static final String SORT_BY_POINTS = "POINTS";
+
+        private String presetId;
+        private String bracketMode = BRACKET_MODE_CLUB_TEAMS;
+        private String playerFormat = "TWO_VS_TWO";
+        private String teamPairingMode = PAIRING_FLEXIBLE;
+        private String stageStructure = STAGE_GROUPS_PLUS_BRACKET;
+        private Integer knockoutTargetSize = 16;
+        private boolean thirdPlaceMatch;
+        private boolean twoLeggedKnockout;
+        private boolean singleMatchFinal = true;
+        private String groupTieBreaker = TIE_BREAKER_UEFA_H2H_FIRST;
+        private String crossGroupRankingMethod = CROSS_GROUP_UEFA_DROP_LAST;
+        private boolean eloEnabled = true;
+        private boolean playerTableEnabled = true;
+        private String playerTableSortBy = SORT_BY_ELO;
+
+        private List<CupGroupConfig> cupGroups = new ArrayList<>();
+        private List<CupBracketSlot> cupBracketSlots = new ArrayList<>();
+        private List<CupEntry> entries = new ArrayList<>();
+    }
+
+    @Data
+    public static class CupEntry {
+        private String entryId;
+        private String teamId;
+        private String displayName;
+        private List<String> playerIds = new ArrayList<>();
+        private Integer seed;
+        private Integer groupOrder;
+    }
+
+    @Data
+    public static class CupGroupConfig {
+        private String groupId;
+        private String name;
+        private Integer maxSize;
+        private List<CupEntry> entries = new ArrayList<>();
+    }
+
+    @Data
+    public static class CupBracketSlot {
+        private String slotId;
+        private String round;
+        private int slotIndex;
+        private String homeEntryId;
+        private String awayEntryId;
+        private String homeTeamId;
+        private String awayTeamId;
+        private String homeName;
+        private String awayName;
+        private List<String> homePlayerIds = new ArrayList<>();
+        private List<String> awayPlayerIds = new ArrayList<>();
+        private boolean homeBye;
+        private boolean awayBye;
+        private boolean walkover;
+        private String walkoverNote;
+        private String winnerEntryId;
+        private String tieId;
+        private String nextSlotId;
+        private String nextSlotSide;
     }
 }

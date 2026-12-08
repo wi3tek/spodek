@@ -2109,3 +2109,135 @@
   flex-wrap: wrap;
 }
 
+.ms-pk-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--heading-color);
+  background: color-mix(in srgb, var(--beer-gold) 18%, var(--surface-bg));
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.cup-context-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--beer-gold) 8%, var(--surface-bg));
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 35%, var(--border-color));
+}
+
+.cup-context-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cup-ctx-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  flex: 1 1 160px;
+
+  &--wide {
+    flex: 1.5 1 220px;
+  }
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+}
+
+.cup-agg-pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-color);
+
+  .agg-sep {
+    color: var(--text-muted);
+  }
+
+  .agg-pk-tag {
+    font-weight: 800;
+    color: #ea580c;
+  }
+}
+
+.participant-side-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--beer-gold) 12%, var(--surface-bg));
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 40%, var(--border-color));
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: var(--heading-color);
+}
+
+.cup-penalties-card {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--beer-gold) 10%, var(--surface-bg));
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 48%, var(--border-color));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pk-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  h4 {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.92rem;
+    color: var(--heading-color);
+  }
+}
+
+.pk-inputs-grid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pk-colon {
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: var(--heading-color);
+  padding-top: 16px;
+}
+
+.pk-hint {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+

@@ -13,7 +13,14 @@ public record MatchDTO(
         boolean finished,
         SideDTO homeSide,
         SideDTO awaySide,
-        List<String> comments
+        List<String> comments,
+        String cupStage,
+        String cupGroupId,
+        String cupTieId,
+        Integer legNumber,
+        Integer penaltyHomeGoals,
+        Integer penaltyAwayGoals,
+        String penaltyWinnerSide
 ) {
     public record SideDTO(
             String assetId,

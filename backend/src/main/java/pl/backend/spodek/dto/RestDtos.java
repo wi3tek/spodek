@@ -34,7 +34,63 @@ public final class RestDtos {
             @Size(max = 50) String alias
     ) {}
 
-    // ================= SEASONS =================
+    // ================= SEASONS & CUPS =================
+    public record CupEntryDto(
+            String entryId,
+            String teamId,
+            @Size(max = 120) String displayName,
+            List<String> playerIds,
+            @Min(1) @Max(999) Integer seed,
+            @Min(0) @Max(999) Integer groupOrder
+    ) {}
+
+    public record CupGroupConfigDto(
+            @Size(max = 40) String groupId,
+            @Size(max = 80) String name,
+            @Min(1) @Max(128) Integer maxSize,
+            @Valid List<CupEntryDto> entries
+    ) {}
+
+    public record CupBracketSlotDto(
+            String slotId,
+            @Size(max = 40) String round,
+            int slotIndex,
+            String homeEntryId,
+            String awayEntryId,
+            String homeTeamId,
+            String awayTeamId,
+            @Size(max = 120) String homeName,
+            @Size(max = 120) String awayName,
+            List<String> homePlayerIds,
+            List<String> awayPlayerIds,
+            boolean homeBye,
+            boolean awayBye,
+            String winnerEntryId,
+            String tieId,
+            String nextSlotId,
+            String nextSlotSide
+    ) {}
+
+    public record CupConfigDto(
+            @Size(max = 40) String presetId,
+            @Size(max = 30) String bracketMode,
+            @Size(max = 30) String playerFormat,
+            @Size(max = 30) String teamPairingMode,
+            @Size(max = 30) String stageStructure,
+            @Min(2) @Max(64) Integer knockoutTargetSize,
+            boolean thirdPlaceMatch,
+            boolean twoLeggedKnockout,
+            boolean singleMatchFinal,
+            @Size(max = 30) String groupTieBreaker,
+            @Size(max = 30) String crossGroupRankingMethod,
+            boolean eloEnabled,
+            boolean playerTableEnabled,
+            @Size(max = 30) String playerTableSortBy,
+            @Valid List<CupGroupConfigDto> cupGroups,
+            @Valid List<CupBracketSlotDto> cupBracketSlots,
+            @Valid List<CupEntryDto> entries
+    ) {}
+
     public record SeasonUpsertRequest(
             @Size(max = 80) String name,
             String leagueId,
@@ -45,7 +101,9 @@ public final class RestDtos {
             @Size(max = 1024) String logoUrl,
             @Size(max = 40) String matchmakingMode,
             LocalDateTime endDate,
-            Set<String> editorUserIds
+            Set<String> editorUserIds,
+            @Size(max = 20) String competitionType,
+            @Valid CupConfigDto cupConfig
     ) {}
 
     public record SeasonResponse(
@@ -65,7 +123,13 @@ public final class RestDtos {
             Set<String> editorUserIds,
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
-            LocalDateTime lastMatchAt
+            LocalDateTime lastMatchAt,
+            String competitionType,
+            CupConfigDto cupConfig,
+            boolean hasPlayedMatches,
+            String cupChampionName,
+            String cupPlayerChampionId,
+            String cupPlayerChampionAlias
     ) {}
 
     // ================= MATCHES =================
@@ -90,7 +154,14 @@ public final class RestDtos {
             @Valid MatchSideInput homeSide,
             @Valid MatchSideInput awaySide,
             boolean finished,
-            List<String> comments
+            List<String> comments,
+            @Size(max = 40) String cupStage,
+            @Size(max = 40) String cupGroupId,
+            @Size(max = 80) String cupTieId,
+            @Min(1) @Max(2) Integer legNumber,
+            @Min(0) @Max(99) Integer penaltyHomeGoals,
+            @Min(0) @Max(99) Integer penaltyAwayGoals,
+            @Size(max = 10) String penaltyWinnerSide
     ) {}
 
     public record MatchPlayerResponse(
@@ -121,7 +192,14 @@ public final class RestDtos {
             List<String> comments,
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
-            List<MilestoneEventDto> milestones
+            List<MilestoneEventDto> milestones,
+            String cupStage,
+            String cupGroupId,
+            String cupTieId,
+            Integer legNumber,
+            Integer penaltyHomeGoals,
+            Integer penaltyAwayGoals,
+            String penaltyWinnerSide
     ) {}
 
     public record MatchweekResponse(

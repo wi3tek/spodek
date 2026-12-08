@@ -1,0 +1,441 @@
+<div class="cup-standings-root">
+  <!-- PANEL STEROWANIA FAZĄ GRUPOWĄ / SWISS -->
+  <section class="card cup-toolbar-card">
+    <div class="cup-toolbar-main">
+      <div class="cup-toolbar-title">
+        <h2>
+          <app-spoda-icon name="trophy" [size]="18" />
+          @if (isSwiss()) {
+            {{ i18n.pick('Faza ligowa Swiss', 'Swiss League Phase') }}
+          } @else {
+            {{ i18n.pick('Faza grupowa', 'Group Stage') }}
+          }
+        </h2>
+        <div class="cup-toolbar-badges">
+          @if (standings()?.knockoutTargetSize) {
+            <span class="cup-chip">
+              {{ i18n.pick('Cel drabinki:', 'Knockout size:') }} {{ standings()?.knockoutTargetSize }}
+            </span>
+          }
+          @if (hasMixedGroupSizes()) {
+            <span class="cup-chip cup-chip--info" [title]="i18n.pick('Grupy mają różne rozmiary — przy porównaniu 2./3. miejsc zalecana metoda UEFA (odrzucenie meczów z ostatnim zespołem większych grup) lub PPG.', 'Groups have unequal sizes — UEFA drop-last or PPG ensures fair cross-group comparison.')">
+              {{ i18n.pick('Różne rozmiary grup', 'Mixed group sizes') }}
+            </span>
+          }
+          @if (standings()?.hasExistingBracket) {
+            <span class="cup-chip cup-chip--success">
+              <app-spoda-icon name="check" [size]="12" /> {{ i18n.pick('Pary drabinki wygenerowane', 'Bracket pairs generated') }}
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="cup-toolbar-controls">
+        <div class="cup-segmented" role="group" [attr.aria-label]="i18n.pick('Zasada kolejności w grupie', 'Tie-breaker rule')">
+          <button
+            type="button"
+            class="cup-seg-btn"
+            [class.active]="activeTieBreaker() === 'UEFA_H2H_FIRST'"
+            (click)="setTieBreaker('UEFA_H2H_FIRST')"
+            [title]="i18n.pick('Punkty → Mecze bezpośrednie (H2H) → Bilans bramek → Gole', 'Points → Head-to-head → Goal diff → Goals for')"
+          >
+            UEFA (H2H)
+          </button>
+          <button
+            type="button"
+            class="cup-seg-btn"
+            [class.active]="activeTieBreaker() === 'FIFA_GD_FIRST'"
+            (click)="setTieBreaker('FIFA_GD_FIRST')"
+            [title]="i18n.pick('Punkty → Bilans bramek → Gole → Mecze bezpośrednie (H2H)', 'Points → Goal diff → Goals for → Head-to-head')"
+          >
+            FIFA (Bilans)
+          </button>
+        </div>
+
+        @if (canGenerateBracket()) {
+          <button
+            type="button"
+            class="btn btn--primary btn--sm"
+            (click)="openPairingModal()"
+          >
+            <app-spoda-icon name="sliders" [size]="14" />
+            {{
+              standings()?.hasExistingBracket
+                ? i18n.pick('Edytuj / wygeneruj pary drabinki', 'Edit / generate bracket pairs')
+                : i18n.pick('Przejdź do drabinki (generuj pary)', 'Proceed to bracket (generate pairs)')
+            }}
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  @if (loading() && !standings()) {
+    <section class="card cup-empty-card">
+      <p>{{ i18n.pick('Obliczanie tabel turniejowych...', 'Calculating tournament standings...') }}</p>
+    </section>
+  } @else if (error()) {
+    <section class="card cup-empty-card cup-empty-card--error">
+      <app-spoda-icon name="alert" [size]="24" />
+      <p>{{ error() }}</p>
+    </section>
+  } @else if (standings(); as data) {
+
+    <!-- WIDOK SWISS (LM 2024+) -->
+    @if (isSwiss()) {
+      <section class="card cup-swiss-card">
+        <div class="panel-header">
+          <h3>
+            <app-spoda-icon name="table" [size]="17" />
+            {{ i18n.pick('Tabela fazy ligowej', 'League phase standings') }} ({{ data.swissStandings.length }})
+          </h3>
+          <div class="swiss-legend">
+            <span class="legend-item legend-item--direct">
+              <span class="legend-dot"></span> 1–{{ data.swissDirectLimit }} {{ i18n.pick('Bezpośrednio 1/8', 'Direct R16') }}
+            </span>
+            <span class="legend-item legend-item--playoff">
+              <span class="legend-dot"></span> {{ data.swissDirectLimit + 1 }}–{{ data.swissPlayoffLimit }} {{ i18n.pick('Baraże', 'Play-offs') }}
+            </span>
+            <span class="legend-item legend-item--out">
+              <span class="legend-dot"></span> {{ data.swissPlayoffLimit + 1 }}+ {{ i18n.pick('Wyeliminowani', 'Eliminated') }}
+            </span>
+          </div>
+        </div>
+
+        @if (data.swissStandings.length === 0) {
+          <div class="cup-empty-inner">
+            <p>{{ i18n.pick('Brak uczestników w fazie ligowej. Dodaj drużyny w ustawieniach Pucharu.', 'No entries in the league phase yet.') }}</p>
+          </div>
+        } @else {
+          <div class="table-scroll-container table-sticky-col">
+            <table class="wietek-table cup-table">
+              <thead>
+                <tr>
+                  <th class="center">{{ i18n.pick('Poz', 'Pos') }}</th>
+                  <th>{{ i18n.pick('Uczestnik', 'Participant') }}</th>
+                  <th class="center">{{ i18n.pick('M', 'P') }}</th>
+                  <th class="center col-secondary">{{ i18n.pick('W', 'W') }}</th>
+                  <th class="center col-secondary">{{ i18n.pick('R', 'D') }}</th>
+                  <th class="center col-secondary">{{ i18n.pick('P', 'L') }}</th>
+                  <th class="center col-secondary">{{ i18n.pick('GZ', 'GF') }}</th>
+                  <th class="center col-secondary">{{ i18n.pick('GS', 'GA') }}</th>
+                  <th class="center">+/-</th>
+                  <th class="center col-points">{{ i18n.pick('Pkt', 'Pts') }}</th>
+                  <th class="center">{{ i18n.pick('Strefa', 'Zone') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of data.swissStandings; track row.entryId) {
+                  <tr
+                    [class]="rowZoneClass(row)"
+                    [class.swiss-cutoff-line]="row.position === data.swissDirectLimit || row.position === data.swissPlayoffLimit"
+                  >
+                    <td class="pos-cell center">{{ row.position }}</td>
+                    <td>
+                      <div class="cup-entry-cell">
+                        @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                          <app-team-crest
+                            [teamId]="row.teamId"
+                            [shield]="row.shield"
+                            [assetId]="row.assetId"
+                            [logoUrl]="row.logoUrl"
+                            [teamName]="row.displayName"
+                            [size]="22"
+                          />
+                        }
+                        <span class="cup-entry-name" [title]="row.displayName">{{ row.displayName }}</span>
+                      </div>
+                    </td>
+                    <td class="center">{{ row.played }}</td>
+                    <td class="center col-secondary win-col">{{ row.wins }}</td>
+                    <td class="center col-secondary">{{ row.draws }}</td>
+                    <td class="center col-secondary loss-col">{{ row.losses }}</td>
+                    <td class="center col-secondary">{{ row.goalsFor }}</td>
+                    <td class="center col-secondary">{{ row.goalsAgainst }}</td>
+                    <td class="center" [class.gd-pos]="row.goalDifference > 0" [class.gd-neg]="row.goalDifference < 0">
+                      {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
+                    </td>
+                    <td class="center col-points">{{ row.points }}</td>
+                    <td class="center">
+                      <span class="zone-pill" [class]="'zone-pill--' + (row.swissZone || 'ELIMINATED')">
+                        {{ swissZoneLabel(row) }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    } @else {
+
+      <!-- WIDOK GRUPOWY -->
+      @if (data.groups.length === 0) {
+        <section class="card cup-empty-card">
+          <app-spoda-icon name="table" [size]="28" />
+          <p>{{ i18n.pick('Brak zdefiniowanych grup w tym pucharze.', 'No groups configured for this cup.') }}</p>
+        </section>
+      } @else {
+        <div class="cup-groups-grid">
+          @for (group of data.groups; track group.groupId) {
+            <section class="card cup-group-card">
+              <div class="cup-group-header">
+                <h3>{{ group.name }}</h3>
+                <span class="cup-group-meta">
+                  {{ group.actualSize }} {{ i18n.pick('ucz.', 'entries') }}
+                  @if (group.directQualifiersCount > 0) {
+                    · {{ i18n.pick('Awans:', 'Top') }} {{ group.directQualifiersCount }}
+                  }
+                </span>
+              </div>
+
+              @if (group.standings.length === 0) {
+                <p class="cup-empty-group">{{ i18n.pick('Brak uczestników w grupie.', 'No entries in this group.') }}</p>
+              } @else {
+                <div class="table-scroll-container">
+                  <table class="wietek-table cup-table cup-table--compact">
+                    <thead>
+                      <tr>
+                        <th class="center">#</th>
+                        <th>{{ i18n.pick('Drużyna', 'Team') }}</th>
+                        <th class="center">{{ i18n.pick('M', 'P') }}</th>
+                        <th class="center col-secondary">{{ i18n.pick('W-R-P', 'W-D-L') }}</th>
+                        <th class="center col-secondary">{{ i18n.pick('Bramki', 'Goals') }}</th>
+                        <th class="center">+/-</th>
+                        <th class="center col-points">{{ i18n.pick('Pkt', 'Pts') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of group.standings; track row.entryId) {
+                        <tr [class]="rowZoneClass(row)">
+                          <td class="pos-cell center">{{ row.position }}</td>
+                          <td>
+                            <div class="cup-entry-cell">
+                              @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                                <app-team-crest
+                                  [teamId]="row.teamId"
+                                  [shield]="row.shield"
+                                  [assetId]="row.assetId"
+                                  [logoUrl]="row.logoUrl"
+                                  [teamName]="row.displayName"
+                                  [size]="20"
+                                />
+                              }
+                              <span class="cup-entry-name" [title]="row.displayName">{{ row.displayName }}</span>
+                            </div>
+                          </td>
+                          <td class="center">{{ row.played }}</td>
+                          <td class="center col-secondary">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
+                          <td class="center col-secondary">{{ row.goalsFor }}:{{ row.goalsAgainst }}</td>
+                          <td class="center" [class.gd-pos]="row.goalDifference > 0" [class.gd-neg]="row.goalDifference < 0">
+                            {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
+                          </td>
+                          <td class="center col-points">{{ row.points }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </section>
+          }
+        </div>
+      }
+
+      <!-- KARTA: RANKING NAJLEPSZYCH Z 2. / 3. MIEJSC -->
+      @if (data.crossGroupRanking; as cross) {
+        <section class="card cup-cross-card">
+          <div class="cup-cross-header">
+            <div>
+              <h3>
+                <app-spoda-icon name="star" [size]="17" />
+                {{ i18n.pick('Ranking najlepszych z', 'Best') }} {{ cross.targetRank }}. {{ i18n.pick('miejsc', 'placed teams') }}
+                <span class="cup-cross-quota">
+                  ({{ i18n.pick('Awans: top', 'Qualify: top') }} {{ cross.qualifyingSlots }})
+                </span>
+              </h3>
+              @if (cross.mixedGroupSizes) {
+                <p class="cup-cross-hint">
+                  @if (activeCrossMethod() === 'UEFA_DROP_LAST') {
+                    {{ i18n.pick('Metoda UEFA: w większych grupach odrzucono mecze przeciwko drużynom z dołu tabeli (porównanie do grup ' + cross.minGroupSize + '-zespołowych).', 'UEFA drop-last: matches against bottom team(s) in larger groups are excluded for fair comparison.') }}
+                  } @else {
+                    {{ i18n.pick('Metoda PPG: porównanie według średniej punktów na mecz (Pkt/M → Bilans/M → Gole/M).', 'PPG method: ranked by points per match (PPG → GD/M → GF/M).') }}
+                  }
+                </p>
+              }
+            </div>
+
+            <div class="cup-segmented" role="group" [attr.aria-label]="i18n.pick('Metoda rankingu 2./3. miejsc', 'Cross-group ranking method')">
+              <button
+                type="button"
+                class="cup-seg-btn"
+                [class.active]="activeCrossMethod() === 'UEFA_DROP_LAST'"
+                (click)="setCrossMethod('UEFA_DROP_LAST')"
+              >
+                UEFA Drop-Last
+              </button>
+              <button
+                type="button"
+                class="cup-seg-btn"
+                [class.active]="activeCrossMethod() === 'PPG'"
+                (click)="setCrossMethod('PPG')"
+              >
+                PPG (Pkt/M)
+              </button>
+            </div>
+          </div>
+
+          <div class="table-scroll-container">
+            <table class="wietek-table cup-table">
+              <thead>
+                <tr>
+                  <th class="center">{{ i18n.pick('Poz', 'Pos') }}</th>
+                  <th>{{ i18n.pick('Uczestnik', 'Participant') }}</th>
+                  <th class="center">{{ i18n.pick('Gr.', 'Grp') }}</th>
+                  <th class="center">{{ i18n.pick('M', 'P') }}</th>
+                  <th class="center col-secondary">{{ i18n.pick('W-R-P', 'W-D-L') }}</th>
+                  <th class="center">+/-</th>
+                  <th class="center col-secondary">{{ i18n.pick('GZ', 'GF') }}</th>
+                  <th class="center col-points">{{ i18n.pick('Pkt', 'Pts') }}</th>
+                  <th class="center">PPG</th>
+                  <th class="center">{{ i18n.pick('Status', 'Status') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of cross.entries; track row.entryId) {
+                  <tr
+                    [class.row--qual-playoff]="row.qualified"
+                    [class.row--qual-eliminated]="!row.qualified"
+                    [class.swiss-cutoff-line]="row.position === cross.qualifyingSlots"
+                  >
+                    <td class="pos-cell center">{{ row.position }}</td>
+                    <td>
+                      <div class="cup-entry-cell">
+                        @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                          <app-team-crest
+                            [teamId]="row.teamId"
+                            [shield]="row.shield"
+                            [assetId]="row.assetId"
+                            [logoUrl]="row.logoUrl"
+                            [teamName]="row.displayName"
+                            [size]="20"
+                          />
+                        }
+                        <div class="cup-entry-text">
+                          <span class="cup-entry-name">{{ row.displayName }}</span>
+                          @if (row.adjustedByDropLast && row.droppedOpponentNames.length > 0) {
+                            <small class="cup-dropped-note">
+                              {{ i18n.pick('Bez meczów z:', 'Excl.:') }} {{ row.droppedOpponentNames.join(', ') }}
+                            </small>
+                          }
+                        </div>
+                      </div>
+                    </td>
+                    <td class="center"><span class="group-badge">{{ row.groupId }}</span></td>
+                    <td class="center">{{ row.played }}</td>
+                    <td class="center col-secondary">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
+                    <td class="center" [class.gd-pos]="row.goalDifference > 0" [class.gd-neg]="row.goalDifference < 0">
+                      {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
+                    </td>
+                    <td class="center col-secondary">{{ row.goalsFor }}</td>
+                    <td class="center col-points">{{ row.points }}</td>
+                    <td class="center">{{ row.ppg | number:'1.2-2' }}</td>
+                    <td class="center">
+                      <span class="zone-pill" [class.zone-pill--PLAYOFF]="row.qualified" [class.zone-pill--ELIMINATED]="!row.qualified">
+                        {{ row.qualified ? i18n.pick('Awans', 'Qualifies') : i18n.pick('Poza', 'Out') }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+  }
+</div>
+
+<!-- MODAL POTWIERDZENIA I RĘCZNEJ KOREKTY PAR DRABINKI -->
+@if (showPairingModal()) {
+  <div class="spoda-modal-overlay" (click)="!generating() && closePairingModal()">
+    <div
+      class="spoda-modal-card spoda-modal-card--lg animate-in"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="i18n.pick('Generowanie par drabinki', 'Generate knockout pairs')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="spoda-modal-header">
+        <h3>
+          <app-spoda-icon name="trophy" [size]="18" />
+          {{ i18n.pick('Pary fazy pucharowej — podgląd i korekta', 'Knockout Pairs — Preview & Adjust') }}
+        </h3>
+        <button type="button" class="btn btn--icon" [disabled]="generating()" (click)="closePairingModal()" [attr.aria-label]="i18n.t('common.close')">
+          <app-spoda-icon name="x" [size]="16" />
+        </button>
+      </div>
+
+      <div class="spoda-modal-body pairing-modal-body">
+        <div class="pairing-hint-bar">
+          <span>
+            {{ i18n.pick('Kliknij dwóch uczestników w tej samej rundzie, aby ich zamienić miejscami, albo przetasuj pary.', 'Click two participants in the same round to swap them, or shuffle the pairs.') }}
+          </span>
+          <div class="pairing-hint-actions">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="shuffleEntryRound()" [disabled]="generating()">
+              <app-spoda-icon name="refresh" [size]="13" /> {{ i18n.pick('Przetasuj', 'Shuffle') }}
+            </button>
+            <button type="button" class="btn btn--secondary btn--sm" (click)="resetDraftSlots()" [disabled]="generating()">
+              <app-spoda-icon name="rotate" [size]="13" /> {{ i18n.pick('Wg rankingu', 'By standings') }}
+            </button>
+          </div>
+        </div>
+
+        @for (roundGroup of groupedDraftRounds(); track roundGroup.round) {
+          <div class="pairing-round-block">
+            <h4 class="pairing-round-title">{{ roundGroup.label }} ({{ roundGroup.slots.length }} {{ i18n.pick('par', 'ties') }})</h4>
+            <div class="pairing-slots-grid">
+              @for (slot of roundGroup.slots; track slot.slotId) {
+                <div class="pairing-slot-card">
+                  <span class="pairing-slot-idx">#{{ slot.slotIndex + 1 }}</span>
+                  <button
+                    type="button"
+                    class="pairing-side-btn"
+                    [class.selected]="selectedPick()?.slotId === slot.slotId && selectedPick()?.side === 'HOME'"
+                    [class.is-bye]="slot.homeBye || (!slot.homeName && !slot.homeEntryId)"
+                    [disabled]="isAwaitingSlotSide(slot.slotId, 'HOME')"
+                    (click)="onPickSlotSide(slot, 'HOME')"
+                  >
+                    {{ slot.homeName || (isAwaitingSlotSide(slot.slotId, 'HOME') ? i18n.pick('Zwycięzca barażu', 'Play-off winner') : 'BYE') }}
+                  </button>
+                  <span class="pairing-vs">vs</span>
+                  <button
+                    type="button"
+                    class="pairing-side-btn"
+                    [class.selected]="selectedPick()?.slotId === slot.slotId && selectedPick()?.side === 'AWAY'"
+                    [class.is-bye]="slot.awayBye || (!slot.awayName && !slot.awayEntryId)"
+                    [disabled]="isAwaitingSlotSide(slot.slotId, 'AWAY')"
+                    (click)="onPickSlotSide(slot, 'AWAY')"
+                  >
+                    {{ slot.awayName || (isAwaitingSlotSide(slot.slotId, 'AWAY') ? i18n.pick('Zwycięzca barażu', 'Play-off winner') : 'BYE') }}
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="spoda-modal-footer">
+        <button type="button" class="btn btn--secondary" [disabled]="generating()" (click)="closePairingModal()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button type="button" class="btn btn--primary" [disabled]="generating()" (click)="confirmGenerateBracket()">
+          <app-spoda-icon name="check" [size]="15" />
+          {{ generating() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zatwierdź i zapisz drabinkę', 'Confirm & save bracket') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,1202 @@
+import { CommonModule } from '@angular/common';
+import {
+  Component,
+  HostListener,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  CupBracketMode,
+  CupConfig,
+  CupCrossGroupRankingMethod,
+  CupEntry,
+  CupGroupConfig,
+  CupGroupTieBreaker,
+  CupPlayerFormat,
+  CupPlayerTableSortBy,
+  CupStageStructure,
+  CupTeamPairingMode,
+  Season,
+} from '../../../core/models/season.model';
+import { League } from '../../../core/models/league.model';
+import { Player } from '../../../core/models/player.model';
+import { AdminService } from '../../../core/services/admin.service';
+import { CommonService } from '../../../core/services/common.service';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
+import { I18nService } from '../../../core/services/i18n.service';
+import { LeagueService } from '../../../core/services/league.service';
+import { EditorCandidate, SeasonService } from '../../../core/services/season.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
+
+export interface CupPresetDefinition {
+  id: string;
+  labelPl: string;
+  labelEn: string;
+  subtitlePl: string;
+  subtitleEn: string;
+  stageStructure: CupStageStructure;
+  knockoutTargetSize: number;
+  thirdPlaceMatch: boolean;
+  twoLeggedKnockout: boolean;
+  singleMatchFinal: boolean;
+  groupTieBreaker: CupGroupTieBreaker;
+  crossGroupRankingMethod: CupCrossGroupRankingMethod;
+  groupCount: number;
+  groupSize: number;
+  swissSize?: number;
+}
+
+export const CUP_PRESETS: CupPresetDefinition[] = [
+  {
+    id: 'WC_2026',
+    labelPl: 'MŚ 2026',
+    labelEn: 'World Cup 2026',
+    subtitlePl: '48 drużyn • 12×4 → 1/16',
+    subtitleEn: '48 teams • 12×4 → R32',
+    stageStructure: 'GROUPS_PLUS_BRACKET',
+    knockoutTargetSize: 32,
+    thirdPlaceMatch: true,
+    twoLeggedKnockout: false,
+    singleMatchFinal: true,
+    groupTieBreaker: 'FIFA_GD_FIRST',
+    crossGroupRankingMethod: 'UEFA_DROP_LAST',
+    groupCount: 12,
+    groupSize: 4,
+  },
+  {
+    id: 'WC_1998_2022',
+    labelPl: 'MŚ 1998–2022',
+    labelEn: 'World Cup 1998–2022',
+    subtitlePl: '32 drużyny • 8×4 → 1/8',
+    subtitleEn: '32 teams • 8×4 → R16',
+    stageStructure: 'GROUPS_PLUS_BRACKET',
+    knockoutTargetSize: 16,
+    thirdPlaceMatch: true,
+    twoLeggedKnockout: false,
+    singleMatchFinal: true,
+    groupTieBreaker: 'FIFA_GD_FIRST',
+    crossGroupRankingMethod: 'UEFA_DROP_LAST',
+    groupCount: 8,
+    groupSize: 4,
+  },
+  {
+    id: 'EURO_2016_2024',
+    labelPl: 'EURO 2016–2024',
+    labelEn: 'EURO 2016–2024',
+    subtitlePl: '24 drużyny • 6×4 → 1/8',
+    subtitleEn: '24 teams • 6×4 → R16',
+    stageStructure: 'GROUPS_PLUS_BRACKET',
+    knockoutTargetSize: 16,
+    thirdPlaceMatch: false,
+    twoLeggedKnockout: false,
+    singleMatchFinal: true,
+    groupTieBreaker: 'UEFA_H2H_FIRST',
+    crossGroupRankingMethod: 'UEFA_DROP_LAST',
+    groupCount: 6,
+    groupSize: 4,
+  },
+  {
+    id: 'UCL_2003_2024',
+    labelPl: 'Liga Mistrzów 2003–2024',
+    labelEn: 'Champions League 2003–2024',
+    subtitlePl: '32 drużyny • 8×4 • dwumecze + finał 1 mecz',
+    subtitleEn: '32 teams • 8×4 • 2-legged + 1-match final',
+    stageStructure: 'GROUPS_PLUS_BRACKET',
+    knockoutTargetSize: 16,
+    thirdPlaceMatch: false,
+    twoLeggedKnockout: true,
+    singleMatchFinal: true,
+    groupTieBreaker: 'UEFA_H2H_FIRST',
+    crossGroupRankingMethod: 'UEFA_DROP_LAST',
+    groupCount: 8,
+    groupSize: 4,
+  },
+  {
+    id: 'UCL_2024_SWISS',
+    labelPl: 'Liga Mistrzów 2024+ Swiss',
+    labelEn: 'Champions League 2024+ Swiss',
+    subtitlePl: '36 drużyn • 1–8 do 1/8, 9–24 baraże',
+    subtitleEn: '36 teams • 1–8 to R16, 9–24 play-offs',
+    stageStructure: 'SWISS_PLUS_BRACKET',
+    knockoutTargetSize: 16,
+    thirdPlaceMatch: false,
+    twoLeggedKnockout: true,
+    singleMatchFinal: true,
+    groupTieBreaker: 'UEFA_H2H_FIRST',
+    crossGroupRankingMethod: 'UEFA_DROP_LAST',
+    groupCount: 1,
+    groupSize: 36,
+    swissSize: 36,
+  },
+  {
+    id: 'BRACKET_ONLY',
+    labelPl: 'Czysta drabinka',
+    labelEn: 'Bracket only',
+    subtitlePl: 'Bez fazy grupowej • szybki turniej',
+    subtitleEn: 'No group stage • direct knockout',
+    stageStructure: 'BRACKET_ONLY',
+    knockoutTargetSize: 8,
+    thirdPlaceMatch: false,
+    twoLeggedKnockout: false,
+    singleMatchFinal: true,
+    groupTieBreaker: 'UEFA_H2H_FIRST',
+    crossGroupRankingMethod: 'UEFA_DROP_LAST',
+    groupCount: 0,
+    groupSize: 0,
+  },
+];
+
+interface UnmatchedCsvRow {
+  entryId: string;
+  groupName: string;
+  rawName: string;
+  seed: number | null;
+  searchQuery: string;
+}
+
+@Component({
+  selector: 'app-cup-form-modal',
+  standalone: true,
+  imports: [CommonModule, FormsModule, SpodaIconComponent],
+  templateUrl: './cup-form-modal.component.html',
+  styleUrls: ['./cup-form-modal.component.scss'],
+})
+export class CupFormModalComponent implements OnInit {
+  private seasonService = inject(SeasonService);
+  private leagueService = inject(LeagueService);
+  private adminService = inject(AdminService);
+  private confirmDialog = inject(ConfirmDialogService);
+  private toast = inject(ToastService);
+  public commonService = inject(CommonService);
+  public i18n = inject(I18nService);
+
+  leagueId = input.required<string>();
+  league = input<League | null>(null);
+  cup = input<Season | null>(null);
+  editorCandidates = input<EditorCandidate[]>([]);
+
+  closeOut = output<void>();
+  savedOut = output<Season>();
+
+  readonly presets = CUP_PRESETS;
+  readonly isEdit = computed(() => Boolean(this.cup()?.id));
+
+  activeSection = signal<'rules' | 'participants'>('rules');
+  saving = signal(false);
+  error = signal<string | null>(null);
+
+  // Podstawowe metadane turnieju
+  name = signal('');
+  logoUrl = signal('');
+  status = signal<'ACTIVE' | 'FINISHED'>('ACTIVE');
+  endDate = signal<string | null>(null);
+  uniqueTeams = signal(true);
+  minPlayerMatchAmount = signal(0);
+  editorUserIds = signal<string[]>([]);
+
+  // Konfiguracja CupConfig
+  presetId = signal<string>('WC_1998_2022');
+  bracketMode = signal<CupBracketMode>('CLUB_TEAMS');
+  playerFormat = signal<CupPlayerFormat>('TWO_VS_TWO');
+  teamPairingMode = signal<CupTeamPairingMode>('FLEXIBLE');
+  stageStructure = signal<CupStageStructure>('GROUPS_PLUS_BRACKET');
+  knockoutTargetSize = signal<number>(16);
+  thirdPlaceMatch = signal<boolean>(true);
+  twoLeggedKnockout = signal<boolean>(false);
+  singleMatchFinal = signal<boolean>(true);
+  groupTieBreaker = signal<CupGroupTieBreaker>('FIFA_GD_FIRST');
+  crossGroupRankingMethod = signal<CupCrossGroupRankingMethod>('UEFA_DROP_LAST');
+  eloEnabled = signal<boolean>(true);
+  playerTableEnabled = signal<boolean>(true);
+  playerTableSortBy = signal<CupPlayerTableSortBy>('ELO');
+
+  cupGroups = signal<CupGroupConfig[]>([]);
+  entries = signal<CupEntry[]>([]);
+
+  // Dane referencyjne do automatycznego mapowania i formularzy
+  allTeams = signal<any[]>([]);
+  allPlayers = signal<Player[]>([]);
+  leagueTeamAliases = signal<Record<string, string>>({});
+
+  // Dodawanie ręczne i dopasowywanie CSV
+  newEntryDraftByGroup = signal<Record<string, { name: string; teamId: string; seed: number | null }>>({});
+  newBracketEntryName = signal('');
+  newBracketEntryTeamId = signal('');
+  newBracketEntrySeed = signal<number | null>(null);
+  unmatchedRows = signal<UnmatchedCsvRow[]>([]);
+  csvSummary = signal<string | null>(null);
+
+  private originalRulesSignature = '';
+
+  totalEntriesCount = computed(() => {
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      return this.entries().length;
+    }
+    return this.cupGroups().reduce((sum, g) => sum + (g.entries?.length ?? 0), 0);
+  });
+
+  isValidHttpLogoUrl = computed(() => {
+    const trimmed = this.logoUrl().trim();
+    if (!trimmed) return false;
+    return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed) && this.commonService.isSafeImageUrl(trimmed);
+  });
+
+  sortedTeams = computed(() => {
+    const aliases = this.leagueTeamAliases();
+    return [...this.allTeams()].sort((a, b) => {
+      const nameA = this.resolveTeamLabel(a, aliases);
+      const nameB = this.resolveTeamLabel(b, aliases);
+      return nameA.localeCompare(nameB, 'pl', { sensitivity: 'base' });
+    });
+  });
+
+  ngOnInit(): void {
+    const lid = this.leagueId();
+    this.adminService.getTeams().subscribe((t) => this.allTeams.set(t || []));
+    this.adminService.getPlayers(lid).subscribe((p) => this.allPlayers.set(p || []));
+    this.leagueService.getLeagueTeamAliases(lid).subscribe((map) => this.leagueTeamAliases.set(map || {}));
+
+    const existing = this.cup();
+    if (existing) {
+      this.hydrateFromExisting(existing);
+    } else {
+      this.applyPreset('WC_1998_2022', true);
+    }
+    this.originalRulesSignature = this.computeRulesSignature();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.closeOut.emit();
+  }
+
+  private hydrateFromExisting(existing: Season): void {
+    this.name.set(existing.name ?? '');
+    this.logoUrl.set((existing.logoUrl || existing.image || '').trim());
+    this.status.set(existing.status === 'FINISHED' ? 'FINISHED' : 'ACTIVE');
+    this.endDate.set(existing.endDate ?? null);
+    this.uniqueTeams.set(Boolean(existing.uniqueTeams));
+    this.minPlayerMatchAmount.set(existing.minPlayerMatchAmount ?? 0);
+    this.editorUserIds.set([...(existing.editorUserIds ?? [])]);
+
+    const cfg = existing.cupConfig;
+    if (!cfg) {
+      this.applyPreset('WC_1998_2022', true);
+      return;
+    }
+
+    this.presetId.set(cfg.presetId || 'CUSTOM');
+    this.bracketMode.set(cfg.bracketMode || 'CLUB_TEAMS');
+    this.playerFormat.set(cfg.playerFormat || 'TWO_VS_TWO');
+    this.teamPairingMode.set(cfg.teamPairingMode || 'FLEXIBLE');
+    this.stageStructure.set(cfg.stageStructure || 'GROUPS_PLUS_BRACKET');
+    this.knockoutTargetSize.set(cfg.knockoutTargetSize || 16);
+    this.thirdPlaceMatch.set(Boolean(cfg.thirdPlaceMatch));
+    this.twoLeggedKnockout.set(Boolean(cfg.twoLeggedKnockout));
+    this.singleMatchFinal.set(cfg.singleMatchFinal !== false);
+    this.groupTieBreaker.set(cfg.groupTieBreaker || 'UEFA_H2H_FIRST');
+    this.crossGroupRankingMethod.set(cfg.crossGroupRankingMethod || 'UEFA_DROP_LAST');
+    this.eloEnabled.set(cfg.eloEnabled !== false);
+    this.playerTableEnabled.set(cfg.playerTableEnabled !== false);
+    this.playerTableSortBy.set(cfg.playerTableSortBy || 'ELO');
+    this.cupGroups.set(this.cloneGroups(cfg.cupGroups ?? []));
+    this.entries.set(this.cloneEntries(cfg.entries ?? []));
+  }
+
+  applyPreset(id: string, skipEntryWarning = false): void {
+    const preset = this.presets.find((p) => p.id === id);
+    if (!preset) return;
+
+    this.presetId.set(preset.id);
+    this.stageStructure.set(preset.stageStructure);
+    this.knockoutTargetSize.set(preset.knockoutTargetSize);
+    this.thirdPlaceMatch.set(preset.thirdPlaceMatch);
+    this.twoLeggedKnockout.set(preset.twoLeggedKnockout);
+    this.singleMatchFinal.set(preset.singleMatchFinal);
+    this.groupTieBreaker.set(preset.groupTieBreaker);
+    this.crossGroupRankingMethod.set(preset.crossGroupRankingMethod);
+
+    const existingPool = this.collectAllCurrentEntries();
+
+    if (preset.stageStructure === 'BRACKET_ONLY') {
+      this.cupGroups.set([]);
+      if (existingPool.length > 0 && !skipEntryWarning) {
+        this.entries.set(existingPool);
+      } else if (skipEntryWarning) {
+        this.entries.set([]);
+      }
+    } else if (preset.stageStructure === 'SWISS_PLUS_BRACKET') {
+      const swissGroup: CupGroupConfig = {
+        groupId: 'SWISS',
+        name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
+        maxSize: preset.swissSize ?? 36,
+        entries: !skipEntryWarning ? existingPool : [],
+      };
+      this.cupGroups.set([swissGroup]);
+      this.entries.set([]);
+    } else {
+      const groups: CupGroupConfig[] = [];
+      let cursor = 0;
+      for (let i = 0; i < preset.groupCount; i++) {
+        const letter = this.indexToGroupCode(i);
+        const groupEntries: CupEntry[] = [];
+        if (!skipEntryWarning && existingPool.length > 0) {
+          for (let j = 0; j < preset.groupSize && cursor < existingPool.length; j++) {
+            groupEntries.push(existingPool[cursor++]);
+          }
+        }
+        groups.push({
+          groupId: letter,
+          name: `${this.i18n.pick('Grupa', 'Group')} ${letter}`,
+          maxSize: preset.groupSize,
+          entries: groupEntries,
+        });
+      }
+      this.cupGroups.set(groups);
+      this.entries.set([]);
+    }
+  }
+
+  onStageStructureChange(next: CupStageStructure): void {
+    const prev = this.stageStructure();
+    if (prev === next) return;
+    const pool = this.collectAllCurrentEntries();
+    this.stageStructure.set(next);
+    this.presetId.set('CUSTOM');
+
+    if (next === 'BRACKET_ONLY') {
+      this.cupGroups.set([]);
+      this.entries.set(pool);
+    } else if (next === 'SWISS_PLUS_BRACKET') {
+      this.cupGroups.set([
+        {
+          groupId: 'SWISS',
+          name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
+          maxSize: Math.max(36, pool.length),
+          entries: pool,
+        },
+      ]);
+      this.entries.set([]);
+    } else {
+      if (this.cupGroups().length === 0 || (this.cupGroups().length === 1 && this.cupGroups()[0].groupId === 'SWISS')) {
+        const groups: CupGroupConfig[] = [];
+        const groupCount = Math.max(2, Math.ceil(Math.max(8, pool.length) / 4));
+        let cursor = 0;
+        for (let i = 0; i < groupCount; i++) {
+          const code = this.indexToGroupCode(i);
+          const groupEntries: CupEntry[] = [];
+          for (let j = 0; j < 4 && cursor < pool.length; j++) {
+            groupEntries.push(pool[cursor++]);
+          }
+          groups.push({
+            groupId: code,
+            name: `${this.i18n.pick('Grupa', 'Group')} ${code}`,
+            maxSize: 4,
+            entries: groupEntries,
+          });
+        }
+        this.cupGroups.set(groups);
+        this.entries.set([]);
+      }
+    }
+  }
+
+  onBracketModeChange(mode: CupBracketMode): void {
+    this.bracketMode.set(mode);
+    if (mode === 'PARTICIPANTS') {
+      this.playerFormat.set('PARTICIPANTS');
+      this.playerTableEnabled.set(false);
+    } else if (this.playerFormat() === 'PARTICIPANTS') {
+      this.playerFormat.set('TWO_VS_TWO');
+    }
+  }
+
+  addGroup(): void {
+    const groups = [...this.cupGroups()];
+    const code = this.nextAvailableGroupCode(groups);
+    groups.push({
+      groupId: code,
+      name: `${this.i18n.pick('Grupa', 'Group')} ${code}`,
+      maxSize: 4,
+      entries: [],
+    });
+    this.cupGroups.set(groups);
+  }
+
+  removeGroup(groupId: string): void {
+    this.cupGroups.update((list) => list.filter((g) => g.groupId !== groupId));
+    this.refreshUnmatchedRows();
+  }
+
+  updateGroupName(groupId: string, name: string): void {
+    this.cupGroups.update((list) =>
+      list.map((g) => (g.groupId === groupId ? { ...g, name } : g)),
+    );
+  }
+
+  updateGroupMaxSize(groupId: string, size: number): void {
+    const clamped = Math.max(1, Math.min(128, Number(size) || 1));
+    this.cupGroups.update((list) =>
+      list.map((g) => (g.groupId === groupId ? { ...g, maxSize: clamped } : g)),
+    );
+  }
+
+  getGroupDraft(groupId: string): { name: string; teamId: string; seed: number | null } {
+    return this.newEntryDraftByGroup()[groupId] ?? { name: '', teamId: '', seed: null };
+  }
+
+  setGroupDraftField(
+    groupId: string,
+    field: 'name' | 'teamId' | 'seed',
+    value: string | number | null,
+  ): void {
+    const current = this.getGroupDraft(groupId);
+    const updated = { ...current, [field]: value };
+    if (field === 'teamId' && typeof value === 'string' && value) {
+      const team = this.allTeams().find((t) => t.id === value);
+      if (team) {
+        updated.name = this.resolveTeamLabel(team, this.leagueTeamAliases());
+      }
+    }
+    this.newEntryDraftByGroup.update((map) => ({ ...map, [groupId]: updated }));
+  }
+
+  addEntryToGroup(groupId: string): void {
+    const draft = this.getGroupDraft(groupId);
+    const trimmedName = draft.name.trim();
+    if (!trimmedName && !draft.teamId) return;
+
+    const team = draft.teamId ? this.allTeams().find((t) => t.id === draft.teamId) : null;
+    const displayName =
+      trimmedName || (team ? this.resolveTeamLabel(team, this.leagueTeamAliases()) : '');
+    if (!displayName) return;
+
+    const entry: CupEntry = {
+      entryId: this.generateEntryId(),
+      teamId: team?.id ?? null,
+      displayName,
+      playerIds: [],
+      seed: draft.seed ? Number(draft.seed) : null,
+      groupOrder: null,
+    };
+
+    if (this.bracketMode() === 'PARTICIPANTS') {
+      const matchedPlayer = this.findMatchingPlayer(displayName);
+      if (matchedPlayer?.id) {
+        entry.playerIds = [matchedPlayer.id];
+      }
+    }
+
+    this.cupGroups.update((list) =>
+      list.map((g) => {
+        if (g.groupId !== groupId) return g;
+        const nextEntries = [...g.entries, { ...entry, groupOrder: g.entries.length + 1 }];
+        return {
+          ...g,
+          maxSize: Math.max(g.maxSize, nextEntries.length),
+          entries: nextEntries,
+        };
+      }),
+    );
+
+    this.newEntryDraftByGroup.update((map) => ({
+      ...map,
+      [groupId]: { name: '', teamId: '', seed: null },
+    }));
+  }
+
+  removeEntryFromGroup(groupId: string, entryId: string): void {
+    this.cupGroups.update((list) =>
+      list.map((g) =>
+        g.groupId === groupId
+          ? { ...g, entries: g.entries.filter((e) => e.entryId !== entryId) }
+          : g,
+      ),
+    );
+    this.refreshUnmatchedRows();
+  }
+
+  addBracketEntry(): void {
+    const team = this.newBracketEntryTeamId()
+      ? this.allTeams().find((t) => t.id === this.newBracketEntryTeamId())
+      : null;
+    const trimmed = this.newBracketEntryName().trim();
+    const displayName =
+      trimmed || (team ? this.resolveTeamLabel(team, this.leagueTeamAliases()) : '');
+    if (!displayName) return;
+
+    const entry: CupEntry = {
+      entryId: this.generateEntryId(),
+      teamId: team?.id ?? null,
+      displayName,
+      playerIds: [],
+      seed: this.newBracketEntrySeed() ? Number(this.newBracketEntrySeed()) : null,
+      groupOrder: this.entries().length + 1,
+    };
+
+    if (this.bracketMode() === 'PARTICIPANTS') {
+      const matchedPlayer = this.findMatchingPlayer(displayName);
+      if (matchedPlayer?.id) {
+        entry.playerIds = [matchedPlayer.id];
+      }
+    }
+
+    this.entries.update((list) => [...list, entry]);
+    this.newBracketEntryName.set('');
+    this.newBracketEntryTeamId.set('');
+    this.newBracketEntrySeed.set(null);
+  }
+
+  onBracketTeamSelect(teamId: string): void {
+    this.newBracketEntryTeamId.set(teamId);
+    if (teamId) {
+      const team = this.allTeams().find((t) => t.id === teamId);
+      if (team) {
+        this.newBracketEntryName.set(this.resolveTeamLabel(team, this.leagueTeamAliases()));
+      }
+    }
+  }
+
+  removeBracketEntry(entryId: string): void {
+    this.entries.update((list) => list.filter((e) => e.entryId !== entryId));
+    this.refreshUnmatchedRows();
+  }
+
+  toggleParticipantPlayer(entryId: string, playerId: string, checked: boolean): void {
+    const updateEntry = (e: CupEntry): CupEntry => {
+      if (e.entryId !== entryId) return e;
+      const set = new Set(e.playerIds ?? []);
+      if (checked) set.add(playerId);
+      else set.delete(playerId);
+      return { ...e, playerIds: Array.from(set) };
+    };
+
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      this.entries.update((list) => list.map(updateEntry));
+    } else {
+      this.cupGroups.update((groups) =>
+        groups.map((g) => ({ ...g, entries: g.entries.map(updateEntry) })),
+      );
+    }
+  }
+
+  updateEntrySeed(entryId: string, seedValue: number | null): void {
+    const parsed = seedValue !== null && seedValue !== undefined && Number(seedValue) > 0
+      ? Math.min(999, Math.floor(Number(seedValue)))
+      : null;
+    const updateEntry = (e: CupEntry): CupEntry =>
+      e.entryId === entryId ? { ...e, seed: parsed } : e;
+
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      this.entries.update((list) => list.map(updateEntry));
+    } else {
+      this.cupGroups.update((groups) =>
+        groups.map((g) => ({ ...g, entries: g.entries.map(updateEntry) })),
+      );
+    }
+  }
+
+  // ==================== CSV (POLSKI EXCEL ';') ====================
+
+  downloadCsvTemplate(): void {
+    const rows: string[] = ['Grupa;Drużyna;Rozstawienie'];
+
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      const count = Math.max(4, this.knockoutTargetSize());
+      for (let i = 1; i <= count; i++) {
+        rows.push(`Drabinka;;${i}`);
+      }
+    } else if (this.stageStructure() === 'SWISS_PLUS_BRACKET') {
+      const size = this.cupGroups()[0]?.maxSize || 36;
+      for (let i = 1; i <= size; i++) {
+        rows.push(`Swiss;;${i}`);
+      }
+    } else {
+      const groups = this.cupGroups().length > 0
+        ? this.cupGroups()
+        : [{ groupId: 'A', name: 'Grupa A', maxSize: 4, entries: [] }];
+      for (const g of groups) {
+        const size = Math.max(1, g.maxSize || 4);
+        for (let i = 1; i <= size; i++) {
+          rows.push(`${this.escapeCsvCell(g.groupId || g.name)};;${i}`);
+        }
+      }
+    }
+
+    this.triggerCsvDownload(rows.join('\r\n'), 'szablon-puchar.csv');
+    this.toast.show(
+      this.i18n.pick(
+        'Pobrano szablon CSV pod polski Excel (;).',
+        'Downloaded CSV template for Polish Excel (;).',
+      ),
+    );
+  }
+
+  exportCsv(): void {
+    const rows: string[] = ['Grupa;Drużyna;Rozstawienie'];
+
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      for (const entry of this.entries()) {
+        rows.push(
+          [
+            this.escapeCsvCell('Drabinka'),
+            this.escapeCsvCell(entry.displayName),
+            entry.seed != null ? String(entry.seed) : '',
+          ].join(';'),
+        );
+      }
+    } else {
+      for (const group of this.cupGroups()) {
+        for (const entry of group.entries) {
+          rows.push(
+            [
+              this.escapeCsvCell(group.groupId || group.name),
+              this.escapeCsvCell(entry.displayName),
+              entry.seed != null ? String(entry.seed) : '',
+            ].join(';'),
+          );
+        }
+      }
+    }
+
+    const safeName = (this.name().trim() || 'puchar')
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/gi, '-');
+    this.triggerCsvDownload(rows.join('\r\n'), `${safeName}.csv`);
+    this.toast.show(this.i18n.pick('Wyeksportowano listę do CSV.', 'Exported list to CSV.'));
+  }
+
+  onCsvFileSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement | null;
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      this.importCsvText(content);
+      if (inputEl) inputEl.value = '';
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  importCsvText(rawText: string): void {
+    const cleanText = rawText.replace(/^\uFEFF/, '');
+    const lines = cleanText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    if (lines.length === 0) {
+      this.toast.show(this.i18n.pick('Plik CSV jest pusty.', 'CSV file is empty.'), 'error');
+      return;
+    }
+
+    const delimiter = this.detectDelimiter(lines[0]);
+    const parsedRows: { group: string; team: string; seed: number | null }[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const cells = this.parseCsvLine(lines[i], delimiter);
+      if (i === 0 && this.isHeaderRow(cells)) {
+        continue;
+      }
+      const groupRaw = (cells[0] ?? '').trim();
+      const teamRaw = (cells[1] ?? '').trim();
+      const seedRaw = (cells[2] ?? '').trim();
+      if (!teamRaw) continue;
+      const seedNum = seedRaw ? Number.parseInt(seedRaw, 10) : NaN;
+      const seed = Number.isFinite(seedNum) && seedNum > 0 ? Math.min(999, seedNum) : null;
+      parsedRows.push({ group: groupRaw, team: teamRaw, seed });
+    }
+
+    if (parsedRows.length === 0) {
+      this.toast.show(
+        this.i18n.pick(
+          'Nie znaleziono żadnych drużyn w pliku CSV (sprawdź kolumnę „Drużyna”).',
+          'No teams found in CSV file (check the "Drużyna" column).',
+        ),
+        'error',
+      );
+      return;
+    }
+
+    let matchedCount = 0;
+    const unmatched: UnmatchedCsvRow[] = [];
+
+    const buildEntry = (row: { group: string; team: string; seed: number | null }): CupEntry => {
+      const entryId = this.generateEntryId();
+      if (this.bracketMode() === 'CLUB_TEAMS') {
+        const matchedTeam = this.findMatchingTeam(row.team);
+        if (matchedTeam) {
+          matchedCount++;
+          return {
+            entryId,
+            teamId: matchedTeam.id,
+            displayName: this.resolveTeamLabel(matchedTeam, this.leagueTeamAliases()),
+            playerIds: [],
+            seed: row.seed,
+            groupOrder: null,
+          };
+        }
+        unmatched.push({
+          entryId,
+          groupName: row.group || '-',
+          rawName: row.team,
+          seed: row.seed,
+          searchQuery: row.team,
+        });
+        return {
+          entryId,
+          teamId: null,
+          displayName: row.team,
+          playerIds: [],
+          seed: row.seed,
+          groupOrder: null,
+        };
+      }
+
+      const matchedPlayer = this.findMatchingPlayer(row.team);
+      if (matchedPlayer?.id) {
+        matchedCount++;
+        return {
+          entryId,
+          teamId: null,
+          displayName: matchedPlayer.alias,
+          playerIds: [matchedPlayer.id],
+          seed: row.seed,
+          groupOrder: null,
+        };
+      }
+      unmatched.push({
+        entryId,
+        groupName: row.group || '-',
+        rawName: row.team,
+        seed: row.seed,
+        searchQuery: row.team,
+      });
+      return {
+        entryId,
+        teamId: null,
+        displayName: row.team,
+        playerIds: [],
+        seed: row.seed,
+        groupOrder: null,
+      };
+    };
+
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      const imported = parsedRows.map((r, idx) => ({ ...buildEntry(r), groupOrder: idx + 1 }));
+      this.entries.set(imported);
+    } else if (this.stageStructure() === 'SWISS_PLUS_BRACKET') {
+      const imported = parsedRows.map((r, idx) => ({ ...buildEntry(r), groupOrder: idx + 1 }));
+      const currentSize = this.cupGroups()[0]?.maxSize || 36;
+      this.cupGroups.set([
+        {
+          groupId: 'SWISS',
+          name: this.cupGroups()[0]?.name || this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
+          maxSize: Math.max(currentSize, imported.length),
+          entries: imported,
+        },
+      ]);
+    } else {
+      const existingGroups = this.cloneGroups(this.cupGroups());
+      for (const g of existingGroups) {
+        g.entries = [];
+      }
+      const groupByKey = new Map<string, CupGroupConfig>();
+      for (const g of existingGroups) {
+        groupByKey.set(this.normalizeLookup(g.groupId), g);
+        groupByKey.set(this.normalizeLookup(g.name), g);
+      }
+
+      for (const row of parsedRows) {
+        const rawKey = row.group || 'A';
+        const normKey = this.normalizeLookup(rawKey);
+        const strippedKey = this.normalizeLookup(rawKey.replace(/^grupa\s+/i, '').replace(/^group\s+/i, ''));
+        let targetGroup = groupByKey.get(normKey) ?? groupByKey.get(strippedKey);
+
+        if (!targetGroup) {
+          const cleanCode = rawKey.replace(/^grupa\s+/i, '').replace(/^group\s+/i, '').trim() || this.nextAvailableGroupCode(existingGroups);
+          targetGroup = {
+            groupId: cleanCode.slice(0, 40),
+            name: cleanCode.length <= 3 ? `${this.i18n.pick('Grupa', 'Group')} ${cleanCode}` : cleanCode.slice(0, 80),
+            maxSize: 4,
+            entries: [],
+          };
+          existingGroups.push(targetGroup);
+          groupByKey.set(this.normalizeLookup(targetGroup.groupId), targetGroup);
+          groupByKey.set(this.normalizeLookup(targetGroup.name), targetGroup);
+        }
+
+        const entry = buildEntry(row);
+        entry.groupOrder = targetGroup.entries.length + 1;
+        targetGroup.entries.push(entry);
+        if (targetGroup.entries.length > targetGroup.maxSize) {
+          targetGroup.maxSize = targetGroup.entries.length;
+        }
+      }
+      this.cupGroups.set(existingGroups);
+    }
+
+    this.unmatchedRows.set(unmatched);
+    this.csvSummary.set(
+      this.i18n.pick(
+        `Zaimportowano ${parsedRows.length} pozycji (dopasowano z bazy: ${matchedCount}, do ręcznego sprawdzenia: ${unmatched.length}).`,
+        `Imported ${parsedRows.length} rows (auto-matched: ${matchedCount}, needs review: ${unmatched.length}).`,
+      ),
+    );
+    this.activeSection.set('participants');
+  }
+
+  assignMatchedTeamToEntry(entryId: string, teamId: string): void {
+    if (!teamId) return;
+    const team = this.allTeams().find((t) => t.id === teamId);
+    if (!team) return;
+    const resolvedName = this.resolveTeamLabel(team, this.leagueTeamAliases());
+
+    const patch = (e: CupEntry): CupEntry =>
+      e.entryId === entryId ? { ...e, teamId: team.id, displayName: resolvedName } : e;
+
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      this.entries.update((list) => list.map(patch));
+    } else {
+      this.cupGroups.update((groups) =>
+        groups.map((g) => ({ ...g, entries: g.entries.map(patch) })),
+      );
+    }
+    this.unmatchedRows.update((rows) => rows.filter((r) => r.entryId !== entryId));
+  }
+
+  keepUnmatchedAsCustom(entryId: string): void {
+    this.unmatchedRows.update((rows) => rows.filter((r) => r.entryId !== entryId));
+  }
+
+  updateUnmatchedSearch(entryId: string, q: string): void {
+    this.unmatchedRows.update((rows) =>
+      rows.map((r) => (r.entryId === entryId ? { ...r, searchQuery: q } : r)),
+    );
+  }
+
+  filterTeamsForQuery(query: string): any[] {
+    const q = this.normalizeLookup(query);
+    const teams = this.sortedTeams();
+    if (!q) return teams.slice(0, 40);
+    const aliases = this.leagueTeamAliases();
+    return teams
+      .filter((t) => {
+        const hay = [t.name, t.namePl, t.nameEn, t.alias, aliases[t.id]]
+          .filter(Boolean)
+          .map((v) => this.normalizeLookup(String(v)));
+        return hay.some((h) => h.includes(q));
+      })
+      .slice(0, 40);
+  }
+
+  // ==================== EDYTORZY & ZAPIS ====================
+
+  isEditorSelected(userId: string): boolean {
+    return this.editorUserIds().includes(userId);
+  }
+
+  isEditorLimitReached(): boolean {
+    const maxEditors = this.league()?.maxEditorsPerSeason;
+    if (!maxEditors) return false;
+    return this.editorUserIds().length >= maxEditors;
+  }
+
+  toggleEditor(userId: string, checked: boolean): void {
+    const set = new Set(this.editorUserIds());
+    const maxEditors = this.league()?.maxEditorsPerSeason;
+    if (checked && maxEditors && !set.has(userId) && set.size >= maxEditors) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto limit ${maxEditors} edytorów na sezon.`,
+          `Reached limit of ${maxEditors} editors per season.`,
+        ),
+        'error',
+      );
+      return;
+    }
+    if (checked) set.add(userId);
+    else set.delete(userId);
+    this.editorUserIds.set(Array.from(set));
+  }
+
+  updateEndDate(dateString: string): void {
+    this.endDate.set(dateString ? new Date(dateString).toISOString() : null);
+  }
+
+  async submit(): Promise<void> {
+    const trimmedName = this.name().trim();
+    if (!trimmedName) {
+      this.error.set(this.i18n.pick('Podaj nazwę pucharu.', 'Enter cup name.'));
+      return;
+    }
+
+    const trimmedLogo = this.logoUrl().trim();
+    if (trimmedLogo && !this.isValidHttpLogoUrl()) {
+      this.error.set(
+        this.i18n.pick(
+          'Nieprawidłowy adres URL loga (wymagane http:// lub https://).',
+          'Invalid logo URL (http:// or https:// required).',
+        ),
+      );
+      return;
+    }
+
+    if (
+      this.isEdit() &&
+      this.cup()?.hasPlayedMatches &&
+      this.originalRulesSignature !== this.computeRulesSignature()
+    ) {
+      const confirmed = await this.confirmDialog.confirm({
+        title: this.i18n.pick('Zmiana zasad trwającego pucharu', 'Change ongoing cup rules'),
+        message: this.i18n.pick(
+          'Ten puchar ma już rozegrane mecze. Zapisanie zmian w zasadach turnieju wyśle powiadomienie do wszystkich zarejestrowanych graczy tej ligi. Czy kontynuować?',
+          'This cup already has played matches. Saving rule changes will notify all registered players in this league. Continue?',
+        ),
+        confirmText: this.i18n.pick('Zapisz i powiadom ligę', 'Save & notify league'),
+        variant: 'danger',
+      });
+      if (!confirmed) return;
+    }
+
+    this.error.set(null);
+    this.saving.set(true);
+
+    const cupConfig: CupConfig = {
+      presetId: this.presetId(),
+      bracketMode: this.bracketMode(),
+      playerFormat: this.playerFormat(),
+      teamPairingMode: this.teamPairingMode(),
+      stageStructure: this.stageStructure(),
+      knockoutTargetSize: this.knockoutTargetSize(),
+      thirdPlaceMatch: this.thirdPlaceMatch(),
+      twoLeggedKnockout: this.twoLeggedKnockout(),
+      singleMatchFinal: this.singleMatchFinal(),
+      groupTieBreaker: this.groupTieBreaker(),
+      crossGroupRankingMethod: this.crossGroupRankingMethod(),
+      eloEnabled: this.eloEnabled(),
+      playerTableEnabled: this.bracketMode() === 'CLUB_TEAMS' && this.playerTableEnabled(),
+      playerTableSortBy: this.playerTableSortBy(),
+      cupGroups: this.stageStructure() === 'BRACKET_ONLY' ? [] : this.cupGroups(),
+      cupBracketSlots: this.cup()?.cupConfig?.cupBracketSlots ?? [],
+      entries: this.stageStructure() === 'BRACKET_ONLY' ? this.entries() : [],
+    };
+
+    const payload: Partial<Season> = {
+      name: trimmedName,
+      leagueId: this.leagueId(),
+      competitionType: 'CUP',
+      image: trimmedLogo || null,
+      logoUrl: trimmedLogo || undefined,
+      uniqueTeams: this.bracketMode() === 'CLUB_TEAMS' ? this.uniqueTeams() : false,
+      minPlayerMatchAmount:
+        this.bracketMode() === 'CLUB_TEAMS' && this.playerTableEnabled()
+          ? Math.max(0, Number(this.minPlayerMatchAmount()) || 0)
+          : 0,
+      matchmakingMode: 'FAIR_MIX',
+      status: this.isEdit() ? this.status() : 'ACTIVE',
+      endDate: this.isEdit() ? (this.endDate() ?? undefined) : undefined,
+      editorUserIds: this.isEdit() ? this.editorUserIds() : undefined,
+      cupConfig,
+    };
+
+    const existingId = this.cup()?.id;
+    const req$ = existingId
+      ? this.seasonService.updateSeason(existingId, payload)
+      : this.seasonService.createSeason(payload);
+
+    req$.subscribe({
+      next: (saved) => {
+        this.saving.set(false);
+        this.savedOut.emit(saved);
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.error.set(
+          err?.error?.message ||
+            this.i18n.pick('Nie udało się zapisać pucharu.', 'Failed to save cup.'),
+        );
+      },
+    });
+  }
+
+  // ==================== HELPERS ====================
+
+  private collectAllCurrentEntries(): CupEntry[] {
+    if (this.stageStructure() === 'BRACKET_ONLY') {
+      return this.cloneEntries(this.entries());
+    }
+    return this.cloneEntries(this.cupGroups().flatMap((g) => g.entries ?? []));
+  }
+
+  private refreshUnmatchedRows(): void {
+    const currentIds = new Set(this.collectAllCurrentEntries().map((e) => e.entryId));
+    this.unmatchedRows.update((rows) => rows.filter((r) => currentIds.has(r.entryId)));
+  }
+
+  private findMatchingTeam(rawName: string): any | null {
+    const needle = this.normalizeLookup(rawName);
+    if (!needle) return null;
+    const aliases = this.leagueTeamAliases();
+    for (const t of this.allTeams()) {
+      const candidates = [t.name, t.namePl, t.nameEn, t.alias, aliases[t.id]]
+        .filter(Boolean)
+        .map((v) => this.normalizeLookup(String(v)));
+      if (candidates.includes(needle)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  private findMatchingPlayer(rawName: string): Player | null {
+    const needle = this.normalizeLookup(rawName);
+    if (!needle) return null;
+    for (const p of this.allPlayers()) {
+      if (this.normalizeLookup(p.alias) === needle) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  resolveTeamLabel(team: any, aliases: Record<string, string>): string {
+    if (!team) return '';
+    return aliases[team.id] || this.i18n.resolveTeamName(team, null, team.name || team.alias || '');
+  }
+
+  private normalizeLookup(value: string | null | undefined): string {
+    return (value ?? '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLowerCase();
+  }
+
+  private detectDelimiter(headerLine: string): string {
+    const semiCount = (headerLine.match(/;/g) || []).length;
+    const commaCount = (headerLine.match(/,/g) || []).length;
+    return semiCount >= commaCount ? ';' : ',';
+  }
+
+  private isHeaderRow(cells: string[]): boolean {
+    const first = this.normalizeLookup(cells[0]);
+    const second = this.normalizeLookup(cells[1]);
+    return (
+      first === 'grupa' ||
+      first === 'group' ||
+      second === 'druzyna' ||
+      second === 'drużyna' ||
+      second === 'team'
+    );
+  }
+
+  private parseCsvLine(line: string, delimiter: string): string[] {
+    const result: string[] = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        result.push(current);
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    result.push(current);
+    return result;
+  }
+
+  private escapeCsvCell(value: string | null | undefined): string {
+    const str = (value ?? '').toString();
+    if (str.includes(';') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  private triggerCsvDownload(content: string, filename: string): void {
+    const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  private indexToGroupCode(index: number): string {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    if (index < alphabet.length) return alphabet[index];
+    return `G${index + 1}`;
+  }
+
+  private nextAvailableGroupCode(groups: CupGroupConfig[]): string {
+    const used = new Set(groups.map((g) => g.groupId.toUpperCase()));
+    for (let i = 0; i < 40; i++) {
+      const code = this.indexToGroupCode(i);
+      if (!used.has(code)) return code;
+    }
+    return `G${groups.length + 1}`;
+  }
+
+  private generateEntryId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `entry-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  private cloneEntries(list: CupEntry[]): CupEntry[] {
+    return list.map((e) => ({
+      ...e,
+      playerIds: [...(e.playerIds ?? [])],
+    }));
+  }
+
+  private cloneGroups(groups: CupGroupConfig[]): CupGroupConfig[] {
+    return groups.map((g) => ({
+      ...g,
+      entries: this.cloneEntries(g.entries ?? []),
+    }));
+  }
+
+  private computeRulesSignature(): string {
+    return JSON.stringify({
+      uniqueTeams: this.uniqueTeams(),
+      minPlayerMatchAmount: this.minPlayerMatchAmount(),
+      bracketMode: this.bracketMode(),
+      playerFormat: this.playerFormat(),
+      teamPairingMode: this.teamPairingMode(),
+      stageStructure: this.stageStructure(),
+      knockoutTargetSize: this.knockoutTargetSize(),
+      thirdPlaceMatch: this.thirdPlaceMatch(),
+      twoLeggedKnockout: this.twoLeggedKnockout(),
+      singleMatchFinal: this.singleMatchFinal(),
+      groupTieBreaker: this.groupTieBreaker(),
+      crossGroupRankingMethod: this.crossGroupRankingMethod(),
+      eloEnabled: this.eloEnabled(),
+      playerTableEnabled: this.playerTableEnabled(),
+      playerTableSortBy: this.playerTableSortBy(),
+      cupGroups: this.cupGroups(),
+      entries: this.entries(),
+    });
+  }
+}

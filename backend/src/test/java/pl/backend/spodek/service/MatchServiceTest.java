@@ -65,6 +65,8 @@ class MatchServiceTest {
     private MatchweekRepository matchweekRepository;
     @Spy
     private LimitsProperties limitsProperties = new LimitsProperties();
+    @Mock
+    private CupBracketService cupBracketService;
 
     @InjectMocks
     private MatchService matchService;

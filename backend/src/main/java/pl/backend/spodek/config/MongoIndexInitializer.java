@@ -10,6 +10,8 @@ import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.data.mongodb.core.index.PartialIndexFilter;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
@@ -51,6 +53,7 @@ public class MongoIndexInitializer implements CommandLineRunner {
 
         migratePlayerIndexes();
         backfillLeaguesMetadata();
+        backfillSeasonsCompetitionType();
 
         ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
@@ -130,6 +133,19 @@ public class MongoIndexInitializer implements CommandLineRunner {
                 leagueRepository.save(league);
                 log.info(">>> Backfilled shareCode/lastMatchAt for league: {} ({})", league.getName(), league.getId());
             }
+        }
+    }
+
+    private void backfillSeasonsCompetitionType() {
+        Query query = new Query(new Criteria().orOperator(
+                Criteria.where("competitionType").exists(false),
+                Criteria.where("competitionType").is(null),
+                Criteria.where("competitionType").is("")
+        ));
+        Update update = new Update().set("competitionType", Season.COMPETITION_TYPE_SEASON);
+        var result = mongoTemplate.updateMulti(query, update, Season.class);
+        if (result.getModifiedCount() > 0) {
+            log.info(">>> Backfilled competitionType=SEASON for {} existing seasons", result.getModifiedCount());
         }
     }
 

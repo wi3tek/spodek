@@ -15,6 +15,7 @@ import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
+import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.SportType;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.rating.service.RatingHistoryService;
@@ -23,6 +24,7 @@ import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
+import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
 
 import java.time.LocalDate;
@@ -49,6 +51,7 @@ public class MatchService {
     private final NotificationService notificationService;
     private final MatchweekRepository matchweekRepository;
     private final LimitsProperties limitsProperties;
+    private final CupBracketService cupBracketService;
 
     private static final long RECENT_MILESTONE_TTL_MINUTES = 5;
     private final Map<String, List<MilestoneEventDto>> recentSeasonMilestones = new ConcurrentHashMap<>();
@@ -63,10 +66,14 @@ public class MatchService {
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public MatchSaveResult createMatchWithMilestones(Match match) {
         validateMatchHeader(match);
+        sanitizeAndValidateCupMatchFields(match);
         String leagueId = seasonService.getLeagueIdBySeason(match.getSeasonId());
         validateMatchSides(match, leagueId);
         validatePlayersAvailability(match, null);
         assertDailyMatchAndRosterLimits(leagueId, match, true);
+        if (match.isFinished()) {
+            cupBracketService.validateKnockoutMatchBeforeFinish(match);
+        }
         match.setId(null);
         match.setLeagueId(leagueId);
         match.setComments(formatCommentsWithAuthor(match.getComments(), null, leagueId));
@@ -78,7 +85,10 @@ public class MatchService {
 
         List<MilestoneEventDto> detectedMilestones = List.of();
         if (savedMatch.isFinished()) {
-            ratingHistoryService.applyMatchRating(savedMatch);
+            if (!isCupEloDisabled(savedMatch.getSeasonId())) {
+                ratingHistoryService.applyMatchRating(savedMatch);
+            }
+            cupBracketService.reconcileBracketForSeason(savedMatch.getSeasonId());
             detectedMilestones = notifyLeagueMilestonesIfReached(savedMatch, leagueId);
             recordRecentMilestones(savedMatch.getSeasonId(), detectedMilestones);
         }
@@ -387,6 +397,7 @@ public class MatchService {
     @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
     public MatchSaveResult updateMatchWithMilestones(String matchId, Match matchDetails) {
         validateMatchHeader(matchDetails);
+        sanitizeAndValidateCupMatchFields(matchDetails);
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
         validateMatchSides(matchDetails, existingMatch.getLeagueId());
         validatePlayersAvailability(matchDetails, matchId);
@@ -401,16 +412,35 @@ public class MatchService {
         existingMatch.setMatchweek(matchDetails.getMatchweek());
         existingMatch.setHomeSide(matchDetails.getHomeSide());
         existingMatch.setAwaySide(matchDetails.getAwaySide());
+        if (matchDetails.getCupStage() != null) {
+            existingMatch.setCupStage(matchDetails.getCupStage());
+        }
+        if (matchDetails.getCupGroupId() != null) {
+            existingMatch.setCupGroupId(matchDetails.getCupGroupId());
+        }
+        if (matchDetails.getCupTieId() != null) {
+            existingMatch.setCupTieId(matchDetails.getCupTieId());
+        }
+        if (matchDetails.getLegNumber() != null) {
+            existingMatch.setLegNumber(matchDetails.getLegNumber());
+        }
+        existingMatch.setPenaltyHomeGoals(matchDetails.getPenaltyHomeGoals());
+        existingMatch.setPenaltyAwayGoals(matchDetails.getPenaltyAwayGoals());
+        existingMatch.setPenaltyWinnerSide(matchDetails.getPenaltyWinnerSide());
         existingMatch.setComments(
                 formatCommentsWithAuthor(matchDetails.getComments(), existingMatch.getComments(), existingMatch.getLeagueId())
         );
 
+        existingMatch.setFinished(matchDetails.isFinished());
+        if (existingMatch.isFinished()) {
+            cupBracketService.validateKnockoutMatchBeforeFinish(existingMatch);
+        }
+
         clearLiveRatings(existingMatch);
-        if (!matchDetails.isFinished()) {
+        if (!matchDetails.isFinished() && !isCupEloDisabled(existingMatch.getSeasonId())) {
             ratingHistoryService.enrichMatchWithLiveRating(existingMatch);
         }
 
-        existingMatch.setFinished(matchDetails.isFinished());
         Match updatedMatch = matchRepository.save(existingMatch);
 
         LocalDateTime activityAt = resolveMatchActivityAt(updatedMatch);
@@ -419,7 +449,10 @@ public class MatchService {
 
         List<MilestoneEventDto> detectedMilestones = List.of();
         if (!wasFinished && updatedMatch.isFinished()) {
-            ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
+            if (!isCupEloDisabled(updatedMatch.getSeasonId())) {
+                ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
+            }
+            cupBracketService.reconcileBracketForSeason(updatedMatch.getSeasonId());
             detectedMilestones = notifyLeagueMilestonesIfReached(updatedMatch, updatedMatch.getLeagueId());
             recordRecentMilestones(updatedMatch.getSeasonId(), detectedMilestones);
         }
@@ -537,9 +570,12 @@ public class MatchService {
         updateSeasonLastMatchAt(seasonId, latestSeasonRemaining);
 
         if (existingMatch.isFinished()) {
-            log.info("🗑️ Usunięto zakończony mecz {}. Uruchamiam przeliczanie wsteczne ELO.", matchId);
+            if (!isCupEloDisabled(seasonId)) {
+                log.info("🗑️ Usunięto zakończony mecz {}. Uruchamiam przeliczanie wsteczne ELO.", matchId);
+                ratingHistoryService.recalculateHistoryFromMatch(leagueId, existingMatch.getCreatedAt());
+            }
             removeRecentMilestonesForMatch(seasonId, matchId);
-            ratingHistoryService.recalculateHistoryFromMatch(leagueId, existingMatch.getCreatedAt());
+            cupBracketService.reconcileBracketForSeason(seasonId);
         }
 
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
@@ -675,13 +711,38 @@ public class MatchService {
 
     private record SideBounds(int minPlayers, int maxPlayers, String formatLabel) {}
 
-    private SideBounds resolveSideBounds(String leagueId) {
-        if (leagueId == null || leagueId.isBlank()) {
-            return resolveSideBounds(SportType.DEFAULT, LeagueMatchFormat.DEFAULT);
+    private SideBounds resolveSideBounds(String leagueId, String seasonId) {
+        SportType sportType = SportType.DEFAULT;
+        LeagueMatchFormat matchFormat = LeagueMatchFormat.DEFAULT;
+        if (leagueId != null && !leagueId.isBlank()) {
+            League league = leagueRepository.findById(leagueId).orElse(null);
+            if (league != null) {
+                sportType = league.getEffectiveSportType();
+                matchFormat = league.getEffectiveMatchFormat();
+            }
         }
-        return leagueRepository.findById(leagueId)
-                .map(l -> resolveSideBounds(l.getEffectiveSportType(), l.getEffectiveMatchFormat()))
-                .orElseGet(() -> resolveSideBounds(SportType.DEFAULT, LeagueMatchFormat.DEFAULT));
+        if (seasonId != null && !seasonId.isBlank()) {
+            Season season = seasonRepository.findById(seasonId).orElse(null);
+            if (season != null && season.isCup() && season.getCupConfig() != null) {
+                String cupFormat = season.getCupConfig().getPlayerFormat();
+                int sportMax = sportType.getMaxPlayersPerSide();
+                if ("ONE_VS_ONE".equalsIgnoreCase(cupFormat)) {
+                    return new SideBounds(1, 1, "1v1");
+                }
+                if ("TWO_VS_TWO".equalsIgnoreCase(cupFormat)) {
+                    int size = Math.min(2, sportMax);
+                    return new SideBounds(size, size, "2v2");
+                }
+                if ("PARTICIPANTS".equalsIgnoreCase(cupFormat)
+                        || Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(season.getCupConfig().getBracketMode())) {
+                    return new SideBounds(1, Math.max(sportMax, 11), "PARTICIPANTS");
+                }
+                if ("MIXED".equalsIgnoreCase(cupFormat)) {
+                    return new SideBounds(1, sportMax, "MIXED");
+                }
+            }
+        }
+        return resolveSideBounds(sportType, matchFormat);
     }
 
     private SideBounds resolveSideBounds(SportType sportType, LeagueMatchFormat matchFormat) {
@@ -693,8 +754,60 @@ public class MatchService {
         };
     }
 
+    private boolean isCupEloDisabled(String seasonId) {
+        if (seasonId == null || seasonId.isBlank()) {
+            return false;
+        }
+        return seasonRepository.findById(seasonId)
+                .map(s -> s.isCup() && s.getCupConfig() != null && !s.getCupConfig().isEloEnabled())
+                .orElse(false);
+    }
+
+    private void sanitizeAndValidateCupMatchFields(Match match) {
+        if (match == null) {
+            return;
+        }
+        match.setCupStage(InputSanitizer.trimBounded(match.getCupStage(), "Etap pucharu", 40, false));
+        match.setCupGroupId(InputSanitizer.trimBounded(match.getCupGroupId(), "ID grupy", 40, false));
+        match.setCupTieId(InputSanitizer.trimBounded(match.getCupTieId(), "ID pary pucharu", 80, false));
+
+        if (match.getLegNumber() != null && (match.getLegNumber() < 1 || match.getLegNumber() > 2)) {
+            throw new IllegalArgumentException("Numer meczu w dwumeczu musi wynosić 1 lub 2.");
+        }
+
+        Integer ph = match.getPenaltyHomeGoals();
+        Integer pa = match.getPenaltyAwayGoals();
+        String rawWinner = match.getPenaltyWinnerSide();
+
+        if ((ph != null) != (pa != null)) {
+            throw new IllegalArgumentException("Podaj wynik rzutów karnych (PK) dla obu drużyn.");
+        }
+        if (ph != null) {
+            ph = Math.clamp(ph, 0, 99);
+            pa = Math.clamp(pa, 0, 99);
+            match.setPenaltyHomeGoals(ph);
+            match.setPenaltyAwayGoals(pa);
+            if (ph.equals(pa)) {
+                throw new IllegalArgumentException("Wynik rzutów karnych (PK) nie może być remisowy.");
+            }
+            String derivedWinner = ph > pa ? "HOME" : "AWAY";
+            if (rawWinner != null && !rawWinner.isBlank() && !derivedWinner.equalsIgnoreCase(rawWinner.trim())) {
+                throw new IllegalArgumentException("Zwycięzca rzutów karnych jest niezgodny z wynikiem PK.");
+            }
+            match.setPenaltyWinnerSide(derivedWinner);
+        } else if (rawWinner != null && !rawWinner.isBlank()) {
+            String trimmed = rawWinner.trim().toUpperCase(Locale.ROOT);
+            if (!"HOME".equals(trimmed) && !"AWAY".equals(trimmed)) {
+                throw new IllegalArgumentException("Nieprawidłowa strona zwycięzcy rzutów karnych (HOME / AWAY).");
+            }
+            match.setPenaltyWinnerSide(trimmed);
+        } else {
+            match.setPenaltyWinnerSide(null);
+        }
+    }
+
     private void validateMatchSides(Match match, String leagueId) {
-        SideBounds bounds = resolveSideBounds(leagueId);
+        SideBounds bounds = resolveSideBounds(leagueId, match.getSeasonId());
         sanitizeSide(match.getHomeSide(), bounds);
         sanitizeSide(match.getAwaySide(), bounds);
 

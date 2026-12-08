@@ -90,17 +90,22 @@
       <div class="panel-header">
         <div class="panel-title-block">
           <h2>
-            <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony', 'Seasons') }}
+            <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony i puchary', 'Seasons & cups') }}
             @if (league()?.maxSeasonsPerLeague; as maxSeasons) {
               <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
             }
           </h2>
-          <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę sezonu, aby przejść do meczów, tabeli i statystyk', 'Click a season card to open matches, standings, and stats') }}</p>
+          <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę rozgrywek, aby przejść do meczów, tabeli i statystyk', 'Click a card to open matches, standings, and stats') }}</p>
         </div>
         @if (canManageLeague()) {
-          <button type="button" class="btn btn--primary btn--sm" (click)="openAddSeasonModal()">
-            <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
-          </button>
+          <div class="seasons-header-actions">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="openAddSeasonModal()">
+              <app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
+            </button>
+            <button type="button" class="btn btn--primary btn--sm" (click)="openNewCupModal()">
+              <app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Nowy Puchar', 'New Cup') }}
+            </button>
+          </div>
         }
       </div>
 
@@ -122,16 +127,18 @@
             }
 
             <div class="season-row-main">
-              <span class="row-emblem row-emblem--season" aria-hidden="true">
-                <span class="season-cal-top" [class.active]="season.status === 'ACTIVE'"></span>
-                <span class="season-cal-body">
-                  @if (season.startDate) {
-                    {{ season.startDate | date:'MM/yy' }}
-                  } @else {
-                    <app-spoda-icon name="calendar" [size]="16" />
-                  }
+              @if (isCup(season)) {
+                <span class="row-emblem row-emblem--cup" [class.active]="season.status === 'ACTIVE'" aria-hidden="true">
+                  <app-spoda-icon name="trophy" [size]="18" />
                 </span>
-              </span>
+              } @else {
+                <span class="row-emblem row-emblem--season" aria-hidden="true">
+                  <span class="season-cal-top" [class.active]="season.status === 'ACTIVE'"></span>
+                  <span class="season-cal-body">
+                    <app-spoda-icon name="calendar" [size]="15" />
+                  </span>
+                </span>
+              }
 
               <div class="season-row-content">
                 <div class="season-card-head">
@@ -142,8 +149,8 @@
                       type="button"
                       class="btn btn--icon season-edit-btn"
                       (click)="$event.stopPropagation(); startEditing(season)"
-                      [title]="i18n.pick('Edytuj sezon', 'Edit season')"
-                      [attr.aria-label]="i18n.pick('Edytuj sezon', 'Edit season')"
+                      [title]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
+                      [attr.aria-label]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
                     >
                       <app-spoda-icon name="edit" [size]="15" />
                     </button>
@@ -151,6 +158,10 @@
                 </div>
 
                 <div class="season-details">
+                  <span class="spoda-badge" [class.spoda-badge--cup]="isCup(season)">
+                    <app-spoda-icon [name]="isCup(season) ? 'trophy' : 'calendar'" [size]="12" />
+                    {{ isCup(season) ? i18n.pick('Puchar', 'Cup') : i18n.pick('Sezon', 'Season') }}
+                  </span>
                   <span
                     class="spoda-badge season-status-badge"
                     [class.spoda-badge--active]="season.status === 'ACTIVE'"
@@ -159,7 +170,7 @@
                     {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
                   </span>
                   <span class="meta-item">
-                    <app-spoda-icon name="calendar" [size]="13" />
+                    <app-spoda-icon name="clock" [size]="13" />
                     {{ season.startDate | date:'dd.MM.yyyy' }}
                     @if (season.status === 'FINISHED' && season.endDate) {
                       – {{ season.endDate | date:'dd.MM.yyyy' }}
@@ -584,6 +595,17 @@
       </div>
     </div>
   </div>
+}
+
+@if (canManageLeague() && showCupModal() && leagueId()) {
+  <app-cup-form-modal
+    [leagueId]="leagueId()!"
+    [league]="league()"
+    [cup]="editingCup()"
+    [editorCandidates]="editorCandidates()"
+    (closeOut)="closeCupModal()"
+    (savedOut)="onCupSaved()"
+  />
 }
 
 @if (canManageLeague() && showLeagueEditModal() && league()) {

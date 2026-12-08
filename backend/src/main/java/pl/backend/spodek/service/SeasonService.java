@@ -8,6 +8,7 @@ import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
+import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
@@ -19,6 +20,7 @@ import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
+import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
@@ -41,6 +43,8 @@ public class SeasonService {
     private final SeasonRepository seasonRepository;
     private final LeagueRepository leagueRepository;
     private final PlayerRatingHistoryRepository ratingHistoryRepository;
+    private final PlayerRepository playerRepository;
+    private final NotificationService notificationService;
     private final LeagueAccessService accessService;
     private final LimitsProperties limitsProperties;
 
@@ -57,6 +61,32 @@ public class SeasonService {
                     .thenComparing(Comparator.comparingInt(SeasonTableEntryDTO::getGoalsScored).reversed())
                     .thenComparing(e -> e.getAlias() != null ? e.getAlias() : "", String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(e -> e.getPlayerId() != null ? e.getPlayerId() : "");
+
+    public static final Comparator<SeasonTableEntryDTO> SEASON_TABLE_POINTS_COMPARATOR =
+            Comparator.comparingInt(SeasonTableEntryDTO::getPoints).reversed()
+                    .thenComparing(Comparator.comparingInt(SeasonTableEntryDTO::getGoalDifference).reversed())
+                    .thenComparing(Comparator.comparingInt(SeasonTableEntryDTO::getGoalsScored).reversed())
+                    .thenComparing(
+                            (SeasonTableEntryDTO e) -> e.getWinRatio() != null ? e.getWinRatio() : BigDecimal.ZERO,
+                            Comparator.reverseOrder()
+                    )
+                    .thenComparing(e -> e.getAlias() != null ? e.getAlias() : "", String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(e -> e.getPlayerId() != null ? e.getPlayerId() : "");
+
+    public static final Comparator<SeasonTableEntryDTO> SEASON_TABLE_ELO_COMPARATOR =
+            Comparator.comparing(
+                            (SeasonTableEntryDTO e) -> e.getCurrentElo() != null ? e.getCurrentElo() : BigDecimal.ZERO,
+                            Comparator.reverseOrder()
+                    )
+                    .thenComparing(SEASON_TABLE_PERFORMANCE_COMPARATOR);
+
+    public record CupChampions(
+            String cupChampionName,
+            String cupPlayerChampionId,
+            String cupPlayerChampionAlias
+    ) {
+        public static final CupChampions EMPTY = new CupChampions(null, null, null);
+    }
 
     public List<Season> getSeasonsByLeague(String leagueId) {
         accessService.assertCanViewLeague(leagueId);
@@ -115,6 +145,12 @@ public class SeasonService {
         }
 
         season.setId(null);
+        season.setCompetitionType(normalizeCompetitionType(season.getCompetitionType()));
+        if (Season.COMPETITION_TYPE_CUP.equals(season.getCompetitionType())) {
+            season.setCupConfig(normalizeCupConfig(season.getCupConfig()));
+        } else {
+            season.setCupConfig(null);
+        }
         season.setName(InputSanitizer.trimBounded(season.getName(), "Nazwa sezonu", 80, true));
         season.setImage(InputSanitizer.normalizeHttpUrl(season.getImage(), "URL tła sezonu", 1024));
         season.setLogoUrl(InputSanitizer.normalizeHttpUrl(season.getLogoUrl(), "URL loga sezonu", 1024));
@@ -146,6 +182,13 @@ public class SeasonService {
                     boolean transitioningToFinished = !"FINISHED".equalsIgnoreCase(existing.getStatus())
                             && "FINISHED".equalsIgnoreCase(normalizedStatus);
 
+                    String effectiveType = existing.getEffectiveCompetitionType();
+                    existing.setCompetitionType(effectiveType);
+
+                    Season.CupConfig previousCupConfig = existing.getCupConfig();
+                    boolean previousUniqueTeams = existing.isUniqueTeams();
+                    Integer previousMinMatches = existing.getMinPlayerMatchAmount();
+
                     existing.setName(InputSanitizer.trimBounded(season.getName(), "Nazwa sezonu", 80, true));
                     existing.setUniqueTeams(season.isUniqueTeams());
                     existing.setMinPlayerMatchAmount(season.getMinPlayerMatchAmount() == null ? 0 : Math.clamp(season.getMinPlayerMatchAmount(), 0, 200));
@@ -159,6 +202,12 @@ public class SeasonService {
                         existing.setEditorUserIds(normalizeAndValidateEditors(season.getEditorUserIds(), ownerPlan, planLimits.maxEditorsPerSeason()));
                     }
 
+                    Season.CupConfig normalizedNextCupConfig = null;
+                    if (Season.COMPETITION_TYPE_CUP.equals(effectiveType) && season.getCupConfig() != null) {
+                        normalizedNextCupConfig = normalizeCupConfig(season.getCupConfig());
+                        existing.setCupConfig(normalizedNextCupConfig);
+                    }
+
                     if ("FINISHED".equalsIgnoreCase(season.getStatus())
                             && (transitioningToFinished || season.getEndDate() == null)) {
                         existing.setEndDate(resolveSeasonEndDate(id));
@@ -166,9 +215,31 @@ public class SeasonService {
                         existing.setEndDate(season.getEndDate());
                     }
 
-                    return seasonRepository.save(existing);
+                    Season saved = seasonRepository.save(existing);
+
+                    if (Season.COMPETITION_TYPE_CUP.equals(effectiveType)
+                            && normalizedNextCupConfig != null
+                            && matchRepository.existsBySeasonId(id)
+                            && haveCupRulesChanged(
+                                    previousCupConfig,
+                                    normalizedNextCupConfig,
+                                    previousUniqueTeams,
+                                    saved.isUniqueTeams(),
+                                    previousMinMatches,
+                                    saved.getMinPlayerMatchAmount())) {
+                        notifyLeagueCupRulesChanged(league, saved);
+                    }
+
+                    return saved;
                 })
                 .orElseThrow(() -> new NoSuchElementException("Nie ma takiego sezonu"));
+    }
+
+    public boolean hasPlayedMatches(String seasonId) {
+        if (seasonId == null || seasonId.isBlank()) {
+            return false;
+        }
+        return matchRepository.existsBySeasonId(seasonId);
     }
 
     @Caching(evict = {
@@ -212,7 +283,85 @@ public class SeasonService {
                 .orElseGet(LocalDateTime::now);
     }
 
+    public static boolean isPlayerTableEnabled(Season season) {
+        if (season == null || !season.isCup()) {
+            return true;
+        }
+        Season.CupConfig cfg = season.getCupConfig();
+        return cfg != null
+                && Season.CupConfig.BRACKET_MODE_CLUB_TEAMS.equalsIgnoreCase(cfg.getBracketMode())
+                && cfg.isPlayerTableEnabled();
+    }
+
+    public CupChampions resolveCupChampions(Season season) {
+        return resolveCupChampions(season, null);
+    }
+
+    public CupChampions resolveCupChampions(Season season, List<SeasonTableEntryDTO> precomputedTable) {
+        if (season == null || !season.isCup()) {
+            return CupChampions.EMPTY;
+        }
+        String cupChampionName = resolveFinalWinnerName(season);
+        String cupPlayerChampionId = null;
+        String cupPlayerChampionAlias = null;
+
+        if (Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus()) && isPlayerTableEnabled(season)) {
+            List<SeasonTableEntryDTO> table = precomputedTable != null
+                    ? precomputedTable
+                    : getSeasonTable(season.getId());
+            SeasonTableEntryDTO leader = table.stream()
+                    .filter(e -> e.isQualified() && e.getRank() != null && e.getRank() == 1)
+                    .findFirst()
+                    .orElse(null);
+            if (leader != null) {
+                cupPlayerChampionId = leader.getPlayerId();
+                cupPlayerChampionAlias = leader.getAlias();
+            }
+        }
+        return new CupChampions(cupChampionName, cupPlayerChampionId, cupPlayerChampionAlias);
+    }
+
+    private String resolveFinalWinnerName(Season season) {
+        Season.CupConfig cfg = season.getCupConfig();
+        if (cfg == null || cfg.getCupBracketSlots() == null) {
+            return null;
+        }
+        for (Season.CupBracketSlot slot : cfg.getCupBracketSlots()) {
+            if (!"FINAL".equalsIgnoreCase(slot.getRound())) {
+                continue;
+            }
+            String winnerId = slot.getWinnerEntryId();
+            if (winnerId == null || winnerId.isBlank()) {
+                return null;
+            }
+            String name = null;
+            String teamId = null;
+            if (winnerId.equals(slot.getHomeEntryId())) {
+                name = slot.getHomeName();
+                teamId = slot.getHomeTeamId();
+            } else if (winnerId.equals(slot.getAwayEntryId())) {
+                name = slot.getAwayName();
+                teamId = slot.getAwayTeamId();
+            }
+            if (name != null && !name.isBlank()) {
+                return name.trim();
+            }
+            if (teamId != null && !teamId.isBlank()) {
+                var team = adminService.getTeamsMap().get(teamId);
+                if (team != null) {
+                    return team.getNamePl() != null && !team.getNamePl().isBlank() ? team.getNamePl() : team.getName();
+                }
+            }
+            return null;
+        }
+        return null;
+    }
+
     public List<SeasonTableEntryDTO> getSeasonTable(String seasonId) {
+        Season season = seasonRepository.findById(seasonId).orElse(null);
+        if (season != null && !isPlayerTableEnabled(season)) {
+            return Collections.emptyList();
+        }
         List<Match> matches = matchRepository.findBySeasonId(seasonId).stream()
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
@@ -220,9 +369,11 @@ public class SeasonService {
             return Collections.emptyList();
         }
 
-        Season season = seasonRepository.findById(seasonId).orElse(null);
         int minMatchesRequired = resolveMinMatchesRequired(season);
         boolean seasonFinished = season != null && Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus());
+        String sortBy = (season != null && season.isCup() && season.getCupConfig() != null)
+                ? season.getCupConfig().getPlayerTableSortBy()
+                : null;
 
         String leagueId = matches.get(0).getLeagueId();
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
@@ -267,7 +418,7 @@ public class SeasonService {
             entry.setGoalDifference(entry.getGoalsScored() - entry.getGoalsLost());
         }
 
-        return rankAndSortSeasonTable(statsMap.values(), minMatchesRequired, seasonFinished);
+        return rankAndSortSeasonTable(statsMap.values(), minMatchesRequired, seasonFinished, sortBy);
     }
 
     public static int resolveMinMatchesRequired(Season season) {
@@ -282,6 +433,17 @@ public class SeasonService {
             Map<String, Player> playersMap,
             int minMatchesRequired,
             boolean seasonFinished
+    ) {
+        return computeRankedStandings(matches, playersMap, minMatchesRequired, seasonFinished, null, null);
+    }
+
+    public static List<SeasonTableEntryDTO> computeRankedStandings(
+            List<Match> matches,
+            Map<String, Player> playersMap,
+            int minMatchesRequired,
+            boolean seasonFinished,
+            String sortBy,
+            Map<String, BigDecimal> playerEloMap
     ) {
         if (matches == null || matches.isEmpty()) {
             return Collections.emptyList();
@@ -300,15 +462,27 @@ public class SeasonService {
 
         for (SeasonTableEntryDTO entry : statsMap.values()) {
             entry.setGoalDifference(entry.getGoalsScored() - entry.getGoalsLost());
+            if (playerEloMap != null) {
+                entry.setCurrentElo(playerEloMap.getOrDefault(entry.getPlayerId(), BigDecimal.valueOf(1000)));
+            }
         }
 
-        return rankAndSortSeasonTable(statsMap.values(), minMatchesRequired, seasonFinished);
+        return rankAndSortSeasonTable(statsMap.values(), minMatchesRequired, seasonFinished, sortBy);
     }
 
     public static List<SeasonTableEntryDTO> rankAndSortSeasonTable(
             Collection<SeasonTableEntryDTO> entries,
             int minMatchesRequired,
             boolean seasonFinished
+    ) {
+        return rankAndSortSeasonTable(entries, minMatchesRequired, seasonFinished, null);
+    }
+
+    public static List<SeasonTableEntryDTO> rankAndSortSeasonTable(
+            Collection<SeasonTableEntryDTO> entries,
+            int minMatchesRequired,
+            boolean seasonFinished,
+            String sortBy
     ) {
         if (entries == null || entries.isEmpty()) {
             return Collections.emptyList();
@@ -318,10 +492,11 @@ public class SeasonService {
             entry.setQualified(effectiveMin <= 0 || entry.getMatchesPlayed() >= effectiveMin);
         }
 
+        Comparator<SeasonTableEntryDTO> baseComparator = resolveTableComparator(sortBy);
         Comparator<SeasonTableEntryDTO> comparator = seasonFinished && effectiveMin > 0
                 ? Comparator.comparing(SeasonTableEntryDTO::isQualified).reversed()
-                        .thenComparing(SEASON_TABLE_PERFORMANCE_COMPARATOR)
-                : SEASON_TABLE_PERFORMANCE_COMPARATOR;
+                        .thenComparing(baseComparator)
+                : baseComparator;
 
         List<SeasonTableEntryDTO> sorted = entries.stream()
                 .sorted(comparator)
@@ -336,6 +511,16 @@ public class SeasonService {
             }
         }
         return sorted;
+    }
+
+    private static Comparator<SeasonTableEntryDTO> resolveTableComparator(String sortBy) {
+        if (Season.CupConfig.SORT_BY_ELO.equalsIgnoreCase(sortBy)) {
+            return SEASON_TABLE_ELO_COMPARATOR;
+        }
+        if (Season.CupConfig.SORT_BY_POINTS.equalsIgnoreCase(sortBy)) {
+            return SEASON_TABLE_POINTS_COMPARATOR;
+        }
+        return SEASON_TABLE_PERFORMANCE_COMPARATOR;
     }
 
     private static void processMatchSide(
@@ -467,5 +652,255 @@ public class SeasonService {
             return upper;
         }
         return Season.MATCHMAKING_FAIR_MIX;
+    }
+
+    private String normalizeCompetitionType(String rawType) {
+        if (Season.COMPETITION_TYPE_CUP.equalsIgnoreCase(rawType)) {
+            return Season.COMPETITION_TYPE_CUP;
+        }
+        return Season.COMPETITION_TYPE_SEASON;
+    }
+
+    private Season.CupConfig normalizeCupConfig(Season.CupConfig raw) {
+        Season.CupConfig cfg = new Season.CupConfig();
+        if (raw == null) {
+            return cfg;
+        }
+        cfg.setPresetId(InputSanitizer.trimBounded(raw.getPresetId(), "Preset pucharu", 40, false));
+        cfg.setBracketMode(Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(raw.getBracketMode())
+                ? Season.CupConfig.BRACKET_MODE_PARTICIPANTS
+                : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS);
+        cfg.setPlayerFormat(normalizeCupPlayerFormat(raw.getPlayerFormat()));
+        cfg.setTeamPairingMode(Season.CupConfig.PAIRING_FIXED.equalsIgnoreCase(raw.getTeamPairingMode())
+                ? Season.CupConfig.PAIRING_FIXED
+                : Season.CupConfig.PAIRING_FLEXIBLE);
+        cfg.setStageStructure(normalizeStageStructure(raw.getStageStructure()));
+        int targetSize = raw.getKnockoutTargetSize() != null ? raw.getKnockoutTargetSize() : 16;
+        cfg.setKnockoutTargetSize(normalizeKnockoutSize(targetSize));
+        cfg.setThirdPlaceMatch(raw.isThirdPlaceMatch());
+        cfg.setTwoLeggedKnockout(raw.isTwoLeggedKnockout());
+        cfg.setSingleMatchFinal(raw.isSingleMatchFinal());
+        cfg.setGroupTieBreaker(Season.CupConfig.TIE_BREAKER_FIFA_GD_FIRST.equalsIgnoreCase(raw.getGroupTieBreaker())
+                ? Season.CupConfig.TIE_BREAKER_FIFA_GD_FIRST
+                : Season.CupConfig.TIE_BREAKER_UEFA_H2H_FIRST);
+        cfg.setCrossGroupRankingMethod(Season.CupConfig.CROSS_GROUP_PPG.equalsIgnoreCase(raw.getCrossGroupRankingMethod())
+                ? Season.CupConfig.CROSS_GROUP_PPG
+                : Season.CupConfig.CROSS_GROUP_UEFA_DROP_LAST);
+        cfg.setEloEnabled(raw.isEloEnabled());
+        cfg.setPlayerTableEnabled(raw.isPlayerTableEnabled());
+        cfg.setPlayerTableSortBy(normalizePlayerTableSortBy(raw.getPlayerTableSortBy()));
+
+        List<Season.CupGroupConfig> normalizedGroups = new ArrayList<>();
+        if (raw.getCupGroups() != null) {
+            int groupIdx = 1;
+            for (Season.CupGroupConfig g : raw.getCupGroups()) {
+                if (g == null) continue;
+                Season.CupGroupConfig ng = new Season.CupGroupConfig();
+                String gId = InputSanitizer.trimBounded(g.getGroupId(), "ID grupy", 40, false);
+                if (gId == null || gId.isBlank()) {
+                    gId = "G" + groupIdx;
+                }
+                ng.setGroupId(gId);
+                String gName = InputSanitizer.trimBounded(g.getName(), "Nazwa grupy", 80, false);
+                ng.setName(gName != null && !gName.isBlank() ? gName : "Grupa " + gId);
+                int maxSize = g.getMaxSize() != null ? Math.clamp(g.getMaxSize(), 1, 128) : 4;
+                ng.setMaxSize(maxSize);
+                ng.setEntries(normalizeCupEntries(g.getEntries()));
+                normalizedGroups.add(ng);
+                groupIdx++;
+            }
+        }
+        cfg.setCupGroups(normalizedGroups);
+        cfg.setEntries(normalizeCupEntries(raw.getEntries()));
+        cfg.setCupBracketSlots(normalizeBracketSlots(raw.getCupBracketSlots()));
+        return cfg;
+    }
+
+    private List<Season.CupEntry> normalizeCupEntries(List<Season.CupEntry> rawEntries) {
+        List<Season.CupEntry> list = new ArrayList<>();
+        if (rawEntries == null) {
+            return list;
+        }
+        for (Season.CupEntry e : rawEntries) {
+            if (e == null) continue;
+            Season.CupEntry ne = new Season.CupEntry();
+            String eId = InputSanitizer.trimBounded(e.getEntryId(), "ID uczestnika", 80, false);
+            ne.setEntryId(eId != null && !eId.isBlank() ? eId : UUID.randomUUID().toString());
+            ne.setTeamId(InputSanitizer.trimBounded(e.getTeamId(), "ID drużyny", 80, false));
+            ne.setDisplayName(InputSanitizer.trimBounded(e.getDisplayName(), "Nazwa uczestnika", 120, false));
+            List<String> pIds = e.getPlayerIds() == null ? new ArrayList<>() : e.getPlayerIds().stream()
+                    .filter(Objects::nonNull)
+                    .map(String::trim)
+                    .filter(s -> !s.isBlank())
+                    .distinct()
+                    .collect(Collectors.toCollection(ArrayList::new));
+            ne.setPlayerIds(pIds);
+            ne.setSeed(e.getSeed() != null ? Math.clamp(e.getSeed(), 1, 999) : null);
+            ne.setGroupOrder(e.getGroupOrder() != null ? Math.clamp(e.getGroupOrder(), 0, 999) : null);
+            list.add(ne);
+        }
+        return list;
+    }
+
+    private List<Season.CupBracketSlot> normalizeBracketSlots(List<Season.CupBracketSlot> rawSlots) {
+        List<Season.CupBracketSlot> list = new ArrayList<>();
+        if (rawSlots == null) {
+            return list;
+        }
+        for (Season.CupBracketSlot s : rawSlots) {
+            if (s == null) continue;
+            Season.CupBracketSlot ns = new Season.CupBracketSlot();
+            String sId = InputSanitizer.trimBounded(s.getSlotId(), "ID slotu", 80, false);
+            ns.setSlotId(sId != null && !sId.isBlank() ? sId : UUID.randomUUID().toString());
+            ns.setRound(InputSanitizer.trimBounded(s.getRound(), "Runda", 40, false));
+            ns.setSlotIndex(Math.max(0, s.getSlotIndex()));
+            ns.setHomeEntryId(InputSanitizer.trimBounded(s.getHomeEntryId(), "Home entry", 80, false));
+            ns.setAwayEntryId(InputSanitizer.trimBounded(s.getAwayEntryId(), "Away entry", 80, false));
+            ns.setHomeTeamId(InputSanitizer.trimBounded(s.getHomeTeamId(), "Home team", 80, false));
+            ns.setAwayTeamId(InputSanitizer.trimBounded(s.getAwayTeamId(), "Away team", 80, false));
+            ns.setHomeName(InputSanitizer.trimBounded(s.getHomeName(), "Home name", 120, false));
+            ns.setAwayName(InputSanitizer.trimBounded(s.getAwayName(), "Away name", 120, false));
+            ns.setHomePlayerIds(s.getHomePlayerIds() == null ? new ArrayList<>() : new ArrayList<>(s.getHomePlayerIds()));
+            ns.setAwayPlayerIds(s.getAwayPlayerIds() == null ? new ArrayList<>() : new ArrayList<>(s.getAwayPlayerIds()));
+            ns.setHomeBye(s.isHomeBye());
+            ns.setAwayBye(s.isAwayBye());
+            ns.setWalkover(s.isWalkover());
+            ns.setWalkoverNote(InputSanitizer.trimBounded(s.getWalkoverNote(), "Notatka walkowera", 200, false));
+            ns.setWinnerEntryId(InputSanitizer.trimBounded(s.getWinnerEntryId(), "Winner entry", 80, false));
+            ns.setTieId(InputSanitizer.trimBounded(s.getTieId(), "Tie ID", 80, false));
+            ns.setNextSlotId(InputSanitizer.trimBounded(s.getNextSlotId(), "Next slot ID", 80, false));
+            ns.setNextSlotSide(InputSanitizer.trimBounded(s.getNextSlotSide(), "Next slot side", 10, false));
+            list.add(ns);
+        }
+        return list;
+    }
+
+    private String normalizeCupPlayerFormat(String raw) {
+        if (raw == null || raw.isBlank()) return "TWO_VS_TWO";
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        if ("ONE_VS_ONE".equals(upper) || "TWO_VS_TWO".equals(upper) || "MIXED".equals(upper) || "PARTICIPANTS".equals(upper)) {
+            return upper;
+        }
+        return "TWO_VS_TWO";
+    }
+
+    private String normalizeStageStructure(String raw) {
+        if (raw == null || raw.isBlank()) return Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET;
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        if (Season.CupConfig.STAGE_BRACKET_ONLY.equals(upper)
+                || Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equals(upper)
+                || Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equals(upper)) {
+            return upper;
+        }
+        return Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET;
+    }
+
+    private int normalizeKnockoutSize(int size) {
+        if (size <= 4) return 4;
+        if (size <= 8) return 8;
+        if (size <= 16) return 16;
+        return 32;
+    }
+
+    private String normalizePlayerTableSortBy(String raw) {
+        if (raw == null || raw.isBlank()) return Season.CupConfig.SORT_BY_ELO;
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        if (Season.CupConfig.SORT_BY_WIN_RATIO.equals(upper) || Season.CupConfig.SORT_BY_POINTS.equals(upper)) {
+            return upper;
+        }
+        return Season.CupConfig.SORT_BY_ELO;
+    }
+
+    private boolean haveCupRulesChanged(
+            Season.CupConfig prev,
+            Season.CupConfig next,
+            boolean prevUniqueTeams,
+            boolean nextUniqueTeams,
+            Integer prevMinMatches,
+            Integer nextMinMatches
+    ) {
+        if (prevUniqueTeams != nextUniqueTeams || !Objects.equals(prevMinMatches, nextMinMatches)) {
+            return true;
+        }
+        if (prev == null) {
+            return true;
+        }
+        return !Objects.equals(prev.getBracketMode(), next.getBracketMode())
+                || !Objects.equals(prev.getPlayerFormat(), next.getPlayerFormat())
+                || !Objects.equals(prev.getTeamPairingMode(), next.getTeamPairingMode())
+                || !Objects.equals(prev.getStageStructure(), next.getStageStructure())
+                || !Objects.equals(prev.getKnockoutTargetSize(), next.getKnockoutTargetSize())
+                || prev.isThirdPlaceMatch() != next.isThirdPlaceMatch()
+                || prev.isTwoLeggedKnockout() != next.isTwoLeggedKnockout()
+                || prev.isSingleMatchFinal() != next.isSingleMatchFinal()
+                || !Objects.equals(prev.getGroupTieBreaker(), next.getGroupTieBreaker())
+                || !Objects.equals(prev.getCrossGroupRankingMethod(), next.getCrossGroupRankingMethod())
+                || prev.isEloEnabled() != next.isEloEnabled()
+                || prev.isPlayerTableEnabled() != next.isPlayerTableEnabled()
+                || !Objects.equals(prev.getPlayerTableSortBy(), next.getPlayerTableSortBy())
+                || !Objects.equals(prev.getCupGroups(), next.getCupGroups())
+                || !Objects.equals(prev.getEntries(), next.getEntries());
+    }
+
+    private void notifyLeagueCupRulesChanged(League league, Season cup) {
+        try {
+            if (league == null || cup == null || notificationService == null) {
+                return;
+            }
+            Set<String> leaguePlayerIds = new LinkedHashSet<>(league.getRosterPlayerIdsSafe());
+            if (playerRepository != null) {
+                playerRepository.findByLeagueId(league.getId()).stream()
+                        .map(Player::getId)
+                        .filter(Objects::nonNull)
+                        .forEach(leaguePlayerIds::add);
+            }
+            for (Match m : matchRepository.findBySeasonId(cup.getId())) {
+                if (m.getHomeSide() != null && m.getHomeSide().getPlayers() != null) {
+                    m.getHomeSide().getPlayers().forEach(ps -> {
+                        if (ps.getPlayerId() != null) leaguePlayerIds.add(ps.getPlayerId());
+                    });
+                }
+                if (m.getAwaySide() != null && m.getAwaySide().getPlayers() != null) {
+                    m.getAwaySide().getPlayers().forEach(ps -> {
+                        if (ps.getPlayerId() != null) leaguePlayerIds.add(ps.getPlayerId());
+                    });
+                }
+            }
+
+            Set<String> recipientUserIds = new LinkedHashSet<>();
+            if (league.getOwnerId() != null && !league.getOwnerId().isBlank()) {
+                recipientUserIds.add(league.getOwnerId());
+            }
+            if (!leaguePlayerIds.isEmpty() && playerRepository != null) {
+                for (Player p : playerRepository.findAllById(leaguePlayerIds)) {
+                    if (p.getUserId() != null && !p.getUserId().isBlank()) {
+                        recipientUserIds.add(p.getUserId());
+                    }
+                }
+            }
+
+            if (recipientUserIds.isEmpty()) {
+                return;
+            }
+
+            String leagueName = league.getName() != null ? league.getName() : "Liga";
+            String title = "🏆 Zmiana zasad pucharu — " + cup.getName();
+            String message = "Zmieniono zasady trwającego pucharu \"" + cup.getName() + "\" w lidze " + leagueName + ".";
+            String link = "/season/" + cup.getId();
+
+            for (String uid : recipientUserIds) {
+                notificationService.createAndPush(
+                        uid,
+                        AppNotification.TYPE_CUP_RULES_CHANGED,
+                        title,
+                        message,
+                        league.getId(),
+                        cup.getId(),
+                        link
+                );
+            }
+        } catch (Exception ex) {
+            log.warn("Nie udało się wysłać powiadomień o zmianie zasad pucharu {}: {}", cup.getId(), ex.getMessage());
+        }
     }
 }
