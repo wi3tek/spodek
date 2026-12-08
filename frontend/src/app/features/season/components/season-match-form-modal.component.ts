@@ -670,7 +670,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   getPlayerKindLabel(player: any): string {
     if (!player) return '';
     if (player.verifiedAccount) {
-      return this.i18n.pick('✓ Konto', '✓ Account');
+      return this.i18n.pick('✓', '✓');
     }
     if (player.managedByAlias) {
       return this.i18n.pick(`Gość • opiekun: ${player.managedByAlias}`, `Guest • manager: ${player.managedByAlias}`);
@@ -681,7 +681,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   getPlayerShortKindLabel(player: any): string {
     if (!player) return '';
     if (player.verifiedAccount) {
-      return this.i18n.pick('✓ Konto', '✓ Account');
+      return this.i18n.pick('✓', '✓');
     }
     if (player.managedByAlias) {
       return this.i18n.pick(`Gość (${player.managedByAlias})`, `Guest (${player.managedByAlias})`);

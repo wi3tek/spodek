@@ -59,7 +59,7 @@
                   @if (item.type === 'GUEST') {
                     <span class="spoda-badge">{{ guestMetaLabel(item) }}</span>
                   } @else {
-                    <span class="spoda-badge spoda-badge--active">{{ i18n.pick('Konto', 'Account') }}</span>
+                    <span class="spoda-badge spoda-badge--active">{{ i18n.pick('✓', '✓') }}</span>
                   }
                   @if (item.leagueAlias && item.leagueAlias !== item.name) {
                     <span class="spoda-hint">{{ i18n.pick('Alias:', 'Alias:') }} {{ item.leagueAlias }}</span>

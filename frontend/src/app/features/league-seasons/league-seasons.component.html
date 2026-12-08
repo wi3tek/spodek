@@ -293,13 +293,13 @@
                   </a>
                   @if (p.verifiedAccount) {
                     <span class="spoda-badge spoda-badge--verified" [title]="i18n.pick('Konto zweryfikowane', 'Verified account')">
-                      ✓ {{ i18n.pick('Konto', 'Account') }}
+                      ✓
                     </span>
                   } @else {
                     <span class="spoda-badge spoda-badge--guest">{{ getGuestBadgeLabel(p) }}</span>
                   }
                   @if (p.friendshipStatus === 'ACCEPTED') {
-                    <span class="spoda-badge spoda-badge--active"><app-spoda-icon name="users" [size]="12" /> {{ i18n.pick('Znajomy', 'Friend') }}</span>
+                    <span class="spoda-badge spoda-badge--active"><app-spoda-icon name="users" [size]="12" /> {{ i18n.pick('', '') }}</span>
                   } @else if (p.friendshipStatus === 'PENDING_SENT') {
                     <span class="spoda-badge"><app-spoda-icon name="clock" [size]="12" /> {{ i18n.pick('Zaproszono', 'Invited') }}</span>
                   }
