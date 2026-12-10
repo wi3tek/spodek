@@ -72,7 +72,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
-        log.debug("Unreadable HTTP message: {}", ex.getMessage());
+        log.warn("Unreadable HTTP message: {}", ex.getMessage());
         return new ErrorResponse("Nieprawidłowy format żądania");
     }
 

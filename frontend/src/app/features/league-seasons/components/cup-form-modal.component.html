@@ -330,19 +330,17 @@
             <div class="spoda-field">
               <label class="spoda-label" for="cupParticipantsCount">
                 {{
-                  stageStructure() === 'BRACKET_ONLY'
-                    ? i18n.pick('Liczba uczestników (min. 2)', 'Number of participants (min. 2)')
-                    : i18n.pick('1. Liczba uczestników', '1. Number of participants')
+                stageStructure() === 'BRACKET_ONLY'
+                ? i18n.pick('Liczba uczestników (z Kroku 1)', 'Participants (from Step 1)')
+                : i18n.pick('1. Liczba uczestników (z Kroku 1)', '1. Participants (from Step 1)')
                 }}
               </label>
               <input
                 id="cupParticipantsCount"
                 type="number"
-                min="2"
-                [max]="stageStructure() === 'BRACKET_ONLY' ? 32 : 128"
                 class="spoda-control"
                 [ngModel]="plannedParticipantsCount()"
-                (ngModelChange)="onPlannedParticipantsChange($event)"
+                disabled
               />
             </div>
 
@@ -524,9 +522,14 @@
               <button type="button" class="btn btn--secondary btn--sm" (click)="exportCsv()" [disabled]="totalEntriesCount() === 0">
                 <app-spoda-icon name="download" [size]="14" /> {{ i18n.pick('Eksportuj CSV', 'Export CSV') }}
               </button>
-              <label class="btn btn--primary btn--sm cup-upload-btn">
+              <label
+                class="btn btn--primary btn--sm cup-upload-btn"
+                [class.disabled]="isRosterFull()"
+                [style.opacity]="isRosterFull() ? '0.5' : null"
+                [style.pointer-events]="isRosterFull() ? 'none' : null"
+              >
                 <app-spoda-icon name="upload" [size]="14" /> {{ i18n.pick('Importuj CSV', 'Import CSV') }}
-                <input type="file" accept=".csv,text/csv" (change)="onCsvFileSelected($event)" hidden />
+                <input type="file" accept=".csv,text/csv" [disabled]="isRosterFull()" (change)="onCsvFileSelected($event)" hidden />
               </label>
             </div>
           </div>
@@ -917,11 +920,16 @@
                   <input
                     type="text"
                     class="spoda-control spoda-control--sm"
+                    [disabled]="isRosterFull()"
                     [ngModel]="bracketTeamSearchQuery()"
                     (ngModelChange)="bracketTeamSearchQuery.set($event); showBracketTeamDropdown.set(true)"
-                    (focus)="showBracketTeamDropdown.set(true)"
+                    (focus)="!isRosterFull() && showBracketTeamDropdown.set(true)"
                     (blur)="showBracketTeamDropdown.set(false)"
-                    [placeholder]="i18n.pick('Kliknij lub wyszukaj klub, aby dodać...', 'Search or click a club to add...')"
+                    [placeholder]="
+                      isRosterFull()
+                        ? i18n.pick('Osiągnięto maksymalną liczbę drużyn', 'Maximum team limit reached')
+                        : i18n.pick('Kliknij lub wyszukaj klub, aby dodać...', 'Search or click a club to add...')
+                    "
                   />
                   @if (showBracketTeamDropdown()) {
                     <div class="cup-team-suggestions">
@@ -1119,11 +1127,16 @@
                       <input
                         type="text"
                         class="spoda-control spoda-control--sm"
+                        [disabled]="isRosterFull() || group.entries.length >= group.maxSize"
                         [ngModel]="getGroupTeamSearch(group.groupId)"
                         (ngModelChange)="setGroupTeamSearch(group.groupId, $event); activeGroupTeamDropdown.set(group.groupId)"
-                        (focus)="activeGroupTeamDropdown.set(group.groupId)"
+                        (focus)="!(isRosterFull() || group.entries.length >= group.maxSize) && activeGroupTeamDropdown.set(group.groupId)"
                         (blur)="activeGroupTeamDropdown.set(null)"
-                        [placeholder]="i18n.pick('Kliknij lub wyszukaj klub, aby dodać...', 'Search or click a club to add...')"
+                        [placeholder]="
+                          isRosterFull() || group.entries.length >= group.maxSize
+                            ? i18n.pick('Grupa / skład jest pełny', 'Group / roster is full')
+                            : i18n.pick('Kliknij lub wyszukaj klub, aby dodać...', 'Search or click a club to add...')
+                        "
                       />
                       @if (activeGroupTeamDropdown() === group.groupId) {
                         <div class="cup-team-suggestions">
@@ -1303,7 +1316,7 @@
           <button
             type="button"
             class="btn btn--primary btn--sm"
-            [disabled]="activeSection() === 'basics' && !canProceedFromBasics()"
+            [disabled]="(activeSection() === 'basics' && !canProceedFromBasics()) || (activeSection() === 'rules' && !canProceedFromRules())"
             (click)="nextStep()"
           >
             {{ i18n.pick('Dalej', 'Next') }}

@@ -52,26 +52,40 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
   const target = Math.max(2, Math.floor(input.knockoutTargetSize || 8));
 
   if (input.stageStructure === 'BRACKET_ONLY') {
-    const entriesCount = Math.max(0, Math.floor(input.entriesCount ?? 0));
+    const plannedCount = Math.max(0, Math.floor(input.swissSize ?? input.entriesCount ?? 0));
     const errorsPl: string[] = [];
     const errorsEn: string[] = [];
-    if (entriesCount === 1) {
-      errorsPl.push('Drabinka wymaga co najmniej 2 uczestników (lub pozostaw pustą i dodaj później).');
-      errorsEn.push('Bracket requires at least 2 participants (or leave empty to add later).');
+    if (plannedCount < 2) {
+      errorsPl.push('Drabinka wymaga co najmniej 2 uczestników.');
+      errorsEn.push('Bracket requires at least 2 participants.');
+    } else if (target < plannedCount) {
+      errorsPl.push(
+        `Wielkość drabinki (${target}) jest mniejsza niż wybrana liczba uczestników (${plannedCount}).`,
+      );
+      errorsEn.push(
+        `Bracket size (${target}) is smaller than selected participants count (${plannedCount}).`,
+      );
+    } else if (target / 2 >= plannedCount) {
+      errorsPl.push(
+        `Dla ${plannedCount} uczestników właściwa wielkość drabinki to ${target / 2} (nie ${target} — powstałyby puste pary BYE vs BYE).`,
+      );
+      errorsEn.push(
+        `For ${plannedCount} participants the valid bracket size is ${target / 2} (not ${target} — it would create empty BYE vs BYE matches).`,
+      );
     }
-    const byeCount = entriesCount >= 2 ? Math.max(0, target - entriesCount) : 0;
+    const byeCount = plannedCount >= 2 && errorsPl.length === 0 ? Math.max(0, target - plannedCount) : 0;
     const byePl = byeCount > 0 ? ` (${byeCount} wolnych losów BYE)` : '';
     const byeEn = byeCount > 0 ? ` (${byeCount} BYE slots)` : '';
     return {
       valid: errorsPl.length === 0,
-      totalParticipants: entriesCount,
+      totalParticipants: plannedCount,
       groupCount: 0,
       minGroupSize: 0,
       directPerGroup: 0,
       crossQualifiersCount: 0,
       crossSourcePosition: 0,
-      summaryPl: `Bez fazy grupowej • Drabinka na ${target} miejsc${byePl}`,
-      summaryEn: `No group stage • ${target}-team bracket${byeEn}`,
+      summaryPl: `Uczestnicy: ${plannedCount} • Drabinka na ${target} miejsc${byePl}`,
+      summaryEn: `Participants: ${plannedCount} • ${target}-team bracket${byeEn}`,
       errorsPl,
       errorsEn,
     };

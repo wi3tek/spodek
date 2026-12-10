@@ -204,6 +204,17 @@ export class CupFormModalComponent implements OnInit {
     () => this.name().trim().length > 0 && this.plannedParticipantsCount() >= 2,
   );
 
+  readonly canProceedFromRules = computed(() => {
+    if (this.stageStructure() === 'GROUPS_PLUS_BRACKET' && this.cupGroups().length === 0) {
+      return false;
+    }
+    return this.qualificationPlan().valid;
+  });
+
+  readonly isRosterFull = computed(
+    () => this.totalEntriesCount() >= this.expectedEntriesCount(),
+  );
+
   // Podstawowe metadane turnieju
   name = signal('');
   logoUrl = signal('');
@@ -238,7 +249,10 @@ export class CupFormModalComponent implements OnInit {
       stageStructure: this.stageStructure(),
       groupSizes: this.cupGroups().map((g) => Math.max(0, Number(g.maxSize) || 0)),
       knockoutTargetSize: this.knockoutTargetSize(),
-      swissSize: this.cupGroups()[0]?.maxSize ?? this.plannedParticipantsCount(),
+      swissSize:
+        this.stageStructure() === 'SWISS_PLUS_BRACKET'
+          ? (this.cupGroups()[0]?.maxSize ?? this.plannedParticipantsCount())
+          : this.plannedParticipantsCount(),
       entriesCount: this.entries().length,
     }),
   );
@@ -517,6 +531,16 @@ export class CupFormModalComponent implements OnInit {
       }
       return;
     }
+    if (!this.isEdit() && step === 'participants' && !this.canProceedFromRules()) {
+      this.toast.show(
+        this.i18n.pick(
+          'Popraw niezgodności w zasadach turnieju przed przejściem do składu.',
+          'Fix tournament rule conflicts before proceeding to roster.',
+        ),
+        'error',
+      );
+      return;
+    }
     this.activeSection.set(step);
   }
 
@@ -543,6 +567,16 @@ export class CupFormModalComponent implements OnInit {
       }
       this.activeSection.set('rules');
     } else if (current === 'rules') {
+      if (!this.canProceedFromRules()) {
+        this.toast.show(
+          this.i18n.pick(
+            'Popraw niezgodności w zasadach turnieju przed przejściem dalej.',
+            'Fix tournament rule conflicts before continuing.',
+          ),
+          'error',
+        );
+        return;
+      }
       this.activeSection.set('participants');
     }
   }
@@ -604,14 +638,41 @@ export class CupFormModalComponent implements OnInit {
     }
   }
 
-  applyPreset(id: string, skipEntryWarning = false): void {
+  async applyPreset(id: string, skipEntryWarning = false): Promise<void> {
     const preset = this.presets.find((p) => p.id === id);
     if (!preset) return;
+
+    const presetParticipants =
+      preset.stageStructure === 'BRACKET_ONLY'
+        ? preset.knockoutTargetSize
+        : preset.stageStructure === 'SWISS_PLUS_BRACKET'
+          ? (preset.swissSize ?? 36)
+          : preset.groupCount * preset.groupSize;
+
+    let targetParticipants = Math.max(2, this.plannedParticipantsCount());
+
+    if (skipEntryWarning) {
+      targetParticipants = presetParticipants;
+      this.plannedParticipantsCount.set(targetParticipants);
+    } else if (targetParticipants !== presetParticipants) {
+      const adjustCount = await this.confirmDialog.confirm({
+        title: this.i18n.pick('Dopasowanie liczby drużyn', 'Adjust team count'),
+        message: this.i18n.pick(
+          `Wybrano szablon „${preset.labelPl}” (${presetParticipants} drużyn), ale wcześniej ustawiono ${targetParticipants}. Czy chcesz dopasować liczbę drużyn do turnieju?`,
+          `Selected "${preset.labelEn}" (${presetParticipants} teams), while ${targetParticipants} was set earlier. Do you want to adjust the team count to match the tournament?`,
+        ),
+        confirmText: this.i18n.pick('Tak, dopasuj', 'Yes, adjust'),
+        cancelText: this.i18n.pick('Nie, zostaw ' + targetParticipants, 'No, keep ' + targetParticipants),
+      });
+      if (adjustCount) {
+        targetParticipants = presetParticipants;
+        this.plannedParticipantsCount.set(targetParticipants);
+      }
+    }
 
     this.presetId.set(preset.id);
     this.stageStructure.set(preset.stageStructure);
     this.drawPreview.set(null);
-    this.knockoutTargetSize.set(preset.knockoutTargetSize);
     this.thirdPlaceMatch.set(preset.thirdPlaceMatch);
     this.twoLeggedKnockout.set(preset.twoLeggedKnockout);
     this.singleMatchFinal.set(preset.singleMatchFinal);
@@ -622,43 +683,62 @@ export class CupFormModalComponent implements OnInit {
 
     if (preset.stageStructure === 'BRACKET_ONLY') {
       this.cupGroups.set([]);
+      this.knockoutTargetSize.set(
+        targetParticipants === presetParticipants
+          ? preset.knockoutTargetSize
+          : this.nextPowerOfTwo(targetParticipants),
+      );
+      if (this.knockoutTargetSize() === 2) {
+        this.thirdPlaceMatch.set(false);
+      }
       if (existingPool.length > 0 && !skipEntryWarning) {
         this.entries.set(existingPool);
       } else if (skipEntryWarning) {
         this.entries.set([]);
       }
-      this.plannedParticipantsCount.set(Math.max(2, preset.knockoutTargetSize));
+      this.syncManualPairsIfActive();
     } else if (preset.stageStructure === 'SWISS_PLUS_BRACKET') {
+      this.knockoutTargetSize.set(
+        Math.min(preset.knockoutTargetSize, this.nextPowerOfTwo(targetParticipants)),
+      );
       const swissGroup: CupGroupConfig = {
         groupId: 'SWISS',
         name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
-        maxSize: preset.swissSize ?? 36,
+        maxSize: targetParticipants,
         entries: !skipEntryWarning ? existingPool : [],
       };
       this.cupGroups.set([swissGroup]);
       this.entries.set([]);
-      this.plannedParticipantsCount.set(swissGroup.maxSize);
     } else {
+      const effectiveGroupCount = Math.min(preset.groupCount, Math.max(1, targetParticipants));
+      const sizes = distributeParticipantsIntoGroups(targetParticipants, effectiveGroupCount);
+      const maxValidKnockout = this.nextPowerOfTwo(targetParticipants);
+      const fittedKnockout =
+        preset.knockoutTargetSize <= targetParticipants
+          ? preset.knockoutTargetSize
+          : Math.max(2, maxValidKnockout / 2);
+      this.knockoutTargetSize.set(fittedKnockout);
+
       const groups: CupGroupConfig[] = [];
       let cursor = 0;
-      for (let i = 0; i < preset.groupCount; i++) {
+      for (let i = 0; i < effectiveGroupCount; i++) {
         const letter = this.indexToGroupCode(i);
+        const cap = sizes[i];
         const groupEntries: CupEntry[] = [];
         if (!skipEntryWarning && existingPool.length > 0) {
-          for (let j = 0; j < preset.groupSize && cursor < existingPool.length; j++) {
+          for (let j = 0; j < cap && cursor < existingPool.length; j++) {
             groupEntries.push(existingPool[cursor++]);
           }
         }
         groups.push({
           groupId: letter,
           name: `${this.i18n.pick('Grupa', 'Group')} ${letter}`,
-          maxSize: preset.groupSize,
+          maxSize: cap,
           entries: groupEntries,
         });
       }
       this.cupGroups.set(groups);
       this.entries.set([]);
-      this.plannedParticipantsCount.set(preset.groupCount * preset.groupSize);
     }
   }
 
@@ -666,6 +746,7 @@ export class CupFormModalComponent implements OnInit {
     const prev = this.stageStructure();
     if (prev === next) return;
     const pool = this.collectAllCurrentEntries();
+    const fixedCount = Math.max(2, this.plannedParticipantsCount());
     this.stageStructure.set(next);
     this.presetId.set('CUSTOM');
     this.drawPreview.set(null);
@@ -673,50 +754,42 @@ export class CupFormModalComponent implements OnInit {
     if (next === 'BRACKET_ONLY') {
       this.cupGroups.set([]);
       this.entries.set(pool);
-      const count = Math.max(2, pool.length || this.knockoutTargetSize());
-      this.plannedParticipantsCount.set(count);
-      this.knockoutTargetSize.set(this.nextPowerOfTwo(count));
+      this.knockoutTargetSize.set(this.nextPowerOfTwo(fixedCount));
       if (this.knockoutTargetSize() === 2) {
         this.thirdPlaceMatch.set(false);
       }
       this.syncManualPairsIfActive();
     } else if (next === 'SWISS_PLUS_BRACKET') {
-      const swissSize = Math.max(36, pool.length);
       this.cupGroups.set([
         {
           groupId: 'SWISS',
           name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
-          maxSize: swissSize,
+          maxSize: fixedCount,
           entries: pool,
         },
       ]);
       this.entries.set([]);
-      this.plannedParticipantsCount.set(swissSize);
     } else {
-      if (this.cupGroups().length === 0 || (this.cupGroups().length === 1 && this.cupGroups()[0].groupId === 'SWISS')) {
-        const groups: CupGroupConfig[] = [];
-        const groupCount = Math.max(2, Math.ceil(Math.max(8, pool.length) / 4));
-        let cursor = 0;
-        for (let i = 0; i < groupCount; i++) {
-          const code = this.indexToGroupCode(i);
-          const groupEntries: CupEntry[] = [];
-          for (let j = 0; j < 4 && cursor < pool.length; j++) {
-            groupEntries.push(pool[cursor++]);
-          }
-          groups.push({
-            groupId: code,
-            name: `${this.i18n.pick('Grupa', 'Group')} ${code}`,
-            maxSize: 4,
-            entries: groupEntries,
-          });
+      const groupCount = Math.min(Math.max(2, Math.ceil(fixedCount / 4)), fixedCount);
+      const sizes = distributeParticipantsIntoGroups(fixedCount, groupCount);
+      const groups: CupGroupConfig[] = [];
+      let cursor = 0;
+      for (let i = 0; i < groupCount; i++) {
+        const code = this.indexToGroupCode(i);
+        const cap = sizes[i];
+        const groupEntries: CupEntry[] = [];
+        for (let j = 0; j < cap && cursor < pool.length; j++) {
+          groupEntries.push(pool[cursor++]);
         }
-        this.cupGroups.set(groups);
-        this.entries.set([]);
-        this.plannedParticipantsCount.set(groupCount * 4);
-      } else {
-        const sumSizes = this.cupGroups().reduce((s, g) => s + (g.maxSize || 0), 0);
-        this.plannedParticipantsCount.set(Math.max(2, sumSizes));
+        groups.push({
+          groupId: code,
+          name: `${this.i18n.pick('Grupa', 'Group')} ${code}`,
+          maxSize: cap,
+          entries: groupEntries,
+        });
       }
+      this.cupGroups.set(groups);
+      this.entries.set([]);
     }
   }
 
@@ -770,22 +843,28 @@ export class CupFormModalComponent implements OnInit {
   onKnockoutTargetSizeChange(rawSize: number | string): void {
     const size = Math.max(2, Math.floor(Number(rawSize) || 2));
     this.presetId.set('CUSTOM');
+    this.knockoutTargetSize.set(size);
     if (size === 2) {
-      if (this.stageStructure() !== 'BRACKET_ONLY') {
-        this.onStageStructureChange('BRACKET_ONLY');
-      }
-      this.plannedParticipantsCount.set(2);
-      this.knockoutTargetSize.set(2);
       this.thirdPlaceMatch.set(false);
-      this.syncManualPairsIfActive();
-    } else {
-      this.knockoutTargetSize.set(size);
-      if (this.stageStructure() === 'BRACKET_ONLY') {
-        this.plannedParticipantsCount.set(size);
-        this.syncManualPairsIfActive();
-      }
     }
-    this.fieldErrors.update((e) => ({ ...e, groups: undefined }));
+    this.syncManualPairsIfActive();
+    this.fieldErrors.update((e) => ({ ...e, groups: undefined, entries: undefined }));
+  }
+
+  private assertCanAddMoreParticipants(countToAdd = 1): boolean {
+    const expected = this.expectedEntriesCount();
+    const current = this.totalEntriesCount();
+    if (current + countToAdd > expected) {
+      this.toast.show(
+        this.i18n.pick(
+          `Osiągnięto zdefiniowany limit uczestników (${expected}).`,
+          `Reached the configured participants limit (${expected}).`,
+        ),
+        'error',
+      );
+      return false;
+    }
+    return true;
   }
 
   onFinalTwoLeggedChange(checked: boolean): void {
@@ -1039,6 +1118,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   addEntryToGroup(groupId: string): void {
+    if (!this.assertCanAddMoreParticipants(1)) return;
     const draft = this.getGroupDraft(groupId);
     const trimmedName = draft.name.trim();
     if (!trimmedName && !draft.teamId) return;
@@ -1082,13 +1162,14 @@ export class CupFormModalComponent implements OnInit {
   }
 
   private appendEntryToGroup(targetGroupId: string, entry: CupEntry): void {
+    this.drawPreview.set(null);
     this.cupGroups.update((list) =>
       list.map((g) => {
         if (g.groupId !== targetGroupId) return g;
+        if (g.entries.length >= g.maxSize) return g;
         const nextEntries = [...g.entries, { ...entry, groupOrder: g.entries.length + 1 }];
         return {
           ...g,
-          maxSize: Math.max(g.maxSize, nextEntries.length),
           entries: nextEntries,
         };
       }),
@@ -1096,6 +1177,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   removeEntryFromGroup(groupId: string, entryId: string): void {
+    this.drawPreview.set(null);
     this.cupGroups.update((list) =>
       list.map((g) =>
         g.groupId === groupId
@@ -1107,6 +1189,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   addBracketEntry(): void {
+    if (!this.assertCanAddMoreParticipants(1)) return;
     const team = this.newBracketEntryTeamId()
       ? this.allTeams().find((t) => t.id === this.newBracketEntryTeamId())
       : null;
@@ -1187,6 +1270,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   onParticipantSingleClick(player: { id: string; alias: string }, groupId: string | null): void {
+    if (!this.assertCanAddMoreParticipants(1)) return;
     if (!player?.id || this.assignedPlayerIds().has(player.id)) return;
     const entry: CupEntry = {
       entryId: this.generateEntryId(),
@@ -1222,6 +1306,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   addPendingPairEntry(key: string, groupId: string | null): void {
+    if (!this.assertCanAddMoreParticipants(1)) return;
     const ids = this.getPendingPairPlayerIds(key).filter((id) => !this.assignedPlayerIds().has(id));
     if (ids.length !== this.playersPerSide()) return;
     const displayName = ids.map((id) => this.getPlayerAliasById(id)).join(' / ');
@@ -1263,6 +1348,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   removeBracketEntry(entryId: string): void {
+    this.drawPreview.set(null);
     this.entries.update((list) => list.filter((e) => e.entryId !== entryId));
     this.refreshUnmatchedRows();
     this.syncManualPairsIfActive();
@@ -1734,6 +1820,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   importCsvText(rawText: string): void {
+
     const cleanText = rawText.replace(/^\uFEFF/, '');
     const lines = cleanText
       .split(/\r?\n/)
@@ -1769,6 +1856,20 @@ export class CupFormModalComponent implements OnInit {
       );
       return;
     }
+
+    const expectedLimit = this.expectedEntriesCount();
+    if (expectedLimit > 0 && parsedRows.length > expectedLimit) {
+      this.toast.show(
+        this.i18n.pick(
+          `Plik CSV zawiera ${parsedRows.length} pozycji, ale limit turnieju to ${expectedLimit}. Zaimportowano pierwsze ${expectedLimit}.`,
+          `CSV contains ${parsedRows.length} rows, but tournament limit is ${expectedLimit}. Imported first ${expectedLimit}.`,
+        ),
+        'error',
+      );
+      parsedRows.splice(expectedLimit);
+    }
+    this.drawPreview.set(null);
+
 
     let matchedCount = 0;
     const unmatched: UnmatchedCsvRow[] = [];

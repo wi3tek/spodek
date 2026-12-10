@@ -7,6 +7,7 @@ export class CommonService {
   private readonly unsafeUrlChars = /[\s"'()<>\\`]/;
   private readonly failedImageUrls = new Set<string>();
   public readonly useTeamShield = signal<boolean>(false);
+  public readonly cupEnabled = signal<boolean>(false);
 
   isSafeImageUrl(url: string | null | undefined): boolean {
     if (!url) return false;

@@ -118,14 +118,20 @@
           <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę rozgrywek, aby przejść do meczów, tabeli i statystyk', 'Click a card to open matches, standings, and stats') }}</p>
         </div>
         @if (canManageLeague()) {
-          <div class="seasons-header-actions">
-            <button type="button" class="btn btn--secondary btn--sm" (click)="openAddSeasonModal()">
-              <app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
-            </button>
-            <button type="button" class="btn btn--primary btn--sm" (click)="openNewCupModal()">
-              <app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Nowy Puchar', 'New Cup') }}
-            </button>
-          </div>
+        <div class="seasons-header-actions">
+          <button type="button" class="btn btn--secondary btn--sm" (click)="openAddSeasonModal()">
+            <app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn--primary btn--sm"
+            [disabled]="!commonService.cupEnabled()"
+            [title]="!commonService.cupEnabled() ? i18n.pick('Tworzenie pucharów jest wyłączone w konfiguracji', 'Cup creation is disabled in config') : ''"
+            (click)="openNewCupModal()"
+          >
+            <app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Nowy Puchar', 'New Cup') }}
+          </button>
+        </div>
         }
       </div>
 

@@ -2,6 +2,7 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -52,6 +53,9 @@ public class SeasonService {
     private final LimitsProperties limitsProperties;
     private final StatsService statsService;
     private final CupScheduleService cupScheduleService;
+
+    @Value("${app.cup.enabled:false}")
+    private boolean cupEnabled;
 
     private static final String ALPHANUMERIC = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private final SecureRandom secureRandom = new SecureRandom();
@@ -151,7 +155,14 @@ public class SeasonService {
 
         season.setId(null);
         season.setCompetitionType(normalizeCompetitionType(season.getCompetitionType()));
+
+
         if (Season.COMPETITION_TYPE_CUP.equals(season.getCompetitionType())) {
+            if (!cupEnabled) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Tworzenie nowych pucharów jest obecnie wyłączone."
+                );
+            }
             season.setCupConfig(normalizeCupConfig(season.getCupConfig(), league));
             if (cupScheduleService != null) {
                 cupScheduleService.initializeScheduleForNewCup(season);

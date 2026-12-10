@@ -1,27 +1,27 @@
-import { Component, OnInit, computed, inject, signal, HostListener } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { LeagueService } from '../../core/services/league.service';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { EditorCandidate, SeasonService } from '../../core/services/season.service';
-import { Season } from '../../core/models/season.model';
-import { League, LeagueMatchFormat, LeaguePlayerEntry } from '../../core/models/league.model';
-import { Player } from '../../core/models/player.model';
-import { AdminService } from '../../core/services/admin.service';
-import { PlayerModalComponent } from '../admin/player-modal/player-modal.component';
-import { HeaderService } from '../../core/services/header.service';
-import { AuthService } from '../../core/services/auth.service';
-import { ToastService } from '../../core/services/toast.service';
-import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
-import { CommonService } from '../../core/services/common.service';
-import { FriendService } from '../../core/services/friend.service';
-import { PlayerClaimService } from '../../core/services/player-claim.service';
-import { I18nService } from '../../core/services/i18n.service';
-import { PermissionsMatrixComponent } from '../../shared/components/permissions-matrix/permissions-matrix.component';
-import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
-import { LeagueFormModalComponent } from '../../shared/components/league-form-modal/league-form-modal.component';
-import { CupFormModalComponent } from './components/cup-form-modal.component';
-import { AddPlayerModalComponent } from '../../shared/components/add-player-modal/add-player-modal.component';
+import {Component, OnInit, computed, inject, signal, HostListener} from '@angular/core';
+import {ActivatedRoute, RouterLink} from '@angular/router';
+import {LeagueService} from '../../core/services/league.service';
+import {CommonModule} from '@angular/common';
+import {FormsModule} from '@angular/forms';
+import {EditorCandidate, SeasonService} from '../../core/services/season.service';
+import {Season} from '../../core/models/season.model';
+import {League, LeagueMatchFormat, LeaguePlayerEntry} from '../../core/models/league.model';
+import {Player} from '../../core/models/player.model';
+import {AdminService} from '../../core/services/admin.service';
+import {PlayerModalComponent} from '../admin/player-modal/player-modal.component';
+import {HeaderService} from '../../core/services/header.service';
+import {AuthService} from '../../core/services/auth.service';
+import {ToastService} from '../../core/services/toast.service';
+import {ConfirmDialogService} from '../../core/services/confirm-dialog.service';
+import {CommonService} from '../../core/services/common.service';
+import {FriendService} from '../../core/services/friend.service';
+import {PlayerClaimService} from '../../core/services/player-claim.service';
+import {I18nService} from '../../core/services/i18n.service';
+import {PermissionsMatrixComponent} from '../../shared/components/permissions-matrix/permissions-matrix.component';
+import {SpodaIconComponent} from '../../shared/components/spoda-icon/spoda-icon.component';
+import {LeagueFormModalComponent} from '../../shared/components/league-form-modal/league-form-modal.component';
+import {CupFormModalComponent} from './components/cup-form-modal.component';
+import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/add-player-modal.component';
 
 @Component({
   selector: 'app-league-seasons',
@@ -136,6 +136,7 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.authService.getAuthConfig().subscribe();
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.leagueId.set(id);
@@ -306,6 +307,16 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   openNewCupModal() {
+    if (!this.commonService.cupEnabled()) {
+      this.toast.show(
+        this.i18n.pick(
+          'Tworzenie nowych pucharów jest obecnie wyłączone.',
+          'Creating new cups is currently disabled.',
+        ),
+        'error',
+      );
+      return;
+    }
     const maxSeasons = this.league()?.maxSeasonsPerLeague;
     if (maxSeasons && this.seasons().length >= maxSeasons) {
       this.toast.show(
@@ -369,7 +380,10 @@ export class LeagueSeasonsComponent implements OnInit {
     this.newSeasonErrors.set(errors);
     if (Object.keys(errors).length > 0) {
       setTimeout(() => {
-        document.querySelector('.spoda-modal-body .spoda-control--error')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.querySelector('.spoda-modal-body .spoda-control--error')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center'
+        });
       }, 20);
       return;
     }
@@ -431,7 +445,7 @@ export class LeagueSeasonsComponent implements OnInit {
     if (this.editingSeasonId() && this.originalSeason()) {
       const original = this.originalSeason()!;
       this.seasons.update((currentSeasons) =>
-        currentSeasons.map((s) => (s.id === original.id ? { ...original } : s)),
+        currentSeasons.map((s) => (s.id === original.id ? {...original} : s)),
       );
     }
     this.editingSeasonId.set(null);
@@ -512,17 +526,17 @@ export class LeagueSeasonsComponent implements OnInit {
       message: isCup
         ? hasCupActivity
           ? this.i18n.pick(
-              `Czy na pewno chcesz usunąć puchar "${season.name}"? Puchar zostanie usunięty wraz ze wszystkimi rozegranymi meczami i statystykami tego turnieju (bez wpływu na ELO ligi).`,
-              `Are you sure you want to delete cup "${season.name}"? The cup will be deleted along with all played matches and tournament stats (without affecting league ELO).`,
-            )
+            `Czy na pewno chcesz usunąć puchar "${season.name}"? Puchar zostanie usunięty wraz ze wszystkimi rozegranymi meczami i statystykami tego turnieju (bez wpływu na ELO ligi).`,
+            `Are you sure you want to delete cup "${season.name}"? The cup will be deleted along with all played matches and tournament stats (without affecting league ELO).`,
+          )
           : this.i18n.pick(
-              `Czy na pewno chcesz usunąć puchar "${season.name}"?`,
-              `Are you sure you want to delete cup "${season.name}"?`,
-            )
+            `Czy na pewno chcesz usunąć puchar "${season.name}"?`,
+            `Are you sure you want to delete cup "${season.name}"?`,
+          )
         : this.i18n.pick(
-            `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
-            `Are you sure you want to delete season "${season.name}"? (Only allowed when no matches were played).`,
-          ),
+          `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
+          `Are you sure you want to delete season "${season.name}"? (Only allowed when no matches were played).`,
+        ),
       confirmText: isCup
         ? this.i18n.pick('Usuń puchar', 'Delete cup')
         : this.i18n.pick('Usuń sezon', 'Delete season'),
@@ -543,9 +557,9 @@ export class LeagueSeasonsComponent implements OnInit {
       error: (err) =>
         this.toast.show(
           err?.error?.message ||
-            (isCup
-              ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
-              : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
+          (isCup
+            ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
+            : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
           'error',
         ),
     });
@@ -605,7 +619,7 @@ export class LeagueSeasonsComponent implements OnInit {
 
   onAddPlayerModalAdded(_added: Player) {
     const id = this.leagueId();
-    this.league.update((curr) => (curr ? { ...curr, rosterCount: (curr.rosterCount ?? 0) + 1 } : curr));
+    this.league.update((curr) => (curr ? {...curr, rosterCount: (curr.rosterCount ?? 0) + 1} : curr));
     if (id) {
       this.loadLeaguePlayers(id, 0);
     }
@@ -700,7 +714,7 @@ export class LeagueSeasonsComponent implements OnInit {
       next: () => {
         this.toast.show(`${this.i18n.pick('Usunięto z kadry:', 'Removed from roster:')} ${player.alias}`);
         this.league.update((curr) =>
-          curr ? { ...curr, rosterCount: Math.max(0, (curr.rosterCount ?? 1) - 1) } : curr,
+          curr ? {...curr, rosterCount: Math.max(0, (curr.rosterCount ?? 1) - 1)} : curr,
         );
         this.loadLeaguePlayers(lid, 0);
       },
@@ -714,7 +728,7 @@ export class LeagueSeasonsComponent implements OnInit {
 
   sendFriendInvite(player: LeaguePlayerEntry) {
     if (!player.id) return;
-    this.friendService.sendRequest({ targetPlayerId: player.id }).subscribe({
+    this.friendService.sendRequest({targetPlayerId: player.id}).subscribe({
       next: () => {
         this.toast.show(`${this.i18n.pick('Wysłano zaproszenie do znajomych', 'Sent friend invite')} (${player.alias})`);
         if (this.leagueId()) {
@@ -758,7 +772,10 @@ export class LeagueSeasonsComponent implements OnInit {
     this.editSeasonErrors.set(errors);
     if (Object.keys(errors).length > 0) {
       setTimeout(() => {
-        document.querySelector('.spoda-modal-body .spoda-control--error')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.querySelector('.spoda-modal-body .spoda-control--error')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center'
+        });
       }, 20);
       return;
     }

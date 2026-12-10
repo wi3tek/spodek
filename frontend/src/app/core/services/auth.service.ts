@@ -65,6 +65,7 @@ export interface AuthConfig {
   googleClientId: string;
   localLoginEnabled: boolean;
   useTeamShield: boolean;
+  cupEnabled: boolean;
 }
 
 export interface AccountLimits {
@@ -181,7 +182,10 @@ export class AuthService implements OnDestroy {
           context: new HttpContext().set(SKIP_LOADING, true),
         })
         .pipe(
-          tap((cfg) => this.commonService.useTeamShield.set(Boolean(cfg?.useTeamShield))),
+          tap((cfg) => {
+            this.commonService.useTeamShield.set(Boolean(cfg?.useTeamShield));
+            this.commonService.cupEnabled.set(Boolean(cfg?.cupEnabled));
+          }),
           shareReplay(1),
         );
     }

@@ -84,8 +84,16 @@ public class AuthService {
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
+    @Value("${app.cup.enabled:false}")
+    private boolean cupEnabled;
+
     public AuthConfigResponse getAuthConfig() {
-        return new AuthConfigResponse(googleClientId, localLoginEnabled, appSettingsService.isUseTeamShield());
+        return new AuthConfigResponse(
+                googleClientId,
+                localLoginEnabled,
+                appSettingsService.isUseTeamShield(),
+                cupEnabled
+        );
     }
 
     public void validateCsrfRequest(HttpServletRequest request) {

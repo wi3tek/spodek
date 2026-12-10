@@ -1,5 +1,6 @@
 package pl.backend.spodek.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -98,6 +99,7 @@ public final class RestDtos {
             @Valid List<CupEntryDto> entries
     ) {}
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record SeasonUpsertRequest(
             @Size(max = 80) String name,
             String leagueId,
