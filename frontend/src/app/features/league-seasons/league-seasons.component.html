@@ -126,7 +126,7 @@
             type="button"
             class="btn btn--primary btn--sm"
             [disabled]="!commonService.cupEnabled()"
-            [title]="!commonService.cupEnabled() ? i18n.pick('Tworzenie pucharów jest wyłączone w konfiguracji', 'Cup creation is disabled in config') : ''"
+            [title]="!commonService.cupEnabled() ? i18n.pick('Puchary będą dostępne w kolejnej wersji aplikacji', 'Cups will be available in the next version of the application') : ''"
             (click)="openNewCupModal()"
           >
             <app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Nowy Puchar', 'New Cup') }}

@@ -1,6 +1,6 @@
 <div class="spoda-modal-overlay">
   <section
-    class="spoda-modal-card spoda-modal-card--wide animate-in"
+    class="spoda-modal-card cup-modal-shell animate-in"
     role="dialog"
     aria-modal="true"
     aria-labelledby="cupFormModalTitle"
@@ -11,17 +11,17 @@
         <h3 id="cupFormModalTitle">
           <app-spoda-icon name="trophy" [size]="18" />
           {{
-            isEdit()
-              ? i18n.pick('Edytuj puchar:', 'Edit cup:') + ' ' + (cup()?.name || '')
-              : i18n.pick('Nowy puchar', 'New cup')
+          isEdit()
+          ? i18n.pick('Edytuj puchar:', 'Edit cup:') + ' ' + (cup()?.name || '')
+          : i18n.pick('Nowy puchar', 'New cup')
           }}
         </h3>
         <p class="spoda-hint" style="margin: 2px 0 0;">
           {{
-            i18n.pick(
-              'Wybierz gotowy szablon turnieju i dostosuj dowolne zasady, grupy lub import z Excela (.csv)',
-              'Choose a tournament preset and customize rules, groups, or Excel (.csv) import'
-            )
+          i18n.pick(
+          'Skonfiguruj format rozgrywek i dodaj uczestników',
+          'Configure tournament format and add participants'
+          )
           }}
         </p>
       </div>
@@ -43,7 +43,7 @@
         (click)="goToStep('basics')"
       >
         <app-spoda-icon name="trophy" [size]="14" />
-        {{ i18n.pick('1. Podstawy', '1. Basics') }}
+        <span>{{ i18n.pick('1. Podstawy', '1. Basics') }}</span>
       </button>
       <button
         type="button"
@@ -53,7 +53,7 @@
         (click)="goToStep('rules')"
       >
         <app-spoda-icon name="sliders" [size]="14" />
-        {{ i18n.pick('2. Zasady', '2. Rules') }}
+        <span>{{ i18n.pick('2. Zasady', '2. Rules') }}</span>
       </button>
       <button
         type="button"
@@ -63,17 +63,17 @@
         (click)="goToStep('participants')"
       >
         <app-spoda-icon name="table" [size]="14" />
-        {{ i18n.pick('3. Skład', '3. Roster') }}
-        <span class="spoda-badge">{{ totalEntriesCount() }} / {{ expectedEntriesCount() }}</span>
+        <span>{{ i18n.pick('3. Skład', '3. Roster') }}</span>
+        <span class="spoda-badge cup-tab-badge">{{ totalEntriesCount() }}/{{ expectedEntriesCount() }}</span>
         @if (unmatchedRows().length > 0) {
-          <span class="spoda-badge spoda-badge--warn">{{ unmatchedRows().length }}</span>
+        <span class="spoda-badge spoda-badge--warn cup-tab-badge">{{ unmatchedRows().length }}</span>
         }
       </button>
     </div>
 
     <div class="spoda-modal-body cup-modal-body">
       @if (error()) {
-        <div class="cup-alert cup-alert--error">{{ error() }}</div>
+      <div class="cup-alert cup-alert--error">{{ error() }}</div>
       }
 
       @if (isStructureLocked()) {
@@ -91,192 +91,204 @@
       }
 
       @if (activeSection() === 'basics') {
-        <div class="spoda-form-grid">
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupNameInput">{{ i18n.pick('Nazwa pucharu *', 'Cup name *') }}</label>
-            <input
-              id="cupNameInput"
-              type="text"
-              class="spoda-control"
-              [class.spoda-control--error]="fieldErrors().name"
-              maxlength="80"
-              [ngModel]="name()"
-              (ngModelChange)="name.set($event); fieldErrors.update(e => ({ ...e, name: undefined }))"
-              [placeholder]="i18n.pick('np. Mundial Śpoda 2026...', 'e.g. Summer Cup 2026...')"
-            />
-            @if (fieldErrors().name) {
-              <span class="spoda-field-error">{{ fieldErrors().name }}</span>
-            }
-          </div>
-
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupLogoInput">{{ i18n.pick('Logo / tło pucharu (URL)', 'Cup logo / bg (URL)') }}</label>
-            <input
-              id="cupLogoInput"
-              type="url"
-              class="spoda-control"
-              [class.spoda-control--error]="fieldErrors().logoUrl"
-              maxlength="1024"
-              [ngModel]="logoUrl()"
-              (ngModelChange)="logoUrl.set($event); fieldErrors.update(e => ({ ...e, logoUrl: undefined }))"
-              placeholder="https://..."
-            />
-            @if (fieldErrors().logoUrl) {
-              <span class="spoda-field-error">{{ fieldErrors().logoUrl }}</span>
-            }
-          </div>
-
-          @if (isValidHttpLogoUrl()) {
-            <div class="spoda-field spoda-field--full">
-              <div class="cup-logo-preview">
-                <img [src]="logoUrl().trim()" (error)="commonService.onImageError($event)" alt="Preview" />
-                <span class="spoda-hint">{{ i18n.pick('Podgląd grafiki turnieju', 'Tournament graphic preview') }}</span>
-              </div>
-            </div>
+      <div class="spoda-form-grid">
+        <div class="spoda-field">
+          <label class="spoda-label" for="cupNameInput">{{ i18n.pick('Nazwa pucharu *', 'Cup name *') }}</label>
+          <input
+            id="cupNameInput"
+            type="text"
+            class="spoda-control"
+            [class.spoda-control--error]="fieldErrors().name"
+            maxlength="80"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event); fieldErrors.update(e => ({ ...e, name: undefined }))"
+            [placeholder]="i18n.pick('np. Mundial Śpoda 2026...', 'e.g. Summer Cup 2026...')"
+          />
+          @if (fieldErrors().name) {
+          <span class="spoda-field-error">{{ fieldErrors().name }}</span>
           }
+        </div>
 
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupBracketMode">{{ i18n.pick('Typ pucharu', 'Cup type') }}</label>
-            <select
-              id="cupBracketMode"
-              class="spoda-control"
-              [ngModel]="bracketMode()"
-              (ngModelChange)="onBracketModeChange($event)"
-            >
-              <option value="CLUB_TEAMS">{{ i18n.pick('Turniej drużynowy', 'Team tournament') }}</option>
-              <option value="PARTICIPANTS">{{ i18n.pick('Puchar graczy', 'Players cup') }}</option>
-            </select>
-            <span class="spoda-hint">
+        <div class="spoda-field">
+          <label class="spoda-label" for="cupLogoInput">{{ i18n.pick('Logo / tło pucharu (URL)', 'Cup logo / bg (URL)') }}</label>
+          <input
+            id="cupLogoInput"
+            type="url"
+            class="spoda-control"
+            [class.spoda-control--error]="fieldErrors().logoUrl"
+            maxlength="1024"
+            [ngModel]="logoUrl()"
+            (ngModelChange)="logoUrl.set($event); fieldErrors.update(e => ({ ...e, logoUrl: undefined }))"
+            placeholder="https://..."
+          />
+          @if (fieldErrors().logoUrl) {
+          <span class="spoda-field-error">{{ fieldErrors().logoUrl }}</span>
+          }
+        </div>
+
+        @if (isValidHttpLogoUrl()) {
+        <div class="spoda-field spoda-field--full">
+          <div class="cup-logo-preview">
+            <img [src]="logoUrl().trim()" (error)="commonService.onImageError($event)" alt="Preview" />
+            <span class="spoda-hint">{{ i18n.pick('Podgląd grafiki turnieju', 'Tournament graphic preview') }}</span>
+          </div>
+        </div>
+        }
+
+        <div class="spoda-field">
+          <label class="spoda-label" for="cupBracketMode">{{ i18n.pick('Typ pucharu', 'Cup type') }}</label>
+          <select
+            id="cupBracketMode"
+            class="spoda-control"
+            [disabled]="isStructureLocked()"
+            [ngModel]="bracketMode()"
+            (ngModelChange)="onBracketModeChange($event)"
+          >
+            <option value="CLUB_TEAMS">{{ i18n.pick('Turniej drużynowy', 'Team tournament') }}</option>
+            <option value="PARTICIPANTS">{{ i18n.pick('Puchar graczy', 'Players cup') }}</option>
+          </select>
+          <span class="spoda-hint">
               @if (bracketMode() === 'CLUB_TEAMS') {
-                {{ i18n.pick('Uczestnikami są kluby, a graczy dobierasz na bieżąco przed każdym meczem.', 'Clubs are the participants and players are assigned per match.') }}
+                {{ i18n.pick('Uczestnikami są kluby, a graczy dobierasz przed każdym meczem.', 'Clubs compete and players are assigned per match.') }}
               } @else {
-                {{ i18n.pick('Uczestnikami są gracze lub stałe pary przypisane do drabinki, bez ELO.', 'Players or fixed pairs compete directly in the bracket without ELO.') }}
+                {{ i18n.pick('Uczestnikami są gracze lub stałe pary bez ELO.', 'Players or fixed pairs compete directly without ELO.') }}
               }
             </span>
-          </div>
+        </div>
 
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupMatchFormat">{{ i18n.pick('Format', 'Format') }}</label>
-            <select
-              id="cupMatchFormat"
-              class="spoda-control"
-              [ngModel]="cupMatchFormat()"
-              (ngModelChange)="onCupMatchFormatChange($event)"
-            >
-              <option value="ONE_VS_ONE">1v1</option>
-              <option value="TWO_VS_TWO">2v2</option>
-            </select>
-          </div>
+        <div class="spoda-field">
+          <label class="spoda-label" for="cupMatchFormat">{{ i18n.pick('Format', 'Format') }}</label>
+          <select
+            id="cupMatchFormat"
+            class="spoda-control"
+            [disabled]="isStructureLocked()"
+            [ngModel]="cupMatchFormat()"
+            (ngModelChange)="onCupMatchFormatChange($event)"
+          >
+            <option value="ONE_VS_ONE">1v1</option>
+            <option value="TWO_VS_TWO">2v2</option>
+          </select>
+        </div>
 
-          <div class="spoda-field spoda-field--full">
+        <div class="spoda-field spoda-field--full">
             <span class="spoda-label">
               {{ i18n.pick('Liczba drużyn / uczestników (min. 2)', 'Number of teams / participants (min. 2)') }}
             </span>
-            <div class="cup-number-grid">
-              @for (n of participantPresets; track n) {
-                <button
-                  type="button"
-                  class="cup-num-pill"
-                  [disabled]="isStructureLocked()"
-                  [class.active]="!showCustomParticipantsInput() && plannedParticipantsCount() === n"
-                  (click)="showCustomParticipantsInput.set(false); onPlannedParticipantsChange(n)"
-                >
-                  {{ n }}
-                </button>
-              }
-              <button
-                type="button"
-                class="cup-num-pill"
-                [disabled]="isStructureLocked()"
-                [class.active]="showCustomParticipantsInput() || !participantPresets.includes(plannedParticipantsCount())"
-                (click)="showCustomParticipantsInput.set(!showCustomParticipantsInput())"
-              >
-                {{ i18n.pick('Inna', 'Custom') }}
-              </button>
-            </div>
-            @if (showCustomParticipantsInput() || !participantPresets.includes(plannedParticipantsCount())) {
-              <input
-                id="cupParticipantsCountBasics"
-                type="number"
-                min="2"
-                [max]="stageStructure() === 'BRACKET_ONLY' ? 32 : 128"
-                [disabled]="isStructureLocked()"
-                class="spoda-control spoda-control--sm"
-                style="max-width: 140px; margin-top: 6px;"
-                [ngModel]="plannedParticipantsCount()"
-                (ngModelChange)="onPlannedParticipantsChange($event)"
-              />
+          <div class="cup-number-grid">
+            @for (n of participantPresets; track n) {
+            <button
+              type="button"
+              class="cup-num-pill"
+              [disabled]="isStructureLocked()"
+              [class.active]="!showCustomParticipantsInput() && plannedParticipantsCount() === n"
+              (click)="showCustomParticipantsInput.set(false); onPlannedParticipantsChange(n)"
+            >
+              {{ n }}
+            </button>
             }
+            <button
+              type="button"
+              class="cup-num-pill"
+              [disabled]="isStructureLocked()"
+              [class.active]="showCustomParticipantsInput() || !participantPresets.includes(plannedParticipantsCount())"
+              (click)="showCustomParticipantsInput.set(!showCustomParticipantsInput())"
+            >
+              {{ i18n.pick('Inna', 'Custom') }}
+            </button>
           </div>
+          @if (showCustomParticipantsInput() || !participantPresets.includes(plannedParticipantsCount())) {
+          <input
+            id="cupParticipantsCountBasics"
+            type="number"
+            min="2"
+            [max]="stageStructure() === 'BRACKET_ONLY' ? 32 : 128"
+            [disabled]="isStructureLocked()"
+            class="spoda-control spoda-control--sm"
+            style="max-width: 140px; margin-top: 6px;"
+            [ngModel]="plannedParticipantsCount()"
+            (ngModelChange)="onPlannedParticipantsChange($event)"
+          />
+          }
         </div>
+      </div>
 
-        @if (isEdit()) {
-          <div class="spoda-form-grid">
-            <div class="spoda-field">
-              <label class="spoda-label" for="cupStatusSelect">{{ i18n.pick('Status turnieju', 'Tournament status') }}</label>
-              <select
-                id="cupStatusSelect"
-                class="spoda-control"
-                [ngModel]="status()"
-                (ngModelChange)="status.set($event)"
-              >
-                <option value="ACTIVE">{{ i18n.pick('Aktywny', 'Active') }}</option>
-                <option value="FINISHED">{{ i18n.pick('Zakończony', 'Finished') }}</option>
-              </select>
-            </div>
-            @if (status() === 'FINISHED') {
-              <div class="spoda-field">
-                <label class="spoda-label" for="cupEndDateInput">{{ i18n.pick('Data zakończenia', 'End date') }}</label>
-                <input
-                  id="cupEndDateInput"
-                  type="date"
-                  class="spoda-control"
-                  [ngModel]="endDate() | date:'yyyy-MM-dd'"
-                  (ngModelChange)="updateEndDate($event)"
-                />
-              </div>
-            }
-          </div>
+      @if (isEdit()) {
+      <div class="spoda-form-grid">
+        <div class="spoda-field">
+          <label class="spoda-label" for="cupStatusSelect">{{ i18n.pick('Status turnieju', 'Tournament status') }}</label>
+          <select
+            id="cupStatusSelect"
+            class="spoda-control"
+            [ngModel]="status()"
+            (ngModelChange)="status.set($event)"
+          >
+            <option value="ACTIVE">{{ i18n.pick('Aktywny', 'Active') }}</option>
+            <option value="FINISHED">{{ i18n.pick('Zakończony', 'Finished') }}</option>
+          </select>
+        </div>
+        @if (status() === 'FINISHED') {
+        <div class="spoda-field">
+          <label class="spoda-label" for="cupEndDateInput">{{ i18n.pick('Data zakończenia', 'End date') }}</label>
+          <input
+            id="cupEndDateInput"
+            type="date"
+            class="spoda-control"
+            [ngModel]="endDate() | date:'yyyy-MM-dd'"
+            (ngModelChange)="updateEndDate($event)"
+          />
+        </div>
+        }
+      </div>
 
-          @if (editorCandidates().length > 0) {
-            <div class="spoda-field">
+      @if (editorCandidates().length > 0) {
+      <div class="spoda-field">
               <span class="spoda-label">
                 <app-spoda-icon name="edit" [size]="13" />
                 {{ i18n.pick('Edytorzy pucharu (mogą dodawać i edytować mecze)', 'Cup editors (can add & edit matches)') }}
               </span>
-              <div class="spoda-editor-chips">
-                @for (u of editorCandidates(); track u.id) {
-                  <label class="spoda-editor-chip">
-                    <input
-                      type="checkbox"
-                      [ngModel]="isEditorSelected(u.id)"
-                      [disabled]="!isEditorSelected(u.id) && isEditorLimitReached()"
-                      (ngModelChange)="toggleEditor(u.id, $event)"
-                    />
-                    <span>{{ u.name }}</span>
-                  </label>
-                }
-              </div>
-            </div>
+        <div class="spoda-editor-chips">
+          @for (u of editorCandidates(); track u.id) {
+          <label class="spoda-editor-chip">
+            <input
+              type="checkbox"
+              [ngModel]="isEditorSelected(u.id)"
+              [disabled]="!isEditorSelected(u.id) && isEditorLimitReached()"
+              (ngModelChange)="toggleEditor(u.id, $event)"
+            />
+            <span>{{ u.name }}</span>
+          </label>
           }
-        }
+        </div>
+      </div>
+      }
+      }
       }
 
       @if (activeSection() === 'rules') {
-        <fieldset class="cup-lock-fieldset" [disabled]="isStructureLocked()">
-        <!-- PRESETY -->
-        <div class="cup-section">
-          <div class="cup-section-head">
-            <span class="spoda-label">
-              <app-spoda-icon name="trophy" [size]="13" />
-              {{ i18n.pick('Edytowalny preset turniejowy', 'Editable tournament preset') }}
-            </span>
-            <span class="spoda-hint">
-              {{ i18n.pick('Każdy preset można później ręcznie modyfikować', 'Every preset remains fully editable') }}
-            </span>
-          </div>
-          <div class="cup-preset-grid">
-            @for (p of presets; track p.id) {
+      <fieldset class="cup-lock-fieldset" [disabled]="isStructureLocked()">
+        <!-- ZWIJANY PASEK PRESETÓW -->
+        <div class="cup-accordion">
+          <button
+            type="button"
+            class="cup-accordion-trigger"
+            (click)="presetsExpanded.set(!presetsExpanded())"
+            [attr.aria-expanded]="presetsExpanded()"
+          >
+              <span class="cup-accordion-title">
+                <app-spoda-icon name="trophy" [size]="14" />
+                <span>{{ i18n.pick('Gotowy szablon:', 'Preset:') }}</span>
+                <span class="spoda-badge">{{ activePresetLabel() }}</span>
+              </span>
+            <span class="cup-accordion-action">
+                {{ presetsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Zmień szablon', 'Change preset') }}
+                <app-spoda-icon [name]="presetsExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
+              </span>
+          </button>
+
+          @if (presetsExpanded()) {
+          <div class="cup-accordion-panel">
+            <div class="cup-preset-grid">
+              @for (p of presets; track p.id) {
               <button
                 type="button"
                 class="cup-preset-card"
@@ -286,8 +298,10 @@
                 <strong>{{ i18n.pick(p.labelPl, p.labelEn) }}</strong>
                 <span>{{ i18n.pick(p.subtitlePl, p.subtitleEn) }}</span>
               </button>
-            }
+              }
+            </div>
           </div>
+          }
         </div>
 
         <!-- ZASADY ROZGRYWEK -->
@@ -321,150 +335,153 @@
           </div>
 
           @if (stageStructure() !== 'BRACKET_ONLY') {
-            <div class="spoda-field">
-              <label class="spoda-label" for="cupTieBreaker">{{ i18n.pick('Tie-breaker w grupie / tabeli', 'Group tie-breaker') }}</label>
-              <select
-                id="cupTieBreaker"
-                class="spoda-control"
-                [ngModel]="groupTieBreaker()"
-                (ngModelChange)="groupTieBreaker.set($event)"
-              >
-                <option value="UEFA_H2H_FIRST">{{ i18n.pick('UEFA (Pkt → H2H → Bilans → Gole)', 'UEFA (Pts → H2H → GD → GF)') }}</option>
-                <option value="FIFA_GD_FIRST">{{ i18n.pick('FIFA (Pkt → Bilans → Gole → H2H)', 'FIFA (Pts → GD → GF → H2H)') }}</option>
-              </select>
-            </div>
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupTieBreaker">{{ i18n.pick('Tie-breaker w grupie / tabeli', 'Group tie-breaker') }}</label>
+            <select
+              id="cupTieBreaker"
+              class="spoda-control"
+              [ngModel]="groupTieBreaker()"
+              (ngModelChange)="groupTieBreaker.set($event)"
+            >
+              <option value="UEFA_H2H_FIRST">{{ i18n.pick('UEFA (Pkt → H2H → Bilans → Gole)', 'UEFA (Pts → H2H → GD → GF)') }}</option>
+              <option value="FIFA_GD_FIRST">{{ i18n.pick('FIFA (Pkt → Bilans → Gole → H2H)', 'FIFA (Pts → GD → GF → H2H)') }}</option>
+            </select>
+          </div>
 
-            @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
-              <div class="spoda-field">
-                <label class="spoda-label" for="cupCrossRanking">{{ i18n.pick('Ranking 2./3. miejsc między grupami', 'Cross-group 2nd/3rd ranking') }}</label>
-                <select
-                  id="cupCrossRanking"
-                  class="spoda-control"
-                  [ngModel]="crossGroupRankingMethod()"
-                  (ngModelChange)="crossGroupRankingMethod.set($event)"
-                >
-                  <option value="UEFA_DROP_LAST">{{ i18n.pick('UEFA (odrzuć mecze z ost. w większych grupach)', 'UEFA (drop last in larger groups)') }}</option>
-                  <option value="PPG">{{ i18n.pick('Średnia pkt/mecz (PPG)', 'Points per game (PPG)') }}</option>
-                </select>
-              </div>
-            }
+          @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupCrossRanking">{{ i18n.pick('Ranking 2./3. miejsc między grupami', 'Cross-group 2nd/3rd ranking') }}</label>
+            <select
+              id="cupCrossRanking"
+              class="spoda-control"
+              [ngModel]="crossGroupRankingMethod()"
+              (ngModelChange)="crossGroupRankingMethod.set($event)"
+            >
+              <option value="UEFA_DROP_LAST">{{ i18n.pick('UEFA (odrzuć mecze z ost. w większych grupach)', 'UEFA (drop last in larger groups)') }}</option>
+              <option value="PPG">{{ i18n.pick('Średnia pkt/mecz (PPG)', 'Points per game (PPG)') }}</option>
+            </select>
+          </div>
+          }
           }
         </div>
 
-        <!-- PRZEPŁYW: LICZBA UCZESTNIKÓW -> GRUPY -> WIELKOŚĆ DRABINKI -->
+        <!-- PRZEPŁYW: LICZBA UCZESTNIKÓW -> GRUPY / KOLEJKI -> WIELKOŚĆ DRABINKI -->
         <div class="cup-structure-flow-card">
           <div class="cup-structure-flow-grid">
             <div class="spoda-field">
-              <label class="spoda-label" for="cupParticipantsCount">
-                {{
-                stageStructure() === 'BRACKET_ONLY'
-                ? i18n.pick('Liczba uczestników (z Kroku 1)', 'Participants (from Step 1)')
-                : i18n.pick('1. Liczba uczestników (z Kroku 1)', '1. Participants (from Step 1)')
-                }}
-              </label>
-              <input
-                id="cupParticipantsCount"
-                type="number"
-                class="spoda-control"
-                [ngModel]="plannedParticipantsCount()"
-                disabled
-              />
+                <span class="spoda-label">
+                  {{
+                    stageStructure() === 'BRACKET_ONLY'
+                      ? i18n.pick('Uczestnicy (Krok 1)', 'Participants (Step 1)')
+                      : i18n.pick('1. Uczestnicy (Krok 1)', '1. Participants (Step 1)')
+                  }}
+                </span>
+              <div class="cup-readonly-pill-box">
+                <strong>{{ plannedParticipantsCount() }}</strong>
+                <button
+                  type="button"
+                  class="btn btn--secondary btn--sm"
+                  (click)="goToStep('basics')"
+                >
+                  {{ i18n.pick('Zmień', 'Edit') }}
+                </button>
+              </div>
             </div>
 
             @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
-              <div class="spoda-field">
-                <span class="spoda-label">
-                  {{ i18n.pick('2. Liczba grup (min. 3 druż./grupę)', '2. Number of groups (min. 3/group)') }}
-                </span>
-                <div class="cup-number-grid">
-                  @for (gNum of allowedGroupCounts(); track gNum) {
-                    <button
-                      type="button"
-                      class="cup-num-pill"
-                      [class.active]="cupGroups().length === gNum"
-                      (click)="onGroupCountChange(gNum)"
-                    >
-                      {{ gNum }}
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    class="btn btn--secondary btn--sm"
-                    (click)="autoBalanceGroupSizes()"
-                    [title]="i18n.pick('Rozłóż uczestników równo na grupy', 'Auto-balance group sizes')"
-                  >
-                    <app-spoda-icon name="refresh" [size]="13" />
-                    {{ i18n.pick('Auto-balans', 'Auto-balance') }}
-                  </button>
-                </div>
+            <div class="spoda-field">
+                  <span class="spoda-label">
+                    {{ i18n.pick('2. Liczba grup (min. 3/grupę)', '2. Groups (min. 3/group)') }}
+                  </span>
+              <div class="cup-number-grid">
+                @for (gNum of allowedGroupCounts(); track gNum) {
+                <button
+                  type="button"
+                  class="cup-num-pill"
+                  [class.active]="cupGroups().length === gNum"
+                  (click)="onGroupCountChange(gNum)"
+                >
+                  {{ gNum }}
+                </button>
+                }
+                @if (cupGroups().length > 1) {
+                <button
+                  type="button"
+                  class="btn btn--secondary btn--sm"
+                  (click)="autoBalanceGroupSizes()"
+                  [title]="i18n.pick('Rozłóż uczestników równo na grupy', 'Auto-balance group sizes')"
+                >
+                  <app-spoda-icon name="refresh" [size]="13" />
+                </button>
+                }
               </div>
+            </div>
             }
 
             @if (stageStructure() === 'SWISS_PLUS_BRACKET') {
-              <div class="spoda-field">
-                <span class="spoda-label">
-                  {{ i18n.pick('2. Liczba kolejek (meczów/drużynę)', '2. Matchdays (games/team)') }}
-                </span>
-                <div class="cup-number-grid">
-                  @for (rNum of allowedSwissRounds(); track rNum) {
-                    <button
-                      type="button"
-                      class="cup-num-pill"
-                      [class.active]="swissRounds() === rNum"
-                      (click)="onSwissRoundsChange(rNum)"
-                    >
-                      {{ rNum }}
-                    </button>
-                  }
-                </div>
+            <div class="spoda-field">
+                  <span class="spoda-label">
+                    {{ i18n.pick('2. Kolejki (meczów/drużynę)', '2. Matchdays (games/team)') }}
+                  </span>
+              <div class="cup-number-grid">
+                @for (rNum of allowedSwissRounds(); track rNum) {
+                <button
+                  type="button"
+                  class="cup-num-pill"
+                  [class.active]="swissRounds() === rNum"
+                  (click)="onSwissRoundsChange(rNum)"
+                >
+                  {{ rNum }}
+                </button>
+                }
               </div>
+            </div>
             }
 
             <div class="spoda-field">
-              <span class="spoda-label">
-                {{
-                  stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
-                    ? i18n.pick('3. Wielkość drabinki', '3. Knockout bracket size')
-                    : i18n.pick('Wielkość drabinki', 'Knockout bracket size')
-                }}
-              </span>
+                <span class="spoda-label">
+                  {{
+                    stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
+                      ? i18n.pick('3. Wielkość drabinki', '3. Knockout bracket size')
+                      : i18n.pick('Wielkość drabinki', 'Knockout bracket size')
+                  }}
+                </span>
               <div class="cup-number-grid">
                 @for (opt of knockoutSizeOptions; track opt.value) {
-                  <button
-                    type="button"
-                    class="cup-num-pill"
-                    [class.active]="knockoutTargetSize() === opt.value"
-                    (click)="onKnockoutTargetSizeChange(opt.value)"
-                  >
-                    {{ i18n.pick(opt.labelPl, opt.labelEn) }}
-                  </button>
+                <button
+                  type="button"
+                  class="cup-num-pill"
+                  [class.active]="knockoutTargetSize() === opt.value"
+                  (click)="onKnockoutTargetSizeChange(opt.value)"
+                >
+                  {{ i18n.pick(opt.labelPl, opt.labelEn) }}
+                </button>
                 }
               </div>
             </div>
           </div>
 
           @if (stageStructure() === 'GROUPS_PLUS_BRACKET' && cupGroups().length > 0) {
-            <div class="cup-group-sizes-bar">
-              <span class="spoda-hint">{{ i18n.pick('Rozmiary grup (możesz skorygować ręcznie):', 'Group sizes (manually adjustable):') }}</span>
-              <div class="cup-group-sizes-chips">
-                @for (g of cupGroups(); track g.groupId) {
-                  <div class="cup-group-size-chip">
-                    <span>{{ g.groupId }}:</span>
-                    @for (sz of groupSizeOptions; track sz) {
-                      <button
-                        type="button"
-                        class="cup-num-pill"
-                        style="min-width: 28px; height: 26px; padding: 0 6px; font-size: 0.76rem;"
-                        [class.active]="g.maxSize === sz"
-                        (click)="updateGroupMaxSize(g.groupId, sz)"
-                      >
-                        {{ sz }}
-                      </button>
-                    }
-                  </div>
+          <div class="cup-group-sizes-bar">
+            <span class="spoda-hint">{{ i18n.pick('Rozmiary grup (min. 3):', 'Group sizes (min. 3):') }}</span>
+            <div class="cup-group-sizes-chips">
+              @for (g of cupGroups(); track g.groupId) {
+              <div class="cup-group-size-chip">
+                <span>{{ g.groupId }}:</span>
+                @for (sz of groupSizeOptions; track sz) {
+                <button
+                  type="button"
+                  class="cup-num-pill cup-num-pill--xs"
+                  [class.active]="g.maxSize === sz"
+                  (click)="updateGroupMaxSize(g.groupId, sz)"
+                >
+                  {{ sz }}
+                </button>
                 }
               </div>
+              }
             </div>
+          </div>
           }
 
           @let plan = qualificationPlan();
@@ -474,11 +491,11 @@
               <strong>{{ i18n.pick(plan.summaryPl, plan.summaryEn) }}</strong>
             </div>
             @if (!plan.valid) {
-              <ul class="cup-qualification-errors">
-                @for (errMsg of i18n.lang() === 'pl' ? plan.errorsPl : plan.errorsEn; track $index) {
-                  <li>{{ errMsg }}</li>
-                }
-              </ul>
+            <ul class="cup-qualification-errors">
+              @for (errMsg of i18n.lang() === 'pl' ? plan.errorsPl : plan.errorsEn; track $index) {
+              <li>{{ errMsg }}</li>
+              }
+            </ul>
             }
           </div>
         </div>
@@ -486,89 +503,102 @@
         <!-- PRZEŁĄCZNIKI ZASAD -->
         <div class="cup-toggles-grid">
           @if (knockoutTargetSize() === 2) {
-            <label class="cup-toggle-row">
-              <input type="checkbox" [ngModel]="finalTwoLegged()" (ngModelChange)="onFinalTwoLeggedChange($event)" />
-              <span>{{ i18n.pick('Dwumecz w finale (mecz i rewanż)', 'Two-legged final (home & away)') }}</span>
-            </label>
+          <label class="cup-toggle-row">
+            <input type="checkbox" [ngModel]="finalTwoLegged()" (ngModelChange)="onFinalTwoLeggedChange($event)" />
+            <span>{{ i18n.pick('Dwumecz w finale (mecz i rewanż)', 'Two-legged final (home & away)') }}</span>
+          </label>
           } @else {
-            <label class="cup-toggle-row">
-              <input type="checkbox" [ngModel]="thirdPlaceMatch()" (ngModelChange)="thirdPlaceMatch.set($event)" />
-              <span>{{ i18n.pick('Mecz o 3. miejsce', 'Third place match') }}</span>
-            </label>
-            <label class="cup-toggle-row">
-              <input type="checkbox" [ngModel]="twoLeggedKnockout()" (ngModelChange)="twoLeggedKnockout.set($event)" />
-              <span>{{ i18n.pick('Dwumecze w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout (no away goals)') }}</span>
-            </label>
-            @if (twoLeggedKnockout()) {
-              <label class="cup-toggle-row">
-                <input type="checkbox" [ngModel]="singleMatchFinal()" (ngModelChange)="singleMatchFinal.set($event)" />
-                <span>{{ i18n.pick('Finał jako 1 mecz (neutralny)', 'Single-match final') }}</span>
-              </label>
-            }
+          <label class="cup-toggle-row">
+            <input type="checkbox" [ngModel]="thirdPlaceMatch()" (ngModelChange)="thirdPlaceMatch.set($event)" />
+            <span>{{ i18n.pick('Mecz o 3. miejsce', 'Third place match') }}</span>
+          </label>
+          <label class="cup-toggle-row">
+            <input type="checkbox" [ngModel]="twoLeggedKnockout()" (ngModelChange)="twoLeggedKnockout.set($event)" />
+            <span>{{ i18n.pick('Dwumecze w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout (no away goals)') }}</span>
+          </label>
+          @if (twoLeggedKnockout()) {
+          <label class="cup-toggle-row">
+            <input type="checkbox" [ngModel]="singleMatchFinal()" (ngModelChange)="singleMatchFinal.set($event)" />
+            <span>{{ i18n.pick('Finał jako 1 mecz (neutralny)', 'Single-match final') }}</span>
+          </label>
+          }
           }
           @if (bracketMode() === 'CLUB_TEAMS') {
-            <label class="cup-toggle-row">
-              <input type="checkbox" [ngModel]="uniqueTeams()" (ngModelChange)="uniqueTeams.set($event)" />
-              <span>{{ i18n.pick('Unikalne drużyny (blokuj powtórki w fazie)', 'Unique clubs in phase') }}</span>
-            </label>
+          <label class="cup-toggle-row">
+            <input type="checkbox" [ngModel]="uniqueTeams()" (ngModelChange)="uniqueTeams.set($event)" />
+            <span>{{ i18n.pick('Unikalne drużyny (blokuj powtórki w fazie)', 'Unique clubs in phase') }}</span>
+          </label>
           }
         </div>
 
         @if (bracketMode() === 'CLUB_TEAMS') {
-          <div class="spoda-form-grid">
-            <div class="spoda-field">
-              <label class="spoda-label" for="cupPlayerSort">{{ i18n.pick('Sortowanie Tabeli Graczy', 'Player Table sorting') }}</label>
-              <select
-                id="cupPlayerSort"
-                class="spoda-control"
-                [ngModel]="playerTableSortBy()"
-                (ngModelChange)="playerTableSortBy.set($event)"
-              >
-                <option value="ELO">ELO</option>
-                <option value="WIN_RATIO">{{ i18n.pick('Współczynnik zwycięstw (WSP.W)', 'Win ratio') }}</option>
-                <option value="POINTS">{{ i18n.pick('Punkty', 'Points') }}</option>
-              </select>
-            </div>
-            <div class="spoda-field">
-              <label class="spoda-label" for="cupMinMatches">{{ i18n.pick('Min. meczów do Tabeli Graczy', 'Min. matches for Player Table') }}</label>
-              <input
-                id="cupMinMatches"
-                type="number"
-                min="0"
-                max="200"
-                class="spoda-control"
-                [ngModel]="minPlayerMatchAmount()"
-                (ngModelChange)="minPlayerMatchAmount.set(+$event || 0)"
-              />
-            </div>
+        <div class="spoda-form-grid">
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupPlayerSort">{{ i18n.pick('Sortowanie Tabeli Graczy', 'Player Table sorting') }}</label>
+            <select
+              id="cupPlayerSort"
+              class="spoda-control"
+              [ngModel]="playerTableSortBy()"
+              (ngModelChange)="playerTableSortBy.set($event)"
+            >
+              <option value="ELO">ELO</option>
+              <option value="WIN_RATIO">{{ i18n.pick('Współczynnik zwycięstw (WSP.W)', 'Win ratio') }}</option>
+              <option value="POINTS">{{ i18n.pick('Punkty', 'Points') }}</option>
+            </select>
           </div>
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupMinMatches">{{ i18n.pick('Min. meczów do Tabeli Graczy', 'Min. matches for Player Table') }}</label>
+            <input
+              id="cupMinMatches"
+              type="number"
+              min="0"
+              max="200"
+              class="spoda-control"
+              [ngModel]="minPlayerMatchAmount()"
+              (ngModelChange)="minPlayerMatchAmount.set(+$event || 0)"
+            />
+          </div>
+        </div>
         }
-        </fieldset>
+      </fieldset>
       }
 
-      
       @if (activeSection() === 'participants') {
-        <fieldset class="cup-lock-fieldset" [disabled]="isStructureLocked()">
-        <!-- PASEK CSV POD POLSKI EXCEL -->
-        <div class="cup-csv-box">
-          <div class="cup-csv-head">
-            <div>
-              <strong>
-                <app-spoda-icon name="table" [size]="15" />
-                {{ i18n.pick('Import / Eksport .CSV (polski Excel)', 'Import / Export .CSV (Polish Excel)') }}
-              </strong>
-              <p class="spoda-hint" style="margin: 3px 0 0;">
-                {{
-                  i18n.pick(
-                    'Separator średnik (;), kolumny: Grupa;Drużyna. W Excelu otwórz pobrany szablon i zapisz jako „CSV UTF-8 (rozdzielany średnikami)”.',
-                    'Semicolon (;) separator, columns: Grupa;Drużyna. Save in Excel as CSV UTF-8 (semicolon delimited).'
-                  )
-                }}
-              </p>
-            </div>
+      <fieldset class="cup-lock-fieldset" [disabled]="isStructureLocked()">
+        <!-- ZWIJANY PASEK CSV -->
+        <div class="cup-accordion">
+          <button
+            type="button"
+            class="cup-accordion-trigger"
+            (click)="csvExpanded.set(!csvExpanded())"
+            [attr.aria-expanded]="csvExpanded()"
+          >
+              <span class="cup-accordion-title">
+                <app-spoda-icon name="table" [size]="14" />
+                <span>{{ i18n.pick('Import / Eksport .CSV (Excel)', 'Import / Export .CSV (Excel)') }}</span>
+                @if (unmatchedRows().length > 0) {
+                  <span class="spoda-badge spoda-badge--warn">{{ unmatchedRows().length }}</span>
+                }
+              </span>
+            <span class="cup-accordion-action">
+                {{ csvExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
+                <app-spoda-icon [name]="csvExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
+              </span>
+          </button>
+
+          @if (csvExpanded()) {
+          <div class="cup-accordion-panel">
+            <p class="spoda-hint" style="margin: 0;">
+              {{
+              i18n.pick(
+              'Separator średnik (;), kolumny: Grupa;Drużyna. Zapisz w Excelu jako „CSV UTF-8 (rozdzielany średnikami)”.',
+              'Semicolon (;) separator, columns: Grupa;Drużyna. Save in Excel as CSV UTF-8 (semicolon delimited).'
+              )
+              }}
+            </p>
             <div class="cup-csv-actions">
               <button type="button" class="btn btn--secondary btn--sm" (click)="downloadCsvTemplate()">
-                <app-spoda-icon name="download" [size]="14" /> {{ i18n.pick('Pobierz szablon CSV', 'Download CSV template') }}
+                <app-spoda-icon name="download" [size]="14" /> {{ i18n.pick('Szablon CSV', 'CSV template') }}
               </button>
               <button type="button" class="btn btn--secondary btn--sm" (click)="exportCsv()" [disabled]="totalEntriesCount() === 0">
                 <app-spoda-icon name="download" [size]="14" /> {{ i18n.pick('Eksportuj CSV', 'Export CSV') }}
@@ -583,85 +613,87 @@
                 <input type="file" accept=".csv,text/csv" [disabled]="isRosterFull()" (change)="onCsvFileSelected($event)" hidden />
               </label>
             </div>
-          </div>
 
-          @if (csvSummary()) {
+            @if (csvSummary()) {
             <div class="cup-csv-summary">{{ csvSummary() }}</div>
-          }
+            }
 
-          @if (unmatchedRows().length > 0) {
+            @if (unmatchedRows().length > 0) {
             <div class="cup-unmatched-panel">
               <div class="cup-unmatched-title">
                 <app-spoda-icon name="alert" [size]="15" />
                 {{ i18n.pick('Dopasuj brakujące pozycje z CSV do bazy:', 'Match unmatched CSV rows:') }}
               </div>
               @for (row of unmatchedRows(); track row.entryId) {
-                <div class="cup-unmatched-row">
-                  <div class="cup-unmatched-meta">
-                    <span class="spoda-badge">{{ row.groupName }}</span>
-                    <strong>{{ row.rawName }}</strong>
-                  </div>
-                  @if (bracketMode() === 'CLUB_TEAMS') {
-                    <div class="cup-unmatched-controls">
-                      <input
-                        type="text"
-                        class="spoda-control spoda-control--sm"
-                        [ngModel]="row.searchQuery"
-                        (ngModelChange)="updateUnmatchedSearch(row.entryId, $event)"
-                        [placeholder]="i18n.pick('Szukaj drużyny w bazie...', 'Search team...')"
-                      />
-                      <select
-                        class="spoda-control spoda-control--sm"
-                        (change)="assignMatchedTeamToEntry(row.entryId, $any($event.target).value)"
-                      >
-                        <option value="">{{ i18n.pick('-- Wybierz drużynę z bazy --', '-- Pick DB team --') }}</option>
-                        @for (t of filterTeamsForQuery(row.searchQuery); track t.id) {
-                          <option [value]="t.id">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</option>
-                        }
-                      </select>
-                      <button
-                        type="button"
-                        class="btn btn--secondary btn--sm"
-                        (click)="keepUnmatchedAsCustom(row.entryId)"
-                        [title]="i18n.pick('Zostaw własną nazwę bez powiązania z bazą', 'Keep custom name')"
-                      >
-                        {{ i18n.pick('Zostaw nazwę', 'Keep name') }}
-                      </button>
-                    </div>
-                  } @else {
-                    <div class="cup-unmatched-controls">
-                      <span class="spoda-hint">{{ i18n.pick('Przypisz graczy w grupie poniżej lub zostaw nazwę zespołu.', 'Assign players below or keep custom team name.') }}</span>
-                      <button type="button" class="btn btn--secondary btn--sm" (click)="keepUnmatchedAsCustom(row.entryId)">OK</button>
-                    </div>
-                  }
+              <div class="cup-unmatched-row">
+                <div class="cup-unmatched-meta">
+                  <span class="spoda-badge">{{ row.groupName }}</span>
+                  <strong>{{ row.rawName }}</strong>
                 </div>
+                @if (bracketMode() === 'CLUB_TEAMS') {
+                <div class="cup-unmatched-controls">
+                  <input
+                    type="text"
+                    class="spoda-control spoda-control--sm"
+                    [ngModel]="row.searchQuery"
+                    (ngModelChange)="updateUnmatchedSearch(row.entryId, $event)"
+                    [placeholder]="i18n.pick('Szukaj drużyny w bazie...', 'Search team...')"
+                  />
+                  <select
+                    class="spoda-control spoda-control--sm"
+                    (change)="assignMatchedTeamToEntry(row.entryId, $any($event.target).value)"
+                  >
+                    <option value="">{{ i18n.pick('-- Wybierz drużynę z bazy --', '-- Pick DB team --') }}</option>
+                    @for (t of filterTeamsForQuery(row.searchQuery); track t.id) {
+                    <option [value]="t.id">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</option>
+                    }
+                  </select>
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    (click)="keepUnmatchedAsCustom(row.entryId)"
+                    [title]="i18n.pick('Zostaw własną nazwę bez powiązania z bazą', 'Keep custom name')"
+                  >
+                    {{ i18n.pick('Zostaw nazwę', 'Keep name') }}
+                  </button>
+                </div>
+                } @else {
+                <div class="cup-unmatched-controls">
+                  <span class="spoda-hint">{{ i18n.pick('Przypisz graczy w grupie poniżej lub zostaw nazwę zespołu.', 'Assign players below or keep custom team name.') }}</span>
+                  <button type="button" class="btn btn--secondary btn--sm" (click)="keepUnmatchedAsCustom(row.entryId)">OK</button>
+                </div>
+                }
+              </div>
               }
             </div>
+            }
+          </div>
           }
         </div>
 
-        <!-- KOSZYKI I LOSOWANIE (FIFA/UEFA) -->
-        <div class="cup-draw-box">
-          <div class="cup-draw-head">
-            <div>
-              <strong>
-                <app-spoda-icon name="refresh" [size]="15" />
-                {{ i18n.pick('Koszyki i losowanie (FIFA/UEFA)', 'Pots & draw (FIFA/UEFA)') }}
-              </strong>
-              <p class="spoda-hint" style="margin: 3px 0 0;">
-                {{
-                  stageStructure() === 'GROUPS_PLUS_BRACKET'
-                    ? i18n.pick(
-                        'Przypisz uczestnikom koszyki (maks. 1 drużyna z koszyka na grupę) lub losuj ze wspólnej puli.',
-                        'Assign pots to participants (max 1 team per pot in each group) or draw from a single pool.'
-                      )
-                    : i18n.pick(
-                        'Przypisz uczestnikom koszyki lub losuj pary ze wspólnej puli.',
-                        'Assign pots to participants or draw pairs from a single pool.'
-                      )
-                }}
-              </p>
-            </div>
+        <!-- ZWIJANY PASEK KOSZYKÓW I LOSOWANIA -->
+        <div class="cup-accordion">
+          <button
+            type="button"
+            class="cup-accordion-trigger"
+            (click)="drawExpanded.set(!drawExpanded())"
+            [attr.aria-expanded]="drawExpanded()"
+          >
+              <span class="cup-accordion-title">
+                <app-spoda-icon name="refresh" [size]="14" />
+                <span>{{ i18n.pick('Koszyki i losowanie (FIFA/UEFA)', 'Pots & draw (FIFA/UEFA)') }}</span>
+                @if (drawPreview()) {
+                  <span class="spoda-badge">{{ i18n.pick('Wylosowano', 'Drawn') }}</span>
+                }
+              </span>
+            <span class="cup-accordion-action">
+                {{ drawExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
+                <app-spoda-icon [name]="drawExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
+              </span>
+          </button>
+
+          @if (drawExpanded()) {
+          <div class="cup-accordion-panel">
             <div class="cup-draw-actions">
               <label class="cup-toggle-row cup-draw-toggle">
                 <input
@@ -673,136 +705,128 @@
               </label>
 
               @if (potsEnabled()) {
-                <label class="cup-size-label">
-                  <span>{{ i18n.pick('Koszyki:', 'Pots:') }}</span>
-                  <input
-                    type="number"
-                    min="2"
-                    max="16"
-                    class="spoda-control spoda-control--sm cup-size-input"
-                    [ngModel]="potCount()"
-                    (ngModelChange)="onPotCountChange($event)"
-                  />
-                </label>
-                @if (allCurrentEntries().length > 0) {
-                  @if (bracketMode() === 'CLUB_TEAMS') {
-                    <button
-                      type="button"
-                      class="btn btn--secondary btn--sm"
-                      (click)="autoAssignPotsByRating()"
-                      [title]="i18n.pick('Rozdziel uczestników do koszyków wg siły klubu (koszyk 1 = najsilniejsze)', 'Split participants into pots by team rating (pot 1 = strongest)')"
-                    >
-                      {{ i18n.pick('Podziel wg siły', 'Split by rating') }}
-                    </button>
-                  } @else {
-                    <button
-                      type="button"
-                      class="btn btn--secondary btn--sm"
-                      [disabled]="loadingEloPots()"
-                      (click)="autoAssignPotsByElo()"
-                      [title]="i18n.pick('Rozdziel uczestników do koszyków wg ligowego ELO (koszyk 1 = najwyższe ELO)', 'Split participants into pots by league ELO (pot 1 = highest ELO)')"
-                    >
-                      {{ loadingEloPots() ? i18n.pick('Ładowanie ELO...', 'Loading ELO...') : i18n.pick('Podziel wg ELO', 'Split by ELO') }}
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    class="btn btn--secondary btn--sm"
-                    (click)="clearPots()"
-                  >
-                    {{ i18n.pick('Wyczyść', 'Clear') }}
-                  </button>
-                }
+              <label class="cup-size-label">
+                <span>{{ i18n.pick('Koszyki:', 'Pots:') }}</span>
+                <input
+                  type="number"
+                  min="2"
+                  max="16"
+                  class="spoda-control spoda-control--sm cup-size-input"
+                  [ngModel]="potCount()"
+                  (ngModelChange)="onPotCountChange($event)"
+                />
+              </label>
+              @if (allCurrentEntries().length > 0) {
+              @if (bracketMode() === 'CLUB_TEAMS') {
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="autoAssignPotsByRating()"
+              >
+                {{ i18n.pick('Podziel wg siły', 'Split by rating') }}
+              </button>
+              } @else {
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                [disabled]="loadingEloPots()"
+                (click)="autoAssignPotsByElo()"
+              >
+                {{ loadingEloPots() ? i18n.pick('Ładowanie ELO...', 'Loading ELO...') : i18n.pick('Podziel wg ELO', 'Split by ELO') }}
+              </button>
+              }
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="clearPots()"
+              >
+                {{ i18n.pick('Wyczyść', 'Clear') }}
+              </button>
+              }
               }
 
               @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
-                <button
-                  type="button"
-                  class="btn btn--primary btn--sm"
-                  [disabled]="totalEntriesCount() < 2 || cupGroups().length === 0"
-                  (click)="drawGroups()"
-                >
-                  <app-spoda-icon name="refresh" [size]="14" />
-                  {{ i18n.pick('Losuj grupy', 'Draw groups') }}
-                </button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="totalEntriesCount() < 2 || cupGroups().length === 0"
+                (click)="drawGroups()"
+              >
+                <app-spoda-icon name="refresh" [size]="14" />
+                {{ i18n.pick('Losuj grupy', 'Draw groups') }}
+              </button>
               } @else if (stageStructure() === 'BRACKET_ONLY') {
-                <button
-                  type="button"
-                  class="btn btn--sm"
-                  [class.btn--primary]="bracketPairingMethod() !== 'MANUAL'"
-                  [class.btn--secondary]="bracketPairingMethod() === 'MANUAL'"
-                  [disabled]="totalEntriesCount() < 2"
-                  (click)="drawPairs()"
-                >
-                  <app-spoda-icon name="refresh" [size]="14" />
-                  {{ i18n.pick('Losuj pary (z wolnymi losami)', 'Draw pairs (with BYEs)') }}
-                </button>
-                <button
-                  type="button"
-                  class="btn btn--sm"
-                  [class.btn--primary]="bracketPairingMethod() === 'MANUAL'"
-                  [class.btn--secondary]="bracketPairingMethod() !== 'MANUAL'"
-                  [disabled]="totalEntriesCount() < 2"
-                  (click)="setBracketPairingMethod('MANUAL')"
-                >
-                  <app-spoda-icon name="sliders" [size]="14" />
-                  {{ i18n.pick('Ułóż pary ręcznie', 'Manual pairing') }}
-                </button>
+              <button
+                type="button"
+                class="btn btn--sm"
+                [class.btn--primary]="bracketPairingMethod() !== 'MANUAL'"
+                [class.btn--secondary]="bracketPairingMethod() === 'MANUAL'"
+                [disabled]="totalEntriesCount() < 2"
+                (click)="drawPairs()"
+              >
+                <app-spoda-icon name="refresh" [size]="14" />
+                {{ i18n.pick('Losuj pary (z BYE)', 'Draw pairs (with BYEs)') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn--sm"
+                [class.btn--primary]="bracketPairingMethod() === 'MANUAL'"
+                [class.btn--secondary]="bracketPairingMethod() !== 'MANUAL'"
+                [disabled]="totalEntriesCount() < 2"
+                (click)="setBracketPairingMethod('MANUAL')"
+              >
+                <app-spoda-icon name="sliders" [size]="14" />
+                {{ i18n.pick('Ułóż pary ręcznie', 'Manual pairing') }}
+              </button>
               } @else {
-                <button
-                  type="button"
-                  class="btn btn--primary btn--sm"
-                  [disabled]="totalEntriesCount() < 2"
-                  (click)="drawPairs()"
-                >
-                  <app-spoda-icon name="refresh" [size]="14" />
-                  {{ i18n.pick('Losuj pary', 'Draw pairs') }}
-                </button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="totalEntriesCount() < 2"
+                (click)="drawPairs()"
+              >
+                <app-spoda-icon name="refresh" [size]="14" />
+                {{ i18n.pick('Losuj pary', 'Draw pairs') }}
+              </button>
               }
             </div>
-          </div>
 
-          @if (potsEnabled()) {
+            @if (potsEnabled()) {
             @if (allCurrentEntries().length > 0) {
-              @if (bracketMode() === 'PARTICIPANTS') {
-                <p class="spoda-hint" style="margin: 0 0 8px;">
-                  {{ i18n.pick('Przypisz uczestników ręcznie do koszyków (opcjonalnie).', 'Assign participants to pots manually (optional).') }}
-                </p>
-              }
-              <div class="cup-pots-grid">
-                @for (entry of allCurrentEntries(); track entry.entryId) {
-                  <div class="cup-pot-item">
-                    <span class="cup-pot-name" [title]="entry.displayName">{{ entry.displayName }}</span>
-                    <select
-                      class="spoda-control spoda-control--sm cup-pot-select"
-                      [ngModel]="getEntryPot(entry.entryId) ?? ''"
-                      (ngModelChange)="setEntryPot(entry.entryId, $event)"
-                      [attr.aria-label]="i18n.pick('Koszyk dla', 'Pot for') + ' ' + entry.displayName"
-                    >
-                      <option value="">{{ i18n.pick('Wspólna pula', 'Pool') }}</option>
-                      @for (p of potNumbers(); track p) {
-                        <option [value]="p">{{ i18n.pick('Koszyk', 'Pot') }} {{ p }}</option>
-                      }
-                    </select>
-                  </div>
-                }
+            <div class="cup-pots-grid">
+              @for (entry of allCurrentEntries(); track entry.entryId) {
+              <div class="cup-pot-item">
+                <span class="cup-pot-name" [title]="entry.displayName">{{ entry.displayName }}</span>
+                <select
+                  class="spoda-control spoda-control--sm cup-pot-select"
+                  [ngModel]="getEntryPot(entry.entryId) ?? ''"
+                  (ngModelChange)="setEntryPot(entry.entryId, $event)"
+                  [attr.aria-label]="i18n.pick('Koszyk dla', 'Pot for') + ' ' + entry.displayName"
+                >
+                  <option value="">{{ i18n.pick('Wspólna pula', 'Pool') }}</option>
+                  @for (p of potNumbers(); track p) {
+                  <option [value]="p">{{ i18n.pick('Koszyk', 'Pot') }} {{ p }}</option>
+                  }
+                </select>
               </div>
+              }
+            </div>
             } @else {
-              <p class="spoda-hint" style="margin: 0;">
-                {{ i18n.pick('Dodaj uczestników poniżej lub zaimportuj CSV, aby przypisać im koszyki.', 'Add participants below or import CSV to assign pots.') }}
-              </p>
+            <p class="spoda-hint" style="margin: 0;">
+              {{ i18n.pick('Dodaj uczestników poniżej, aby przypisać im koszyki.', 'Add participants below to assign pots.') }}
+            </p>
             }
-          }
+            }
 
-          @if (drawPreview(); as preview) {
+            @if (drawPreview(); as preview) {
             <div class="cup-draw-preview">
               <div class="cup-draw-preview-head">
                 <strong>
                   <app-spoda-icon name="check" [size]="14" />
                   {{
-                    preview.mode === 'GROUPS'
-                      ? i18n.pick('Podgląd wylosowanych grup', 'Drawn groups preview')
-                      : i18n.pick('Podgląd wylosowanych par', 'Drawn pairs preview')
+                  preview.mode === 'GROUPS'
+                  ? i18n.pick('Podgląd wylosowanych grup', 'Drawn groups preview')
+                  : i18n.pick('Podgląd wylosowanych par', 'Drawn pairs preview')
                   }}
                 </strong>
                 <button
@@ -816,575 +840,546 @@
               </div>
 
               @if (preview.warning) {
-                <div class="cup-alert cup-alert--warn">
-                  <app-spoda-icon name="alert" [size]="15" />
-                  <span>{{ preview.warning }}</span>
-                </div>
+              <div class="cup-alert cup-alert--warn">
+                <app-spoda-icon name="alert" [size]="15" />
+                <span>{{ preview.warning }}</span>
+              </div>
               }
 
               @if (preview.mode === 'GROUPS' && preview.groups) {
-                <div class="cup-draw-groups-grid">
-                  @for (g of preview.groups; track g.groupId) {
-                    <div class="cup-draw-group-card">
-                      <div class="cup-draw-group-title">
-                        <strong>{{ g.name }}</strong>
-                        <span class="spoda-badge">{{ g.entries.length }}/{{ g.maxSize }}</span>
-                      </div>
-                      <ol class="cup-draw-group-list">
-                        @for (e of g.entries; track e.entryId) {
-                          <li>
-                            <span>{{ e.displayName }}</span>
-                            @if (e.pot) {
-                              <span class="cup-pot-badge">K{{ e.pot }}</span>
-                            }
-                          </li>
-                        }
-                      </ol>
-                    </div>
-                  }
+              <div class="cup-draw-groups-grid">
+                @for (g of preview.groups; track g.groupId) {
+                <div class="cup-draw-group-card">
+                  <div class="cup-draw-group-title">
+                    <strong>{{ g.name }}</strong>
+                    <span class="spoda-badge">{{ g.entries.length }}/{{ g.maxSize }}</span>
+                  </div>
+                  <ol class="cup-draw-group-list">
+                    @for (e of g.entries; track e.entryId) {
+                    <li>
+                      <span>{{ e.displayName }}</span>
+                      @if (e.pot) {
+                      <span class="cup-pot-badge">K{{ e.pot }}</span>
+                      }
+                    </li>
+                    }
+                  </ol>
                 </div>
+                }
+              </div>
               }
 
               @if (preview.mode === 'PAIRS' && preview.pairs) {
-                <div class="cup-draw-pairs-grid">
-                  @for (pair of preview.pairs; track pair.pairIndex) {
-                    <div class="cup-draw-pair-card">
-                      <span class="cup-draw-pair-idx">#{{ pair.pairIndex }}</span>
-                      <div class="cup-draw-pair-teams">
-                        <span class="cup-draw-pair-side">
-                          {{ pair.home?.displayName || 'BYE' }}
-                          @if (pair.home?.pot) {
-                            <span class="cup-pot-badge">K{{ pair.home?.pot }}</span>
-                          }
-                        </span>
-                        <span class="cup-draw-pair-vs">vs</span>
-                        <span class="cup-draw-pair-side">
-                          {{ pair.away?.displayName || 'BYE' }}
-                          @if (pair.away?.pot) {
-                            <span class="cup-pot-badge">K{{ pair.away?.pot }}</span>
-                          }
-                        </span>
-                      </div>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          }
-
-          @if (stageStructure() === 'BRACKET_ONLY' && bracketPairingMethod() === 'MANUAL') {
-            <div class="cup-draw-preview">
-              <div class="cup-draw-preview-head">
-                <strong>
-                  <app-spoda-icon name="sliders" [size]="14" />
-                  {{
-                    i18n.pick(
-                      'Ręczne parowanie 1. rundy (' + manualPairCount() + ' par, ' + (manualBracketSize() - entries().length) + ' BYE)',
-                      'Manual 1st-round pairing (' + manualPairCount() + ' pairs, ' + (manualBracketSize() - entries().length) + ' BYE)'
-                    )
-                  }}
-                </strong>
-                <div style="display: flex; gap: 6px;">
-                  <button
-                    type="button"
-                    class="btn btn--secondary btn--sm"
-                    [disabled]="entries().length < 2"
-                    (click)="autoFillManualPairs()"
-                  >
-                    {{ i18n.pick('Auto-uzupełnij', 'Auto-fill') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn--secondary btn--sm"
-                    (click)="clearManualPairs()"
-                  >
-                    {{ i18n.pick('Wyczyść', 'Clear') }}
-                  </button>
-                </div>
-              </div>
-
-              @let mpv = manualPairingValidation();
-              @if (!mpv.valid && (mpv.errorPl || mpv.errorEn)) {
-                <div class="cup-alert cup-alert--warn">
-                  <app-spoda-icon name="alert" [size]="15" />
-                  <span>{{ i18n.pick(mpv.errorPl || '', mpv.errorEn || '') }}</span>
-                </div>
-              }
-
               <div class="cup-draw-pairs-grid">
-                @for (pair of manualPairs(); track $index; let pIdx = $index) {
-                  <div class="cup-draw-pair-card">
-                    <span class="cup-draw-pair-idx">#{{ pIdx + 1 }}</span>
-                    <div class="cup-draw-pair-teams">
-                      <select
-                        class="spoda-control spoda-control--sm"
-                        [ngModel]="pair.home"
-                        (ngModelChange)="updateManualPairSlot(pIdx, 'home', $event)"
-                        [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gospodarz', 'Pair ' + (pIdx + 1) + ' home')"
-                      >
-                        <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
-                        @for (entry of entries(); track entry.entryId) {
-                          <option [value]="entry.entryId">{{ entry.displayName }}</option>
-                        }
-                        <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
-                      </select>
-                      <span class="cup-draw-pair-vs">vs</span>
-                      <select
-                        class="spoda-control spoda-control--sm"
-                        [ngModel]="pair.away"
-                        (ngModelChange)="updateManualPairSlot(pIdx, 'away', $event)"
-                        [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gość', 'Pair ' + (pIdx + 1) + ' away')"
-                      >
-                        <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
-                        @for (entry of entries(); track entry.entryId) {
-                          <option [value]="entry.entryId">{{ entry.displayName }}</option>
-                        }
-                        <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
-                      </select>
-                    </div>
+                @for (pair of preview.pairs; track pair.pairIndex) {
+                <div class="cup-draw-pair-card">
+                  <span class="cup-draw-pair-idx">#{{ pair.pairIndex }}</span>
+                  <div class="cup-draw-pair-teams">
+                              <span class="cup-draw-pair-side">
+                                {{ pair.home?.displayName || 'BYE' }}
+                                @if (pair.home?.pot) {
+                                  <span class="cup-pot-badge">K{{ pair.home?.pot }}</span>
+                                }
+                              </span>
+                    <span class="cup-draw-pair-vs">vs</span>
+                    <span class="cup-draw-pair-side">
+                                {{ pair.away?.displayName || 'BYE' }}
+                                @if (pair.away?.pot) {
+                                  <span class="cup-pot-badge">K{{ pair.away?.pot }}</span>
+                                }
+                              </span>
                   </div>
+                </div>
                 }
               </div>
+              }
             </div>
+            }
+          </div>
           }
         </div>
 
-        <!-- EDYTOR GRUP / SWISS / DRABINKI -->
-        @if (stageStructure() === 'BRACKET_ONLY') {
-          @if (fieldErrors().entries) {
-            <div class="spoda-field-error">{{ fieldErrors().entries }}</div>
-          }
-          <div class="cup-group-card">
-            <div class="cup-group-head">
-              <strong>{{ i18n.pick('Uczestnicy drabinki (kolejność)', 'Bracket participants (order)') }}</strong>
-              <span class="spoda-badge">
-                {{ entries().length }} / {{ plannedParticipantsCount() }}
-                @if (knockoutTargetSize() > plannedParticipantsCount()) {
-                  ({{ knockoutTargetSize() - plannedParticipantsCount() }} BYE)
-                }
-              </span>
-            </div>
-
-            @if (bracketMode() === 'CLUB_TEAMS') {
-              <div class="cup-add-entry-row">
-                <div class="cup-team-search-wrap">
-                  <input
-                    type="text"
-                    class="spoda-control spoda-control--sm"
-                    [disabled]="isRosterFull()"
-                    [ngModel]="bracketTeamSearchQuery()"
-                    (ngModelChange)="bracketTeamSearchQuery.set($event); showBracketTeamDropdown.set(true)"
-                    (focus)="!isRosterFull() && showBracketTeamDropdown.set(true)"
-                    (blur)="showBracketTeamDropdown.set(false)"
-                    [placeholder]="
-                      isRosterFull()
-                        ? i18n.pick('Osiągnięto maksymalną liczbę drużyn', 'Maximum team limit reached')
-                        : i18n.pick('Kliknij lub wyszukaj klub, aby dodać...', 'Search or click a club to add...')
-                    "
-                  />
-                  @if (showBracketTeamDropdown()) {
-                    <div class="cup-team-suggestions">
-                      @for (t of filterTeamsForQuery(bracketTeamSearchQuery()); track t.id; let idx = $index) {
-                        @let added = isTeamAlreadyAdded(t.id);
-                        <button
-                          type="button"
-                          class="cup-team-suggestion-item"
-                          [class.cup-team-suggestion-item--added]="added"
-                          [disabled]="added"
-                          (mousedown)="$event.preventDefault(); selectBracketTeam(t)"
-                        >
-                          <span class="cup-team-pos">{{ idx + 1 }}.</span>
-                          <app-team-crest [team]="t" [teamName]="resolveTeamLabel(t, leagueTeamAliases())" [size]="18" />
-                          <span class="cup-team-name">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</span>
-                          <span class="cup-team-ovr">{{ t.overallRating ?? '—' }}</span>
-                          @if (added) {
-                            <span class="spoda-badge">{{ i18n.pick('Dodany', 'Added') }}</span>
-                          }
-                        </button>
-                      } @empty {
-                        <div class="cup-team-suggestion-empty">{{ i18n.pick('Brak pasujących drużyn', 'No matching teams') }}</div>
-                      }
-                    </div>
-                  }
-                </div>
-              </div>
-            } @else {
-              @if (playersPerSide() > 1) {
-                @let pendingIds = getPendingPairPlayerIds('__BRACKET__');
-                <div class="cup-pair-builder-bar">
-                  <div class="cup-assigned-players">
-                    <span class="spoda-hint">{{ i18n.pick('Nowa para:', 'New pair:') }}</span>
-                    @for (pid of pendingIds; track pid) {
-                      <span class="cup-assigned-pill">
-                        <span>{{ getPlayerAliasById(pid) }}</span>
-                        <button
-                          type="button"
-                          class="cup-assigned-remove"
-                          (click)="togglePendingPairPlayer('__BRACKET__', pid, false)"
-                        >×</button>
-                      </span>
-                    } @empty {
-                      <span class="spoda-hint">{{ i18n.pick('Zaznacz 2 graczy poniżej', 'Select 2 players below') }}</span>
-                    }
-                  </div>
-                  <button
-                    type="button"
-                    class="btn btn--primary btn--sm"
-                    [disabled]="pendingIds.length !== playersPerSide()"
-                    (click)="addPendingPairEntry('__BRACKET__', null)"
-                  >
-                    <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj parę', 'Add pair') }}
-                  </button>
-                </div>
-              } @else {
-                <p class="spoda-hint" style="margin: 0;">
-                  {{ i18n.pick('Kliknij gracza poniżej, aby dodać go od razu do drabinki.', 'Click a player below to add them immediately to the bracket.') }}
-                </p>
-              }
-              <div class="cup-picker-inline">
-                <app-player-picker-panel
-                  [leagueId]="leagueId()"
-                  [selectedPlayerIds]="playersPerSide() === 1 ? [] : getPendingPairPlayerIds('__BRACKET__')"
-                  [excludedPlayerIds]="assignedPlayerIdsList()"
-                  [maxSelected]="playersPerSide() === 1 ? null : playersPerSide()"
-                  [compact]="true"
-                  [refreshTrigger]="pickerRefreshTrigger()"
-                  (playerToggle)="playersPerSide() === 1 ? ($event.selected && onParticipantSingleClick($event.player, null)) : togglePendingPairPlayer('__BRACKET__', $event.player.id, $event.selected)"
-                />
-              </div>
-            }
-
-            <div class="cup-entries-list">
-              @for (entry of entries(); track entry.entryId; let idx = $index) {
-                <div class="cup-entry-row">
-                  <span class="cup-entry-idx">{{ idx + 1 }}.</span>
-                  <div class="cup-entry-main">
-                    <strong>{{ entry.displayName }}</strong>
-                    @if (bracketMode() === 'CLUB_TEAMS' && !entry.teamId) {
-                      <span class="spoda-badge">{{ i18n.pick('Własna nazwa', 'Custom') }}</span>
-                    }
-                    @if (bracketMode() === 'PARTICIPANTS') {
-                      <div class="cup-assigned-players">
-                        @for (pid of entry.playerIds; track pid) {
-                          <span class="cup-assigned-pill">
-                            <span>{{ getPlayerAliasById(pid) }}</span>
-                            <button
-                              type="button"
-                              class="cup-assigned-remove"
-                              (click)="toggleParticipantPlayer(entry.entryId, pid, false)"
-                              [title]="i18n.pick('Usuń gracza', 'Remove player')"
-                            >×</button>
-                          </span>
-                        }
-                        <button
-                          type="button"
-                          class="btn btn--secondary btn--sm"
-                          (click)="toggleEntryPlayerPicker(entry.entryId)"
-                        >
-                          {{
-                            activePlayerPickerEntryId() === entry.entryId
-                              ? i18n.pick('Zwiń wybór graczy', 'Hide picker')
-                              : i18n.pick('Edytuj graczy', 'Edit players')
-                          }}
-                        </button>
-                      </div>
-                      @if (activePlayerPickerEntryId() === entry.entryId) {
-                        <div class="cup-picker-inline">
-                          <app-player-picker-panel
-                            [leagueId]="leagueId()"
-                            [selectedPlayerIds]="entry.playerIds"
-                            [excludedPlayerIds]="excludedPlayerIdsForEntry(entry.entryId)"
-                            [maxSelected]="playersPerSide()"
-                            [compact]="true"
-                            [refreshTrigger]="pickerRefreshTrigger()"
-                            (playerToggle)="toggleParticipantPlayer(entry.entryId, $event.player.id, $event.selected)"
-                          />
-                        </div>
-                      }
-                    }
-                  </div>
-                  <button type="button" class="btn btn--icon btn--danger" (click)="removeBracketEntry(entry.entryId)">
-                    <app-spoda-icon name="trash" [size]="14" />
-                  </button>
-                </div>
-              } @empty {
-                <p class="spoda-hint">{{ i18n.pick('Dodaj uczestników powyżej lub zaimportuj plik CSV.', 'Add participants above or import CSV.') }}</p>
-              }
-            </div>
-          </div>
-        } @else {
-          @if (fieldErrors().groups) {
-            <div class="spoda-field-error">{{ fieldErrors().groups }}</div>
-          }
-          @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
-            <div class="cup-groups-toolbar">
-              <span class="spoda-hint">
-                {{ i18n.pick('Możesz zmieniać nazwy i rozmiar grup. Liczbę grup zmienisz w zakładce „Zasady i preset”.', 'You can customize group names and sizes. Change the number of groups in “Rules & preset”.') }}
-              </span>
+        @if (stageStructure() === 'BRACKET_ONLY' && bracketPairingMethod() === 'MANUAL') {
+        <div class="cup-draw-preview">
+          <div class="cup-draw-preview-head">
+            <strong>
+              <app-spoda-icon name="sliders" [size]="14" />
+              {{
+              i18n.pick(
+              'Ręczne parowanie 1. rundy (' + manualPairCount() + ' par, ' + (manualBracketSize() - entries().length) + ' BYE)',
+              'Manual 1st-round pairing (' + manualPairCount() + ' pairs, ' + (manualBracketSize() - entries().length) + ' BYE)'
+              )
+              }}
+            </strong>
+            <div style="display: flex; gap: 6px;">
               <button
                 type="button"
                 class="btn btn--secondary btn--sm"
-                [disabled]="true"
-                [title]="i18n.pick('Liczbę grup zmienisz wyłącznie w zakładce Zasady i preset', 'Group count can only be changed in the Rules & preset tab')"
+                [disabled]="entries().length < 2"
+                (click)="autoFillManualPairs()"
               >
-                <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj grupę', 'Add group') }}
+                {{ i18n.pick('Auto-uzupełnij', 'Auto-fill') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="clearManualPairs()"
+              >
+                {{ i18n.pick('Wyczyść', 'Clear') }}
               </button>
             </div>
+          </div>
+
+          @let mpv = manualPairingValidation();
+          @if (!mpv.valid && (mpv.errorPl || mpv.errorEn)) {
+          <div class="cup-alert cup-alert--warn">
+            <app-spoda-icon name="alert" [size]="15" />
+            <span>{{ i18n.pick(mpv.errorPl || '', mpv.errorEn || '') }}</span>
+          </div>
           }
 
-          <div class="cup-groups-grid">
-            @for (group of cupGroups(); track group.groupId) {
-              <div class="cup-group-card">
-                <div class="cup-group-head">
-                  <div class="cup-group-title-edit">
-                    <input
-                      type="text"
-                      class="spoda-control spoda-control--sm"
-                      [class.spoda-control--error]="fieldErrors().groups && !group.name?.trim()"
-                      [ngModel]="group.name"
-                      (ngModelChange)="updateGroupName(group.groupId, $event); fieldErrors.update(e => ({ ...e, groups: undefined }))"
-                      [attr.aria-label]="i18n.pick('Nazwa grupy', 'Group name')"
-                    />
-                    <label class="cup-size-label">
-                      <span>{{ i18n.pick('Rozmiar:', 'Size:') }}</span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="128"
-                        class="spoda-control spoda-control--sm cup-size-input"
-                        [ngModel]="group.maxSize"
-                        (ngModelChange)="updateGroupMaxSize(group.groupId, $event)"
-                      />
-                    </label>
-                  </div>
-                  <div class="cup-group-actions">
-                    <span class="spoda-badge">{{ group.entries.length }}/{{ group.maxSize }}</span>
-                    @if (stageStructure() === 'GROUPS_PLUS_BRACKET' && cupGroups().length > 1) {
-                      <button
-                        type="button"
-                        class="btn btn--icon btn--danger"
-                        [disabled]="true"
-                        [title]="i18n.pick('Liczbę grup zmienisz wyłącznie w zakładce Zasady i preset', 'Group count can only be changed in the Rules & preset tab')"
-                      >
-                        <app-spoda-icon name="trash" [size]="14" />
-                      </button>
-                    }
-                  </div>
-                </div>
+          <div class="cup-draw-pairs-grid">
+            @for (pair of manualPairs(); track $index; let pIdx = $index) {
+            <div class="cup-draw-pair-card">
+              <span class="cup-draw-pair-idx">#{{ pIdx + 1 }}</span>
+              <div class="cup-draw-pair-teams">
+                <select
+                  class="spoda-control spoda-control--sm"
+                  [ngModel]="pair.home"
+                  (ngModelChange)="updateManualPairSlot(pIdx, 'home', $event)"
+                  [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gospodarz', 'Pair ' + (pIdx + 1) + ' home')"
+                >
+                  <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
+                  @for (entry of entries(); track entry.entryId) {
+                  <option [value]="entry.entryId">{{ entry.displayName }}</option>
+                  }
+                  <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                </select>
+                <span class="cup-draw-pair-vs">vs</span>
+                <select
+                  class="spoda-control spoda-control--sm"
+                  [ngModel]="pair.away"
+                  (ngModelChange)="updateManualPairSlot(pIdx, 'away', $event)"
+                  [attr.aria-label]="i18n.pick('Para ' + (pIdx + 1) + ' gość', 'Pair ' + (pIdx + 1) + ' away')"
+                >
+                  <option value="">{{ i18n.pick('-- Wybierz --', '-- Select --') }}</option>
+                  @for (entry of entries(); track entry.entryId) {
+                  <option [value]="entry.entryId">{{ entry.displayName }}</option>
+                  }
+                  <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                </select>
+              </div>
+            </div>
+            }
+          </div>
+        </div>
+        }
 
-                @if (bracketMode() === 'CLUB_TEAMS') {
-                  <div class="cup-add-entry-row">
-                    <div class="cup-team-search-wrap">
-                      <input
-                        type="text"
-                        class="spoda-control spoda-control--sm"
-                        [disabled]="isRosterFull() || group.entries.length >= group.maxSize"
-                        [ngModel]="getGroupTeamSearch(group.groupId)"
-                        (ngModelChange)="setGroupTeamSearch(group.groupId, $event); activeGroupTeamDropdown.set(group.groupId)"
-                        (focus)="!(isRosterFull() || group.entries.length >= group.maxSize) && activeGroupTeamDropdown.set(group.groupId)"
-                        (blur)="activeGroupTeamDropdown.set(null)"
-                        [placeholder]="
-                          isRosterFull() || group.entries.length >= group.maxSize
-                            ? i18n.pick('Grupa / skład jest pełny', 'Group / roster is full')
-                            : i18n.pick('Kliknij lub wyszukaj klub, aby dodać...', 'Search or click a club to add...')
-                        "
-                      />
-                      @if (activeGroupTeamDropdown() === group.groupId) {
-                        <div class="cup-team-suggestions">
-                          @for (t of filterTeamsForQuery(getGroupTeamSearch(group.groupId)); track t.id; let idx = $index) {
-                            @let added = isTeamAlreadyAdded(t.id);
-                            <button
-                              type="button"
-                              class="cup-team-suggestion-item"
-                              [class.cup-team-suggestion-item--added]="added"
-                              [disabled]="added"
-                              (mousedown)="$event.preventDefault(); selectGroupTeam(group.groupId, t)"
-                            >
-                              <span class="cup-team-pos">{{ idx + 1 }}.</span>
-                              <app-team-crest [team]="t" [teamName]="resolveTeamLabel(t, leagueTeamAliases())" [size]="18" />
-                              <span class="cup-team-name">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</span>
-                              <span class="cup-team-ovr">{{ t.overallRating ?? '—' }}</span>
-                              @if (added) {
-                                <span class="spoda-badge">{{ i18n.pick('Dodany', 'Added') }}</span>
-                              }
-                            </button>
-                          } @empty {
-                            <div class="cup-team-suggestion-empty">{{ i18n.pick('Brak pasujących drużyn', 'No matching teams') }}</div>
-                          }
-                        </div>
-                      }
-                    </div>
-                  </div>
-                } @else {
-                  <div class="cup-add-entry-row">
-                    <button
-                      type="button"
-                      class="btn btn--secondary btn--sm"
-                      (click)="toggleParticipantPickerForGroup(group.groupId)"
-                    >
-                      <app-spoda-icon [name]="activeParticipantPickerKey() === group.groupId ? 'x' : 'plus'" [size]="14" />
-                      {{
-                        activeParticipantPickerKey() === group.groupId
-                          ? i18n.pick('Zwiń wybór graczy', 'Hide player picker')
-                          : (playersPerSide() === 1
-                              ? i18n.pick('Dodaj gracza', 'Add player')
-                              : i18n.pick('Dodaj parę', 'Add pair'))
-                      }}
-                    </button>
-                  </div>
-                  @if (activeParticipantPickerKey() === group.groupId || cupGroups().length === 1) {
-                    @if (playersPerSide() > 1) {
-                      @let pendingIds = getPendingPairPlayerIds(group.groupId);
-                      <div class="cup-pair-builder-bar">
-                        <div class="cup-assigned-players">
-                          <span class="spoda-hint">{{ i18n.pick('Nowa para:', 'New pair:') }}</span>
-                          @for (pid of pendingIds; track pid) {
-                            <span class="cup-assigned-pill">
+        <!-- EDYTOR GRUP / SWISS / DRABINKI -->
+        @if (stageStructure() === 'BRACKET_ONLY') {
+        @if (fieldErrors().entries) {
+        <div class="spoda-field-error">{{ fieldErrors().entries }}</div>
+        }
+        <div class="cup-group-card">
+          <div class="cup-group-head">
+            <strong>{{ i18n.pick('Uczestnicy drabinki', 'Bracket participants') }}</strong>
+            <span class="spoda-badge">
+                  {{ entries().length }} / {{ plannedParticipantsCount() }}
+                  @if (knockoutTargetSize() > plannedParticipantsCount()) {
+                    ({{ knockoutTargetSize() - plannedParticipantsCount() }} BYE)
+                  }
+                </span>
+          </div>
+
+          @if (bracketMode() === 'CLUB_TEAMS') {
+          <div class="cup-add-entry-row">
+            <div class="cup-team-search-wrap">
+              <input
+                type="text"
+                class="spoda-control spoda-control--sm"
+                [disabled]="isRosterFull()"
+                [ngModel]="bracketTeamSearchQuery()"
+                (ngModelChange)="bracketTeamSearchQuery.set($event); showBracketTeamDropdown.set(true)"
+                (focus)="!isRosterFull() && showBracketTeamDropdown.set(true)"
+                (blur)="showBracketTeamDropdown.set(false)"
+                [placeholder]="
+                        isRosterFull()
+                          ? i18n.pick('Osiągnięto maksymalną liczbę drużyn', 'Maximum team limit reached')
+                          : i18n.pick('Kliknij lub wyszukaj klub, aby dodać...', 'Search or click a club to add...')
+                      "
+              />
+              @if (showBracketTeamDropdown()) {
+              <div class="cup-team-suggestions">
+                @for (t of filterTeamsForQuery(bracketTeamSearchQuery()); track t.id; let idx = $index) {
+                @let added = isTeamAlreadyAdded(t.id);
+                <button
+                  type="button"
+                  class="cup-team-suggestion-item"
+                  [class.cup-team-suggestion-item--added]="added"
+                  [disabled]="added"
+                  (mousedown)="$event.preventDefault(); selectBracketTeam(t)"
+                >
+                  <span class="cup-team-pos">{{ idx + 1 }}.</span>
+                  <app-team-crest [team]="t" [teamName]="resolveTeamLabel(t, leagueTeamAliases())" [size]="18" />
+                  <span class="cup-team-name">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</span>
+                  <span class="cup-team-ovr">{{ t.overallRating ?? '—' }}</span>
+                  @if (added) {
+                  <span class="spoda-badge">{{ i18n.pick('Dodany', 'Added') }}</span>
+                  }
+                </button>
+                } @empty {
+                <div class="cup-team-suggestion-empty">{{ i18n.pick('Brak pasujących drużyn', 'No matching teams') }}</div>
+                }
+              </div>
+              }
+            </div>
+          </div>
+          } @else {
+          @if (playersPerSide() > 1) {
+          @let pendingIds = getPendingPairPlayerIds('__BRACKET__');
+          <div class="cup-pair-builder-bar">
+            <div class="cup-assigned-players">
+              <span class="spoda-hint">{{ i18n.pick('Nowa para:', 'New pair:') }}</span>
+              @for (pid of pendingIds; track pid) {
+              <span class="cup-assigned-pill">
+                          <span>{{ getPlayerAliasById(pid) }}</span>
+                          <button
+                            type="button"
+                            class="cup-assigned-remove"
+                            (click)="togglePendingPairPlayer('__BRACKET__', pid, false)"
+                          >×</button>
+                        </span>
+              } @empty {
+              <span class="spoda-hint">{{ i18n.pick('Zaznacz 2 graczy poniżej', 'Select 2 players below') }}</span>
+              }
+            </div>
+            <button
+              type="button"
+              class="btn btn--primary btn--sm"
+              [disabled]="pendingIds.length !== playersPerSide()"
+              (click)="addPendingPairEntry('__BRACKET__', null)"
+            >
+              <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj parę', 'Add pair') }}
+            </button>
+          </div>
+          } @else {
+          <p class="spoda-hint" style="margin: 0;">
+            {{ i18n.pick('Kliknij gracza poniżej, aby dodać go od razu do drabinki.', 'Click a player below to add them immediately to the bracket.') }}
+          </p>
+          }
+          <div class="cup-picker-inline">
+            <app-player-picker-panel
+              [leagueId]="leagueId()"
+              [selectedPlayerIds]="playersPerSide() === 1 ? [] : getPendingPairPlayerIds('__BRACKET__')"
+              [excludedPlayerIds]="assignedPlayerIdsList()"
+              [maxSelected]="playersPerSide() === 1 ? null : playersPerSide()"
+              [compact]="true"
+              [refreshTrigger]="pickerRefreshTrigger()"
+              (playerToggle)="playersPerSide() === 1 ? ($event.selected && onParticipantSingleClick($event.player, null)) : togglePendingPairPlayer('__BRACKET__', $event.player.id, $event.selected)"
+            />
+          </div>
+          }
+
+          <div class="cup-entries-list">
+            @for (entry of entries(); track entry.entryId; let idx = $index) {
+            <div class="cup-entry-row">
+              <span class="cup-entry-idx">{{ idx + 1 }}.</span>
+              <div class="cup-entry-main">
+                <strong>{{ entry.displayName }}</strong>
+                @if (bracketMode() === 'CLUB_TEAMS' && !entry.teamId) {
+                <span class="spoda-badge">{{ i18n.pick('Własna nazwa', 'Custom') }}</span>
+                }
+                @if (bracketMode() === 'PARTICIPANTS') {
+                <div class="cup-assigned-players">
+                  @for (pid of entry.playerIds; track pid) {
+                  <span class="cup-assigned-pill">
                               <span>{{ getPlayerAliasById(pid) }}</span>
                               <button
                                 type="button"
                                 class="cup-assigned-remove"
-                                (click)="togglePendingPairPlayer(group.groupId, pid, false)"
+                                (click)="toggleParticipantPlayer(entry.entryId, pid, false)"
+                                [title]="i18n.pick('Usuń gracza', 'Remove player')"
                               >×</button>
                             </span>
-                          } @empty {
-                            <span class="spoda-hint">{{ i18n.pick('Zaznacz 2 graczy poniżej', 'Select 2 players below') }}</span>
-                          }
-                        </div>
-                        <button
-                          type="button"
-                          class="btn btn--primary btn--sm"
-                          [disabled]="pendingIds.length !== playersPerSide()"
-                          (click)="addPendingPairEntry(group.groupId, group.groupId)"
-                        >
-                          <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj parę', 'Add pair') }}
-                        </button>
-                      </div>
-                    } @else {
-                      <p class="spoda-hint" style="margin: 0;">
-                        {{ i18n.pick('Kliknij gracza poniżej, aby dodać go od razu.', 'Click a player below to add immediately.') }}
-                      </p>
-                    }
-                    <div class="cup-picker-inline">
-                      <app-player-picker-panel
-                        [leagueId]="leagueId()"
-                        [selectedPlayerIds]="playersPerSide() === 1 ? [] : getPendingPairPlayerIds(group.groupId)"
-                        [excludedPlayerIds]="assignedPlayerIdsList()"
-                        [maxSelected]="playersPerSide() === 1 ? null : playersPerSide()"
-                        [compact]="true"
-                        [refreshTrigger]="pickerRefreshTrigger()"
-                        (playerToggle)="playersPerSide() === 1 ? ($event.selected && onParticipantSingleClick($event.player, group.groupId)) : togglePendingPairPlayer(group.groupId, $event.player.id, $event.selected)"
-                      />
-                    </div>
                   }
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    (click)="toggleEntryPlayerPicker(entry.entryId)"
+                  >
+                    {{
+                    activePlayerPickerEntryId() === entry.entryId
+                    ? i18n.pick('Zwiń wybór graczy', 'Hide picker')
+                    : i18n.pick('Edytuj graczy', 'Edit players')
+                    }}
+                  </button>
+                </div>
+                @if (activePlayerPickerEntryId() === entry.entryId) {
+                <div class="cup-picker-inline">
+                  <app-player-picker-panel
+                    [leagueId]="leagueId()"
+                    [selectedPlayerIds]="entry.playerIds"
+                    [excludedPlayerIds]="excludedPlayerIdsForEntry(entry.entryId)"
+                    [maxSelected]="playersPerSide()"
+                    [compact]="true"
+                    [refreshTrigger]="pickerRefreshTrigger()"
+                    (playerToggle)="toggleParticipantPlayer(entry.entryId, $event.player.id, $event.selected)"
+                  />
+                </div>
                 }
+                }
+              </div>
+              <button type="button" class="btn btn--icon btn--danger" (click)="removeBracketEntry(entry.entryId)">
+                <app-spoda-icon name="trash" [size]="14" />
+              </button>
+            </div>
+            } @empty {
+            <p class="spoda-hint">{{ i18n.pick('Dodaj uczestników powyżej lub zaimportuj plik CSV.', 'Add participants above or import CSV.') }}</p>
+            }
+          </div>
+        </div>
+        } @else {
+        @if (fieldErrors().groups) {
+        <div class="spoda-field-error">{{ fieldErrors().groups }}</div>
+        }
 
-                <div class="cup-entries-list">
-                  @for (entry of group.entries; track entry.entryId; let idx = $index) {
-                    <div class="cup-entry-row">
-                      <span class="cup-entry-idx">{{ idx + 1 }}.</span>
-                      <div class="cup-entry-main">
-                        <strong>{{ entry.displayName }}</strong>
-                        @if (bracketMode() === 'CLUB_TEAMS' && !entry.teamId) {
-                          <span class="spoda-badge">{{ i18n.pick('Własna', 'Custom') }}</span>
-                        }
-                        @if (bracketMode() === 'PARTICIPANTS') {
-                          <div class="cup-assigned-players">
-                            @for (pid of entry.playerIds; track pid) {
-                              <span class="cup-assigned-pill">
+        <div class="cup-groups-grid" [class.cup-groups-grid--multi]="cupGroups().length > 1">
+          @for (group of cupGroups(); track group.groupId) {
+          <div class="cup-group-card">
+            <div class="cup-group-head">
+              <input
+                type="text"
+                class="spoda-control spoda-control--sm cup-group-name-input"
+                [class.spoda-control--error]="fieldErrors().groups && !group.name?.trim()"
+                [ngModel]="group.name"
+                (ngModelChange)="updateGroupName(group.groupId, $event); fieldErrors.update(e => ({ ...e, groups: undefined }))"
+                [attr.aria-label]="i18n.pick('Nazwa grupy', 'Group name')"
+              />
+              <span class="spoda-badge">{{ group.entries.length }} / {{ group.maxSize }}</span>
+            </div>
+
+            @if (bracketMode() === 'CLUB_TEAMS') {
+            <div class="cup-add-entry-row">
+              <div class="cup-team-search-wrap">
+                <input
+                  type="text"
+                  class="spoda-control spoda-control--sm"
+                  [disabled]="isRosterFull() || group.entries.length >= group.maxSize"
+                  [ngModel]="getGroupTeamSearch(group.groupId)"
+                  (ngModelChange)="setGroupTeamSearch(group.groupId, $event); activeGroupTeamDropdown.set(group.groupId)"
+                  (focus)="!(isRosterFull() || group.entries.length >= group.maxSize) && activeGroupTeamDropdown.set(group.groupId)"
+                  (blur)="activeGroupTeamDropdown.set(null)"
+                  [placeholder]="
+                            isRosterFull() || group.entries.length >= group.maxSize
+                              ? i18n.pick('Grupa / skład jest pełny', 'Group / roster is full')
+                              : i18n.pick('Wyszukaj i kliknij klub...', 'Search and click a club...')
+                          "
+                />
+                @if (activeGroupTeamDropdown() === group.groupId) {
+                <div class="cup-team-suggestions">
+                  @for (t of filterTeamsForQuery(getGroupTeamSearch(group.groupId)); track t.id; let idx = $index) {
+                  @let added = isTeamAlreadyAdded(t.id);
+                  <button
+                    type="button"
+                    class="cup-team-suggestion-item"
+                    [class.cup-team-suggestion-item--added]="added"
+                    [disabled]="added"
+                    (mousedown)="$event.preventDefault(); selectGroupTeam(group.groupId, t)"
+                  >
+                    <span class="cup-team-pos">{{ idx + 1 }}.</span>
+                    <app-team-crest [team]="t" [teamName]="resolveTeamLabel(t, leagueTeamAliases())" [size]="18" />
+                    <span class="cup-team-name">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</span>
+                    <span class="cup-team-ovr">{{ t.overallRating ?? '—' }}</span>
+                    @if (added) {
+                    <span class="spoda-badge">{{ i18n.pick('Dodany', 'Added') }}</span>
+                    }
+                  </button>
+                  } @empty {
+                  <div class="cup-team-suggestion-empty">{{ i18n.pick('Brak pasujących drużyn', 'No matching teams') }}</div>
+                  }
+                </div>
+                }
+              </div>
+            </div>
+            } @else {
+            <div class="cup-add-entry-row">
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="toggleParticipantPickerForGroup(group.groupId)"
+              >
+                <app-spoda-icon [name]="activeParticipantPickerKey() === group.groupId ? 'x' : 'plus'" [size]="14" />
+                {{
+                activeParticipantPickerKey() === group.groupId
+                ? i18n.pick('Zwiń wybór graczy', 'Hide player picker')
+                : (playersPerSide() === 1
+                ? i18n.pick('Dodaj gracza', 'Add player')
+                : i18n.pick('Dodaj parę', 'Add pair'))
+                }}
+              </button>
+            </div>
+            @if (activeParticipantPickerKey() === group.groupId || cupGroups().length === 1) {
+            @if (playersPerSide() > 1) {
+            @let pendingIds = getPendingPairPlayerIds(group.groupId);
+            <div class="cup-pair-builder-bar">
+              <div class="cup-assigned-players">
+                <span class="spoda-hint">{{ i18n.pick('Nowa para:', 'New pair:') }}</span>
+                @for (pid of pendingIds; track pid) {
+                <span class="cup-assigned-pill">
                                 <span>{{ getPlayerAliasById(pid) }}</span>
                                 <button
                                   type="button"
                                   class="cup-assigned-remove"
-                                  (click)="toggleParticipantPlayer(entry.entryId, pid, false)"
-                                  [title]="i18n.pick('Usuń gracza', 'Remove player')"
+                                  (click)="togglePendingPairPlayer(group.groupId, pid, false)"
                                 >×</button>
                               </span>
-                            }
-                            <button
-                              type="button"
-                              class="btn btn--secondary btn--sm"
-                              (click)="toggleEntryPlayerPicker(entry.entryId)"
-                            >
-                              {{
-                                activePlayerPickerEntryId() === entry.entryId
-                                  ? i18n.pick('Zwiń wybór graczy', 'Hide picker')
-                                  : i18n.pick('Edytuj graczy', 'Edit players')
-                              }}
-                            </button>
-                          </div>
-                          @if (activePlayerPickerEntryId() === entry.entryId) {
-                            <div class="cup-picker-inline">
-                              <app-player-picker-panel
-                                [leagueId]="leagueId()"
-                                [selectedPlayerIds]="entry.playerIds"
-                                [excludedPlayerIds]="excludedPlayerIdsForEntry(entry.entryId)"
-                                [maxSelected]="playersPerSide()"
-                                [compact]="true"
-                                [refreshTrigger]="pickerRefreshTrigger()"
-                                (playerToggle)="toggleParticipantPlayer(entry.entryId, $event.player.id, $event.selected)"
-                              />
-                            </div>
-                          }
-                        }
-                      </div>
-                      <button type="button" class="btn btn--icon btn--danger" (click)="removeEntryFromGroup(group.groupId, entry.entryId)">
-                        <app-spoda-icon name="trash" [size]="14" />
-                      </button>
-                    </div>
-                  } @empty {
-                    <p class="spoda-hint">{{ i18n.pick('Brak uczestników w tej grupie.', 'No entries in this group.') }}</p>
+                } @empty {
+                <span class="spoda-hint">{{ i18n.pick('Zaznacz 2 graczy poniżej', 'Select 2 players below') }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="pendingIds.length !== playersPerSide()"
+                (click)="addPendingPairEntry(group.groupId, group.groupId)"
+              >
+                <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj parę', 'Add pair') }}
+              </button>
+            </div>
+            } @else {
+            <p class="spoda-hint" style="margin: 0;">
+              {{ i18n.pick('Kliknij gracza poniżej, aby dodać go od razu.', 'Click a player below to add immediately.') }}
+            </p>
+            }
+            <div class="cup-picker-inline">
+              <app-player-picker-panel
+                [leagueId]="leagueId()"
+                [selectedPlayerIds]="playersPerSide() === 1 ? [] : getPendingPairPlayerIds(group.groupId)"
+                [excludedPlayerIds]="assignedPlayerIdsList()"
+                [maxSelected]="playersPerSide() === 1 ? null : playersPerSide()"
+                [compact]="true"
+                [refreshTrigger]="pickerRefreshTrigger()"
+                (playerToggle)="playersPerSide() === 1 ? ($event.selected && onParticipantSingleClick($event.player, group.groupId)) : togglePendingPairPlayer(group.groupId, $event.player.id, $event.selected)"
+              />
+            </div>
+            }
+            }
+
+            <div class="cup-entries-list">
+              @for (entry of group.entries; track entry.entryId; let idx = $index) {
+              <div class="cup-entry-row">
+                <span class="cup-entry-idx">{{ idx + 1 }}.</span>
+                <div class="cup-entry-main">
+                  <strong>{{ entry.displayName }}</strong>
+                  @if (bracketMode() === 'CLUB_TEAMS' && !entry.teamId) {
+                  <span class="spoda-badge">{{ i18n.pick('Własna', 'Custom') }}</span>
+                  }
+                  @if (bracketMode() === 'PARTICIPANTS') {
+                  <div class="cup-assigned-players">
+                    @for (pid of entry.playerIds; track pid) {
+                    <span class="cup-assigned-pill">
+                                  <span>{{ getPlayerAliasById(pid) }}</span>
+                                  <button
+                                    type="button"
+                                    class="cup-assigned-remove"
+                                    (click)="toggleParticipantPlayer(entry.entryId, pid, false)"
+                                    [title]="i18n.pick('Usuń gracza', 'Remove player')"
+                                  >×</button>
+                                </span>
+                    }
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="toggleEntryPlayerPicker(entry.entryId)"
+                    >
+                      {{
+                      activePlayerPickerEntryId() === entry.entryId
+                      ? i18n.pick('Zwiń wybór graczy', 'Hide picker')
+                      : i18n.pick('Edytuj graczy', 'Edit players')
+                      }}
+                    </button>
+                  </div>
+                  @if (activePlayerPickerEntryId() === entry.entryId) {
+                  <div class="cup-picker-inline">
+                    <app-player-picker-panel
+                      [leagueId]="leagueId()"
+                      [selectedPlayerIds]="entry.playerIds"
+                      [excludedPlayerIds]="excludedPlayerIdsForEntry(entry.entryId)"
+                      [maxSelected]="playersPerSide()"
+                      [compact]="true"
+                      [refreshTrigger]="pickerRefreshTrigger()"
+                      (playerToggle)="toggleParticipantPlayer(entry.entryId, $event.player.id, $event.selected)"
+                    />
+                  </div>
+                  }
                   }
                 </div>
+                <button type="button" class="btn btn--icon btn--danger" (click)="removeEntryFromGroup(group.groupId, entry.entryId)">
+                  <app-spoda-icon name="trash" [size]="14" />
+                </button>
               </div>
-            }
+              } @empty {
+              <p class="spoda-hint" style="margin: 2px 0;">{{ i18n.pick('Brak uczestników w tej grupie.', 'No entries in this group.') }}</p>
+              }
+            </div>
           </div>
+          }
+        </div>
         }
       </fieldset>
       }
     </div>
 
-    <div class="spoda-modal-footer">
-      @if (!isRosterComplete()) {
-        <span class="spoda-hint" style="margin-right: auto;">
-          {{
-            i18n.pick(
-              'Dodano ' + totalEntriesCount() + ' / ' + expectedEntriesCount() + ' — uzupełnij skład, aby zapisać',
-              'Added ' + totalEntriesCount() + ' / ' + expectedEntriesCount() + ' — complete the roster to save'
-            )
-          }}
-        </span>
-      }
-      <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
-        {{ i18n.t('common.cancel') }}
-      </button>
-      @if (!isEdit()) {
+    <div class="spoda-modal-footer cup-modal-footer">
+      <div class="cup-footer-status">
+        @if (!isRosterComplete()) {
+        <span class="spoda-hint">
+            {{
+              i18n.pick(
+                'Skład: ' + totalEntriesCount() + ' / ' + expectedEntriesCount(),
+                'Roster: ' + totalEntriesCount() + ' / ' + expectedEntriesCount()
+              )
+            }}
+          </span>
+        } @else {
+        <span class="cup-footer-ready">
+            <app-spoda-icon name="check" [size]="13" />
+            {{ i18n.pick('Skład gotowy (' + totalEntriesCount() + '/' + expectedEntriesCount() + ')', 'Roster ready (' + totalEntriesCount() + '/' + expectedEntriesCount() + ')') }}
+          </span>
+        }
+      </div>
+
+      <div class="cup-footer-buttons">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        @if (!isEdit()) {
         @if (activeSection() !== 'basics') {
-          <button type="button" class="btn btn--secondary btn--sm" (click)="prevStep()">
-            {{ i18n.pick('Wstecz', 'Back') }}
-          </button>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="prevStep()">
+          {{ i18n.pick('Wstecz', 'Back') }}
+        </button>
         }
         @if (activeSection() !== 'participants') {
-          <button
-            type="button"
-            class="btn btn--primary btn--sm"
-            [disabled]="(activeSection() === 'basics' && !canProceedFromBasics()) || (activeSection() === 'rules' && !canProceedFromRules())"
-            (click)="nextStep()"
-          >
-            {{ i18n.pick('Dalej', 'Next') }}
-          </button>
+        <button
+          type="button"
+          class="btn btn--primary btn--sm"
+          [disabled]="(activeSection() === 'basics' && !canProceedFromBasics()) || (activeSection() === 'rules' && !canProceedFromRules())"
+          (click)="nextStep()"
+        >
+          {{ i18n.pick('Dalej', 'Next') }}
+        </button>
         } @else {
-          <button
-            type="button"
-            class="btn btn--primary btn--sm"
-            [disabled]="saving() || !isRosterComplete()"
-            (click)="submit()"
-          >
-            <app-spoda-icon name="trophy" [size]="14" />
-            {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Utwórz puchar', 'Create cup') }}
-          </button>
+        <button
+          type="button"
+          class="btn btn--primary btn--sm"
+          [disabled]="saving() || !isRosterComplete()"
+          (click)="submit()"
+        >
+          <app-spoda-icon name="trophy" [size]="14" />
+          {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Utwórz puchar', 'Create cup') }}
+        </button>
         }
-      } @else {
+        } @else {
         <button
           type="button"
           class="btn btn--primary btn--sm"
@@ -1394,7 +1389,8 @@
           <app-spoda-icon name="check" [size]="14" />
           {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zapisz zmiany', 'Save changes') }}
         </button>
-      }
+        }
+      </div>
     </div>
   </section>
 </div>
