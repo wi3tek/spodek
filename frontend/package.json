@@ -1,6 +1,6 @@
 {
   "name": "fifowa-spoda-ui",
-  "version": "3.3.13",
+  "version": "3.4.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
