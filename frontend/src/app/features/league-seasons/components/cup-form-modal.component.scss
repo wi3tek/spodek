@@ -782,3 +782,53 @@
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+.cup-lock-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &:disabled {
+    opacity: 0.65;
+    pointer-events: none;
+  }
+}
+
+.cup-number-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cup-num-pill {
+  min-width: 40px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+  color: var(--heading-color);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--beer-gold) 60%, var(--border-color));
+  }
+
+  &.active {
+    background: color-mix(in srgb, var(--beer-gold) 18%, var(--card-bg));
+    border-color: var(--beer-gold);
+    box-shadow: 0 0 0 1px var(--beer-gold);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}

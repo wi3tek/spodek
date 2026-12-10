@@ -243,6 +243,19 @@ public class SeasonService {
                         boolean hasPlayedOrWalkover = cupScheduleService != null
                                 ? cupScheduleService.hasPlayedOrWalkoverActivity(id, previousCupConfig)
                                 : matchRepository.existsBySeasonId(id);
+
+                        if (hasPlayedOrWalkover && haveCupRulesChanged(
+                                previousCupConfig,
+                                normalizedNextCupConfig,
+                                previousUniqueTeams,
+                                existing.isUniqueTeams(),
+                                previousMinMatches,
+                                existing.getMinPlayerMatchAmount())) {
+                            throw new IllegalStateException(
+                                    "Nie można modyfikować struktury, zasad ani uczestników pucharu po rozegraniu pierwszego meczu. Usuń wyniki meczów, aby odblokować edycję."
+                            );
+                        }
+
                         if (!hasPlayedOrWalkover
                                 && cupScheduleService != null
                                 && cupScheduleService.shouldRebuildSchedule(previousCupConfig, normalizedNextCupConfig)) {
@@ -879,7 +892,7 @@ public class SeasonService {
                 ng.setGroupId(gId);
                 String gName = InputSanitizer.trimBounded(g.getName(), "Nazwa grupy", 80, false);
                 ng.setName(gName != null && !gName.isBlank() ? gName : "Grupa " + gId);
-                int maxSize = g.getMaxSize() != null ? Math.clamp(g.getMaxSize(), 1, 128) : 4;
+                int maxSize = g.getMaxSize() != null ? Math.clamp(g.getMaxSize(), 3, 128) : 4;
                 List<Season.CupEntry> normalizedGroupEntries = normalizeCupEntries(g.getEntries());
                 ng.setMaxSize(Math.max(maxSize, normalizedGroupEntries.size()));
                 ng.setEntries(normalizedGroupEntries);
@@ -908,8 +921,10 @@ public class SeasonService {
             int minGroupSize = Integer.MAX_VALUE;
             for (Season.CupGroupConfig g : groups) {
                 int size = g.getMaxSize() != null ? g.getMaxSize() : 0;
-                if (size < 1) {
-                    throw new IllegalArgumentException("Rozmiar każdej grupy musi wynosić co najmniej 1.");
+                if (size < 3) {
+                    throw new IllegalArgumentException(
+                            "Każda grupa musi liczyć co najmniej 3 uczestników (dla 2 drużyn wybierz czystą drabinkę)."
+                    );
                 }
                 totalParticipants += size;
                 if (size < minGroupSize) {

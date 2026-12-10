@@ -515,9 +515,25 @@ export class CupStandingsPanelComponent {
     return '';
   }
 
+  swissDirectRoundLabel = computed<string>(() => {
+    const size = this.standings()?.knockoutTargetSize ?? this.season()?.cupConfig?.knockoutTargetSize ?? 16;
+    switch (size) {
+      case 2:
+        return this.i18n.pick('Finał', 'Final');
+      case 4:
+        return '1/2';
+      case 8:
+        return '1/4';
+      case 32:
+        return '1/16';
+      default:
+        return '1/8';
+    }
+  });
+
   swissZoneLabel(row: CupStandingRow): string {
     if (row.swissZone === 'DIRECT_KNOCKOUT') {
-      return this.i18n.pick('1/8', 'R16');
+      return this.swissDirectRoundLabel();
     }
     if (row.swissZone === 'PLAYOFF') {
       return this.i18n.pick('Baraż', 'Play-off');
@@ -535,6 +551,8 @@ export class CupStandingsPanelComponent {
         return this.i18n.pick('Baraże play-off (1/8)', 'Play-offs (R16)');
       case 'PLAYOFF_4':
         return this.i18n.pick('Baraże play-off (1/4)', 'Play-offs (QF)');
+      case 'PLAYOFF_2':
+        return this.i18n.pick('Baraż o finał', 'Final Play-off');
       case 'ROUND_OF_32':
         return this.i18n.pick('1/16 Finału', 'Round of 32');
       case 'ROUND_OF_16':

@@ -2015,6 +2015,7 @@ public class CupStandingsService {
 
     private String resolvePlayoffRoundName(int targetSize) {
         return switch (targetSize) {
+            case 2 -> "PLAYOFF_2";
             case 4 -> "PLAYOFF_4";
             case 8 -> "PLAYOFF_8";
             case 32 -> "PLAYOFF_32";

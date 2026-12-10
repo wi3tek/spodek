@@ -63,6 +63,7 @@ export interface CupConfig {
   playerTableEnabled: boolean;
   playerTableSortBy: CupPlayerTableSortBy;
   cupGroups: CupGroupConfig[];
+  groupFixtures?: CupGroupFixtureDto[];
   cupBracketSlots: CupBracketSlot[];
   entries: CupEntry[];
 }
@@ -437,6 +438,7 @@ const KNOCKOUT_STAGE_SET = new Set([
   'QUARTER_FINAL',
   'PLAYOFF_4',
   'SEMI_FINAL',
+  'PLAYOFF_2',
   'THIRD_PLACE',
   'FINAL',
 ]);
@@ -492,6 +494,9 @@ export function formatCupStageLabel(
       break;
     case 'SEMI_FINAL':
       base = isPolish ? '1/2 Finału' : 'Semi-final';
+      break;
+    case 'PLAYOFF_2':
+      base = isPolish ? 'Baraż o finał' : 'Final Play-off';
       break;
     case 'THIRD_PLACE':
       base = isPolish ? 'Mecz o 3. miejsce' : '3rd Place Match';

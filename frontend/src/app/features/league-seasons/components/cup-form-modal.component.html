@@ -76,18 +76,18 @@
         <div class="cup-alert cup-alert--error">{{ error() }}</div>
       }
 
-      @if (isEdit() && cup()?.hasPlayedMatches) {
-        <div class="cup-alert cup-alert--warn">
-          <app-spoda-icon name="alert" [size]="16" />
-          <span>
+      @if (isStructureLocked()) {
+      <div class="cup-alert cup-alert--warn">
+        <app-spoda-icon name="lock" [size]="16" />
+        <span>
             {{
               i18n.pick(
-                'Ten puchar ma już rozegrane mecze. Zmiana zasad turnieju wyśle powiadomienie do wszystkich zarejestrowanych graczy ligi.',
-                'This cup already has played matches. Changing rules will notify all registered league players.'
+                'W tym pucharze rozegrano już co najmniej 1 mecz — edycja zasad, grup oraz składu jest zablokowana (możesz zmienić nazwę, logo, edytorów lub status). Usunięcie wyników meczów przywróci pełną edycję.',
+                'At least 1 match has been played in this cup — editing rules, groups, and roster is locked (you can still edit name, logo, editors, or status). Deleting match results restores full editing.'
               )
             }}
           </span>
-        </div>
+      </div>
       }
 
       @if (activeSection() === 'basics') {
@@ -168,19 +168,45 @@
             </select>
           </div>
 
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupParticipantsCountBasics">
+          <div class="spoda-field spoda-field--full">
+            <span class="spoda-label">
               {{ i18n.pick('Liczba drużyn / uczestników (min. 2)', 'Number of teams / participants (min. 2)') }}
-            </label>
-            <input
-              id="cupParticipantsCountBasics"
-              type="number"
-              min="2"
-              [max]="stageStructure() === 'BRACKET_ONLY' ? 32 : 128"
-              class="spoda-control"
-              [ngModel]="plannedParticipantsCount()"
-              (ngModelChange)="onPlannedParticipantsChange($event)"
-            />
+            </span>
+            <div class="cup-number-grid">
+              @for (n of participantPresets; track n) {
+                <button
+                  type="button"
+                  class="cup-num-pill"
+                  [disabled]="isStructureLocked()"
+                  [class.active]="!showCustomParticipantsInput() && plannedParticipantsCount() === n"
+                  (click)="showCustomParticipantsInput.set(false); onPlannedParticipantsChange(n)"
+                >
+                  {{ n }}
+                </button>
+              }
+              <button
+                type="button"
+                class="cup-num-pill"
+                [disabled]="isStructureLocked()"
+                [class.active]="showCustomParticipantsInput() || !participantPresets.includes(plannedParticipantsCount())"
+                (click)="showCustomParticipantsInput.set(!showCustomParticipantsInput())"
+              >
+                {{ i18n.pick('Inna', 'Custom') }}
+              </button>
+            </div>
+            @if (showCustomParticipantsInput() || !participantPresets.includes(plannedParticipantsCount())) {
+              <input
+                id="cupParticipantsCountBasics"
+                type="number"
+                min="2"
+                [max]="stageStructure() === 'BRACKET_ONLY' ? 32 : 128"
+                [disabled]="isStructureLocked()"
+                class="spoda-control spoda-control--sm"
+                style="max-width: 140px; margin-top: 6px;"
+                [ngModel]="plannedParticipantsCount()"
+                (ngModelChange)="onPlannedParticipantsChange($event)"
+              />
+            }
           </div>
         </div>
 
@@ -237,6 +263,7 @@
       }
 
       @if (activeSection() === 'rules') {
+        <fieldset class="cup-lock-fieldset" [disabled]="isStructureLocked()">
         <!-- PRESETY -->
         <div class="cup-section">
           <div class="cup-section-head">
@@ -346,24 +373,25 @@
 
             @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
               <div class="spoda-field">
-                <label class="spoda-label" for="cupGroupCountInput">
-                  {{ i18n.pick('2. Liczba grup', '2. Number of groups') }}
-                </label>
-                <div class="cup-group-count-row">
-                  <input
-                    id="cupGroupCountInput"
-                    type="number"
-                    min="1"
-                    max="26"
-                    class="spoda-control"
-                    [ngModel]="cupGroups().length"
-                    (ngModelChange)="onGroupCountChange($event)"
-                  />
+                <span class="spoda-label">
+                  {{ i18n.pick('2. Liczba grup (min. 3 druż./grupę)', '2. Number of groups (min. 3/group)') }}
+                </span>
+                <div class="cup-number-grid">
+                  @for (gNum of allowedGroupCounts(); track gNum) {
+                    <button
+                      type="button"
+                      class="cup-num-pill"
+                      [class.active]="cupGroups().length === gNum"
+                      (click)="onGroupCountChange(gNum)"
+                    >
+                      {{ gNum }}
+                    </button>
+                  }
                   <button
                     type="button"
                     class="btn btn--secondary btn--sm"
                     (click)="autoBalanceGroupSizes()"
-                    [title]="i18n.pick('Rozłóż uczestników równo na grupy (np. 10/3 → 4, 3, 3)', 'Auto-balance group sizes (e.g. 10/3 → 4, 3, 3)')"
+                    [title]="i18n.pick('Rozłóż uczestników równo na grupy', 'Auto-balance group sizes')"
                   >
                     <app-spoda-icon name="refresh" [size]="13" />
                     {{ i18n.pick('Auto-balans', 'Auto-balance') }}
@@ -373,42 +401,45 @@
             }
 
             @if (stageStructure() === 'SWISS_PLUS_BRACKET') {
-            <div class="spoda-field">
-              <label class="spoda-label" for="cupSwissRoundsInput">
-                {{ i18n.pick('2. Liczba kolejek (meczów/drużynę)', '2. Matchdays (games/team)') }}
-              </label>
-              <input
-                id="cupSwissRoundsInput"
-                type="number"
-                min="1"
-                [max]="plannedParticipantsCount() > 1 ? plannedParticipantsCount() - 1 : 1"
-                class="spoda-control"
-                [ngModel]="swissRounds()"
-                (ngModelChange)="onSwissRoundsChange($event)"
-              />
-            </div>
+              <div class="spoda-field">
+                <span class="spoda-label">
+                  {{ i18n.pick('2. Liczba kolejek (meczów/drużynę)', '2. Matchdays (games/team)') }}
+                </span>
+                <div class="cup-number-grid">
+                  @for (rNum of allowedSwissRounds(); track rNum) {
+                    <button
+                      type="button"
+                      class="cup-num-pill"
+                      [class.active]="swissRounds() === rNum"
+                      (click)="onSwissRoundsChange(rNum)"
+                    >
+                      {{ rNum }}
+                    </button>
+                  }
+                </div>
+              </div>
             }
 
             <div class="spoda-field">
-              <label class="spoda-label" for="cupKnockoutSize">
+              <span class="spoda-label">
                 {{
-                stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
-                ? i18n.pick('3. Wielkość drabinki', '3. Knockout bracket size')
-                : i18n.pick('Wielkość drabinki', 'Knockout bracket size')
+                  stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
+                    ? i18n.pick('3. Wielkość drabinki', '3. Knockout bracket size')
+                    : i18n.pick('Wielkość drabinki', 'Knockout bracket size')
                 }}
-              </label>
-              <select
-                id="cupKnockoutSize"
-                class="spoda-control"
-                [ngModel]="knockoutTargetSize()"
-                (ngModelChange)="onKnockoutTargetSizeChange($event)"
-              >
-                <option [value]="2">2 ({{ i18n.pick('Finał', 'Final') }})</option>
-                <option [value]="4">4 (1/2 finału)</option>
-                <option [value]="8">8 (1/4 finału)</option>
-                <option [value]="16">16 (1/8 finału)</option>
-                <option [value]="32">32 (1/16 finału)</option>
-              </select>
+              </span>
+              <div class="cup-number-grid">
+                @for (opt of knockoutSizeOptions; track opt.value) {
+                  <button
+                    type="button"
+                    class="cup-num-pill"
+                    [class.active]="knockoutTargetSize() === opt.value"
+                    (click)="onKnockoutTargetSizeChange(opt.value)"
+                  >
+                    {{ i18n.pick(opt.labelPl, opt.labelEn) }}
+                  </button>
+                }
+              </div>
             </div>
           </div>
 
@@ -417,18 +448,20 @@
               <span class="spoda-hint">{{ i18n.pick('Rozmiary grup (możesz skorygować ręcznie):', 'Group sizes (manually adjustable):') }}</span>
               <div class="cup-group-sizes-chips">
                 @for (g of cupGroups(); track g.groupId) {
-                  <label class="cup-group-size-chip">
+                  <div class="cup-group-size-chip">
                     <span>{{ g.groupId }}:</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="128"
-                      class="spoda-control spoda-control--sm cup-size-chip-input"
-                      [ngModel]="g.maxSize"
-                      (ngModelChange)="updateGroupMaxSize(g.groupId, $event)"
-                      [attr.aria-label]="g.name + ' size'"
-                    />
-                  </label>
+                    @for (sz of groupSizeOptions; track sz) {
+                      <button
+                        type="button"
+                        class="cup-num-pill"
+                        style="min-width: 28px; height: 26px; padding: 0 6px; font-size: 0.76rem;"
+                        [class.active]="g.maxSize === sz"
+                        (click)="updateGroupMaxSize(g.groupId, sz)"
+                      >
+                        {{ sz }}
+                      </button>
+                    }
+                  </div>
                 }
               </div>
             </div>
@@ -510,9 +543,12 @@
             </div>
           </div>
         }
+        </fieldset>
       }
 
+      
       @if (activeSection() === 'participants') {
+        <fieldset class="cup-lock-fieldset" [disabled]="isStructureLocked()">
         <!-- PASEK CSV POD POLSKI EXCEL -->
         <div class="cup-csv-box">
           <div class="cup-csv-head">
@@ -1304,6 +1340,7 @@
             }
           </div>
         }
+      </fieldset>
       }
     </div>
 

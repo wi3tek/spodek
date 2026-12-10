@@ -36,8 +36,9 @@ public class CupBracketService {
             Map.entry("QUARTER_FINAL", 6),
             Map.entry("PLAYOFF_4", 7),
             Map.entry("SEMI_FINAL", 8),
-            Map.entry("THIRD_PLACE", 9),
-            Map.entry("FINAL", 10)
+            Map.entry("PLAYOFF_2", 9),
+            Map.entry("THIRD_PLACE", 10),
+            Map.entry("FINAL", 11)
     );
 
     private static final Set<String> KNOCKOUT_ROUNDS = ROUND_ORDER.keySet();
@@ -957,6 +958,7 @@ public class CupBracketService {
         if ("PLAYOFF_16".equals(currentRound)) return "ROUND_OF_16";
         if ("PLAYOFF_8".equals(currentRound)) return "QUARTER_FINAL";
         if ("PLAYOFF_4".equals(currentRound)) return "SEMI_FINAL";
+        if ("PLAYOFF_2".equals(currentRound)) return "FINAL";
         return switch (currentMatchCount) {
             case 32 -> "ROUND_OF_32";
             case 16 -> "ROUND_OF_16";

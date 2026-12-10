@@ -215,6 +215,52 @@ export class CupFormModalComponent implements OnInit {
     () => this.totalEntriesCount() >= this.expectedEntriesCount(),
   );
 
+  readonly isStructureLocked = computed(() => {
+    const existing = this.cup();
+    if (!existing?.id) return false;
+    if (existing.hasPlayedMatches) return true;
+    const cfg = existing.cupConfig;
+    if (!cfg) return false;
+    const hasFixtureActivity = (cfg.groupFixtures ?? []).some(
+      (f) => f.status === 'PLAYED' || f.status === 'WALKOVER' || f.playedSeq != null,
+    );
+    if (hasFixtureActivity) return true;
+    return (cfg.cupBracketSlots ?? []).some(
+      (s) => Boolean((s as any).walkover) || (s as any).playedSeq != null,
+    );
+  });
+
+  readonly participantPresets = [2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24, 32, 48, 64];
+  showCustomParticipantsInput = signal(false);
+
+  readonly allowedGroupCounts = computed<number[]>(() => {
+    const total = Math.max(3, this.plannedParticipantsCount());
+    const maxGroups = Math.min(16, Math.floor(total / 3));
+    if (maxGroups < 1) return [];
+    const result: number[] = [];
+    for (let g = 1; g <= maxGroups; g++) {
+      result.push(g);
+    }
+    return result;
+  });
+
+  readonly allowedSwissRounds = computed<number[]>(() => {
+    const total = Math.max(2, this.plannedParticipantsCount());
+    const candidates = [2, 3, 4, 5, 6, 8, 10, 12];
+    const filtered = candidates.filter((r) => r < total);
+    return filtered.length > 0 ? filtered : [1];
+  });
+
+  readonly knockoutSizeOptions = [
+    { value: 2, labelPl: '2 (Finał)', labelEn: '2 (Final)' },
+    { value: 4, labelPl: '4 (1/2)', labelEn: '4 (SF)' },
+    { value: 8, labelPl: '8 (1/4)', labelEn: '8 (QF)' },
+    { value: 16, labelPl: '16 (1/8)', labelEn: '16 (R16)' },
+    { value: 32, labelPl: '32 (1/16)', labelEn: '32 (R32)' },
+  ];
+
+  readonly groupSizeOptions = [3, 4, 5, 6, 8];
+
   // Podstawowe metadane turnieju
   name = signal('');
   logoUrl = signal('');
@@ -815,25 +861,32 @@ export class CupFormModalComponent implements OnInit {
   }
 
   onPlannedParticipantsChange(rawValue: number | string): void {
-    const count = Math.max(2, Math.min(128, Math.floor(Number(rawValue) || 2)));
+    if (this.isStructureLocked()) return;
+    const maxAllowed = this.stageStructure() === 'BRACKET_ONLY' ? 32 : 128;
+    const count = Math.max(2, Math.min(maxAllowed, Math.floor(Number(rawValue) || 2)));
     this.plannedParticipantsCount.set(count);
     this.presetId.set('CUSTOM');
-    if (count === 2) {
-      if (this.stageStructure() !== 'BRACKET_ONLY') {
+    if (count < 6 && this.stageStructure() === 'GROUPS_PLUS_BRACKET') {
+      if (count >= 3) {
+        this.applyBalancedGroupSizes(count, 1);
+      } else {
         this.onStageStructureChange('BRACKET_ONLY');
+        this.plannedParticipantsCount.set(2);
+        this.knockoutTargetSize.set(2);
+        this.thirdPlaceMatch.set(false);
+        this.syncManualPairsIfActive();
       }
-      this.plannedParticipantsCount.set(2);
-      this.knockoutTargetSize.set(2);
-      this.thirdPlaceMatch.set(false);
-      this.syncManualPairsIfActive();
     } else if (this.stageStructure() === 'BRACKET_ONLY') {
       this.knockoutTargetSize.set(this.nextPowerOfTwo(count));
+      if (this.knockoutTargetSize() === 2) {
+        this.thirdPlaceMatch.set(false);
+      }
       this.syncManualPairsIfActive();
     } else if (this.stageStructure() === 'GROUPS_PLUS_BRACKET') {
-      const gCount = Math.max(1, this.cupGroups().length);
-      if (count < gCount) {
-        this.plannedParticipantsCount.set(gCount);
-        this.applyBalancedGroupSizes(gCount, gCount);
+      const maxValidGroups = Math.max(1, Math.floor(count / 3));
+      const gCount = Math.min(Math.max(1, this.cupGroups().length), maxValidGroups);
+      if (gCount !== this.cupGroups().length) {
+        this.onGroupCountChange(gCount);
       } else {
         this.applyBalancedGroupSizes(count, gCount);
       }
@@ -841,6 +894,9 @@ export class CupFormModalComponent implements OnInit {
       this.cupGroups.update((list) =>
         list.map((g, idx) => (idx === 0 ? { ...g, maxSize: count } : g)),
       );
+      if (this.swissRounds() >= count) {
+        this.swissRounds.set(Math.max(1, count - 1));
+      }
     }
     this.fieldErrors.update((e) => ({ ...e, groups: undefined }));
   }
@@ -988,8 +1044,10 @@ export class CupFormModalComponent implements OnInit {
   }
 
   onGroupCountChange(rawCount: number | string): void {
-    if (this.stageStructure() !== 'GROUPS_PLUS_BRACKET') return;
-    const nextCount = Math.max(1, Math.min(26, Math.floor(Number(rawCount) || 1)));
+    if (this.isStructureLocked() || this.stageStructure() !== 'GROUPS_PLUS_BRACKET') return;
+    const total = Math.max(3, this.plannedParticipantsCount());
+    const maxValidGroups = Math.max(1, Math.floor(total / 3));
+    const nextCount = Math.max(1, Math.min(maxValidGroups, Math.floor(Number(rawCount) || 1)));
     this.presetId.set('CUSTOM');
     const current = this.cloneGroups(this.cupGroups());
     let nextGroups: CupGroupConfig[];
@@ -1001,7 +1059,7 @@ export class CupFormModalComponent implements OnInit {
         nextGroups.push({
           groupId: code,
           name: `${this.i18n.pick('Grupa', 'Group')} ${code}`,
-          maxSize: 4,
+          maxSize: 3,
           entries: [],
         });
       }
@@ -1018,13 +1076,11 @@ export class CupFormModalComponent implements OnInit {
       nextGroups = current;
     }
 
-    const total = Math.max(nextCount, this.plannedParticipantsCount());
-    this.plannedParticipantsCount.set(total);
     const sizes = distributeParticipantsIntoGroups(total, nextCount);
     this.cupGroups.set(
       nextGroups.map((g, i) => ({
         ...g,
-        maxSize: sizes[i],
+        maxSize: Math.max(3, sizes[i]),
       })),
     );
     this.fieldErrors.update((e) => ({ ...e, groups: undefined }));
@@ -1077,7 +1133,8 @@ export class CupFormModalComponent implements OnInit {
   }
 
   updateGroupMaxSize(groupId: string, size: number): void {
-    const clamped = Math.max(1, Math.min(128, Number(size) || 1));
+    if (this.isStructureLocked()) return;
+    const clamped = Math.max(3, Math.min(128, Number(size) || 3));
     this.presetId.set('CUSTOM');
     this.cupGroups.update((list) =>
       list.map((g) => (g.groupId === groupId ? { ...g, maxSize: clamped } : g)),

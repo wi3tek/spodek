@@ -142,9 +142,9 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
     errorsPl.push('Dodaj co najmniej jedną grupę.');
     errorsEn.push('Add at least one group.');
   } else {
-    if (sizes.some((s) => s < 1)) {
-      errorsPl.push('Rozmiar każdej grupy musi wynosić co najmniej 1.');
-      errorsEn.push('Each group size must be at least 1.');
+    if (sizes.some((s) => s < 3)) {
+      errorsPl.push('Każda grupa musi liczyć co najmniej 3 uczestników (dla 2 drużyn wybierz czystą drabinkę).');
+      errorsEn.push('Each group must have at least 3 participants (use Bracket Only for 2 teams).');
     }
     if (target > totalParticipants) {
       errorsPl.push(
