@@ -851,6 +851,8 @@ public class SeasonService {
         }
         int targetSize = raw.getKnockoutTargetSize() != null ? raw.getKnockoutTargetSize() : 16;
         cfg.setKnockoutTargetSize(normalizeKnockoutSize(targetSize));
+        int rawSwissRounds = raw.getSwissRounds() != null ? raw.getSwissRounds() : 8;
+        cfg.setSwissRounds(Math.clamp(rawSwissRounds, 1, 30));
         cfg.setThirdPlaceMatch(raw.isThirdPlaceMatch());
         cfg.setTwoLeggedKnockout(raw.isTwoLeggedKnockout());
         cfg.setSingleMatchFinal(raw.isSingleMatchFinal());
@@ -953,6 +955,12 @@ public class SeasonService {
             if (totalParticipants > 0 && targetSize > totalParticipants) {
                 throw new IllegalArgumentException(
                         "Rozmiar drabinki (" + targetSize + ") nie może przekraczać liczby uczestników (" + totalParticipants + ")."
+                );
+            }
+            int rounds = cfg.getSwissRounds() != null ? cfg.getSwissRounds() : 8;
+            if (totalParticipants >= 2 && rounds >= totalParticipants) {
+                throw new IllegalArgumentException(
+                        "Liczba kolejek w fazie ligowej Swiss (" + rounds + ") musi być mniejsza niż liczba uczestników (" + totalParticipants + ")."
                 );
             }
         }
@@ -1067,6 +1075,7 @@ public class SeasonService {
                 || !Objects.equals(prev.getStageStructure(), next.getStageStructure())
                 || !Objects.equals(prev.getBracketPairingMethod(), next.getBracketPairingMethod())
                 || !Objects.equals(prev.getKnockoutTargetSize(), next.getKnockoutTargetSize())
+                || !Objects.equals(prev.getSwissRounds(), next.getSwissRounds())
                 || prev.isThirdPlaceMatch() != next.isThirdPlaceMatch()
                 || prev.isTwoLeggedKnockout() != next.isTwoLeggedKnockout()
                 || prev.isSingleMatchFinal() != next.isSingleMatchFinal()

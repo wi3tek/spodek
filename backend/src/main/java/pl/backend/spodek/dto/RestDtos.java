@@ -86,6 +86,7 @@ public final class RestDtos {
             @Size(max = 30) String stageStructure,
             @Size(max = 30) String bracketPairingMethod,
             @Min(2) @Max(64) Integer knockoutTargetSize,
+            @Min(1) @Max(30) Integer swissRounds,
             boolean thirdPlaceMatch,
             boolean twoLeggedKnockout,
             boolean singleMatchFinal,

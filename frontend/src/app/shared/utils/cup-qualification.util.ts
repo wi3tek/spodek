@@ -5,6 +5,7 @@ export interface CupQualificationInput {
   groupSizes: number[];
   knockoutTargetSize: number;
   swissSize?: number;
+  swissRounds?: number;
   entriesCount?: number;
 }
 
@@ -93,6 +94,7 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
 
   if (input.stageStructure === 'SWISS_PLUS_BRACKET') {
     const swissTotal = Math.max(0, Math.floor(input.swissSize ?? input.groupSizes[0] ?? 0));
+    const rounds = Math.max(1, Math.floor(input.swissRounds ?? 8));
     const direct = Math.max(1, Math.floor(target / 2));
     const playoffEnd = swissTotal > 0 ? Math.min(swissTotal, direct + target) : direct + target;
     const errorsPl: string[] = [];
@@ -100,6 +102,14 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
     if (swissTotal > 0 && target > swissTotal) {
       errorsPl.push(`Rozmiar drabinki (${target}) nie może przekraczać liczby uczestników (${swissTotal}).`);
       errorsEn.push(`Bracket size (${target}) cannot exceed total participants (${swissTotal}).`);
+    }
+    if (swissTotal >= 2 && rounds >= swissTotal) {
+      errorsPl.push(
+        `Liczba kolejek (${rounds}) musi być mniejsza niż liczba uczestników (${swissTotal}).`,
+      );
+      errorsEn.push(
+        `Number of matchdays (${rounds}) must be smaller than participants count (${swissTotal}).`,
+      );
     }
     return {
       valid: errorsPl.length === 0,
@@ -109,8 +119,8 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
       directPerGroup: direct,
       crossQualifiersCount: Math.max(0, playoffEnd - direct),
       crossSourcePosition: direct + 1,
-      summaryPl: `Awansują: miejsca 1–${direct} bezpośrednio, ${direct + 1}–${playoffEnd} do baraży`,
-      summaryEn: `Advance: 1–${direct} directly, ${direct + 1}–${playoffEnd} to play-offs`,
+      summaryPl: `${rounds} kol. (${rounds} meczów/drużynę) • Awansują: 1–${direct} bezpośrednio, ${direct + 1}–${playoffEnd} do baraży`,
+      summaryEn: `${rounds} matchdays (${rounds} games/team) • Advance: 1–${direct} directly, ${direct + 1}–${playoffEnd} to play-offs`,
       errorsPl,
       errorsEn,
     };

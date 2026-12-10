@@ -231,6 +231,7 @@ export class CupFormModalComponent implements OnInit {
   stageStructure = signal<CupStageStructure>('GROUPS_PLUS_BRACKET');
   bracketPairingMethod = signal<CupBracketPairingMethod>('CLASSIC');
   knockoutTargetSize = signal<number>(16);
+  swissRounds = signal<number>(8);
   thirdPlaceMatch = signal<boolean>(true);
   twoLeggedKnockout = signal<boolean>(false);
   singleMatchFinal = signal<boolean>(true);
@@ -249,6 +250,7 @@ export class CupFormModalComponent implements OnInit {
       stageStructure: this.stageStructure(),
       groupSizes: this.cupGroups().map((g) => Math.max(0, Number(g.maxSize) || 0)),
       knockoutTargetSize: this.knockoutTargetSize(),
+      swissRounds: this.swissRounds(),
       swissSize:
         this.stageStructure() === 'SWISS_PLUS_BRACKET'
           ? (this.cupGroups()[0]?.maxSize ?? this.plannedParticipantsCount())
@@ -605,6 +607,7 @@ export class CupFormModalComponent implements OnInit {
     this.stageStructure.set(cfg.stageStructure || 'GROUPS_PLUS_BRACKET');
     this.bracketPairingMethod.set(cfg.bracketPairingMethod || 'CLASSIC');
     this.knockoutTargetSize.set(cfg.knockoutTargetSize || 16);
+    this.swissRounds.set(cfg.swissRounds || 8);
     this.thirdPlaceMatch.set(Boolean(cfg.thirdPlaceMatch));
     this.twoLeggedKnockout.set(Boolean(cfg.twoLeggedKnockout));
     this.singleMatchFinal.set(cfg.singleMatchFinal !== false);
@@ -701,6 +704,7 @@ export class CupFormModalComponent implements OnInit {
       this.knockoutTargetSize.set(
         Math.min(preset.knockoutTargetSize, this.nextPowerOfTwo(targetParticipants)),
       );
+      this.swissRounds.set(Math.max(1, Math.min(8, targetParticipants - 1)));
       const swissGroup: CupGroupConfig = {
         groupId: 'SWISS',
         name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
@@ -769,6 +773,7 @@ export class CupFormModalComponent implements OnInit {
         },
       ]);
       this.entries.set([]);
+      this.swissRounds.set(Math.max(1, Math.min(6, fixedCount - 1)));
     } else {
       const groupCount = Math.min(Math.max(2, Math.ceil(fixedCount / 4)), fixedCount);
       const sizes = distributeParticipantsIntoGroups(fixedCount, groupCount);
@@ -849,6 +854,13 @@ export class CupFormModalComponent implements OnInit {
     }
     this.syncManualPairsIfActive();
     this.fieldErrors.update((e) => ({ ...e, groups: undefined, entries: undefined }));
+  }
+
+  onSwissRoundsChange(rawRounds: number | string): void {
+    const val = Math.max(1, Math.min(30, Math.floor(Number(rawRounds) || 1)));
+    this.swissRounds.set(val);
+    this.presetId.set('CUSTOM');
+    this.fieldErrors.update((e) => ({ ...e, groups: undefined }));
   }
 
   private assertCanAddMoreParticipants(countToAdd = 1): boolean {
@@ -2214,6 +2226,7 @@ export class CupFormModalComponent implements OnInit {
         this.stageStructure() === 'BRACKET_ONLY'
           ? this.nextPowerOfTwo(Math.max(2, normalizedEntries.length || this.knockoutTargetSize()))
           : this.knockoutTargetSize(),
+      swissRounds: this.swissRounds(),
       thirdPlaceMatch: this.knockoutTargetSize() === 2 ? false : this.thirdPlaceMatch(),
       twoLeggedKnockout: this.twoLeggedKnockout(),
       singleMatchFinal: this.singleMatchFinal(),
@@ -2458,6 +2471,7 @@ export class CupFormModalComponent implements OnInit {
       stageStructure: this.stageStructure(),
       bracketPairingMethod: this.bracketPairingMethod(),
       knockoutTargetSize: this.knockoutTargetSize(),
+      swissRounds: this.swissRounds(),
       thirdPlaceMatch: this.thirdPlaceMatch(),
       twoLeggedKnockout: this.twoLeggedKnockout(),
       singleMatchFinal: this.singleMatchFinal(),

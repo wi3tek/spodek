@@ -53,6 +53,7 @@ export interface CupConfig {
   stageStructure: CupStageStructure;
   bracketPairingMethod?: CupBracketPairingMethod;
   knockoutTargetSize: number;
+  swissRounds?: number;
   thirdPlaceMatch: boolean;
   twoLeggedKnockout: boolean;
   singleMatchFinal: boolean;

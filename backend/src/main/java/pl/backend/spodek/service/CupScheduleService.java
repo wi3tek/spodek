@@ -93,6 +93,7 @@ public class CupScheduleService {
                 || !Objects.equals(prev.getBracketMode(), next.getBracketMode())
                 || !Objects.equals(prev.getBracketPairingMethod(), next.getBracketPairingMethod())
                 || !Objects.equals(prev.getKnockoutTargetSize(), next.getKnockoutTargetSize())
+                || !Objects.equals(prev.getSwissRounds(), next.getSwissRounds())
                 || prev.isThirdPlaceMatch() != next.isThirdPlaceMatch()
                 || prev.isTwoLeggedKnockout() != next.isTwoLeggedKnockout()
                 || prev.isSingleMatchFinal() != next.isSingleMatchFinal()
@@ -104,6 +105,10 @@ public class CupScheduleService {
                 ? next.getStageStructure()
                 : Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET;
         if (Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)
+                && (prev.getGroupFixtures() == null || prev.getGroupFixtures().isEmpty())) {
+            return hasGroupWithMultipleEntries(next.getCupGroups());
+        }
+        if (Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equalsIgnoreCase(stage)
                 && (prev.getGroupFixtures() == null || prev.getGroupFixtures().isEmpty())) {
             return hasGroupWithMultipleEntries(next.getCupGroups());
         }
@@ -153,6 +158,13 @@ public class CupScheduleService {
 
         if (Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)) {
             cfg.setGroupFixtures(generateRoundRobinGroupFixtures(cfg.getCupGroups()));
+            cfg.setCupBracketSlots(new ArrayList<>());
+            return;
+        }
+
+        if (Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equalsIgnoreCase(stage)) {
+            int rounds = cfg.getSwissRounds() != null ? cfg.getSwissRounds() : 8;
+            cfg.setGroupFixtures(generateSwissGroupFixtures(cfg.getCupGroups(), rounds));
             cfg.setCupBracketSlots(new ArrayList<>());
             return;
         }
@@ -324,6 +336,84 @@ public class CupScheduleService {
         return interleaved;
     }
 
+    public List<Season.CupGroupFixture> generateSwissGroupFixtures(List<Season.CupGroupConfig> groups, int requestedRounds) {
+        if (groups == null || groups.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Season.CupGroupConfig swissGroup = groups.getFirst();
+        if (swissGroup == null || swissGroup.getEntries() == null || swissGroup.getEntries().size() < 2) {
+            return new ArrayList<>();
+        }
+
+        List<Season.CupEntry> sortedEntries = swissGroup.getEntries().stream()
+                .filter(e -> e != null && !isBlank(e.getEntryId()))
+                .sorted(Comparator.comparing(
+                        Season.CupEntry::getGroupOrder,
+                        Comparator.nullsLast(Comparator.naturalOrder())
+                ))
+                .toList();
+
+        int n = sortedEntries.size();
+        if (n < 2) {
+            return new ArrayList<>();
+        }
+
+        List<Season.CupEntry> ring = new ArrayList<>(sortedEntries);
+        if (ring.size() % 2 != 0) {
+            ring.add(null);
+        }
+
+        int m = ring.size();
+        int maxPossibleRounds = m - 1;
+        int roundsToGenerate = Math.clamp(requestedRounds, 1, maxPossibleRounds);
+        int pairsPerRound = m / 2;
+        String groupId = !isBlank(swissGroup.getGroupId()) ? swissGroup.getGroupId() : "SWISS";
+
+        List<List<Season.CupGroupFixture>> roundsList = new ArrayList<>(roundsToGenerate);
+        for (int round = 0; round < roundsToGenerate; round++) {
+            List<Season.CupGroupFixture> roundFixtures = new ArrayList<>();
+            for (int i = 0; i < pairsPerRound; i++) {
+                Season.CupEntry e1 = ring.get(i);
+                Season.CupEntry e2 = ring.get(m - 1 - i);
+                if (e1 == null || e2 == null) {
+                    continue;
+                }
+                boolean swap = (i == 0) ? (round % 2 == 1) : ((round + i) % 2 == 1);
+                Season.CupEntry home = swap ? e2 : e1;
+                Season.CupEntry away = swap ? e1 : e2;
+
+                Season.CupGroupFixture fixture = new Season.CupGroupFixture();
+                fixture.setGroupId(groupId);
+                fixture.setHomeEntryId(home.getEntryId());
+                fixture.setAwayEntryId(away.getEntryId());
+                fixture.setStatus(Season.CupGroupFixture.STATUS_SCHEDULED);
+                roundFixtures.add(fixture);
+            }
+            Collections.shuffle(roundFixtures);
+            roundsList.add(roundFixtures);
+
+            Season.CupEntry last = ring.remove(m - 1);
+            ring.add(1, last);
+        }
+
+        // Losujemy kolejność samych kolejek, zachowując spójność rund i brak powtórek rywali
+        Collections.shuffle(roundsList);
+
+        List<Season.CupGroupFixture> result = new ArrayList<>();
+        int order = 1;
+        for (int rIdx = 0; rIdx < roundsList.size(); rIdx++) {
+            int matchday = rIdx + 1;
+            int pairSeq = 1;
+            for (Season.CupGroupFixture f : roundsList.get(rIdx)) {
+                f.setMatchday(matchday);
+                f.setFixtureId("GF-" + groupId + "-MD" + matchday + "-" + pairSeq++);
+                f.setOrder(order++);
+                result.add(f);
+            }
+        }
+        return result;
+    }
+
     private Map<Integer, List<Season.CupGroupFixture>> generateCircleRoundRobinForGroup(
             Season.CupGroupConfig group,
             int fallbackGroupIndex
@@ -487,11 +577,13 @@ public class CupScheduleService {
                 }
             }
         }
+        boolean isLeagueOrGroupStage = Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(cfg.getStageStructure())
+                || Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equalsIgnoreCase(cfg.getStageStructure());
         if (!isKnockout
-                && Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(cfg.getStageStructure())
+                && isLeagueOrGroupStage
                 && cfg.getGroupFixtures() != null
                 && !cfg.getGroupFixtures().isEmpty()) {
-            throw new IllegalArgumentException("Dla meczu grupowego pucharu wymagane jest wskazanie meczu z terminarza (cupFixtureId).");
+            throw new IllegalArgumentException("Dla meczu fazy grupowej / ligowej wymagane jest wskazanie meczu z terminarza (cupFixtureId).");
         }
     }
 
@@ -750,7 +842,9 @@ public class CupScheduleService {
         String stage = cfg.getStageStructure() != null
                 ? cfg.getStageStructure()
                 : Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET;
-        if (!Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)) {
+        boolean isGroupOrSwiss = Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)
+                || Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equalsIgnoreCase(stage);
+        if (!isGroupOrSwiss) {
             return;
         }
         if (cfg.getCupBracketSlots() == null || cfg.getCupBracketSlots().isEmpty()) {

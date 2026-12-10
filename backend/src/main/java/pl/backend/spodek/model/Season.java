@@ -123,6 +123,7 @@ public class Season extends BaseDocument {
         private String stageStructure = STAGE_GROUPS_PLUS_BRACKET;
         private String bracketPairingMethod = BRACKET_PAIRING_CLASSIC;
         private Integer knockoutTargetSize = 16;
+        private Integer swissRounds = 8;
         private boolean thirdPlaceMatch;
         private boolean twoLeggedKnockout;
         private boolean singleMatchFinal = true;
@@ -138,6 +139,7 @@ public class Season extends BaseDocument {
         private List<CupEntry> entries = new ArrayList<>();
         private Map<String, List<String>> manualTieResolutions = new LinkedHashMap<>();
         private boolean tieResolutionRequired;
+
     }
 
     @Data

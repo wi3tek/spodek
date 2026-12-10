@@ -395,9 +395,12 @@ public class CupStandingsService {
             Map<String, String> leagueAliases
     ) {
         List<Season.CupEntry> swissEntries = resolveSwissEntries(cfg);
-        List<Match> swissMatches = finishedStageMatches.stream()
+        List<Match> swissMatches = new ArrayList<>(finishedStageMatches.stream()
                 .filter(m -> matchesBelongToPool(m, swissEntries, "SWISS", bracketMode))
-                .toList();
+                .toList());
+        if (cfg.getCupGroups() != null && !cfg.getCupGroups().isEmpty() && cfg.getGroupFixtures() != null) {
+            swissMatches.addAll(buildSyntheticWalkoverMatches(cfg.getCupGroups().getFirst(), cfg.getGroupFixtures()));
+        }
 
         List<String> manualSwissOrder = cfg.getManualTieResolutions() != null
                 ? cfg.getManualTieResolutions().get("SWISS")
@@ -707,7 +710,9 @@ public class CupStandingsService {
         String stage = cfg.getStageStructure() != null
                 ? cfg.getStageStructure()
                 : Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET;
-        if (!Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)) {
+        boolean isGroupOrSwiss = Season.CupConfig.STAGE_GROUPS_PLUS_BRACKET.equalsIgnoreCase(stage)
+                || Season.CupConfig.STAGE_SWISS_PLUS_BRACKET.equalsIgnoreCase(stage);
+        if (!isGroupOrSwiss) {
             return true;
         }
         List<Season.CupGroupFixture> groupFixtures = cfg.getGroupFixtures();

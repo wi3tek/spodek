@@ -372,14 +372,29 @@
               </div>
             }
 
+            @if (stageStructure() === 'SWISS_PLUS_BRACKET') {
+            <div class="spoda-field">
+              <label class="spoda-label" for="cupSwissRoundsInput">
+                {{ i18n.pick('2. Liczba kolejek (meczów/drużynę)', '2. Matchdays (games/team)') }}
+              </label>
+              <input
+                id="cupSwissRoundsInput"
+                type="number"
+                min="1"
+                [max]="plannedParticipantsCount() > 1 ? plannedParticipantsCount() - 1 : 1"
+                class="spoda-control"
+                [ngModel]="swissRounds()"
+                (ngModelChange)="onSwissRoundsChange($event)"
+              />
+            </div>
+            }
+
             <div class="spoda-field">
               <label class="spoda-label" for="cupKnockoutSize">
                 {{
-                  stageStructure() === 'GROUPS_PLUS_BRACKET'
-                    ? i18n.pick('3. Wielkość drabinki', '3. Knockout bracket size')
-                    : (stageStructure() === 'SWISS_PLUS_BRACKET'
-                        ? i18n.pick('2. Wielkość drabinki', '2. Knockout bracket size')
-                        : i18n.pick('Wielkość drabinki', 'Knockout bracket size'))
+                stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
+                ? i18n.pick('3. Wielkość drabinki', '3. Knockout bracket size')
+                : i18n.pick('Wielkość drabinki', 'Knockout bracket size')
                 }}
               </label>
               <select
