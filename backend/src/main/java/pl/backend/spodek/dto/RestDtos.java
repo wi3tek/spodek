@@ -21,6 +21,7 @@ public final class RestDtos {
     private RestDtos() {}
 
     // ================= LEAGUES =================
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record LeagueUpsertRequest(
             @Size(max = 80) String name,
             @Size(max = 500) String description,
@@ -32,11 +33,13 @@ public final class RestDtos {
             @Size(max = 20) String matchFormat
     ) {}
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record TeamAliasRequest(
             @Size(max = 50) String alias
     ) {}
 
     // ================= SEASONS & CUPS =================
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record CupEntryDto(
             String entryId,
             String teamId,
@@ -46,6 +49,7 @@ public final class RestDtos {
             @Min(0) @Max(999) Integer groupOrder
     ) {}
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record CupGroupConfigDto(
             @Size(max = 40) String groupId,
             @Size(max = 80) String name,
@@ -53,10 +57,11 @@ public final class RestDtos {
             @Valid List<CupEntryDto> entries
     ) {}
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record CupBracketSlotDto(
             String slotId,
             @Size(max = 40) String round,
-            int slotIndex,
+            Integer slotIndex,
             String homeEntryId,
             String awayEntryId,
             String homeTeamId,
@@ -65,9 +70,9 @@ public final class RestDtos {
             @Size(max = 120) String awayName,
             List<String> homePlayerIds,
             List<String> awayPlayerIds,
-            boolean homeBye,
-            boolean awayBye,
-            boolean walkover,
+            Boolean homeBye,
+            Boolean awayBye,
+            Boolean walkover,
             @Size(max = 30) String walkoverReason,
             @Size(max = 200) String walkoverNote,
             String winnerEntryId,
@@ -77,7 +82,7 @@ public final class RestDtos {
             Integer playedSeq
     ) {}
 
-    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record CupConfigDto(
             @Size(max = 40) String presetId,
             @Size(max = 30) String bracketMode,
@@ -87,13 +92,13 @@ public final class RestDtos {
             @Size(max = 30) String bracketPairingMethod,
             @Min(2) @Max(64) Integer knockoutTargetSize,
             @Min(1) @Max(30) Integer swissRounds,
-            boolean thirdPlaceMatch,
-            boolean twoLeggedKnockout,
-            boolean singleMatchFinal,
+            Boolean thirdPlaceMatch,
+            Boolean twoLeggedKnockout,
+            Boolean singleMatchFinal,
             @Size(max = 30) String groupTieBreaker,
             @Size(max = 30) String crossGroupRankingMethod,
-            boolean eloEnabled,
-            boolean playerTableEnabled,
+            Boolean eloEnabled,
+            Boolean playerTableEnabled,
             @Size(max = 30) String playerTableSortBy,
             @Valid List<CupGroupConfigDto> cupGroups,
             @Valid List<CupBracketSlotDto> cupBracketSlots,
@@ -106,7 +111,7 @@ public final class RestDtos {
             String leagueId,
             @Size(max = 30) String status,
             @Size(max = 1024) String image,
-            boolean uniqueTeams,
+            Boolean uniqueTeams,
             @Min(0) @Max(200) Integer minPlayerMatchAmount,
             @Size(max = 1024) String logoUrl,
             @Size(max = 40) String matchmakingMode,

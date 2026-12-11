@@ -198,8 +198,8 @@ public class CupScheduleService {
 
         List<Season.CupBracketSlot> entryRoundSlots = raw.stream()
                 .filter(Objects::nonNull)
-                .filter(s -> s.getRound() == null || s.getRound().isBlank() || roundName.equalsIgnoreCase(s.getRound()))
-                .sorted(Comparator.comparingInt(Season.CupBracketSlot::getSlotIndex))
+                .filter(s -> isBlank(s.getRound()) || roundName.equalsIgnoreCase(s.getRound()))
+                .sorted(Comparator.comparingInt(s -> Math.max(0, s.getSlotIndex())))
                 .toList();
 
         if (entryRoundSlots.size() != expectedPairs) {

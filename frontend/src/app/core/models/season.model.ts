@@ -37,12 +37,16 @@ export interface CupBracketSlot {
   awayName?: string | null;
   homePlayerIds?: string[];
   awayPlayerIds?: string[];
-  homeBye?: boolean;
-  awayBye?: boolean;
+  homeBye: boolean;
+  awayBye: boolean;
+  walkover: boolean;
+  walkoverReason?: CupWalkoverReason | string | null;
+  walkoverNote?: string | null;
   winnerEntryId?: string | null;
   tieId?: string | null;
   nextSlotId?: string | null;
   nextSlotSide?: 'HOME' | 'AWAY' | string | null;
+  playedSeq?: number | null;
 }
 
 export interface CupConfig {

@@ -27,6 +27,7 @@ public interface RestEntityMapper {
     @Mapping(target = "startDate", ignore = true)
     @Mapping(target = "lastMatchAt", ignore = true)
     @Mapping(target = "leagueSeasonCount", ignore = true)
+    @Mapping(target = "uniqueTeams", defaultValue = "false")
     Season toSeason(SeasonUpsertRequest request);
 
     @Mapping(target = "matchmakingMode", expression = "java(season.getEffectiveMatchmakingMode())")
@@ -37,12 +38,22 @@ public interface RestEntityMapper {
     @Mapping(target = "cupPlayerChampionAlias", ignore = true)
     SeasonResponse toSeasonResponse(Season season);
 
+    @Mapping(target = "thirdPlaceMatch", defaultValue = "false")
+    @Mapping(target = "twoLeggedKnockout", defaultValue = "false")
+    @Mapping(target = "singleMatchFinal", defaultValue = "true")
+    @Mapping(target = "eloEnabled", defaultValue = "false")
+    @Mapping(target = "playerTableEnabled", defaultValue = "true")
     Season.CupConfig toCupConfig(CupConfigDto dto);
     CupConfigDto toCupConfigDto(Season.CupConfig config);
     Season.CupGroupConfig toCupGroupConfig(CupGroupConfigDto dto);
     CupGroupConfigDto toCupGroupConfigDto(Season.CupGroupConfig group);
     Season.CupEntry toCupEntry(CupEntryDto dto);
     CupEntryDto toCupEntryDto(Season.CupEntry entry);
+
+    @Mapping(target = "slotIndex", defaultValue = "0")
+    @Mapping(target = "homeBye", defaultValue = "false")
+    @Mapping(target = "awayBye", defaultValue = "false")
+    @Mapping(target = "walkover", defaultValue = "false")
     Season.CupBracketSlot toCupBracketSlot(CupBracketSlotDto dto);
     CupBracketSlotDto toCupBracketSlotDto(Season.CupBracketSlot slot);
 

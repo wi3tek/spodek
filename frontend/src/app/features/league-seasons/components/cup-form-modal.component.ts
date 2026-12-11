@@ -243,7 +243,7 @@ export class CupFormModalComponent implements OnInit {
     );
     if (hasFixtureActivity) return true;
     return (cfg.cupBracketSlots ?? []).some(
-      (s) => Boolean((s as any).walkover) || (s as any).playedSeq != null,
+      (s) => Boolean(s.walkover) || s.playedSeq != null,
     );
   });
 
@@ -2497,6 +2497,14 @@ export class CupFormModalComponent implements OnInit {
       );
       if (!(this.isEdit() && this.cup()?.hasPlayedMatches)) {
         initialBracketSlots = this.buildBracketSlotsFromPairIds(this.manualPairs(), normalizedEntries);
+      } else {
+        initialBracketSlots = initialBracketSlots.map((s, idx) => ({
+          ...s,
+          slotIndex: Number(s.slotIndex ?? idx),
+          homeBye: Boolean(s.homeBye),
+          awayBye: Boolean(s.awayBye),
+          walkover: Boolean(s.walkover),
+        }));
       }
     }
 
@@ -2638,8 +2646,14 @@ export class CupFormModalComponent implements OnInit {
         awayPlayerIds: ae?.playerIds ?? [],
         homeBye,
         awayBye,
+        walkover: false,
+        walkoverReason: null,
+        walkoverNote: null,
         winnerEntryId: awayBye && he ? he.entryId : homeBye && ae ? ae.entryId : null,
         tieId: slotId,
+        nextSlotId: null,
+        nextSlotSide: null,
+        playedSeq: null,
       };
     });
   }
