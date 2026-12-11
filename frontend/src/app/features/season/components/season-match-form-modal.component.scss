@@ -2331,10 +2331,9 @@
   gap: 8px;
   padding: 10px 12px;
   background: transparent;
-  border: none;
   color: var(--heading-color);
   cursor: pointer;
-  text-align: left;
+  user-select: none;
 
   &:hover {
     background: var(--surface-hover);
@@ -2353,15 +2352,6 @@
     font-weight: 800;
   }
 
-  .ci-count-pill {
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--beer-gold-soft);
-    color: var(--beer-gold);
-    font-size: 0.72rem;
-    font-weight: 800;
-  }
-
   .ci-loading-label {
     font-size: 0.74rem;
     font-weight: 600;
@@ -2369,27 +2359,128 @@
   }
 }
 
-.commentary-insights-body {
-  padding: 0 12px 12px;
-  border-top: 1px dashed var(--border-color);
+.ci-next-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+  background: var(--card-bg);
+  color: var(--heading-color);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--beer-gold);
+    color: var(--beer-gold);
+  }
 }
 
-.ci-skeleton-row,
-.ci-empty-row {
-  padding-top: 10px;
+.commentary-insights-body {
+  padding: 10px 12px 12px;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ci-skeleton-row {
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+.ci-h2h-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+}
+
+.ci-h2h-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+.ci-h2h-name {
+  width: 100%;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--heading-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ci-h2h-val {
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--beer-gold);
+
+  &--draw {
+    color: var(--text-muted);
+  }
+}
+
+.ci-h2h-sub {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+}
+
+.ci-h2h-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 10px;
+  border-left: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+}
+
+.ci-h2h-goals {
+  margin-top: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-bg);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--text-dark);
+  white-space: nowrap;
+}
+
+.ci-h2h-debut {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--card-bg);
+  border: 1px dashed var(--border-color);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .ci-insights-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
+  gap: 6px;
 }
 
 .ci-insight-item {
-  padding: 9px 11px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 10px;
   border-radius: 10px;
   background: var(--card-bg);
   border: 1px solid var(--border-color);
@@ -2407,32 +2498,27 @@
     border-left-color: var(--beer-gold);
   }
 
-  .ci-item-top {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 3px;
-  }
-
   .ci-item-badge {
-    font-size: 0.68rem;
+    flex-shrink: 0;
+    font-size: 0.66rem;
     font-weight: 800;
-    padding: 2px 7px;
-    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 2px 6px;
+    border-radius: 6px;
     background: var(--surface-bg);
     color: var(--beer-gold);
   }
 
-  .ci-item-headline {
-    font-size: 0.82rem;
-    color: var(--heading-color);
-  }
-
   .ci-item-text {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.81rem;
     line-height: 1.4;
     color: var(--text-dark);
+
+    ::ng-deep strong {
+      font-weight: 800;
+      color: var(--heading-color);
+    }
   }
 }

@@ -68,7 +68,9 @@ export class CupBracketPanelComponent {
   generating = signal<boolean>(false);
   submittingAction = signal<boolean>(false);
 
-  /** 'ALL' = poziome drzewko; konkretna nazwa rundy = widok mobilny/skupiony jednej rundy */
+  isMobileViewport = signal<boolean>(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+
+  /** 'ALL' = poziome drzewko na desktopie; konkretna nazwa rundy = widok jednej rundy (Flashscore mobile) */
   selectedRoundFilter = signal<string>('ALL');
 
   /** Tryb zamiany par w drabince (kliknij bok A -> kliknij bok B) */
@@ -114,8 +116,55 @@ export class CupBracketPanelComponent {
     () => this.rounds().find((r) => r.round === 'THIRD_PLACE') ?? null,
   );
 
+  /** Domyślna aktywna runda dla widoku mobilnego (z meczem LIVE lub pierwsza nierozstrzygnięta) */
+  defaultActiveRound = computed<string | null>(() => {
+    const all = this.rounds();
+    if (all.length === 0) return null;
+
+    const liveRound = all.find((r) => r.slots.some((s) => Boolean(this.slotLiveMatch(s))));
+    if (liveRound) return liveRound.round;
+
+    const pendingRound = all.find((r) =>
+      r.slots.some((s) => !s.tieResolved && !s.walkover && !s.homeBye && !s.awayBye),
+    );
+    if (pendingRound) return pendingRound.round;
+
+    const main = this.mainTreeRounds();
+    return main[main.length - 1]?.round ?? all[all.length - 1].round;
+  });
+
+  effectiveSelectedRound = computed<string>(() => {
+    const all = this.rounds();
+    if (all.length === 0) return 'ALL';
+    const raw = this.selectedRoundFilter();
+
+    if (!this.isMobileViewport()) {
+      if (raw === 'ALL' || all.some((r) => r.round === raw)) {
+        return raw;
+      }
+      return 'ALL';
+    }
+
+    if (raw !== 'ALL' && all.some((r) => r.round === raw)) {
+      return raw;
+    }
+    return this.defaultActiveRound() || all[0].round;
+  });
+
+  currentRoundIndex = computed<number>(() => {
+    const active = this.effectiveSelectedRound();
+    return this.rounds().findIndex((r) => r.round === active);
+  });
+
+  canGoPrevRound = computed<boolean>(() => this.currentRoundIndex() > 0);
+
+  canGoNextRound = computed<boolean>(() => {
+    const idx = this.currentRoundIndex();
+    return idx >= 0 && idx < this.rounds().length - 1;
+  });
+
   visibleRounds = computed<CupBracketRoundDto[]>(() => {
-    const filter = this.selectedRoundFilter();
+    const filter = this.effectiveSelectedRound();
     if (filter === 'ALL') {
       return this.mainTreeRounds();
     }
@@ -316,6 +365,11 @@ export class CupBracketPanelComponent {
     });
   }
 
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.isMobileViewport.set(window.innerWidth < 768);
+  }
+
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
     if (this.submittingAction()) return;
@@ -323,6 +377,21 @@ export class CupBracketPanelComponent {
       this.closeWalkoverModal();
     } else if (this.swapSource()) {
       this.swapSource.set(null);
+    }
+  }
+
+  goPrevRound(): void {
+    const idx = this.currentRoundIndex();
+    if (idx > 0) {
+      this.selectedRoundFilter.set(this.rounds()[idx - 1].round);
+    }
+  }
+
+  goNextRound(): void {
+    const idx = this.currentRoundIndex();
+    const list = this.rounds();
+    if (idx >= 0 && idx < list.length - 1) {
+      this.selectedRoundFilter.set(list[idx + 1].round);
     }
   }
 
@@ -357,7 +426,7 @@ export class CupBracketPanelComponent {
       error: (err) => {
         this.error.set(
           err?.error?.message ||
-            this.i18n.pick('Nie udało się wczytać drabinki pucharowej.', 'Failed to load cup bracket.'),
+          this.i18n.pick('Nie udało się wczytać drabinki pucharowej.', 'Failed to load cup bracket.'),
         );
         this.loading.set(false);
       },
@@ -389,7 +458,7 @@ export class CupBracketPanelComponent {
           this.generating.set(false);
           this.toast.show(
             err?.error?.message ||
-              this.i18n.pick('Nie udało się wygenerować drabinki.', 'Failed to generate bracket.'),
+            this.i18n.pick('Nie udało się wygenerować drabinki.', 'Failed to generate bracket.'),
             'error',
           );
         },
@@ -477,6 +546,12 @@ export class CupBracketPanelComponent {
     return slot.matches?.find((m) => !m.finished) ?? null;
   }
 
+  isPrimarySlotAction(slot: CupBracketSlotViewDto): boolean {
+    if (this.slotLiveMatch(slot)) return true;
+    const nf = this.nextFixture();
+    return Boolean(nf && nf.phase === 'KNOCKOUT' && nf.slotId === slot.slotId);
+  }
+
   canPlaySlotMatch(slot: CupBracketSlotViewDto): boolean {
     if (!this.canManageBracket()) return false;
     if (slot.homeBye || slot.awayBye || slot.walkover) return false;
@@ -499,9 +574,9 @@ export class CupBracketPanelComponent {
     if (live) {
       return slot.twoLegged
         ? this.i18n.pick(
-            live.legNumber === 2 ? 'Edytuj rewanż' : 'Edytuj 1. mecz',
-            live.legNumber === 2 ? 'Edit 2nd leg' : 'Edit 1st leg',
-          )
+          live.legNumber === 2 ? 'Edytuj rewanż' : 'Edytuj 1. mecz',
+          live.legNumber === 2 ? 'Edit 2nd leg' : 'Edit 1st leg',
+        )
         : this.i18n.pick('Edytuj LIVE', 'Edit LIVE');
     }
     if (slot.twoLegged) {
@@ -596,6 +671,7 @@ export class CupBracketPanelComponent {
 
   canOpenWalkover(slot: CupBracketSlotViewDto): boolean {
     if (!this.canManageBracket()) return false;
+    if (this.slotLiveMatch(slot)) return false;
     return Boolean(slot.homeEntryId || slot.awayEntryId || slot.walkover);
   }
 
@@ -654,33 +730,33 @@ export class CupBracketPanelComponent {
     const request$ = clearExisting
       ? this.seasonService.undoCupWalkover(this.seasonId(), slot.slotId)
       : this.seasonService.awardCupWalkover(this.seasonId(), slot.slotId, {
-          winnerSide: this.walkoverWinnerSide(),
-          reason: this.walkoverReason(),
-          note: this.walkoverNote().trim() || null,
-          clearExisting: false,
-        });
+        winnerSide: this.walkoverWinnerSide(),
+        reason: this.walkoverReason(),
+        note: this.walkoverNote().trim() || null,
+        clearExisting: false,
+      });
 
     request$.subscribe({
-        next: (res) => {
-          this.fetchedBracket.set(res);
-          this.submittingAction.set(false);
-          this.closeWalkoverModal();
-          this.bracketChangedOut.emit();
-          this.toast.show(
-            clearExisting
-              ? this.i18n.pick('Cofnięto walkower.', 'Walkover cleared.')
-              : this.i18n.pick('Zapisano walkower / awans ręczny.', 'Walkover saved.'),
-          );
-        },
-        error: (err) => {
-          this.submittingAction.set(false);
-          this.toast.show(
-            err?.error?.message ||
-              this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
-            'error',
-          );
-        },
-      });
+      next: (res) => {
+        this.fetchedBracket.set(res);
+        this.submittingAction.set(false);
+        this.closeWalkoverModal();
+        this.bracketChangedOut.emit();
+        this.toast.show(
+          clearExisting
+            ? this.i18n.pick('Cofnięto walkower.', 'Walkover cleared.')
+            : this.i18n.pick('Zapisano walkower / awans ręczny.', 'Walkover saved.'),
+        );
+      },
+      error: (err) => {
+        this.submittingAction.set(false);
+        this.toast.show(
+          err?.error?.message ||
+          this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
+          'error',
+        );
+      },
+    });
   }
 
   // ---- Zamiana par w locie ----
@@ -728,7 +804,7 @@ export class CupBracketPanelComponent {
           this.swapSource.set(null);
           this.toast.show(
             err?.error?.message ||
-              this.i18n.pick('Nie można zamienić tych slotów.', 'Cannot swap these slots.'),
+            this.i18n.pick('Nie można zamienić tych slotów.', 'Cannot swap these slots.'),
             'error',
           );
         },
@@ -819,7 +895,7 @@ export class CupBracketPanelComponent {
         awayBye,
         winnerEntryId: awayBye && he ? he.entryId : homeBye && ae ? ae.entryId : null,
         tieId: slotId,
-        walkover: false
+        walkover: false,
       };
     });
 
@@ -842,7 +918,7 @@ export class CupBracketPanelComponent {
           this.submittingAction.set(false);
           this.toast.show(
             err?.error?.message ||
-              this.i18n.pick('Nie udało się zapisać par 1. rundy.', 'Failed to save 1st-round pairs.'),
+            this.i18n.pick('Nie udało się zapisać par 1. rundy.', 'Failed to save 1st-round pairs.'),
             'error',
           );
         },

@@ -9,5 +9,7 @@ public interface CommentaryInsightsMapper {
 
     CommentaryInsightsResponse toResponse(CommentaryInsightsService.InsightsBundle source);
 
+    CommentaryInsightsResponse.HeadToHeadSummaryDto toHeadToHeadDto(CommentaryInsightsService.HeadToHeadSummary source);
+
     CommentaryInsightsResponse.CommentaryInsightDto toDto(CommentaryInsightsService.InsightEntry source);
 }

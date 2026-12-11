@@ -245,22 +245,23 @@
     <div class="grid-layout">
 
       @if (activeTab() === 'all' || activeTab() === 'matches') {
-        <app-season-matches-panel
-          [style.grid-column]="activeTab() === 'matches' ? '1 / -1' : null"
-          [matches]="matches()"
-          [season]="season()"
-          [activeMatchweek]="activeMatchweek()"
-          [canEdit]="canEdit()"
-          [canManageLeague]="!isReadOnly() && permissions().canManageLeague"
-          [showMatchForm]="showMatchForm()"
-          [teams]="allTeams()"
-          [leagueTeamAliases]="leagueTeamAliases()"
-          [lastCupMatchId]="lastCupMatchId()"
-          (addMatchOut)="addNewMatch()"
-          (editMatchOut)="editMatch($event)"
-          (deleteMatchOut)="deleteMatch($event)"
-          (viewMatchOut)="viewMatchDetails($event)"
-        ></app-season-matches-panel>
+      <app-season-matches-panel
+        [style.grid-column]="activeTab() === 'matches' ? '1 / -1' : null"
+        [fullWidth]="activeTab() === 'matches'"
+        [matches]="matches()"
+        [season]="season()"
+        [activeMatchweek]="activeMatchweek()"
+        [canEdit]="canEdit()"
+        [canManageLeague]="!isReadOnly() && permissions().canManageLeague"
+        [showMatchForm]="showMatchForm()"
+        [teams]="allTeams()"
+        [leagueTeamAliases]="leagueTeamAliases()"
+        [lastCupMatchId]="lastCupMatchId()"
+        (addMatchOut)="addNewMatch()"
+        (editMatchOut)="editMatch($event)"
+        (deleteMatchOut)="deleteMatch($event)"
+        (viewMatchOut)="viewMatchDetails($event)"
+      ></app-season-matches-panel>
       }
 
       @if (showPlayerTable() && (activeTab() === 'all' || activeTab() === 'table')) {

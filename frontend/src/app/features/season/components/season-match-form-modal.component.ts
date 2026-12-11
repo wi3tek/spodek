@@ -13,7 +13,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
-import { CommentaryInsight, MatchService } from '../../../core/services/match.service';
+import { CommentaryInsight, HeadToHeadSummary, MatchService } from '../../../core/services/match.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { MatchweekService } from '../../../core/services/matchweek.service';
 import { MatchmakingService } from '../../../core/services/matchmaking.service';
@@ -26,7 +26,6 @@ import { I18nService } from '../../../core/services/i18n.service';
 import { SeasonPermissions } from '../../../core/services/season.service';
 import { MilestoneEvent } from '../../../core/services/stats.service';
 import { League, LeagueMatchFormat, LeaguePlayerEntry } from '../../../core/models/league.model';
-import { Player } from '../../../core/models/player.model';
 import {
   CupBracketSlot,
   CupMatchLaunchContext,
@@ -114,10 +113,17 @@ export class SeasonMatchFormModalComponent implements OnInit {
   currentSuggestionPage = signal(0);
   isSuggesting = signal(false);
 
-  commentaryInsights = signal<CommentaryInsight[]>([]);
+  commentaryHeadToHead = signal<HeadToHeadSummary | null>(null);
+  allCommentaryInsights = signal<CommentaryInsight[]>([]);
+  commentaryInsightPage = signal(0);
   isLoadingCommentaryInsights = signal(false);
   isCommentaryInsightsExpanded = signal(true);
   private lastCommentaryKey = '';
+
+  visibleCommentaryInsights = computed(() => {
+    const start = this.commentaryInsightPage() * 3;
+    return this.allCommentaryInsights().slice(start, start + 3);
+  });
 
   readonly matchmakingModes: Array<{ value: string; iconName: SpodaIconName; pl: string; en: string }> = [
     { value: 'FAIR_MIX', iconName: 'sliders', pl: 'Sprawiedliwe mieszanie', en: 'Fair mix' },
@@ -199,7 +205,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
       if (!leagueId || homeIds.length < minPlayers || awayIds.length < minPlayers) {
         this.lastCommentaryKey = '';
-        this.commentaryInsights.set([]);
+        this.commentaryHeadToHead.set(null);
+        this.allCommentaryInsights.set([]);
+        this.commentaryInsightPage.set(0);
         this.isLoadingCommentaryInsights.set(false);
         return;
       }
@@ -213,11 +221,15 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
       const sub = this.matchService.getCommentaryInsights(leagueId, homeIds, awayIds).subscribe({
         next: (res) => {
-          this.commentaryInsights.set(res?.insights ?? []);
+          this.commentaryHeadToHead.set(res?.headToHead ?? null);
+          this.allCommentaryInsights.set(res?.insights ?? []);
+          this.commentaryInsightPage.set(0);
           this.isLoadingCommentaryInsights.set(false);
         },
         error: () => {
-          this.commentaryInsights.set([]);
+          this.commentaryHeadToHead.set(null);
+          this.allCommentaryInsights.set([]);
+          this.commentaryInsightPage.set(0);
           this.isLoadingCommentaryInsights.set(false);
         },
       });
@@ -291,6 +303,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   toggleCommentaryInsights() {
     this.isCommentaryInsightsExpanded.update((v) => !v);
+  }
+
+  nextCommentaryInsights() {
+    const total = this.allCommentaryInsights().length;
+    if (total <= 3) return;
+    const maxPage = Math.floor((total - 1) / 3);
+    this.commentaryInsightPage.update((p) => (p < maxPage ? p + 1 : 0));
   }
 
   isCup = computed(
@@ -719,7 +738,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   getPlayerKindLabel(player: any): string {
     if (!player) return '';
     if (player.verifiedAccount) {
-      return this.i18n.pick('✓', '✓');
+      return '✓';
     }
     if (player.managedByAlias) {
       return this.i18n.pick(`Gość • opiekun: ${player.managedByAlias}`, `Guest • manager: ${player.managedByAlias}`);
@@ -730,7 +749,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   getPlayerShortKindLabel(player: any): string {
     if (!player) return '';
     if (player.verifiedAccount) {
-      return this.i18n.pick('✓', '✓');
+      return '✓';
     }
     if (player.managedByAlias) {
       return this.i18n.pick(`Gość (${player.managedByAlias})`, `Guest (${player.managedByAlias})`);
@@ -1506,7 +1525,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
         } else if (matchesAway && !matchesHome) {
           priorHomeMatchesCurrentHome = false;
         } else {
-          // Standardowo rewanż ma odwróconych gospodarzy względem 1. meczu
           priorHomeMatchesCurrentHome = m.legNumber === 2;
         }
       }
@@ -1611,7 +1629,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
   }
 
   private populateSidesFromSlot(slot: any, legNumber: 1 | 2) {
-    // W rewanżu (2. mecz dwumeczu) zamieniamy gospodarza z gościem względem 1. meczu
     const swap = legNumber === 2;
     const homeEntry: CupScheduleEntryDto = swap
       ? {

@@ -92,6 +92,57 @@
   }
 }
 
+.bracket-pairing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.bracket-manual-pairing-panel {
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+}
+
+.manual-pairing-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.manual-pairing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.manual-pair-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+}
+
+.manual-pair-idx {
+  font-size: 12px;
+  opacity: 0.7;
+  min-width: 24px;
+}
+
+.manual-pair-vs {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
 .bracket-badges {
   display: flex;
   flex-wrap: wrap;
@@ -129,10 +180,59 @@
   font-size: 0.82rem;
 }
 
-.bracket-round-pills {
+.bracket-round-pills--desktop {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+
+  @media (max-width: 767px) {
+    display: none;
+  }
+}
+
+.bracket-round-nav-mobile {
+  display: none;
+
+  @media (max-width: 767px) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+}
+
+.round-nav-arrow {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+  color: var(--heading-color);
+  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+.round-nav-pills-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .round-pill {
@@ -143,6 +243,8 @@
   font-weight: 700;
   padding: 6px 12px;
   border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 
   &.active {
@@ -184,22 +286,20 @@
 
   &.single-round-mode {
     overflow-x: visible;
+    padding-bottom: 0;
   }
 }
 
 .cup-bracket-tree {
   display: flex;
   align-items: stretch;
-  gap: 22px;
+  gap: 28px;
   min-width: max-content;
 
   .single-round-mode & {
     min-width: 0;
+    width: 100%;
     flex-direction: column;
-  }
-
-  @media (max-width: 768px) {
-    gap: 14px;
   }
 }
 
@@ -212,13 +312,19 @@
 
   .single-round-mode & {
     width: 100%;
+    max-width: 100%;
   }
 
-  @media (max-width: 520px) {
-    width: min(86vw, 290px);
-
-    .single-round-mode & {
-      width: 100%;
+  @media (min-width: 768px) {
+    &.has-next-round .bracket-slot-card::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      right: -15px;
+      width: 14px;
+      height: 2px;
+      background: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+      pointer-events: none;
     }
   }
 }
@@ -258,6 +364,17 @@
   flex-direction: column;
   justify-content: space-around;
   gap: 12px;
+
+  .single-round-mode & {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+
+    @media (min-width: 768px) {
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 12px;
+    }
+  }
 }
 
 .bracket-slot-card {
@@ -289,6 +406,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+}
+
+.slot-top-right {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
 }
 
@@ -468,6 +591,10 @@
     border-color: var(--beer-gold);
     color: var(--heading-color);
   }
+
+  &--wo {
+    background: var(--surface-bg);
+  }
 }
 
 .slot-wo-note {
@@ -478,17 +605,20 @@
 
 .slot-card-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   padding-top: 4px;
   border-top: 1px dashed var(--border-color);
+
+  .slot-play-btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .btn--xs {
-  padding: 4px 8px;
-  font-size: 0.72rem;
-  min-height: 26px;
-  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  min-height: 28px;
+  border-radius: 8px;
 }
 
 .third-place-card {

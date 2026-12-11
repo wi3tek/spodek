@@ -4,6 +4,17 @@ import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
 import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
+export interface HeadToHeadSummary {
+  homeLabel: string;
+  awayLabel: string;
+  matches: number;
+  homeWins: number;
+  draws: number;
+  awayWins: number;
+  homeGoals: number;
+  awayGoals: number;
+}
+
 export interface CommentaryInsight {
   category: string;
   badge: string;
@@ -15,6 +26,7 @@ export interface CommentaryInsight {
 export interface CommentaryInsightsResponse {
   leagueId: string;
   format: string;
+  headToHead?: HeadToHeadSummary | null;
   insights: CommentaryInsight[];
 }
 

@@ -896,60 +896,94 @@
 
       @if (hasBothSidesReadyForCommentary()) {
         <section class="commentary-insights-card">
-          <button
-            type="button"
+          <div
             class="commentary-insights-header"
+            role="button"
+            tabindex="0"
             (click)="toggleCommentaryInsights()"
+            (keydown.enter)="toggleCommentaryInsights()"
           >
             <div class="ci-header-left">
               <span class="ci-spark-badge">🎙️</span>
               <span class="ci-title">
                 {{ i18n.pick('Ciekawostki do komentarza', 'Commentary insights') }}
               </span>
-              @if (!isLoadingCommentaryInsights() && commentaryInsights().length > 0) {
-                <span class="ci-count-pill">{{ commentaryInsights().length }}</span>
-              }
             </div>
             <div class="ci-header-right">
               @if (isLoadingCommentaryInsights()) {
                 <span class="ci-loading-label">
                   {{ i18n.pick('Analizuję H2H...', 'Analyzing H2H...') }}
                 </span>
+              } @else if (allCommentaryInsights().length > 3) {
+                <button
+                  type="button"
+                  class="ci-next-btn"
+                  (click)="$event.stopPropagation(); nextCommentaryInsights()"
+                  [title]="i18n.pick('Pokaż kolejne ciekawostki', 'Show more insights')"
+                >
+                  <span>{{ i18n.pick('Inne', 'More') }}</span>
+                  <app-spoda-icon name="refresh" [size]="12" />
+                </button>
               }
               <app-spoda-icon
                 [name]="isCommentaryInsightsExpanded() ? 'chevron-up' : 'chevron-down'"
                 [size]="16"
               />
             </div>
-          </button>
+          </div>
 
           @if (isCommentaryInsightsExpanded()) {
             <div class="commentary-insights-body">
               @if (isLoadingCommentaryInsights()) {
                 <div class="ci-skeleton-row">
-                  {{ i18n.pick('Pobieranie bilansów duetów i bezpośrednich starć z ligi...', 'Loading duo records and head-to-head stats...') }}
-                </div>
-              } @else if (commentaryInsights().length === 0) {
-                <div class="ci-empty-row">
-                  {{ i18n.pick('Brak historycznych ciekawostek dla tego zestawienia.', 'No historical insights available for this matchup.') }}
+                  {{ i18n.pick('Pobieranie bilansów i serii z ligi...', 'Loading league records and streaks...') }}
                 </div>
               } @else {
-                <div class="ci-insights-list">
-                  @for (insight of commentaryInsights(); track $index) {
-                    <article
-                      class="ci-insight-item"
-                      [class.tone-positive]="insight.tone === 'POSITIVE'"
-                      [class.tone-warning]="insight.tone === 'WARNING'"
-                      [class.tone-neutral]="insight.tone !== 'POSITIVE' && insight.tone !== 'WARNING'"
-                    >
-                      <div class="ci-item-top">
-                        <span class="ci-item-badge">{{ insight.badge }}</span>
-                        <strong class="ci-item-headline">{{ insight.headline }}</strong>
+                @if (commentaryHeadToHead(); as h2h) {
+                  @if (h2h.matches > 0) {
+                    <div class="ci-h2h-bar">
+                      <div class="ci-h2h-side ci-h2h-side--home">
+                        <span class="ci-h2h-name">{{ h2h.homeLabel }}</span>
+                        <strong class="ci-h2h-val">{{ h2h.homeWins }}</strong>
+                        <span class="ci-h2h-sub">{{ i18n.pick('Wygrane', 'Wins') }}</span>
                       </div>
-                      <p class="ci-item-text">{{ insight.text }}</p>
-                    </article>
+
+                      <div class="ci-h2h-center">
+                        <strong class="ci-h2h-val ci-h2h-val--draw">{{ h2h.draws }}</strong>
+                        <span class="ci-h2h-sub">{{ i18n.pick('Remisy', 'Draws') }}</span>
+                        <span class="ci-h2h-goals">
+                          {{ i18n.pick('Bramki', 'Goals') }} {{ h2h.homeGoals }}:{{ h2h.awayGoals }}
+                        </span>
+                      </div>
+
+                      <div class="ci-h2h-side ci-h2h-side--away">
+                        <span class="ci-h2h-name">{{ h2h.awayLabel }}</span>
+                        <strong class="ci-h2h-val">{{ h2h.awayWins }}</strong>
+                        <span class="ci-h2h-sub">{{ i18n.pick('Wygrane', 'Wins') }}</span>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="ci-h2h-debut">
+                      {{ i18n.pick('Pierwsze bezpośrednie starcie w historii ligi', 'First head-to-head matchup in league history') }}
+                    </div>
                   }
-                </div>
+                }
+
+                @if (visibleCommentaryInsights().length > 0) {
+                  <div class="ci-insights-list">
+                    @for (insight of visibleCommentaryInsights(); track $index) {
+                      <div
+                        class="ci-insight-item"
+                        [class.tone-positive]="insight.tone === 'POSITIVE'"
+                        [class.tone-warning]="insight.tone === 'WARNING'"
+                        [class.tone-neutral]="insight.tone !== 'POSITIVE' && insight.tone !== 'WARNING'"
+                      >
+                        <span class="ci-item-badge">{{ insight.badge }}</span>
+                        <p class="ci-item-text" [innerHTML]="insight.text"></p>
+                      </div>
+                    }
+                  </div>
+                }
               }
             </div>
           }
