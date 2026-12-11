@@ -151,15 +151,22 @@
 
 .cup-groups-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
   gap: 16px;
 }
 
 .cup-group-card {
+  min-width: 0;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.table-scroll-container {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cup-group-header {
@@ -258,6 +265,24 @@
 
   &--compact {
     font-size: 0.8rem;
+  }
+
+  th:first-child,
+  td.pos-cell {
+    padding-left: 10px;
+    padding-right: 6px;
+    min-width: 28px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th.left,
+  td.left {
+    text-align: left;
+  }
+
+  .col-nowrap {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   tr.row--qual-direct td:first-child {

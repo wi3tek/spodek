@@ -1,4 +1,6 @@
-import {Component, OnInit, computed, inject, signal, HostListener} from '@angular/core';
+import {Component, DestroyRef, OnInit, computed, inject, signal, HostListener} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {distinctUntilChanged, map} from 'rxjs';
 import {ActivatedRoute, RouterLink} from '@angular/router';
 import {LeagueService} from '../../core/services/league.service';
 import {CommonModule} from '@angular/common';
@@ -42,6 +44,7 @@ import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/
 })
 export class LeagueSeasonsComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
   private seasonService = inject(SeasonService);
   private leagueService = inject(LeagueService);
   private adminService = inject(AdminService);
@@ -84,6 +87,9 @@ export class LeagueSeasonsComponent implements OnInit {
 
   creatingSeason = signal(false);
   savingEditSeason = signal(false);
+  deletingSeasonId = signal<string | null>(null);
+  mutatingPlayerId = signal<string | null>(null);
+  private inFlightPlayersKey: string | null = null;
   newSeasonErrors = signal<{ name?: string; minMatches?: string; logoUrl?: string }>({});
   editSeasonErrors = signal<{ name?: string; minMatches?: string; logoUrl?: string }>({});
 
@@ -136,50 +142,71 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.authService.getAuthConfig().subscribe();
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.leagueId.set(id);
-      const navLeague = history.state?.league as League | undefined;
-      if (navLeague && navLeague.id === id) {
-        this.league.set(navLeague);
-        this.headerService.setState({
-          title: navLeague.name,
-          backLink: '/dashboard',
-          backText: 'Ligi',
-        });
-      }
-      this.loadData(id);
-    }
+    this.authService.getAuthConfig().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.route.paramMap
+      .pipe(
+        map((params) => params.get('id')),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((id) => {
+        if (!id) return;
+        this.leagueId.set(id);
+        const navLeague = history.state?.league as League | undefined;
+        if (navLeague && navLeague.id === id) {
+          this.league.set(navLeague);
+          this.headerService.setState({
+            title: navLeague.name,
+            backLink: '/dashboard',
+            backText: 'Ligi',
+          });
+        }
+        this.loadData(id);
+      });
   }
 
   loadData(id: string) {
     this.isLoadingSeasons.set(this.seasons().length === 0);
-    this.leagueService.getLeagueById(id).subscribe((l) => {
-      this.league.set(l);
-      this.headerService.setState({
-        title: l.name,
-        backLink: '/dashboard',
-        backText: 'Ligi',
+    this.leagueService
+      .getLeagueById(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((l) => {
+        if (this.leagueId() !== id) return;
+        this.league.set(l);
+        this.headerService.setState({
+          title: l.name,
+          backLink: '/dashboard',
+          backText: 'Ligi',
+        });
+        if (l.canManage) {
+          this.seasonService
+            .getEditorCandidates(id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((list) => {
+              if (this.leagueId() === id) {
+                this.editorCandidates.set(list.filter((u) => u.id !== l.ownerId));
+              }
+            });
+        }
       });
-      if (l.canManage) {
-        this.seasonService
-          .getEditorCandidates(id)
-          .subscribe((list) =>
-            this.editorCandidates.set(list.filter((u) => u.id !== l.ownerId)),
-          );
-      }
-    });
 
     this.loadLeaguePlayers(id, this.playersPage());
 
-    this.seasonService.getSeasonsByLeague(id).subscribe({
-      next: (s) => {
-        this.seasons.set(this.sortSeasons(s));
-        this.isLoadingSeasons.set(false);
-      },
-      error: () => this.isLoadingSeasons.set(false),
-    });
+    this.seasonService
+      .getSeasonsByLeague(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (s) => {
+          if (this.leagueId() !== id) return;
+          this.seasons.set(this.sortSeasons(s));
+          this.isLoadingSeasons.set(false);
+        },
+        error: () => {
+          if (this.leagueId() === id) {
+            this.isLoadingSeasons.set(false);
+          }
+        },
+      });
   }
 
   private sortSeasons(list: Season[]): Season[] {
@@ -206,17 +233,31 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   loadLeaguePlayers(id: string, page: number) {
+    const requestKey = `${id}:${page}:${this.playersSort()}`;
+    if (this.inFlightPlayersKey === requestKey) return;
+    this.inFlightPlayersKey = requestKey;
     this.isLoadingPlayers.set(this.leaguePlayers().length === 0);
-    this.leagueService.getLeaguePlayers(id, page, this.playersPageSize, this.playersSort()).subscribe({
-      next: (res) => {
-        this.leaguePlayers.set(res.content);
-        this.playersPage.set(res.page);
-        this.playersTotalElements.set(res.totalElements);
-        this.playersTotalPages.set(res.totalPages);
-        this.isLoadingPlayers.set(false);
-      },
-      error: () => this.isLoadingPlayers.set(false),
-    });
+
+    this.leagueService
+      .getLeaguePlayers(id, page, this.playersPageSize, this.playersSort())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.inFlightPlayersKey = null;
+          if (this.leagueId() !== id) return;
+          this.leaguePlayers.set(res.content);
+          this.playersPage.set(res.page);
+          this.playersTotalElements.set(res.totalElements);
+          this.playersTotalPages.set(res.totalPages);
+          this.isLoadingPlayers.set(false);
+        },
+        error: () => {
+          this.inFlightPlayersKey = null;
+          if (this.leagueId() === id) {
+            this.isLoadingPlayers.set(false);
+          }
+        },
+      });
   }
 
   setPlayersSort(sort: 'LAST_MATCH' | 'MATCHES_COUNT') {
@@ -511,7 +552,7 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   async deleteSeason(season: Season) {
-    if (!season.id || !this.league()?.canManage) return;
+    if (!season.id || !this.league()?.canManage || this.deletingSeasonId() === season.id) return;
     const isCup = season.competitionType === 'CUP';
     const hasCupActivity = isCup && (
       Boolean(season.hasPlayedMatches) ||
@@ -542,27 +583,34 @@ export class LeagueSeasonsComponent implements OnInit {
         : this.i18n.pick('Usuń sezon', 'Delete season'),
       variant: 'danger',
     });
-    if (!ok) return;
-    this.seasonService.deleteSeason(season.id).subscribe({
-      next: () => {
-        this.editingSeasonId.set(null);
-        this.originalSeason.set(null);
-        this.toast.show(
-          isCup
-            ? this.i18n.pick('Usunięto puchar', 'Cup deleted')
-            : this.i18n.pick('Usunięto sezon', 'Season deleted'),
-        );
-        if (this.leagueId()) this.loadData(this.leagueId()!);
-      },
-      error: (err) =>
-        this.toast.show(
-          err?.error?.message ||
-          (isCup
-            ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
-            : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
-          'error',
-        ),
-    });
+    if (!ok || this.deletingSeasonId() === season.id) return;
+    this.deletingSeasonId.set(season.id);
+    this.seasonService
+      .deleteSeason(season.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deletingSeasonId.set(null);
+          this.editingSeasonId.set(null);
+          this.originalSeason.set(null);
+          this.toast.show(
+            isCup
+              ? this.i18n.pick('Usunięto puchar', 'Cup deleted')
+              : this.i18n.pick('Usunięto sezon', 'Season deleted'),
+          );
+          if (this.leagueId()) this.loadData(this.leagueId()!);
+        },
+        error: (err) => {
+          this.deletingSeasonId.set(null);
+          this.toast.show(
+            err?.error?.message ||
+            (isCup
+              ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
+              : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
+            'error',
+          );
+        },
+      });
   }
 
   openPlayerModal(entry: LeaguePlayerEntry | null) {
@@ -678,28 +726,36 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   async deleteLeaguePlayer(player: LeaguePlayerEntry) {
-    if (!player.id) return;
+    if (!player.id || this.mutatingPlayerId() === player.id) return;
     const ok = await this.confirmDialog.confirm({
       title: this.i18n.pick('Usuwanie gracza z ligi', 'Remove player from league'),
       message: this.i18n.pick(`Czy na pewno chcesz usunąć gracza "${player.alias}"?`, `Are you sure you want to delete player "${player.alias}"?`),
       confirmText: this.i18n.t('common.delete'),
       variant: 'danger',
     });
-    if (!ok) return;
-    this.adminService.deletePlayer(player.id).subscribe({
-      next: () => {
-        this.toast.show(`${this.i18n.pick('Usunięto gracza', 'Deleted player')} ${player.alias}`);
-        if (this.leagueId()) {
-          this.loadLeaguePlayers(this.leagueId()!, 0);
-        }
-      },
-      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć gracza.', 'Cannot delete player.'), 'error'),
-    });
+    if (!ok || this.mutatingPlayerId() === player.id) return;
+    this.mutatingPlayerId.set(player.id);
+    this.adminService
+      .deletePlayer(player.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.mutatingPlayerId.set(null);
+          this.toast.show(`${this.i18n.pick('Usunięto gracza', 'Deleted player')} ${player.alias}`);
+          if (this.leagueId()) {
+            this.loadLeaguePlayers(this.leagueId()!, 0);
+          }
+        },
+        error: (err) => {
+          this.mutatingPlayerId.set(null);
+          this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć gracza.', 'Cannot delete player.'), 'error');
+        },
+      });
   }
 
   async removePlayerFromRoster(player: LeaguePlayerEntry) {
     const lid = this.leagueId();
-    if (!lid || !player.id) return;
+    if (!lid || !player.id || this.mutatingPlayerId() === player.id) return;
     const ok = await this.confirmDialog.confirm({
       title: this.i18n.pick('Usuwanie z kadry ligi', 'Remove from league roster'),
       message: this.i18n.pick(
@@ -709,21 +765,28 @@ export class LeagueSeasonsComponent implements OnInit {
       confirmText: this.i18n.pick('Usuń z kadry', 'Remove'),
       variant: 'danger',
     });
-    if (!ok) return;
-    this.leagueService.removePlayerFromRoster(lid, player.id).subscribe({
-      next: () => {
-        this.toast.show(`${this.i18n.pick('Usunięto z kadry:', 'Removed from roster:')} ${player.alias}`);
-        this.league.update((curr) =>
-          curr ? {...curr, rosterCount: Math.max(0, (curr.rosterCount ?? 1) - 1)} : curr,
-        );
-        this.loadLeaguePlayers(lid, 0);
-      },
-      error: (err) =>
-        this.toast.show(
-          err?.error?.message || this.i18n.pick('Nie można usunąć gracza z kadry.', 'Cannot remove player from roster.'),
-          'error',
-        ),
-    });
+    if (!ok || this.mutatingPlayerId() === player.id) return;
+    this.mutatingPlayerId.set(player.id);
+    this.leagueService
+      .removePlayerFromRoster(lid, player.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.mutatingPlayerId.set(null);
+          this.toast.show(`${this.i18n.pick('Usunięto z kadry:', 'Removed from roster:')} ${player.alias}`);
+          this.league.update((curr) =>
+            curr ? {...curr, rosterCount: Math.max(0, (curr.rosterCount ?? 1) - 1)} : curr,
+          );
+          this.loadLeaguePlayers(lid, 0);
+        },
+        error: (err) => {
+          this.mutatingPlayerId.set(null);
+          this.toast.show(
+            err?.error?.message || this.i18n.pick('Nie można usunąć gracza z kadry.', 'Cannot remove player from roster.'),
+            'error',
+          );
+        },
+      });
   }
 
   sendFriendInvite(player: LeaguePlayerEntry) {
@@ -808,10 +871,10 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   toggleStatus(season: Season) {
-    if (!this.canManageLeague()) return;
+    if (!this.canManageLeague() || this.savingEditSeason()) return;
     season.status = season.status === 'ACTIVE' ? 'FINISHED' : 'ACTIVE';
     if (season.status === 'ACTIVE') {
-      season.endDate = null as any;
+      (season as { endDate: string | null }).endDate = null;
     }
     this.saveEdit(season);
   }

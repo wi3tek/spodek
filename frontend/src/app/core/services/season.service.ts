@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { Observable } from 'rxjs';
+import { Observable, finalize, shareReplay, tap } from 'rxjs';
 import {
   CupBracketResponse,
   CupCrossGroupRankingMethod,
@@ -37,21 +37,59 @@ export interface EditorCandidate {
 export class SeasonService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/seasons`;
+  private inFlightGets = new Map<string, Observable<unknown>>();
+  private inFlightMutations = new Map<string, Observable<unknown>>();
+
+  private dedupeGet<T>(key: string, factory: () => Observable<T>): Observable<T> {
+    const existing = this.inFlightGets.get(key) as Observable<T> | undefined;
+    if (existing) {
+      return existing;
+    }
+    const request$ = factory().pipe(
+      finalize(() => this.inFlightGets.delete(key)),
+      shareReplay(1),
+    );
+    this.inFlightGets.set(key, request$);
+    return request$;
+  }
+
+  private dedupeMutation<T>(key: string, factory: () => Observable<T>): Observable<T> {
+    const existing = this.inFlightMutations.get(key) as Observable<T> | undefined;
+    if (existing) {
+      return existing;
+    }
+    this.inFlightGets.clear();
+    const request$ = factory().pipe(
+      tap(() => this.inFlightGets.clear()),
+      finalize(() => this.inFlightMutations.delete(key)),
+      shareReplay(1),
+    );
+    this.inFlightMutations.set(key, request$);
+    return request$;
+  }
 
   getSeasonsByLeague(leagueId: string): Observable<Season[]> {
-    return this.http.get<Season[]>(`${this.apiUrl}/league/${leagueId}`);
+    return this.dedupeGet(`seasons:league:${leagueId}`, () =>
+      this.http.get<Season[]>(`${this.apiUrl}/league/${leagueId}`),
+    );
   }
 
   getSeasonById(id: string): Observable<Season> {
-    return this.http.get<Season>(`${this.apiUrl}/${id}`);
+    return this.dedupeGet(`seasons:id:${id}`, () =>
+      this.http.get<Season>(`${this.apiUrl}/${id}`),
+    );
   }
 
-  createSeason(season: Partial<Season>) {
-    return this.http.post<Season>(this.apiUrl, season);
+  createSeason(season: Partial<Season>): Observable<Season> {
+    return this.dedupeMutation(`seasons:create:${JSON.stringify(season)}`, () =>
+      this.http.post<Season>(this.apiUrl, season),
+    );
   }
 
   updateSeason(id: string, season: Partial<Season>): Observable<Season> {
-    return this.http.put<Season>(`${this.apiUrl}/${id}`, season);
+    return this.dedupeMutation(`seasons:update:${id}:${JSON.stringify(season)}`, () =>
+      this.http.put<Season>(`${this.apiUrl}/${id}`, season),
+    );
   }
 
   finishSeason(season: Season): Observable<Season> {
@@ -75,9 +113,10 @@ export class SeasonService {
   }
 
   getEditorCandidates(leagueId: string): Observable<EditorCandidate[]> {
-    return this.http.get<EditorCandidate[]>(`${this.apiUrl}/league/${leagueId}/editor-candidates`);
+    return this.dedupeGet(`seasons:candidates:${leagueId}`, () =>
+      this.http.get<EditorCandidate[]>(`${this.apiUrl}/league/${leagueId}/editor-candidates`),
+    );
   }
-
   getCupStandings(
     seasonId: string,
     tieBreaker?: CupGroupTieBreaker | string | null,

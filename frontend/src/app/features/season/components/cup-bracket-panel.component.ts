@@ -819,6 +819,7 @@ export class CupBracketPanelComponent {
         awayBye,
         winnerEntryId: awayBye && he ? he.entryId : homeBye && ae ? ae.entryId : null,
         tieId: slotId,
+        walkover: false
       };
     });
 

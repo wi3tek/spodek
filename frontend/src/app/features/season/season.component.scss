@@ -16,6 +16,7 @@
 
 .season-tabs-bar {
   display: flex;
+  flex-wrap: nowrap;
   gap: 6px;
   margin-bottom: 16px;
   overflow-x: auto;
@@ -25,6 +26,11 @@
   border-radius: 14px;
   box-shadow: var(--shadow-sm);
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 
   .season-tab-btn {
     display: inline-flex;
@@ -53,22 +59,18 @@
     }
   }
 
-  @media (max-width: 600px) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow-x: visible;
-    gap: 5px;
+  @media (max-width: 768px) {
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 12px;
+    border-radius: 12px;
 
     .season-tab-btn {
-      padding: 7px 8px;
+      min-height: 32px;
+      padding: 5px 10px;
       font-size: 0.78rem;
-      text-align: center;
-      overflow: hidden;
-      text-overflow: ellipsis;
-
-      &:last-child:nth-child(odd) {
-        grid-column: 1 / -1;
-      }
+      gap: 5px;
+      border-radius: 8px;
     }
   }
 }

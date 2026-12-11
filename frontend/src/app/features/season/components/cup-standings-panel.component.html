@@ -140,7 +140,7 @@
               <thead>
                 <tr>
                   <th class="center">{{ i18n.pick('Poz', 'Pos') }}</th>
-                  <th>{{ i18n.pick('Uczestnik', 'Participant') }}</th>
+                  <th class="left">{{ i18n.pick('Uczestnik', 'Participant') }}</th>
                   <th class="center">{{ i18n.pick('M', 'P') }}</th>
                   <th class="center col-secondary">{{ i18n.pick('W', 'W') }}</th>
                   <th class="center col-secondary">{{ i18n.pick('R', 'D') }}</th>
@@ -221,50 +221,50 @@
               @if (group.standings.length === 0) {
                 <p class="cup-empty-group">{{ i18n.pick('Brak uczestników w grupie.', 'No entries in this group.') }}</p>
               } @else {
-                <div class="table-scroll-container">
-                  <table class="wietek-table cup-table cup-table--compact">
-                    <thead>
-                      <tr>
-                        <th class="center">#</th>
-                        <th>{{ i18n.pick('Drużyna', 'Team') }}</th>
-                        <th class="center">{{ i18n.pick('M', 'P') }}</th>
-                        <th class="center col-secondary">{{ i18n.pick('W-R-P', 'W-D-L') }}</th>
-                        <th class="center col-secondary">{{ i18n.pick('Bramki', 'Goals') }}</th>
-                        <th class="center">+/-</th>
-                        <th class="center col-points">{{ i18n.pick('Pkt', 'Pts') }}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (row of group.standings; track row.entryId) {
-                        <tr [class]="rowZoneClass(row)">
-                          <td class="pos-cell center">{{ row.position }}</td>
-                          <td>
-                            <div class="cup-entry-cell">
-                              @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
-                                <app-team-crest
-                                  [teamId]="row.teamId"
-                                  [shield]="row.shield"
-                                  [assetId]="row.assetId"
-                                  [logoUrl]="row.logoUrl"
-                                  [teamName]="row.displayName"
-                                  [size]="20"
-                                />
-                              }
-                              <span class="cup-entry-name" [title]="row.displayName">{{ row.displayName }}</span>
-                            </div>
-                          </td>
-                          <td class="center">{{ row.played }}</td>
-                          <td class="center col-secondary">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
-                          <td class="center col-secondary">{{ row.goalsFor }}:{{ row.goalsAgainst }}</td>
-                          <td class="center" [class.gd-pos]="row.goalDifference > 0" [class.gd-neg]="row.goalDifference < 0">
-                            {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
-                          </td>
-                          <td class="center col-points">{{ row.points }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
+              <div class="table-scroll-container">
+                <table class="wietek-table cup-table cup-table--compact">
+                  <thead>
+                  <tr>
+                    <th class="center">#</th>
+                    <th class="left">{{ i18n.pick('Drużyna', 'Team') }}</th>
+                    <th class="center">{{ i18n.pick('M', 'P') }}</th>
+                    <th class="center col-secondary col-nowrap">{{ i18n.pick('W-R-P', 'W-D-L') }}</th>
+                    <th class="center col-secondary col-nowrap">{{ i18n.pick('Bramki', 'Goals') }}</th>
+                    <th class="center">+/-</th>
+                    <th class="center col-points">{{ i18n.pick('Pkt', 'Pts') }}</th>
+                  </tr>
+                  </thead>
+                  <tbody>
+                  @for (row of group.standings; track row.entryId) {
+                  <tr [class]="rowZoneClass(row)">
+                    <td class="pos-cell center">{{ row.position }}</td>
+                    <td>
+                      <div class="cup-entry-cell">
+                        @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                        <app-team-crest
+                          [teamId]="row.teamId"
+                          [shield]="row.shield"
+                          [assetId]="row.assetId"
+                          [logoUrl]="row.logoUrl"
+                          [teamName]="row.displayName"
+                          [size]="20"
+                        />
+                        }
+                        <span class="cup-entry-name" [title]="row.displayName">{{ row.displayName }}</span>
+                      </div>
+                    </td>
+                    <td class="center">{{ row.played }}</td>
+                    <td class="center col-secondary col-nowrap">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
+                    <td class="center col-secondary col-nowrap">{{ row.goalsFor }}:{{ row.goalsAgainst }}</td>
+                    <td class="center" [class.gd-pos]="row.goalDifference > 0" [class.gd-neg]="row.goalDifference < 0">
+                      {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
+                    </td>
+                    <td class="center col-points">{{ row.points }}</td>
+                  </tr>
+                  }
+                  </tbody>
+                </table>
+              </div>
               }
             </section>
           }
@@ -317,52 +317,52 @@
           <div class="table-scroll-container">
             <table class="wietek-table cup-table">
               <thead>
-                <tr>
-                  <th class="center">{{ i18n.pick('Poz', 'Pos') }}</th>
-                  <th>{{ i18n.pick('Uczestnik', 'Participant') }}</th>
-                  <th class="center">{{ i18n.pick('Gr.', 'Grp') }}</th>
-                  <th class="center">{{ i18n.pick('M', 'P') }}</th>
-                  <th class="center col-secondary">{{ i18n.pick('W-R-P', 'W-D-L') }}</th>
-                  <th class="center">+/-</th>
-                  <th class="center col-secondary">{{ i18n.pick('GZ', 'GF') }}</th>
-                  <th class="center col-points">{{ i18n.pick('Pkt', 'Pts') }}</th>
-                  <th class="center">PPG</th>
-                  <th class="center">{{ i18n.pick('Status', 'Status') }}</th>
-                </tr>
+              <tr>
+                <th class="center">{{ i18n.pick('Poz', 'Pos') }}</th>
+                <th class="left">{{ i18n.pick('Uczestnik', 'Participant') }}</th>
+                <th class="center">{{ i18n.pick('Gr.', 'Grp') }}</th>
+                <th class="center">{{ i18n.pick('M', 'P') }}</th>
+                <th class="center col-secondary col-nowrap">{{ i18n.pick('W-R-P', 'W-D-L') }}</th>
+                <th class="center">+/-</th>
+                <th class="center col-secondary">{{ i18n.pick('GZ', 'GF') }}</th>
+                <th class="center col-points">{{ i18n.pick('Pkt', 'Pts') }}</th>
+                <th class="center">PPG</th>
+                <th class="center">{{ i18n.pick('Status', 'Status') }}</th>
+              </tr>
               </thead>
               <tbody>
-                @for (row of cross.entries; track row.entryId) {
-                  <tr
-                    [class.row--qual-playoff]="row.qualified"
-                    [class.row--qual-eliminated]="!row.qualified"
-                    [class.swiss-cutoff-line]="row.position === cross.qualifyingSlots"
-                  >
-                    <td class="pos-cell center">{{ row.position }}</td>
-                    <td>
-                      <div class="cup-entry-cell">
-                        @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
-                          <app-team-crest
-                            [teamId]="row.teamId"
-                            [shield]="row.shield"
-                            [assetId]="row.assetId"
-                            [logoUrl]="row.logoUrl"
-                            [teamName]="row.displayName"
-                            [size]="20"
-                          />
-                        }
-                        <div class="cup-entry-text">
-                          <span class="cup-entry-name">{{ row.displayName }}</span>
-                          @if (row.adjustedByDropLast && row.droppedOpponentNames.length > 0) {
-                            <small class="cup-dropped-note">
-                              {{ i18n.pick('Bez meczów z:', 'Excl.:') }} {{ row.droppedOpponentNames.join(', ') }}
-                            </small>
-                          }
-                        </div>
-                      </div>
-                    </td>
-                    <td class="center"><span class="group-badge">{{ row.groupId }}</span></td>
-                    <td class="center">{{ row.played }}</td>
-                    <td class="center col-secondary">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
+              @for (row of cross.entries; track row.entryId) {
+              <tr
+                [class.row--qual-playoff]="row.qualified"
+                [class.row--qual-eliminated]="!row.qualified"
+                [class.swiss-cutoff-line]="row.position === cross.qualifyingSlots"
+              >
+                <td class="pos-cell center">{{ row.position }}</td>
+                <td>
+                  <div class="cup-entry-cell">
+                    @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                    <app-team-crest
+                      [teamId]="row.teamId"
+                      [shield]="row.shield"
+                      [assetId]="row.assetId"
+                      [logoUrl]="row.logoUrl"
+                      [teamName]="row.displayName"
+                      [size]="20"
+                    />
+                    }
+                    <div class="cup-entry-text">
+                      <span class="cup-entry-name">{{ row.displayName }}</span>
+                      @if (row.adjustedByDropLast && row.droppedOpponentNames.length > 0) {
+                      <small class="cup-dropped-note">
+                        {{ i18n.pick('Bez meczów z:', 'Excl.:') }} {{ row.droppedOpponentNames.join(', ') }}
+                      </small>
+                      }
+                    </div>
+                  </div>
+                </td>
+                <td class="center"><span class="group-badge">{{ row.groupId }}</span></td>
+                <td class="center">{{ row.played }}</td>
+                <td class="center col-secondary col-nowrap">{{ row.wins }}-{{ row.draws }}-{{ row.losses }}</td>
                     <td class="center" [class.gd-pos]="row.goalDifference > 0" [class.gd-neg]="row.goalDifference < 0">
                       {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
                     </td>
