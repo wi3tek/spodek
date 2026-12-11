@@ -219,6 +219,12 @@
   }
 }
 
+.spoda-badge--danger {
+  background: #dc2626;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
 /* ==================== BODY & FOOTER ==================== */
 
 .cup-modal-body {
@@ -372,29 +378,6 @@
     font-size: 0.83rem;
     line-height: 1.25;
   }
-}
-
-.cup-participants-pills-grid {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 5px;
-
-  @media (max-width: 640px) {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-.cup-custom-count-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 7px;
-  flex-wrap: wrap;
-}
-
-.cup-custom-count-input {
-  width: 110px !important;
-  flex: 0 0 110px !important;
 }
 
 .cup-live-preview-card {
@@ -577,7 +560,7 @@
   }
 }
 
-/* ==================== KROK 2: ZASADY & STRUKTURA ==================== */
+/* ==================== KROK 3: ZASADY & STRUKTURA ==================== */
 
 .cup-readonly-pill-box {
   display: flex;
@@ -733,7 +716,81 @@
   cursor: pointer;
 }
 
-/* ==================== KROK 3: WSPÓLNY WÓR UCZESTNIKÓW (WYRÓWNANE KAFELKI) ==================== */
+/* ==================== KROK 2: WSPÓLNA PULA UCZESTNIKÓW ==================== */
+
+.cup-pool-mismatch-alert {
+  align-items: flex-start;
+}
+
+.cup-pool-mismatch-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+}
+
+.cup-import-source-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cup-import-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cup-import-candidates-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.cup-import-cand-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+  color: var(--heading-color);
+  font-size: 0.76rem;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--beer-gold);
+  }
+
+  &--pending {
+    border-color: var(--beer-gold);
+    background: color-mix(in srgb, var(--beer-gold) 15%, var(--card-bg));
+  }
+
+  &--added,
+  &:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+}
+
+.cup-entry-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+
+  .spoda-badge {
+    font-size: 0.66rem;
+    padding: 0 5px;
+  }
+}
 
 .cup-pool-box {
   display: flex;
@@ -970,7 +1027,6 @@
   text-align: center;
 }
 
-/* Naprawa widoczności strzałek paginacji (< / >) wewnątrz app-player-picker-panel */
 .cup-picker-inline {
   margin-top: 2px;
 
@@ -1190,7 +1246,7 @@
   }
 }
 
-/* ==================== KOSZYKI UEFA & KULE DO LOSOWANIA (KOMPAKTOWE) ==================== */
+/* ==================== KOSZYKI UEFA & KULE DO LOSOWANIA ==================== */
 
 .cup-uefa-studio {
   display: flex;
@@ -1272,6 +1328,10 @@
   }
 }
 
+.cup-pot-criterion-select {
+  max-width: 220px;
+}
+
 .cup-btn-suspense {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--beer-gold) 35%, transparent);
 }
@@ -1342,7 +1402,6 @@
   padding: 0 5px;
 }
 
-/* Szklana misa UEFA */
 .cup-uefa-bowl-glass {
   display: flex;
   flex-wrap: wrap;
@@ -1364,7 +1423,6 @@
     inset 0 -5px 10px rgba(15, 23, 42, 0.1);
 }
 
-/* Kula losowania */
 .cup-uefa-ball {
   position: relative;
   display: inline-flex;
@@ -1937,10 +1995,6 @@
   font-weight: 700;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
-
-  &--wide {
-    grid-column: span 2;
-  }
 
   &--xs {
     min-width: 24px;

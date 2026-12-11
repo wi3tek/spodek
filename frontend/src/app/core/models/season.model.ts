@@ -16,6 +16,9 @@ export interface CupEntry {
   playerIds: string[];
   seed?: number | null;
   groupOrder?: number | null;
+  sourceRank?: number | null;
+  sourceWinRatio?: number | null;
+  sourcePoints?: number | null;
 }
 
 export interface CupGroupConfig {
