@@ -313,13 +313,15 @@
                 <div class="player-row-stats">
                   @if (aliasEditId() === p.id) {
                     <form class="alias-edit-form" (ngSubmit)="saveLeagueAlias(p)">
-                      <input class="input input--sm" maxlength="40" [ngModel]="aliasDraft()" (ngModelChange)="aliasDraft.set($event)" name="leagueAlias" [attr.aria-label]="i18n.pick('Ksywka w lidze', 'League nickname')" />
+                      <input class="input input--sm" maxlength="40" [ngModel]="aliasDraft()"
+                             (ngModelChange)="aliasDraft.set($event)" name="leagueAlias"
+                             [attr.aria-label]="i18n.pick('Alias w lidze', 'League nickname')" />
                       <button type="submit" class="btn btn--primary btn--sm" [disabled]="aliasSaving() || !aliasDraft().trim()">{{ i18n.t('common.save') }}</button>
                       <button type="button" class="btn btn--secondary btn--sm" (click)="cancelAliasEdit()">{{ i18n.t('common.cancel') }}</button>
                     </form>
                   } @else {
                     @if (p.leagueAlias) {
-                      <span class="spoda-badge" [title]="i18n.pick('Ksywka nadpisana w tej lidze', 'Nickname overridden in this league')"><app-spoda-icon name="edit" [size]="12" /> {{ i18n.pick('Ksywka w lidze', 'League nickname') }}</span>
+                      <span class="spoda-badge" [title]="i18n.pick('Alias nadpisana w tej lidze', 'Nickname overridden in this league')"><app-spoda-icon name="edit" [size]="12" /> {{ i18n.pick('Alias w lidze', 'League nickname') }}</span>
                     }
                   }
                 </div>
@@ -334,29 +336,107 @@
                 </div>
               </div>
             </div>
+            <!-- Wewnątrz @for (p of leaguePlayers(); track p.id) -> zastąp blok .player-row-actions -->
+            <!-- Wewnątrz @for (p of leaguePlayers(); track p.id) -> zastąp blok .player-row-actions -->
             <div class="player-row-actions">
               @if (p.friendshipStatus === 'PENDING_RECEIVED' && p.friendshipId) {
-                <button type="button" class="btn btn--primary btn--sm" (click)="acceptFriendInvite(p)" [title]="i18n.pick('Akceptuj zaproszenie do znajomych', 'Accept friend invite')">
-                  <app-spoda-icon name="check" [size]="14" /> {{ i18n.pick('Akceptuj', 'Accept') }}
-                </button>
-              } @else if (p.canInviteFriend) {
-                <button type="button" class="btn btn--secondary btn--sm" (click)="sendFriendInvite(p)" [title]="i18n.pick('Wyślij zaproszenie do znajomych', 'Send friend invite')">
-                  <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Znajomy', 'Add friend') }}
-                </button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                (click)="acceptFriendInvite(p)"
+                [title]="i18n.pick('Akceptuj zaproszenie do znajomych', 'Accept friend invite')"
+              >
+                <app-spoda-icon name="check" [size]="14" /> {{ i18n.pick('Akceptuj', 'Accept') }}
+              </button>
               }
-              @if (p.canEditLeagueAlias && aliasEditId() !== p.id) {
-                <button class="btn btn--icon" (click)="startAliasEdit(p)" [title]="i18n.pick('Zmień ksywkę w lidze', 'Change league nickname')"><app-spoda-icon name="edit" [size]="15" /></button>
-                @if (p.leagueAlias) {
-                  <button class="btn btn--icon" (click)="removeLeagueAlias(p)" [title]="i18n.pick('Przywróć globalną ksywkę', 'Restore global nickname')"><app-spoda-icon name="x" [size]="15" /></button>
+
+              @if (hasPlayerMenuActions(p)) {
+              <div class="spoda-gear-menu-wrap player-menu-wrap" (click)="$event.stopPropagation()">
+                <button
+                  type="button"
+                  class="btn btn--icon"
+                  (click)="togglePlayerMenu(p.id, $event)"
+                  [attr.aria-expanded]="openPlayerMenuId() === p.id"
+                  aria-haspopup="menu"
+                  [title]="i18n.pick('Opcje gracza', 'Player options')"
+                  [attr.aria-label]="i18n.pick('Opcje gracza', 'Player options')"
+                >
+                  <app-spoda-icon name="settings" [size]="15" />
+                </button>
+
+                @if (openPlayerMenuId() === p.id) {
+                <div class="spoda-gear-dropdown player-gear-dropdown animate-in" role="menu">
+                  @if (p.canEditLeagueAlias && aliasEditId() !== p.id) {
+                  <button
+                    type="button"
+                    class="spoda-gear-item"
+                    role="menuitem"
+                    (click)="openPlayerMenuId.set(null); startAliasEdit(p)"
+                  >
+                    <app-spoda-icon name="edit" [size]="14" />
+                    <span>{{ i18n.pick('Alias w tej lidze', 'League alias') }}</span>
+                  </button>
+                  @if (p.leagueAlias) {
+                  <button
+                    type="button"
+                    class="spoda-gear-item"
+                    role="menuitem"
+                    (click)="openPlayerMenuId.set(null); removeLeagueAlias(p)"
+                  >
+                    <app-spoda-icon name="x" [size]="14" />
+                    <span>{{ i18n.pick('Przywróć globalną nazwę', 'Restore global name') }}</span>
+                  </button>
+                  }
+                  }
+
+                  @if (canManageLeague() && !p.userId) {
+                  <button
+                    type="button"
+                    class="spoda-gear-item"
+                    role="menuitem"
+                    (click)="openPlayerMenuId.set(null); openPlayerModal(p)"
+                  >
+                    <app-spoda-icon name="users" [size]="14" />
+                    <span>{{ i18n.pick('Edytuj profil gościa', 'Edit guest profile') }}</span>
+                  </button>
+                  }
+
+                  @if (p.canInviteFriend) {
+                  <button
+                    type="button"
+                    class="spoda-gear-item"
+                    role="menuitem"
+                    (click)="openPlayerMenuId.set(null); sendFriendInvite(p)"
+                  >
+                    <app-spoda-icon name="user-plus" [size]="14" />
+                    <span>{{ i18n.pick('Dodaj do znajomych', 'Add friend') }}</span>
+                  </button>
+                  }
+
+                  @if (canManageLeague() && !p.userId && p.matchesCount === 0) {
+                  <button
+                    type="button"
+                    class="spoda-gear-item spoda-gear-item--danger"
+                    role="menuitem"
+                    (click)="openPlayerMenuId.set(null); deleteLeaguePlayer(p)"
+                  >
+                    <app-spoda-icon name="trash" [size]="14" />
+                    <span>{{ i18n.pick('Usuń gościa', 'Delete guest') }}</span>
+                  </button>
+                  } @else if (canManageLeague() && p.verifiedAccount && p.matchesCount === 0) {
+                  <button
+                    type="button"
+                    class="spoda-gear-item spoda-gear-item--danger"
+                    role="menuitem"
+                    (click)="openPlayerMenuId.set(null); removePlayerFromRoster(p)"
+                  >
+                    <app-spoda-icon name="trash" [size]="14" />
+                    <span>{{ i18n.pick('Usuń z kadry ligi', 'Remove from roster') }}</span>
+                  </button>
+                  }
+                </div>
                 }
-              }
-              @if (canManageLeague() && !p.userId) {
-                <button class="btn btn--icon" (click)="openPlayerModal(p)" [title]="i18n.t('common.edit')"><app-spoda-icon name="edit" [size]="15" /></button>
-                @if (p.matchesCount === 0) {
-                  <button class="btn btn--icon btn--danger" (click)="deleteLeaguePlayer(p)" [title]="i18n.t('common.delete')"><app-spoda-icon name="trash" [size]="15" /></button>
-                }
-              } @else if (canManageLeague() && p.verifiedAccount && p.matchesCount === 0) {
-                <button class="btn btn--icon btn--danger" (click)="removePlayerFromRoster(p)" [title]="i18n.pick('Usuń z kadry ligi', 'Remove from league roster')"><app-spoda-icon name="trash" [size]="15" /></button>
+              </div>
               }
             </div>
           </div>

@@ -102,6 +102,7 @@ export class LeagueSeasonsComponent implements OnInit {
   newSeasonImage = signal<string>('');
   newSeasonMinMatches = signal<number>(10);
   newSeasonUniqueTeams = signal<boolean>(true);
+  openPlayerMenuId = signal<string | null>(null);
 
   editingSeasonId = signal<string | null>(null);
   editingSeason = computed(
@@ -112,10 +113,27 @@ export class LeagueSeasonsComponent implements OnInit {
   originalSeason = signal<Season | null>(null);
   newSeasonLogoUrl = signal<string>('');
 
+  togglePlayerMenu(playerId: string, event: Event) {
+    event.stopPropagation();
+    this.openPlayerMenuId.update((curr) => (curr === playerId ? null : playerId));
+  }
+
+  hasPlayerMenuActions(p: LeaguePlayerEntry): boolean {
+    return Boolean(
+      (p.canEditLeagueAlias && this.aliasEditId() !== p.id) ||
+      p.canInviteFriend ||
+      (this.canManageLeague() && !p.userId) ||
+      (this.canManageLeague() && p.verifiedAccount && p.matchesCount === 0),
+    );
+  }
+
   @HostListener('document:click')
   onDocumentClick() {
     if (this.showLeagueActionsMenu()) {
       this.showLeagueActionsMenu.set(false);
+    }
+    if (this.openPlayerMenuId()) {
+      this.openPlayerMenuId.set(null);
     }
   }
 

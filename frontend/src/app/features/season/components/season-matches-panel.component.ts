@@ -36,22 +36,27 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
           <div class="match-element animate-in" [attr.data-match-id]="m.id" [class.finished]="m.finished">
             <div class="match-header-row">
               <div class="match-meta-left">
+                <span class="match-index-label">#{{ $index + 1 + (currentPage() - 1) * pageSize }}</span>
                 @if (getCupStageBadge(m); as stageBadge) {
+                  <span class="meta-sep" aria-hidden="true">•</span>
                   <span class="cup-stage-badge">{{ stageBadge }}</span>
-                } @else {
-                  <span class="match-week-label">{{ i18n.t('season.matchweek') }} {{ m.matchweek }}</span>
                 }
-                @if (m.createdAt) {
-                  <span class="meta-sep" aria-hidden="true">·</span>
-                  <time class="match-date-mini">{{ m.createdAt | date:'dd.MM, HH:mm' }}</time>
-                }
+                <span class="meta-sep" aria-hidden="true">•</span>
+                <span class="match-week-label">{{ i18n.pick('Kol.', 'MW') }} {{ m.matchweek }}</span>
+                <span class="meta-sep" aria-hidden="true">•</span>
                 @if (m.finished) {
                   <span class="spoda-badge">{{ i18n.pick('Koniec', 'FT') }}</span>
-                } @else {
+                } @else if (m.live || m.started) {
                   <span class="spoda-badge spoda-badge--active">
                     <span class="blinking-ball"><img src="/trionda.png" alt="" /></span>
                     {{ i18n.pick('Na żywo', 'Live') }}
                   </span>
+                } @else {
+                  <span class="spoda-badge spoda-badge--scheduled">{{ i18n.pick('Zaplanowany', 'Scheduled') }}</span>
+                }
+                @if (m.createdAt) {
+                  <span class="meta-sep" aria-hidden="true">•</span>
+                  <time class="match-date-mini">{{ m.createdAt | date:'dd.MM, HH:mm' }}</time>
                 }
                 @if (m.penaltyHomeGoals != null && m.penaltyAwayGoals != null) {
                   <span class="cup-pk-inline">
@@ -79,39 +84,63 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
               </div>
             </div>
 
-            <div class="scoreboard-container">
-              <app-match-banner
-                [homeTeamName]="resolveSideDisplayName(m.homeSide)"
-                [awayTeamName]="resolveSideDisplayName(m.awaySide)"
-                [homeAssetId]="m.homeSide.assetId"
-                [awayAssetId]="m.awaySide.assetId"
-                [homeLogoUrl]="m.homeSide.logoUrl"
-                [awayLogoUrl]="m.awaySide.logoUrl"
-                [homeShield]="m.homeSide.shield"
-                [awayShield]="m.awaySide.shield"
-                [homeTeamId]="m.homeSide.teamId"
-                [awayTeamId]="m.awaySide.teamId"
-                [homeGoals]="m.homeSide.goals"
-                [awayGoals]="m.awaySide.goals"
-                [penaltyHomeGoals]="m.penaltyHomeGoals"
-                [penaltyAwayGoals]="m.penaltyAwayGoals"
-                [penaltyWinnerSide]="m.penaltyWinnerSide"
-                [matchDate]="m.createdAt"
-                [seasonLogoUrl]="season()?.logoUrl || season()?.image"
-                [isFinished]="m.finished"
-                [compact]="true"
-                [homeDetails]="getFullTeamDetails(m.homeSide.teamId, resolveSideDisplayName(m.homeSide))"
-                [awayDetails]="getFullTeamDetails(m.awaySide.teamId, resolveSideDisplayName(m.awaySide))"
-                [activeTooltipSide]="
-                  activeTooltip() === m.id + '-home'
-                    ? 'home'
-                    : activeTooltip() === m.id + '-away'
-                      ? 'away'
-                      : null
-                "
-                (teamClick)="toggleTooltip(m.id, $event.side, $event.event)"
-              ></app-match-banner>
-            </div>
+            @if (!m.finished && !m.live && !m.started) {
+              <div class="scheduled-teams-row">
+                <span class="team-name team-name--home" [title]="resolveSideDisplayName(m.homeSide)">
+                  {{ resolveSideDisplayName(m.homeSide) }}
+                </span>
+                <span class="vs-pill">vs</span>
+                <span class="team-name team-name--away" [title]="resolveSideDisplayName(m.awaySide)">
+                  {{ resolveSideDisplayName(m.awaySide) }}
+                </span>
+              </div>
+            } @else {
+              <div class="scoreboard-container">
+                <app-match-banner
+                  [homeTeamName]="resolveSideDisplayName(m.homeSide)"
+                  [awayTeamName]="resolveSideDisplayName(m.awaySide)"
+                  [homeAssetId]="m.homeSide.assetId"
+                  [awayAssetId]="m.awaySide.assetId"
+                  [homeLogoUrl]="m.homeSide.logoUrl"
+                  [awayLogoUrl]="m.awaySide.logoUrl"
+                  [homeShield]="m.homeSide.shield"
+                  [awayShield]="m.awaySide.shield"
+                  [homeTeamId]="m.homeSide.teamId"
+                  [awayTeamId]="m.awaySide.teamId"
+                  [homeGoals]="m.homeSide.goals"
+                  [awayGoals]="m.awaySide.goals"
+                  [penaltyHomeGoals]="m.penaltyHomeGoals"
+                  [penaltyAwayGoals]="m.penaltyAwayGoals"
+                  [penaltyWinnerSide]="m.penaltyWinnerSide"
+                  [matchDate]="m.createdAt"
+                  [seasonLogoUrl]="season()?.logoUrl || season()?.image"
+                  [isFinished]="m.finished"
+                  [compact]="true"
+                  [homeDetails]="getFullTeamDetails(m.homeSide.teamId, resolveSideDisplayName(m.homeSide))"
+                  [awayDetails]="getFullTeamDetails(m.awaySide.teamId, resolveSideDisplayName(m.awaySide))"
+                  [activeTooltipSide]="
+                    activeTooltip() === m.id + '-home'
+                      ? 'home'
+                      : activeTooltip() === m.id + '-away'
+                        ? 'away'
+                        : null
+                  "
+                  (teamClick)="toggleTooltip(m.id, $event.side, $event.event)"
+                ></app-match-banner>
+              </div>
+            }
+
+            @if (!m.finished && canEdit() && season()?.status !== 'FINISHED') {
+              <div class="match-bottom-actions">
+                <button type="button" class="btn btn--primary btn--sm" (click)="editMatchOut.emit(m)">
+                  <app-spoda-icon name="football" [size]="14" />
+                  <span>{{ i18n.pick('Zagraj', 'Play') }}</span>
+                </button>
+                <button type="button" class="btn btn--secondary btn--sm" (click)="advanceMatchOut.emit(m)">
+                  <span>{{ i18n.pick('Przesuń dalej', 'Advance') }}</span>
+                </button>
+              </div>
+            }
 
             <div class="match-players-split">
               <div class="players-col home-players">
@@ -282,6 +311,13 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         min-width: 0;
       }
 
+      .match-index-label {
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
       .match-week-label {
         font-size: 0.74rem;
         color: var(--heading-color);
@@ -302,6 +338,16 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         background: color-mix(in srgb, var(--beer-gold) 16%, var(--surface-bg));
         border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
         color: var(--heading-color);
+      }
+
+      .spoda-badge--scheduled {
+        background: color-mix(in srgb, var(--text-muted) 12%, var(--surface-bg));
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.68rem;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-weight: 700;
       }
 
       .cup-pk-inline {
@@ -364,8 +410,74 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         }
       }
 
+      .scheduled-teams-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 10px;
+        padding: 6px 2px;
+
+        .team-name {
+          font-size: 0.92rem;
+          font-weight: 800;
+          color: var(--heading-color);
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+
+          &--home {
+            text-align: right;
+          }
+
+          &--away {
+            text-align: left;
+          }
+        }
+
+        .vs-pill {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 2px 8px;
+          border-radius: 999px;
+          font-size: 0.7rem;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          background: var(--surface-bg);
+          border: 1px solid var(--border-color);
+          color: var(--text-muted);
+          flex-shrink: 0;
+        }
+      }
+
       .scoreboard-container {
         width: 100%;
+      }
+
+      .match-bottom-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+        padding-top: 6px;
+        border-top: 1px dashed color-mix(in srgb, var(--border-color) 75%, transparent);
+
+        .btn {
+          width: 100%;
+          min-width: 0;
+          height: 36px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 0 10px;
+          box-sizing: border-box;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
       }
 
       .match-players-split {
@@ -502,6 +614,7 @@ export class SeasonMatchesPanelComponent {
 
   addMatchOut = output<void>();
   editMatchOut = output<any>();
+  advanceMatchOut = output<any>();
   deleteMatchOut = output<string>();
   viewMatchOut = output<any>();
 
