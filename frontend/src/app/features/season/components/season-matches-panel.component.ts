@@ -36,25 +36,29 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
           <div class="match-element animate-in" [attr.data-match-id]="m.id" [class.finished]="m.finished" [class.is-live]="!m.finished">
             <div class="match-header-row">
               <div class="match-meta-left">
-                <span class="match-index-label">#{{ $index + 1 + (currentPage() - 1) * pageSize }}</span>
+<!--                <span class="match-index-label">#{{ $index + 1 + (currentPage() - 1) * pageSize }}</span>-->
                 @if (getCupStageBadge(m); as stageBadge) {
-                  <span class="meta-sep" aria-hidden="true">•</span>
-                  <span class="cup-stage-badge">{{ stageBadge }}</span>
-                }
-                <span class="meta-sep" aria-hidden="true">•</span>
-                <span class="match-week-label">{{ i18n.pick('Kol.', 'MW') }} {{ m.matchweek }}</span>
-                <span class="meta-sep" aria-hidden="true">•</span>
-                @if (m.finished) {
-                  <span class="spoda-badge">{{ i18n.pick('Koniec', 'FT') }}</span>
-                } @else {
-                  <span class="spoda-badge spoda-badge--active">
-                    <span class="blinking-ball"><img src="/trionda.png" alt="" /></span>
-                    {{ i18n.pick('Na żywo', 'Live') }}
+                  <span class="meta-chunk">
+                    <span class="cup-stage-badge">{{ stageBadge }}</span>
                   </span>
                 }
+                <span class="meta-chunk">
+                  <span class="match-week-label">{{ i18n.pick('Kol.', 'MW') }} {{ m.matchweek }}</span>
+                </span>
+                <span class="meta-chunk">
+                  @if (m.finished) {
+                    <span class="spoda-badge">{{ i18n.pick('Koniec', 'FT') }}</span>
+                  } @else {
+                    <span class="spoda-badge spoda-badge--active">
+                      <span class="blinking-ball"><img src="/trionda.png" alt="" /></span>
+                      {{ i18n.pick('Na żywo', 'Live') }}
+                    </span>
+                  }
+                </span>
                 @if (m.createdAt) {
-                  <span class="meta-sep" aria-hidden="true">•</span>
-                  <time class="match-date-mini">{{ m.createdAt | date:'dd.MM, HH:mm' }}</time>
+                  <span class="meta-chunk">
+                    <time class="match-date-mini">{{ m.createdAt | date:'dd.MM, HH:mm' }}</time>
+                  </span>
                 }
                 @if (m.penaltyHomeGoals != null && m.penaltyAwayGoals != null) {
                   <span class="cup-pk-inline">
@@ -268,7 +272,7 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
           border-top: 1px solid var(--border-color);
           border-bottom: 1px solid var(--border-color);
           border-radius: 0;
-          padding: 14px;
+          padding: 12px 14px;
 
           &:first-child {
             border-top: none;
@@ -285,14 +289,31 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         justify-content: space-between;
         align-items: center;
         gap: 8px;
+
+        @media (max-width: 600px) {
+          align-items: flex-start;
+          gap: 6px;
+        }
       }
 
       .match-meta-left {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 5px 6px;
+        gap: 4px 6px;
         min-width: 0;
+
+        @media (max-width: 600px) {
+          gap: 3px 5px;
+          padding-top: 3px;
+        }
+      }
+
+      .meta-chunk {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
       }
 
       .match-index-label {
@@ -379,8 +400,21 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
           height: 32px;
           min-width: 32px;
           min-height: 32px;
+          padding: 0;
           font-size: 0.88rem;
           border-radius: 9px;
+        }
+
+        @media (max-width: 600px) {
+          gap: 4px;
+
+          .btn--icon {
+            width: 28px;
+            height: 28px;
+            min-width: 28px;
+            min-height: 28px;
+            border-radius: 8px;
+          }
         }
       }
 

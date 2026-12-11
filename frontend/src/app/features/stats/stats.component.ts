@@ -15,7 +15,6 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Chart, ChartConfiguration, ChartDataset } from 'chart.js';
 import {
-  CompetitionTableEntry,
   CompetitionTypeFilter,
   EloPoint,
   FavoriteTeam,
@@ -28,7 +27,6 @@ import { CommonService } from '../../core/services/common.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
 import { PlayerProfileModalComponent } from '../../shared/components/player-profile-modal/player-profile-modal.component';
-import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
 import { TeamCrestComponent } from '../../shared/components/team-crest/team-crest.component';
 import { ensureLineChartRegistered } from '../../shared/utils/chart-setup';
 
@@ -55,7 +53,6 @@ interface EloLineDataset extends ChartDataset<'line', number[]> {
     FormsModule,
     SpodaLoaderComponent,
     PlayerProfileModalComponent,
-    PlayerAvatarComponent,
     TeamCrestComponent,
   ],
   templateUrl: './stats.component.html',
@@ -121,8 +118,6 @@ export class StatsComponent implements OnChanges, OnDestroy {
 
   scope = signal<'SEASON' | 'ALL_TIME'>('SEASON');
   competitionType = signal<CompetitionTypeFilter>('ALL');
-
-  competitionTable = computed<CompetitionTableEntry[]>(() => this.statsData()?.table ?? []);
 
   selectedPlayerRelations = computed<PlayerRelations | null>(() => {
     const id = this.selectedPlayerId();

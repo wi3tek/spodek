@@ -55,21 +55,25 @@
     &.active {
       background: var(--header-gradient);
       color: #ffffff;
-      box-shadow: 0 3px 10px rgba(53, 33, 16, 0.24);
+      box-shadow: 0 2px 6px rgba(53, 33, 16, 0.2);
     }
   }
 
   @media (max-width: 768px) {
+    flex-wrap: wrap;
+    overflow-x: visible;
     gap: 4px;
     padding: 4px;
     margin-bottom: 12px;
     border-radius: 12px;
 
     .season-tab-btn {
-      min-height: 32px;
-      padding: 5px 10px;
-      font-size: 0.78rem;
-      gap: 5px;
+      flex: 1 1 calc(33.333% - 4px);
+      min-width: 0;
+      min-height: 34px;
+      padding: 5px 8px;
+      font-size: 0.76rem;
+      gap: 4px;
       border-radius: 8px;
     }
   }
@@ -115,8 +119,7 @@
 }
 
 /* ==========================================================================
-/* ==========================================================================
-   MODAL SZCZEGĂ“ĹĂ“W MECZU (BANER)
+   MODAL SZCZEGÓŁÓW MECZU (BANER)
    ========================================================================== */
 .scoreboard-container.modal-banner-wrap {
   width: 100%;

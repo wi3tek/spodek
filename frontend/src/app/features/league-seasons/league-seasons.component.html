@@ -171,30 +171,16 @@
                   <strong class="season-card-title" [title]="season.name">{{ season.name }}</strong>
 
                   @if (canManageLeague()) {
-                    <div class="season-card-actions" style="display: flex; align-items: center; gap: 4px;">
-                      @if (isCup(season)) {
-                        <button
-                          type="button"
-                          class="btn btn--danger btn--sm"
-                          (click)="$event.stopPropagation(); deleteSeason(season)"
-                          [title]="i18n.pick('Usuń puchar', 'Delete cup')"
-                          [attr.aria-label]="i18n.pick('Usuń puchar', 'Delete cup')"
-                        >
-                          <app-spoda-icon name="trash" [size]="14" />
-                          <span>{{ i18n.pick('Usuń puchar', 'Delete cup') }}</span>
-                        </button>
-                      }
-                      <button
-                        type="button"
-                        class="btn btn--icon season-edit-btn"
-                        (click)="$event.stopPropagation(); startEditing(season)"
-                        [title]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
-                        [attr.aria-label]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
-                      >
-                        <app-spoda-icon name="edit" [size]="15" />
-                      </button>
-                    </div>
-                  }
+  <button
+    type="button"
+    class="btn btn--icon season-edit-btn"
+    (click)="$event.stopPropagation(); startEditing(season)"
+    [title]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
+    [attr.aria-label]="isCup(season) ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
+  >
+    <app-spoda-icon name="edit" [size]="15" />
+  </button>
+}
                 </div>
 
                 <div class="season-details">
@@ -715,6 +701,7 @@
     [editorCandidates]="editorCandidates()"
     (closeOut)="closeCupModal()"
     (savedOut)="onCupSaved()"
+    (deleteOut)="deleteSeason($event)"
   />
 }
 

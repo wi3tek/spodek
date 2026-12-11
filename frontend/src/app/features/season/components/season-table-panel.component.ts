@@ -94,7 +94,7 @@ ensureLineChartRegistered();
                 {{ i18n.pick('Pkt', 'Pts') }} @if (sortKey() === 'points') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
               <th (click)="toggleSort('winRatio')" class="sortable highlight col-winratio">
-                {{ i18n.pick('WSP.W', 'WIN%') }} @if (sortKey() === 'winRatio') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                {{ i18n.pick('WSP.W', 'WIN RATIO') }} @if (sortKey() === 'winRatio') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
             </tr>
           </thead>

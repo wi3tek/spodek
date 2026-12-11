@@ -611,6 +611,9 @@ export class LeagueSeasonsComponent implements OnInit {
           this.deletingSeasonId.set(null);
           this.editingSeasonId.set(null);
           this.originalSeason.set(null);
+          if (isCup) {
+            this.closeCupModal();
+          }
           this.toast.show(
             isCup
               ? this.i18n.pick('Usunięto puchar', 'Cup deleted')

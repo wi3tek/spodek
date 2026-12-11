@@ -288,11 +288,18 @@
   @media (max-width: 640px) {
     width: 100%;
     margin-left: 0;
+    flex-wrap: wrap;
 
     .btn {
       flex: 1 1 0;
       justify-content: center;
       min-height: 36px;
+    }
+
+    .cup-delete-btn {
+      flex: 1 1 100%;
+      order: 10;
+      margin-top: 2px;
     }
   }
 }

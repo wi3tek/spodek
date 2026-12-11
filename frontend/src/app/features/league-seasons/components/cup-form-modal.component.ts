@@ -207,9 +207,11 @@ export class CupFormModalComponent implements OnInit {
   league = input<League | null>(null);
   cup = input<Season | null>(null);
   editorCandidates = input<EditorCandidate[]>([]);
+  deleting = input<boolean>(false);
 
   closeOut = output<void>();
   savedOut = output<Season>();
+  deleteOut = output<Season>();
 
   readonly presets = CUP_PRESETS;
   readonly isEdit = computed(() => Boolean(this.cup()?.id));

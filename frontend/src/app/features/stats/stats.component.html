@@ -2,7 +2,7 @@
   <div class="panel-header">
     <h2>🧑‍🌾 {{ i18n.pick('Chłopskie statystyki', 'Player Stats & Insights') }}</h2>
 
-    <div class="tabs-group" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+    <div class="tabs-group">
       <div class="tabs" role="group" [attr.aria-label]="i18n.pick('Typ rozgrywek', 'Competition type')">
         <button
           type="button"
@@ -55,69 +55,6 @@
   <div class="loader-wrapper"><spoda-loader></spoda-loader></div>
   } @else if (statsData()) {
   <div class="stats-content">
-    @if (competitionTable().length > 0) {
-    <div class="stats-section standings-section">
-      <h3 class="section-title">
-        <span aria-hidden="true">📊</span>
-        @if (competitionType() === 'CUP') {
-        {{ i18n.pick('Tabela Pucharowa', 'Cup Standings') }}
-        } @else if (competitionType() === 'SEASON') {
-        {{ i18n.pick('Tabela Ligowa', 'League Standings') }}
-        } @else {
-        {{ i18n.pick('Tabela Rozgrywek', 'Competition Standings') }}
-        }
-      </h3>
-
-      <div class="table-container">
-        <table class="rel-table">
-          <thead>
-          <tr>
-            <th class="center">#</th>
-            <th>{{ i18n.pick('Gracz', 'Player') }}</th>
-            <th class="center" [title]="i18n.pick('Mecze', 'Matches')">{{ i18n.pick('M', 'MP') }}</th>
-            <th class="center" [title]="i18n.pick('Wygrane', 'Wins')">{{ i18n.pick('Z', 'W') }}</th>
-            <th class="center" [title]="i18n.pick('Remisy', 'Draws')">{{ i18n.pick('R', 'D') }}</th>
-            <th class="center" [title]="i18n.pick('Porażki', 'Losses')">{{ i18n.pick('P', 'L') }}</th>
-            <th class="center" [title]="i18n.pick('Bramki zdobyte : stracone', 'Goals for : against')">
-              {{ i18n.pick('Bramki', 'Goals') }}
-            </th>
-            <th class="center" [title]="i18n.pick('Bilans bramek', 'Goal difference')">+/-</th>
-            <th class="center" [title]="i18n.pick('Procent zwycięstw', 'Win percentage')">W%</th>
-            <th class="center" [title]="i18n.pick('Punkty', 'Points')">{{ i18n.pick('Pkt', 'Pts') }}</th>
-          </tr>
-          </thead>
-          <tbody>
-          @for (row of competitionTable(); track row.playerId) {
-          <tr
-            style="cursor: pointer;"
-            (click)="selectedPlayerId.set(row.playerId)"
-          >
-            <td class="center"><strong>{{ row.rank }}.</strong></td>
-            <td>
-              <app-player-avatar [alias]="row.alias" [imageUrl]="row.imageUrl" fontSize="0.88rem" />
-            </td>
-            <td class="center">{{ row.matchesPlayed }}</td>
-            <td class="center win-color">{{ row.wins }}</td>
-            <td class="center draw-color">{{ row.draws }}</td>
-            <td class="center loss-color">{{ row.losses }}</td>
-            <td class="center">{{ row.goalsFor }}:{{ row.goalsAgainst }}</td>
-            <td class="center">
-              {{ row.goalDifference > 0 ? '+' + row.goalDifference : row.goalDifference }}
-            </td>
-            <td class="center">{{ row.winPercentage | number:'1.0-1' }}%</td>
-            <td class="center"><strong>{{ row.points }}</strong></td>
-          </tr>
-          }
-          </tbody>
-        </table>
-      </div>
-    </div>
-    } @else if (competitionType() === 'CUP') {
-    <div class="empty-state">
-      {{ i18n.pick('Brak zakończonych meczów pucharowych w wybranym zakresie.', 'No finished cup matches in the selected scope.') }}
-    </div>
-    }
-
     <h3 class="section-title">🏆 {{ i18n.pick('Ciekawostki', 'Trivia & Records') }}</h3>
     @if (statsData()!.funFacts.length > 0) {
     <div class="fun-facts-grid">
@@ -233,7 +170,7 @@
             <option value="match">{{ i18n.pick('Mecz', 'Match') }}</option>
           </select>
 
-          <label for="period-select" class="selector-label" style="margin-left: 10px;">{{ i18n.pick('Zakres:', 'Range:') }}</label>
+          <label for="period-select" class="selector-label">{{ i18n.pick('Zakres:', 'Range:') }}</label>
           <select
             id="period-select"
             [ngModel]="selectedChartPeriod()"

@@ -1779,6 +1779,23 @@
       </div>
 
       <div class="cup-footer-buttons">
+        @if (isEdit() && cup()) {
+        <button
+          type="button"
+          class="btn btn--danger btn--sm cup-delete-btn"
+          [disabled]="saving() || deleting()"
+          (click)="deleteOut.emit(cup()!)"
+        >
+          <app-spoda-icon name="trash" [size]="14" />
+          <span>
+              {{
+                deleting()
+                  ? i18n.pick('Usuwanie...', 'Deleting...')
+                  : i18n.pick('Usuń puchar', 'Delete cup')
+              }}
+            </span>
+        </button>
+        }
         <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
           {{ i18n.t('common.cancel') }}
         </button>
@@ -1807,7 +1824,7 @@
         <button
           type="button"
           class="btn btn--primary btn--sm"
-          [disabled]="saving() || !isAllocationComplete() || poolNeedsWarningBadge()"
+          [disabled]="saving() || deleting() || !isAllocationComplete() || poolNeedsWarningBadge()"
           (click)="submit()"
         >
           <app-spoda-icon [name]="isEdit() ? 'check' : 'trophy'" [size]="14" />
