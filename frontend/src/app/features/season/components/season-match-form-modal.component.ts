@@ -3,6 +3,7 @@ import {
   HostListener,
   OnInit,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -12,7 +13,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
-import { MatchService } from '../../../core/services/match.service';
+import { CommentaryInsight, MatchService } from '../../../core/services/match.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { MatchweekService } from '../../../core/services/matchweek.service';
 import { MatchmakingService } from '../../../core/services/matchmaking.service';
@@ -113,6 +114,11 @@ export class SeasonMatchFormModalComponent implements OnInit {
   currentSuggestionPage = signal(0);
   isSuggesting = signal(false);
 
+  commentaryInsights = signal<CommentaryInsight[]>([]);
+  isLoadingCommentaryInsights = signal(false);
+  isCommentaryInsightsExpanded = signal(true);
+  private lastCommentaryKey = '';
+
   readonly matchmakingModes: Array<{ value: string; iconName: SpodaIconName; pl: string; en: string }> = [
     { value: 'FAIR_MIX', iconName: 'sliders', pl: 'Sprawiedliwe mieszanie', en: 'Fair mix' },
     { value: 'SEASON_RESET', iconName: 'calendar', pl: 'Nowy start (sezonowe ELO)', en: 'Fresh start (season ELO)' },
@@ -184,6 +190,40 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.matchweekSubject.pipe(debounceTime(400), distinctUntilChanged()).subscribe((newWeek) => {
       this.loadAttendanceForWeek(newWeek);
     });
+
+    effect((onCleanup) => {
+      const leagueId = this.effectiveLeague()?.id || this.season()?.leagueId;
+      const homeIds = this.homePlayerIds();
+      const awayIds = this.awayPlayerIds();
+      const minPlayers = this.minPlayersPerSide();
+
+      if (!leagueId || homeIds.length < minPlayers || awayIds.length < minPlayers) {
+        this.lastCommentaryKey = '';
+        this.commentaryInsights.set([]);
+        this.isLoadingCommentaryInsights.set(false);
+        return;
+      }
+
+      const key = `${leagueId}|${homeIds.join(',')}|${awayIds.join(',')}`;
+      if (key === this.lastCommentaryKey) {
+        return;
+      }
+      this.lastCommentaryKey = key;
+      this.isLoadingCommentaryInsights.set(true);
+
+      const sub = this.matchService.getCommentaryInsights(leagueId, homeIds, awayIds).subscribe({
+        next: (res) => {
+          this.commentaryInsights.set(res?.insights ?? []);
+          this.isLoadingCommentaryInsights.set(false);
+        },
+        error: () => {
+          this.commentaryInsights.set([]);
+          this.isLoadingCommentaryInsights.set(false);
+        },
+      });
+
+      onCleanup(() => sub.unsubscribe());
+    });
   }
 
   ngOnInit() {
@@ -244,6 +284,15 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   effectiveLeague = computed(() => this.league() ?? this.resolvedLeague());
 
+  hasBothSidesReadyForCommentary = computed(() => {
+    const minPlayers = this.minPlayersPerSide();
+    return this.homePlayerIds().length >= minPlayers && this.awayPlayerIds().length >= minPlayers;
+  });
+
+  toggleCommentaryInsights() {
+    this.isCommentaryInsightsExpanded.update((v) => !v);
+  }
+
   isCup = computed(
     () => this.season()?.competitionType === 'CUP' && Boolean(this.season()?.cupConfig),
   );
@@ -263,11 +312,11 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const ctx = this.activeCupContext();
     return Boolean(
       ctx?.homeEntry ||
-        ctx?.awayEntry ||
-        ctx?.slot ||
-        this.newMatch?.cupFixtureId ||
-        this.newMatch?.cupTieId ||
-        (this.editingMatch() && this.newMatch?.cupStage !== 'SWISS'),
+      ctx?.awayEntry ||
+      ctx?.slot ||
+      this.newMatch?.cupFixtureId ||
+      this.newMatch?.cupTieId ||
+      (this.editingMatch() && this.newMatch?.cupStage !== 'SWISS'),
     );
   });
 
@@ -277,11 +326,11 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const ctx = this.activeCupContext();
     return Boolean(
       ctx?.homeEntry ||
-        ctx?.awayEntry ||
-        ctx?.slot ||
-        this.newMatch?.cupFixtureId ||
-        this.newMatch?.cupTieId ||
-        this.editingMatch(),
+      ctx?.awayEntry ||
+      ctx?.slot ||
+      this.newMatch?.cupFixtureId ||
+      this.newMatch?.cupTieId ||
+      this.editingMatch(),
     );
   });
 
@@ -859,7 +908,11 @@ export class SeasonMatchFormModalComponent implements OnInit {
             : this.i18n.pick('Przywrócono domyślną nazwę drużyny', 'Restored default team name'),
         );
       },
-      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zapisać aliasu.', 'Failed to save alias.'), 'error'),
+      error: (err) =>
+        this.toast.show(
+          err?.error?.message || this.i18n.pick('Nie udało się zapisać aliasu.', 'Failed to save alias.'),
+          'error',
+        ),
     });
   }
 
@@ -980,11 +1033,21 @@ export class SeasonMatchFormModalComponent implements OnInit {
     if (!this.isFormValid()) return null;
     this.matchFormError.set(null);
     if (this.homeAssists > this.homeOwnScoredGoals) {
-      this.matchFormError.set(this.i18n.pick('Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Home: assists cannot exceed own scored goals!'));
+      this.matchFormError.set(
+        this.i18n.pick(
+          'Gospodarze: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!',
+          'Home: assists cannot exceed own scored goals!',
+        ),
+      );
       return null;
     }
     if (this.awayAssists > this.awayOwnScoredGoals) {
-      this.matchFormError.set(this.i18n.pick('Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!', 'Away: assists cannot exceed own scored goals!'));
+      this.matchFormError.set(
+        this.i18n.pick(
+          'Goście: liczba asyst nie może przekraczać goli strzelonych przez własny zespół!',
+          'Away: assists cannot exceed own scored goals!',
+        ),
+      );
       return null;
     }
 
@@ -1079,7 +1142,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
       },
       error: (err) => {
         this.isSaving.set(false);
-        const message = err?.error?.message || this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');
+        const message =
+          err?.error?.message ||
+          this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');
         this.matchFormError.set(message);
         this.toast.show(message, 'error');
       },
@@ -1092,8 +1157,8 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.matchFormError.set(
         this.i18n.pick(
           'Aby zakończyć mecz przy remisie, wpisz rozstrzygnięcie rzutów karnych (bez remisu).',
-          'To finish a tied knockout match, enter a non-tied penalty shootout result.'
-        )
+          'To finish a tied knockout match, enter a non-tied penalty shootout result.',
+        ),
       );
       return;
     }
@@ -1117,7 +1182,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
       },
       error: (err) => {
         this.isSaving.set(false);
-        const message = err?.error?.message || this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');
+        const message =
+          err?.error?.message ||
+          this.i18n.pick('Nieznany błąd serwera podczas zapisu meczu.', 'Server error while saving match.');
         this.matchFormError.set(message);
         this.toast.show(message, 'error');
       },
@@ -1227,7 +1294,10 @@ export class SeasonMatchFormModalComponent implements OnInit {
           this.isSuggesting.set(false);
         },
         error: () => {
-          this.toast.show(this.i18n.pick('Nie udało się wygenerować propozycji.', 'Failed to generate suggestions.'), 'error');
+          this.toast.show(
+            this.i18n.pick('Nie udało się wygenerować propozycji.', 'Failed to generate suggestions.'),
+            'error',
+          );
           this.isSuggesting.set(false);
         },
       });
@@ -1545,42 +1615,42 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const swap = legNumber === 2;
     const homeEntry: CupScheduleEntryDto = swap
       ? {
-          entryId: slot.awayEntryId || '',
-          teamId: slot.awayTeamId ?? null,
-          assetId: slot.awayAssetId ?? null,
-          logoUrl: slot.awayLogoUrl ?? null,
-          shield: slot.awayShield ?? null,
-          displayName: slot.awayName || '',
-          playerIds: slot.awayPlayerIds || [],
-        }
+        entryId: slot.awayEntryId || '',
+        teamId: slot.awayTeamId ?? null,
+        assetId: slot.awayAssetId ?? null,
+        logoUrl: slot.awayLogoUrl ?? null,
+        shield: slot.awayShield ?? null,
+        displayName: slot.awayName || '',
+        playerIds: slot.awayPlayerIds || [],
+      }
       : {
-          entryId: slot.homeEntryId || '',
-          teamId: slot.homeTeamId ?? null,
-          assetId: slot.homeAssetId ?? null,
-          logoUrl: slot.homeLogoUrl ?? null,
-          shield: slot.homeShield ?? null,
-          displayName: slot.homeName || '',
-          playerIds: slot.homePlayerIds || [],
-        };
+        entryId: slot.homeEntryId || '',
+        teamId: slot.homeTeamId ?? null,
+        assetId: slot.homeAssetId ?? null,
+        logoUrl: slot.homeLogoUrl ?? null,
+        shield: slot.homeShield ?? null,
+        displayName: slot.homeName || '',
+        playerIds: slot.homePlayerIds || [],
+      };
     const awayEntry: CupScheduleEntryDto = swap
       ? {
-          entryId: slot.homeEntryId || '',
-          teamId: slot.homeTeamId ?? null,
-          assetId: slot.homeAssetId ?? null,
-          logoUrl: slot.homeLogoUrl ?? null,
-          shield: slot.homeShield ?? null,
-          displayName: slot.homeName || '',
-          playerIds: slot.homePlayerIds || [],
-        }
+        entryId: slot.homeEntryId || '',
+        teamId: slot.homeTeamId ?? null,
+        assetId: slot.homeAssetId ?? null,
+        logoUrl: slot.homeLogoUrl ?? null,
+        shield: slot.homeShield ?? null,
+        displayName: slot.homeName || '',
+        playerIds: slot.homePlayerIds || [],
+      }
       : {
-          entryId: slot.awayEntryId || '',
-          teamId: slot.awayTeamId ?? null,
-          assetId: slot.awayAssetId ?? null,
-          logoUrl: slot.awayLogoUrl ?? null,
-          shield: slot.awayShield ?? null,
-          displayName: slot.awayName || '',
-          playerIds: slot.awayPlayerIds || [],
-        };
+        entryId: slot.awayEntryId || '',
+        teamId: slot.awayTeamId ?? null,
+        assetId: slot.awayAssetId ?? null,
+        logoUrl: slot.awayLogoUrl ?? null,
+        shield: slot.awayShield ?? null,
+        displayName: slot.awayName || '',
+        playerIds: slot.awayPlayerIds || [],
+      };
 
     this.applyCupEntryToSide('home', homeEntry);
     this.applyCupEntryToSide('away', awayEntry);

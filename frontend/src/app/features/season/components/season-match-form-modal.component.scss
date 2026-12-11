@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    FORMULARZ DODAWANIA / EDYCJI MECZU
    ========================================================================== */
 .match-validation-banner {
@@ -2314,3 +2314,125 @@
   color: var(--danger-color, #dc2626);
 }
 
+/* Ciekawostki do komentarza */
+.commentary-insights-card {
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: var(--surface-bg);
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 38%, var(--border-color));
+  overflow: hidden;
+}
+
+.commentary-insights-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  color: var(--heading-color);
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+
+  .ci-header-left,
+  .ci-header-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .ci-title {
+    font-size: 0.85rem;
+    font-weight: 800;
+  }
+
+  .ci-count-pill {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--beer-gold-soft);
+    color: var(--beer-gold);
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+
+  .ci-loading-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+}
+
+.commentary-insights-body {
+  padding: 0 12px 12px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.ci-skeleton-row,
+.ci-empty-row {
+  padding-top: 10px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.ci-insights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.ci-insight-item {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-left-width: 3px;
+
+  &.tone-positive {
+    border-left-color: #16a34a;
+  }
+
+  &.tone-warning {
+    border-left-color: #f59e0b;
+  }
+
+  &.tone-neutral {
+    border-left-color: var(--beer-gold);
+  }
+
+  .ci-item-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 3px;
+  }
+
+  .ci-item-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface-bg);
+    color: var(--beer-gold);
+  }
+
+  .ci-item-headline {
+    font-size: 0.82rem;
+    color: var(--heading-color);
+  }
+
+  .ci-item-text {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--text-dark);
+  }
+}

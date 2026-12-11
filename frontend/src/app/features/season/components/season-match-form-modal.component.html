@@ -893,6 +893,69 @@
         </svg>
         {{ i18n.pick('Relacja meczowa', 'Match commentary') }}
       </h3>
+
+      @if (hasBothSidesReadyForCommentary()) {
+        <section class="commentary-insights-card">
+          <button
+            type="button"
+            class="commentary-insights-header"
+            (click)="toggleCommentaryInsights()"
+          >
+            <div class="ci-header-left">
+              <span class="ci-spark-badge">🎙️</span>
+              <span class="ci-title">
+                {{ i18n.pick('Ciekawostki do komentarza', 'Commentary insights') }}
+              </span>
+              @if (!isLoadingCommentaryInsights() && commentaryInsights().length > 0) {
+                <span class="ci-count-pill">{{ commentaryInsights().length }}</span>
+              }
+            </div>
+            <div class="ci-header-right">
+              @if (isLoadingCommentaryInsights()) {
+                <span class="ci-loading-label">
+                  {{ i18n.pick('Analizuję H2H...', 'Analyzing H2H...') }}
+                </span>
+              }
+              <app-spoda-icon
+                [name]="isCommentaryInsightsExpanded() ? 'chevron-up' : 'chevron-down'"
+                [size]="16"
+              />
+            </div>
+          </button>
+
+          @if (isCommentaryInsightsExpanded()) {
+            <div class="commentary-insights-body">
+              @if (isLoadingCommentaryInsights()) {
+                <div class="ci-skeleton-row">
+                  {{ i18n.pick('Pobieranie bilansów duetów i bezpośrednich starć z ligi...', 'Loading duo records and head-to-head stats...') }}
+                </div>
+              } @else if (commentaryInsights().length === 0) {
+                <div class="ci-empty-row">
+                  {{ i18n.pick('Brak historycznych ciekawostek dla tego zestawienia.', 'No historical insights available for this matchup.') }}
+                </div>
+              } @else {
+                <div class="ci-insights-list">
+                  @for (insight of commentaryInsights(); track $index) {
+                    <article
+                      class="ci-insight-item"
+                      [class.tone-positive]="insight.tone === 'POSITIVE'"
+                      [class.tone-warning]="insight.tone === 'WARNING'"
+                      [class.tone-neutral]="insight.tone !== 'POSITIVE' && insight.tone !== 'WARNING'"
+                    >
+                      <div class="ci-item-top">
+                        <span class="ci-item-badge">{{ insight.badge }}</span>
+                        <strong class="ci-item-headline">{{ insight.headline }}</strong>
+                      </div>
+                      <p class="ci-item-text">{{ insight.text }}</p>
+                    </article>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+
       @if (canComment()) {
         <div class="live-commentary-wrapper">
           <span class="live-badge">LIVE</span>
