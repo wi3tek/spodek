@@ -42,3 +42,11 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Lokalny audyt Playwright
+/e2e/
+/playwright.config.ts
+/audit-output/
+/playwright-report/
+/test-results/
+/playwright/
