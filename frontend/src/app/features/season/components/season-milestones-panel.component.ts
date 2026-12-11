@@ -46,6 +46,18 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
           </button>
         </section>
       } @else if (data(); as m) {
+        <div class="milestones-info-banner" role="note">
+          <span class="info-badge" aria-hidden="true">i</span>
+          <span>
+            {{
+              i18n.pick(
+                'Prezentowane jubileusze, serie i postępy są obliczane wyłącznie na podstawie zakończonych meczów (mecze w trakcie nie są wliczane).',
+                'Displayed milestones, streaks, and progress are calculated solely from finished matches (ongoing matches are excluded).'
+              )
+            }}
+          </span>
+        </div>
+
         @if (!isFinished()) {
           <div class="card milestones-scope-bar">
             <div class="scope-status">
@@ -577,6 +589,40 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
         padding: 40px 20px;
         display: flex;
         justify-content: center;
+      }
+
+      .milestones-info-banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        border-radius: 12px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        line-height: 1.4;
+      }
+
+      .info-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        font-style: normal;
+        background: rgba(59, 130, 246, 0.14);
+        border: 1px solid rgba(59, 130, 246, 0.35);
+        color: #1d4ed8;
+      }
+
+      :host-context([data-theme='dark']) .info-badge {
+        color: #93c5fd;
       }
 
       .milestones-grid {

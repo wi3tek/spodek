@@ -155,14 +155,32 @@ public class MatchService {
 
     public static final NavigableSet<Integer> MILESTONE_THRESHOLDS =
             Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(10, 25, 50, 100, 150, 200, 250, 300, 500, 1000)));
+    public static final NavigableSet<Integer> DUO_MATCH_THRESHOLDS =
+            Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(10, 25, 50, 100, 200)));
+    public static final NavigableSet<Integer> DUO_WIN_THRESHOLDS =
+            Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(10, 25, 50, 100)));
+    public static final NavigableSet<Integer> DUO_GOAL_THRESHOLDS =
+            Collections.unmodifiableNavigableSet(new TreeSet<>(List.of(25, 50, 100, 250, 500)));
 
     public List<MilestoneEventDto> notifyLeagueMilestonesIfReached(Match finishedMatch, String leagueId) {
         try {
-            if (finishedMatch == null || leagueId == null) {
+            if (finishedMatch == null || !finishedMatch.isFinished() || leagueId == null) {
                 return List.of();
             }
-            List<Match> finishedLeagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
+            List<Match> finishedLeagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
+                    .filter(Match::isFinished)
+                    .toList();
+            if (finishedMatch.getId() != null
+                    && finishedLeagueMatches.stream().noneMatch(m -> finishedMatch.getId().equals(m.getId()))) {
+                List<Match> combined = new ArrayList<>(finishedLeagueMatches);
+                combined.add(finishedMatch);
+                finishedLeagueMatches = combined;
+            }
+
             League league = leagueRepository.findById(leagueId).orElse(null);
+            Season season = finishedMatch.getSeasonId() != null
+                    ? seasonRepository.findById(finishedMatch.getSeasonId()).orElse(null)
+                    : null;
 
             Set<String> leaguePlayerIds = new LinkedHashSet<>();
             if (league != null) {
@@ -191,23 +209,34 @@ public class MatchService {
                 }
             }
 
-            String leagueName = league != null && league.getName() != null ? league.getName() : "Liga";
+            String leagueName = league != null && league.getName() != null && !league.getName().isBlank()
+                    ? league.getName().trim()
+                    : "Liga";
+            boolean isCupMatch = (season != null && season.isCup())
+                    || (finishedMatch.getCupStage() != null && !finishedMatch.getCupStage().isBlank())
+                    || (finishedMatch.getCupFixtureId() != null && !finishedMatch.getCupFixtureId().isBlank());
+            String cupName = season != null ? season.getName() : null;
+            String contextSuffix = buildCompetitionContextSuffix(leagueName, isCupMatch, cupName);
+
             LocalDateTime achievedAt = resolveMatchActivityAt(finishedMatch);
             String matchId = finishedMatch.getId() != null ? finishedMatch.getId() : "unknown";
 
             List<String> milestoneMessages = new ArrayList<>();
             List<MilestoneEventDto> milestoneEvents = new ArrayList<>();
-            collectSideMilestones(finishedMatch.getHomeSide(), finishedMatch.getAwaySide(), finishedLeagueMatches, playersById, playerAliases, matchId, achievedAt, milestoneMessages, milestoneEvents);
-            collectSideMilestones(finishedMatch.getAwaySide(), finishedMatch.getHomeSide(), finishedLeagueMatches, playersById, playerAliases, matchId, achievedAt, milestoneMessages, milestoneEvents);
+            collectSideMilestones(finishedMatch.getHomeSide(), finishedMatch.getAwaySide(), finishedLeagueMatches, playersById, playerAliases, matchId, achievedAt, contextSuffix, milestoneMessages, milestoneEvents);
+            collectSideMilestones(finishedMatch.getAwaySide(), finishedMatch.getHomeSide(), finishedLeagueMatches, playersById, playerAliases, matchId, achievedAt, contextSuffix, milestoneMessages, milestoneEvents);
 
             if (!recipientUserIds.isEmpty() && !milestoneMessages.isEmpty()) {
                 String link = "/season/" + finishedMatch.getSeasonId();
+                String title = isCupMatch
+                        ? "🏆 Kamień milowy (Puchar) — " + leagueName
+                        : "🏆 Kamień milowy — " + leagueName;
                 for (String text : milestoneMessages) {
                     for (String uid : recipientUserIds) {
                         notificationService.createAndPush(
                                 uid,
                                 AppNotification.TYPE_MILESTONE,
-                                "🏆 Kamień milowy — " + leagueName,
+                                title,
                                 text,
                                 leagueId,
                                 finishedMatch.getSeasonId(),
@@ -231,6 +260,7 @@ public class MatchService {
             Map<String, String> playerAliases,
             String matchId,
             LocalDateTime achievedAt,
+            String contextSuffix,
             List<String> outMessages,
             List<MilestoneEventDto> outEvents
     ) {
@@ -252,6 +282,9 @@ public class MatchService {
             int totalAssists = 0;
 
             for (Match m : finishedLeagueMatches) {
+                if (!m.isFinished()) {
+                    continue;
+                }
                 Match.PlayerStats found = findPlayerInSide(m.getHomeSide(), playerId);
                 boolean inHome = found != null;
                 if (!inHome) {
@@ -273,31 +306,127 @@ public class MatchService {
             Player player = playersById.get(playerId);
             String alias = playerAliases.getOrDefault(playerId, "Gracz");
             String imageUrl = player != null ? player.getImageUrl() : null;
-            List<String> achievements = new ArrayList<>();
 
             if (MILESTONE_THRESHOLDS.contains(totalMatches)) {
-                achievements.add(totalMatches + ". mecz");
-                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "MATCHES", totalMatches, achievedAt));
+                MilestoneEventDto event = buildMilestoneEvent(matchId, playerId, alias, imageUrl, "MATCHES", totalMatches, contextSuffix, achievedAt);
+                outMessages.add(event.message());
+                outEvents.add(event);
             }
             if (wonThisMatch && MILESTONE_THRESHOLDS.contains(totalWins)) {
-                achievements.add(totalWins + ". wygrana");
-                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "WINS", totalWins, achievedAt));
+                MilestoneEventDto event = buildMilestoneEvent(matchId, playerId, alias, imageUrl, "WINS", totalWins, contextSuffix, achievedAt);
+                outMessages.add(event.message());
+                outEvents.add(event);
             }
-            for (Integer crossedGoals : crossedThresholds(totalGoals - ps.getGoals(), totalGoals)) {
-                achievements.add(crossedGoals + ". gol");
-                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "GOALS", crossedGoals, achievedAt));
+            for (Integer crossedGoals : crossedThresholds(totalGoals - ps.getGoals(), totalGoals, MILESTONE_THRESHOLDS)) {
+                MilestoneEventDto event = buildMilestoneEvent(matchId, playerId, alias, imageUrl, "GOALS", crossedGoals, contextSuffix, achievedAt);
+                outMessages.add(event.message());
+                outEvents.add(event);
             }
-            for (Integer crossedAssists : crossedThresholds(totalAssists - ps.getAssists(), totalAssists)) {
-                achievements.add(crossedAssists + ". asysta");
-                outEvents.add(buildMilestoneEvent(matchId, playerId, alias, imageUrl, "ASSISTS", crossedAssists, achievedAt));
+            for (Integer crossedAssists : crossedThresholds(totalAssists - ps.getAssists(), totalAssists, MILESTONE_THRESHOLDS)) {
+                MilestoneEventDto event = buildMilestoneEvent(matchId, playerId, alias, imageUrl, "ASSISTS", crossedAssists, contextSuffix, achievedAt);
+                outMessages.add(event.message());
+                outEvents.add(event);
             }
             if (ps.getGoals() >= 3) {
-                achievements.add("hattrick (" + ps.getGoals() + " gole)");
-            }
-            if (!achievements.isEmpty()) {
-                outMessages.add(alias + ": " + String.join(", ", achievements) + " w lidze!");
+                outMessages.add(alias + " zdobył hattricka (" + ps.getGoals() + " gole)" + contextSuffix + "!");
             }
         }
+
+        collectDuoMilestones(side, wonThisMatch, ownScore, finishedLeagueMatches, playersById, playerAliases, matchId, achievedAt, contextSuffix, outMessages, outEvents);
+    }
+
+    private void collectDuoMilestones(
+            Match.MatchSide side,
+            boolean wonThisMatch,
+            int ownScore,
+            List<Match> finishedLeagueMatches,
+            Map<String, Player> playersById,
+            Map<String, String> playerAliases,
+            String matchId,
+            LocalDateTime achievedAt,
+            String contextSuffix,
+            List<String> outMessages,
+            List<MilestoneEventDto> outEvents
+    ) {
+        if (side.getPlayers().size() != 2) {
+            return;
+        }
+        String rawA = side.getPlayers().get(0).getPlayerId();
+        String rawB = side.getPlayers().get(1).getPlayerId();
+        if (rawA == null || rawA.isBlank() || rawB == null || rawB.isBlank() || rawA.equals(rawB)) {
+            return;
+        }
+
+        int totalDuoMatches = 0;
+        int totalDuoWins = 0;
+        int totalDuoGoals = 0;
+
+        for (Match m : finishedLeagueMatches) {
+            if (!m.isFinished()) {
+                continue;
+            }
+            if (sideContainsPair(m.getHomeSide(), rawA, rawB)) {
+                totalDuoMatches++;
+                int h = m.getHomeSide() != null ? m.getHomeSide().getGoals() : 0;
+                int a = m.getAwaySide() != null ? m.getAwaySide().getGoals() : 0;
+                totalDuoGoals += Math.max(0, h);
+                if (h > a) totalDuoWins++;
+            } else if (sideContainsPair(m.getAwaySide(), rawA, rawB)) {
+                totalDuoMatches++;
+                int h = m.getHomeSide() != null ? m.getHomeSide().getGoals() : 0;
+                int a = m.getAwaySide() != null ? m.getAwaySide().getGoals() : 0;
+                totalDuoGoals += Math.max(0, a);
+                if (a > h) totalDuoWins++;
+            }
+        }
+
+        String aliasA = playerAliases.getOrDefault(rawA, "Gracz");
+        String aliasB = playerAliases.getOrDefault(rawB, "Gracz");
+        boolean aFirst = aliasA.compareToIgnoreCase(aliasB) < 0
+                || (aliasA.compareToIgnoreCase(aliasB) == 0 && rawA.compareTo(rawB) <= 0);
+        String firstId = aFirst ? rawA : rawB;
+        String secondId = aFirst ? rawB : rawA;
+        String firstAlias = aFirst ? aliasA : aliasB;
+        String secondAlias = aFirst ? aliasB : aliasA;
+        String duoKey = firstId + "_" + secondId;
+        String duoLabel = firstAlias + " i " + secondAlias;
+        String imageUrl = playersById.get(firstId) != null ? playersById.get(firstId).getImageUrl() : null;
+
+        if (DUO_MATCH_THRESHOLDS.contains(totalDuoMatches)) {
+            MilestoneEventDto event = buildMilestoneEvent(matchId, duoKey, duoLabel, imageUrl, "DUO_MATCHES", totalDuoMatches, contextSuffix, achievedAt);
+            outMessages.add(event.message());
+            outEvents.add(event);
+        }
+        if (wonThisMatch && DUO_WIN_THRESHOLDS.contains(totalDuoWins)) {
+            MilestoneEventDto event = buildMilestoneEvent(matchId, duoKey, duoLabel, imageUrl, "DUO_WINS", totalDuoWins, contextSuffix, achievedAt);
+            outMessages.add(event.message());
+            outEvents.add(event);
+        }
+        for (Integer crossedDuoGoals : crossedThresholds(totalDuoGoals - Math.max(0, ownScore), totalDuoGoals, DUO_GOAL_THRESHOLDS)) {
+            MilestoneEventDto event = buildMilestoneEvent(matchId, duoKey, duoLabel, imageUrl, "DUO_TEAM_GOALS", crossedDuoGoals, contextSuffix, achievedAt);
+            outMessages.add(event.message());
+            outEvents.add(event);
+        }
+    }
+
+    private boolean sideContainsPair(Match.MatchSide side, String idA, String idB) {
+        if (side == null || side.getPlayers() == null || side.getPlayers().size() != 2) {
+            return false;
+        }
+        String p0 = side.getPlayers().get(0).getPlayerId();
+        String p1 = side.getPlayers().get(1).getPlayerId();
+        return (idA.equals(p0) && idB.equals(p1)) || (idA.equals(p1) && idB.equals(p0));
+    }
+
+    private String buildCompetitionContextSuffix(String leagueName, boolean isCupMatch, String cupName) {
+        String safeLeague = (leagueName != null && !leagueName.isBlank()) ? leagueName.trim() : "Liga";
+        if (!isCupMatch) {
+            return " w rozgrywkach: " + safeLeague;
+        }
+        if (cupName != null && !cupName.isBlank()) {
+            return " w rozgrywkach: " + safeLeague + " (Puchar: " + cupName.trim() + ")";
+        }
+        return " w rozgrywkach: " + safeLeague + " (mecz pucharowy)";
     }
 
     private MilestoneEventDto buildMilestoneEvent(
@@ -307,17 +436,34 @@ public class MatchService {
             String imageUrl,
             String category,
             int threshold,
+            String contextSuffix,
             LocalDateTime achievedAt
     ) {
         String id = matchId + ":" + playerId + ":" + category + ":" + threshold;
         String message = switch (category) {
-            case "MATCHES" -> alias + " rozegrał " + threshold + ". mecz w lidze!";
-            case "WINS" -> alias + " odniósł " + threshold + ". wygraną w lidze!";
-            case "GOALS" -> alias + " strzelił " + threshold + ". gola w lidze!";
-            case "ASSISTS" -> alias + " zaliczył " + threshold + ". asystę w lidze!";
-            default -> alias + " osiągnął kamień milowy (" + threshold + ")!";
+            case "MATCHES" -> alias + " rozegrał " + threshold + ". mecz" + contextSuffix + "!";
+            case "WINS" -> alias + " odniósł " + threshold + ". wygraną" + contextSuffix + "!";
+            case "GOALS" -> alias + " zdobył " + threshold + ". gola" + contextSuffix + "!";
+            case "ASSISTS" -> alias + " zaliczył " + threshold + ". asystę" + contextSuffix + "!";
+            case "DUO_MATCHES" -> alias + " rozegrali " + threshold + ". wspólny mecz" + contextSuffix + "!";
+            case "DUO_WINS" -> alias + " odnieśli " + threshold + ". wspólną wygraną" + contextSuffix + "!";
+            case "DUO_TEAM_GOALS" -> alias + " zdobyli " + threshold + ". gola drużyny" + contextSuffix + "!";
+            default -> alias + " osiągnął kamień milowy (" + threshold + ")" + contextSuffix + "!";
         };
         return new MilestoneEventDto(id, playerId, alias, imageUrl, category, threshold, message, achievedAt);
+    }
+
+    private List<Integer> crossedThresholds(int before, int after, NavigableSet<Integer> thresholds) {
+        if (after <= before) {
+            return List.of();
+        }
+        List<Integer> crossed = new ArrayList<>();
+        for (Integer threshold : thresholds) {
+            if (before < threshold && after >= threshold) {
+                crossed.add(threshold);
+            }
+        }
+        return crossed;
     }
 
     private Match.PlayerStats findPlayerInSide(Match.MatchSide side, String playerId) {

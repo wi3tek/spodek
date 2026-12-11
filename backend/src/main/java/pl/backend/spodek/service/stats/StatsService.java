@@ -51,29 +51,131 @@ public class StatsService {
     private final SeasonRepository seasonRepository;
     private final LeagueAccessService accessService;
 
-    @Cacheable(value = "stats", key = "#leagueId.concat('-').concat(#seasonId).concat('-').concat(#scope)")
     public StatsDto.Response generateFullStats(String leagueId, String seasonId, String scope) {
+        return generateFullStats(leagueId, seasonId, scope, "ALL");
+    }
+
+    @Cacheable(
+            value = "stats",
+            key = "#leagueId.concat('-').concat(#seasonId != null ? #seasonId : 'none').concat('-').concat(#scope).concat('-').concat(#competitionType != null ? #competitionType : 'ALL')"
+    )
+    public StatsDto.Response generateFullStats(String leagueId, String seasonId, String scope, String competitionType) {
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
         Map<String, Team> teamsMap = adminService.getTeamsMap();
         Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
 
-        List<Match> leagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
-        List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId);
-        List<Match> seasonMatches = matchRepository.findBySeasonIdAndFinished(seasonId, true);
+        String normalizedCompetitionType = normalizeCompetitionType(competitionType);
 
-        // Aktywni gracze ZAWSZE bazują na obecnym sezonie, aby nie pokazywać "duchów" w historii
-        Set<String> activePlayerIds = seasonMatches.stream()
+        List<Season> leagueSeasons = seasonRepository.findAll().stream()
+                .filter(s -> leagueId.equals(s.getLeagueId()))
+                .toList();
+        Map<String, Season> seasonsById = leagueSeasons.stream()
+                .filter(s -> s.getId() != null)
+                .collect(Collectors.toMap(Season::getId, s -> s, (a, b) -> a));
+
+        Set<String> allowedSeasonIds = leagueSeasons.stream()
+                .filter(s -> matchesCompetitionType(s, normalizedCompetitionType))
+                .map(Season::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        List<Match> leagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
+                .filter(Match::isFinished)
+                .toList();
+        List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId);
+
+        String effectiveSeasonId = resolveEffectiveSeasonIdForCompetitionType(
+                seasonId, normalizedCompetitionType, leagueSeasons, seasonsById
+        );
+
+        List<Match> seasonMatches = (effectiveSeasonId != null && !effectiveSeasonId.isBlank())
+                ? matchRepository.findBySeasonIdAndFinished(effectiveSeasonId, true).stream()
+                .filter(Match::isFinished)
+                .filter(m -> "ALL".equals(normalizedCompetitionType) || allowedSeasonIds.contains(m.getSeasonId()))
+                .toList()
+                : List.of();
+
+        List<Match> scopedLeagueMatches = "ALL".equals(normalizedCompetitionType)
+                ? leagueMatches
+                : leagueMatches.stream()
+                .filter(m -> m.getSeasonId() != null && allowedSeasonIds.contains(m.getSeasonId()))
+                .toList();
+
+        List<Match> targetMatches = "ALL_TIME".equalsIgnoreCase(scope) ? scopedLeagueMatches : seasonMatches;
+
+        Set<String> activePlayerIds = extractActivePlayerIds(
+                "ALL_TIME".equalsIgnoreCase(scope) && "ALL".equals(normalizedCompetitionType) && !seasonMatches.isEmpty()
+                        ? seasonMatches
+                        : targetMatches
+        );
+
+        return buildScopeStats(
+                targetMatches,
+                playersMap,
+                teamsMap,
+                leagueAliases,
+                ratingHistory,
+                activePlayerIds,
+                !"ALL".equals(normalizedCompetitionType)
+        );
+    }
+
+    private String normalizeCompetitionType(String competitionType) {
+        if (Season.COMPETITION_TYPE_CUP.equalsIgnoreCase(competitionType)) {
+            return Season.COMPETITION_TYPE_CUP;
+        }
+        if (Season.COMPETITION_TYPE_SEASON.equalsIgnoreCase(competitionType)) {
+            return Season.COMPETITION_TYPE_SEASON;
+        }
+        return "ALL";
+    }
+
+    private boolean matchesCompetitionType(Season season, String normalizedCompetitionType) {
+        if (season == null) {
+            return false;
+        }
+        if ("ALL".equals(normalizedCompetitionType)) {
+            return true;
+        }
+        return normalizedCompetitionType.equalsIgnoreCase(season.getEffectiveCompetitionType());
+    }
+
+    private String resolveEffectiveSeasonIdForCompetitionType(
+            String requestedSeasonId,
+            String normalizedCompetitionType,
+            List<Season> leagueSeasons,
+            Map<String, Season> seasonsById
+    ) {
+        if ("ALL".equals(normalizedCompetitionType)) {
+            return requestedSeasonId;
+        }
+        if (requestedSeasonId != null && !requestedSeasonId.isBlank()) {
+            Season requested = seasonsById.get(requestedSeasonId);
+            if (requested != null && matchesCompetitionType(requested, normalizedCompetitionType)) {
+                return requestedSeasonId;
+            }
+        }
+        return leagueSeasons.stream()
+                .filter(s -> matchesCompetitionType(s, normalizedCompetitionType))
+                .sorted(Comparator
+                        .comparing((Season s) -> !Season.STATUS_FINISHED.equalsIgnoreCase(s.getStatus())).reversed()
+                        .thenComparing(Season::getLastMatchAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Season::getStartDate, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(Season::getId)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Set<String> extractActivePlayerIds(List<Match> matches) {
+        return matches.stream()
+                .filter(Match::isFinished)
                 .flatMap(m -> Stream.concat(
                         (m.getHomeSide() != null && m.getHomeSide().getPlayers() != null ? m.getHomeSide().getPlayers() : List.<Match.PlayerStats>of()).stream(),
                         (m.getAwaySide() != null && m.getAwaySide().getPlayers() != null ? m.getAwaySide().getPlayers() : List.<Match.PlayerStats>of()).stream()
                 ))
                 .map(Match.PlayerStats::getPlayerId)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-
-        // Logika wyboru meczów do statystyk na podstawie zakresu
-        List<Match> targetMatches = "ALL_TIME".equalsIgnoreCase(scope) ? leagueMatches : seasonMatches;
-
-        return buildScopeStats(targetMatches, playersMap, teamsMap, leagueAliases, ratingHistory, activePlayerIds);
     }
 
     private static final NavigableSet<Integer> DUO_MATCH_THRESHOLDS =
@@ -102,6 +204,7 @@ public class StatsService {
 
         List<Match> finishedMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
         List<Match> sortedMatches = finishedMatches.stream()
+                .filter(Match::isFinished)
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
@@ -274,6 +377,7 @@ public class StatsService {
                 ? List.of()
                 : matchRepository.findByLeagueIdAndFinished(leagueId, true);
         List<Match> sortedMatches = finishedMatches.stream()
+                .filter(Match::isFinished)
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
@@ -431,6 +535,9 @@ public class StatsService {
         boolean filterSeason = targetSeasonId != null && !targetSeasonId.isBlank();
 
         for (Match m : sortedMatches) {
+            if (!m.isFinished()) {
+                continue;
+            }
             boolean inTargetSeason = filterSeason && targetSeasonId.equals(m.getSeasonId());
             int homeGoals = m.getHomeSide() != null ? m.getHomeSide().getGoals() : 0;
             int awayGoals = m.getAwaySide() != null ? m.getAwaySide().getGoals() : 0;
@@ -1594,9 +1701,17 @@ public class StatsService {
     private StatsDto.Response buildScopeStats(List<Match> matches, Map<String, Player> playersMap,
                                               Map<String, Team> teamsMap, Map<String, String> leagueAliases,
                                               List<PlayerRatingHistory> ratingHistory,
-                                              Set<String> activePlayerIds) {
+                                              Set<String> activePlayerIds,
+                                              boolean filterEloByTargetMatches) {
         if (matches.isEmpty()) {
-            return new StatsDto.Response(List.of(), List.of(), List.of(), List.of(), new StatsDto.Leaderboards(List.of(), List.of(), List.of(), List.of()));
+            return new StatsDto.Response(
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    List.of(),
+                    new StatsDto.Leaderboards(List.of(), List.of(), List.of(), List.of()),
+                    List.of()
+            );
         }
 
         Map<String, List<String>> formMap = new HashMap<>();
@@ -1640,8 +1755,18 @@ public class StatsService {
                     return new StatsDto.PlayerForm(p.getId(), p.getAlias(), last5, currentElo, maxPoint != null ? maxPoint.getRatingAfter() : BigDecimal.valueOf(1000), maxPoint != null ? maxPoint.getCreatedAt() : null, minPoint != null ? minPoint.getRatingAfter() : BigDecimal.valueOf(1000), minPoint != null ? minPoint.getCreatedAt() : null);
                 }).filter(f -> !f.lastMatches().isEmpty()).toList();
 
-        List<StatsDto.EloChartLine> eloChart = playersMap.values().stream().filter(p -> activePlayerIds.contains(p.getId())).map(p -> new StatsDto.EloChartLine(p.getAlias(), ratingHistory.stream().filter(rh -> rh.getPlayerId().equals(p.getId())).map(rh -> new StatsDto.EloPoint(rh.getCreatedAt(), rh.getRatingAfter())).toList())).filter(l -> !l.history().isEmpty()).toList();
-
+        List<StatsDto.EloChartLine> eloChart = playersMap.values().stream()
+                .filter(p -> activePlayerIds.contains(p.getId()))
+                .map(p -> new StatsDto.EloChartLine(
+                        p.getAlias(),
+                        ratingHistory.stream()
+                                .filter(rh -> rh.getPlayerId().equals(p.getId()))
+                                .filter(rh -> !filterEloByTargetMatches || (!targetMatchIds.isEmpty() && rh.getMatchId() != null && targetMatchIds.contains(rh.getMatchId())))
+                                .map(rh -> new StatsDto.EloPoint(rh.getCreatedAt(), rh.getRatingAfter()))
+                                .toList()
+                ))
+                .filter(l -> !l.history().isEmpty())
+                .toList();
         Map<String, Map<String, MatchTracker>> playedWith = new HashMap<>();
         Map<String, Map<String, MatchTracker>> playedAgainst = new HashMap<>();
 
@@ -1704,7 +1829,100 @@ public class StatsService {
 
         StatsDto.Leaderboards leaderboards = new StatsDto.Leaderboards(buildLeaderboard(goalsMap, playersMap, activePlayerIds), buildLeaderboard(assistsMap, playersMap, activePlayerIds), buildLeaderboard(yellowCardsMap, playersMap, activePlayerIds), buildLeaderboard(redCardsMap, playersMap, activePlayerIds));
 
-        return new StatsDto.Response(forms, eloChart, relations, funFacts, leaderboards);
+        List<StatsDto.CompetitionTableEntry> table = buildCompetitionTable(matches, playersMap, activePlayerIds);
+
+        return new StatsDto.Response(forms, eloChart, relations, funFacts, leaderboards, table);
+    }
+
+    private List<StatsDto.CompetitionTableEntry> buildCompetitionTable(
+            List<Match> matches,
+            Map<String, Player> playersMap,
+            Set<String> activePlayerIds
+    ) {
+        if (matches == null || matches.isEmpty()) {
+            return List.of();
+        }
+        Map<String, MatchTracker> trackers = new HashMap<>();
+        for (Match m : matches) {
+            if (!m.isFinished()) {
+                continue;
+            }
+            accumulateTableSide(m.getHomeSide(), m.getAwaySide(), trackers);
+            accumulateTableSide(m.getAwaySide(), m.getHomeSide(), trackers);
+        }
+
+        List<StatsDto.CompetitionTableEntry> unsorted = trackers.entrySet().stream()
+                .filter(e -> activePlayerIds.isEmpty() || activePlayerIds.contains(e.getKey()))
+                .filter(e -> e.getValue().getMatches() > 0)
+                .map(e -> {
+                    String pId = e.getKey();
+                    Player p = playersMap.get(pId);
+                    String alias = p != null && p.getAlias() != null ? p.getAlias() : "Nieznany";
+                    String imageUrl = p != null ? p.getImageUrl() : null;
+                    MatchTracker tr = e.getValue();
+                    int points = tr.getWins() * 3 + tr.getDraws();
+                    int gd = tr.getGoalsFor() - tr.getGoalsAgainst();
+                    double winPct = computeWinPercentage(tr.getWins(), tr.getMatches());
+                    return new StatsDto.CompetitionTableEntry(
+                            0,
+                            pId,
+                            alias,
+                            imageUrl,
+                            tr.getMatches(),
+                            tr.getWins(),
+                            tr.getDraws(),
+                            tr.getLosses(),
+                            tr.getGoalsFor(),
+                            tr.getGoalsAgainst(),
+                            gd,
+                            points,
+                            winPct
+                    );
+                })
+                .sorted(Comparator
+                        .comparingInt(StatsDto.CompetitionTableEntry::points).reversed()
+                        .thenComparing(Comparator.comparingInt(StatsDto.CompetitionTableEntry::goalDifference).reversed())
+                        .thenComparing(Comparator.comparingInt(StatsDto.CompetitionTableEntry::goalsFor).reversed())
+                        .thenComparing(Comparator.comparingInt(StatsDto.CompetitionTableEntry::wins).reversed())
+                        .thenComparing(StatsDto.CompetitionTableEntry::alias, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<StatsDto.CompetitionTableEntry> ranked = new ArrayList<>(unsorted.size());
+        for (int i = 0; i < unsorted.size(); i++) {
+            StatsDto.CompetitionTableEntry row = unsorted.get(i);
+            ranked.add(new StatsDto.CompetitionTableEntry(
+                    i + 1,
+                    row.playerId(),
+                    row.alias(),
+                    row.imageUrl(),
+                    row.matchesPlayed(),
+                    row.wins(),
+                    row.draws(),
+                    row.losses(),
+                    row.goalsFor(),
+                    row.goalsAgainst(),
+                    row.goalDifference(),
+                    row.points(),
+                    row.winPercentage()
+            ));
+        }
+        return ranked;
+    }
+
+    private void accumulateTableSide(Match.MatchSide side, Match.MatchSide oppSide, Map<String, MatchTracker> trackers) {
+        if (side == null || side.getPlayers() == null || oppSide == null) {
+            return;
+        }
+        boolean isWin = side.getGoals() > oppSide.getGoals();
+        boolean isDraw = side.getGoals() == oppSide.getGoals();
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            String pId = ps.getPlayerId();
+            if (pId == null || pId.isBlank()) {
+                continue;
+            }
+            trackers.computeIfAbsent(pId, k -> new MatchTracker())
+                    .addMatch(isWin, isDraw, side.getGoals(), oppSide.getGoals());
+        }
     }
 
     private void processMatchForFormAndStats(Match m, Match.MatchSide side, Match.MatchSide oppSide,

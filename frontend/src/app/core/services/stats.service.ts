@@ -3,11 +3,19 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { TeamShieldStyle } from '../models/team.model';
+
+export type CompetitionTypeFilter = 'ALL' | 'SEASON' | 'CUP';
+
+export interface FunFactItem {
+  label: string;
+  value: string;
+}
+
 export interface FunFact {
   title: string;
   description: string;
   icon: string;
-  items: FunFactItem[]; // NOWE POLE
+  items: FunFactItem[];
 }
 
 export interface PlayerForm {
@@ -15,32 +23,22 @@ export interface PlayerForm {
   alias: string;
   lastMatches: string[];
   currentElo: number;
-  maxElo: number; // NOWE
-  maxEloDate: string; // NOWE
-  minElo: number; // NOWE
-  minEloDate: string; // NOWE
+  maxElo: number;
+  maxEloDate: string;
+  minElo: number;
+  minEloDate: string;
 }
 
 export interface Relation {
   opponentOrPartnerAlias: string;
   matches: number;
   wins: number;
-  draws: number; // NOWE
-  losses: number; // NOWE
+  draws: number;
+  losses: number;
   goalsScoredForTeam: number;
   goalsLostForTeam: number;
 }
 
-export interface PlayerRelations {
-  playerId: string;
-  alias: string;
-  playedWith: Relation[];
-  playedAgainst: Relation[];
-}
-
-// ----------------------------------------------------
-// NOWE INTERFEJSY DO WYKRESU ELO (Rozwiązanie błędu)
-// ----------------------------------------------------
 export interface EloPoint {
   date: string;
   elo: number;
@@ -72,7 +70,31 @@ export interface FavoriteTeam {
   matches: number;
   wins: number;
   goalsScored: number;
-  goalsConceded: number; // NOWE POLE
+  goalsConceded: number;
+}
+
+export interface PlayerRelations {
+  playerId: string;
+  alias: string;
+  playedWith: Relation[];
+  playedAgainst: Relation[];
+  favoriteTeams: FavoriteTeam[];
+}
+
+export interface CompetitionTableEntry {
+  rank: number;
+  playerId: string;
+  alias: string;
+  imageUrl?: string | null;
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+  points: number;
+  winPercentage: number;
 }
 
 export interface StreakMetric {
@@ -133,28 +155,13 @@ export interface PlayerProfileStatsResponse {
   global?: GlobalProfileStats | null;
 }
 
-export interface PlayerRelations {
-  playerId: string;
-  alias: string;
-  playedWith: Relation[];
-  playedAgainst: Relation[];
-  favoriteTeams: FavoriteTeam[]; // NOWE
-}
-
-export interface FunFactItem {
-  label: string;
-  value: string;
-}
-
-// ----------------------------------------------------
-// JEDNA WŁAŚCIWA WERSJA STATS RESPONSE:
-// ----------------------------------------------------
 export interface StatsResponse {
   forms: PlayerForm[];
   eloChart: EloChartLine[];
   relations: PlayerRelations[];
   funFacts: FunFact[];
   leaderboards: Leaderboards;
+  table?: CompetitionTableEntry[];
 }
 
 export interface PlayerRecentMatch {
@@ -368,14 +375,17 @@ export class StatsService {
     isReadOnly: boolean,
     scope: string,
     seasonCode?: string | null,
+    competitionType: CompetitionTypeFilter = 'ALL',
   ): Observable<StatsResponse> {
+    const encodedType = encodeURIComponent(competitionType);
     if (isReadOnly && seasonCode) {
       return this.http.get<StatsResponse>(
-        `${environment.apiUrl}/public/live/stats/code/${encodeURIComponent(seasonCode)}?scope=${encodeURIComponent(scope)}`,
+        `${environment.apiUrl}/public/live/stats/code/${encodeURIComponent(seasonCode)}?scope=${encodeURIComponent(scope)}&competitionType=${encodedType}`,
       );
     }
+    const seasonParam = seasonId ? `seasonId=${encodeURIComponent(seasonId)}&` : '';
     return this.http.get<StatsResponse>(
-      `${environment.apiUrl}/stats/${leagueId}?seasonId=${seasonId}&scope=${scope}`,
+      `${environment.apiUrl}/stats/${encodeURIComponent(leagueId)}?${seasonParam}scope=${encodeURIComponent(scope)}&competitionType=${encodedType}`,
     );
   }
 

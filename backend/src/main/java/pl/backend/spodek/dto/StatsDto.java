@@ -7,13 +7,40 @@ import java.util.List;
 
 public class StatsDto {
 
+    public record CompetitionTableEntry(
+            int rank,
+            String playerId,
+            String alias,
+            String imageUrl,
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int goalsFor,
+            int goalsAgainst,
+            int goalDifference,
+            int points,
+            double winPercentage
+    ) {
+    }
+
     public record Response(
             List<PlayerForm> forms,
             List<EloChartLine> eloChart,
             List<PlayerRelations> relations,
             List<FunFact> funFacts,
-            Leaderboards leaderboards // NOWE POLE
+            Leaderboards leaderboards,
+            List<CompetitionTableEntry> table
     ) {
+        public Response(
+                List<PlayerForm> forms,
+                List<EloChartLine> eloChart,
+                List<PlayerRelations> relations,
+                List<FunFact> funFacts,
+                Leaderboards leaderboards
+        ) {
+            this(forms, eloChart, relations, funFacts, leaderboards, List.of());
+        }
     }
 
     // NOWE REKORDY DLA KLASYFIKACJI

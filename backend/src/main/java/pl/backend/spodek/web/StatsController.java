@@ -21,16 +21,30 @@ public class StatsController {
     @GetMapping("/{leagueId}")
     public ResponseEntity<StatsDto.Response> getStats(
             @PathVariable String leagueId,
-            @RequestParam String seasonId,
-            @RequestParam(defaultValue = "SEASON") String scope
+            @RequestParam(required = false) String seasonId,
+            @RequestParam(defaultValue = "SEASON") String scope,
+            @RequestParam(defaultValue = "ALL") String competitionType
     ) {
         accessService.assertCanViewLeague(leagueId);
-        Season season = accessService.getSeasonOrThrow(seasonId);
-        if (!leagueId.equals(season.getLeagueId())) {
-            throw new AccessDeniedException("Wskazany sezon nie należy do tej ligi");
+        if (seasonId != null && !seasonId.isBlank()) {
+            Season season = accessService.getSeasonOrThrow(seasonId);
+            if (!leagueId.equals(season.getLeagueId())) {
+                throw new AccessDeniedException("Wskazany sezon nie należy do tej ligi");
+            }
         }
         String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
-        return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId, normalizedScope));
+        String normalizedCompetitionType = normalizeCompetitionType(competitionType);
+        return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId, normalizedScope, normalizedCompetitionType));
+    }
+
+    private String normalizeCompetitionType(String competitionType) {
+        if (Season.COMPETITION_TYPE_CUP.equalsIgnoreCase(competitionType)) {
+            return Season.COMPETITION_TYPE_CUP;
+        }
+        if (Season.COMPETITION_TYPE_SEASON.equalsIgnoreCase(competitionType)) {
+            return Season.COMPETITION_TYPE_SEASON;
+        }
+        return "ALL";
     }
 
     @GetMapping("/{leagueId}/players/{playerId}")

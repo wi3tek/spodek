@@ -32,7 +32,7 @@ const AUTO_CLOSE_MS = 10000;
         class="confetti-modal-card animate-in"
         role="dialog"
         aria-modal="true"
-        [attr.aria-label]="i18n.pick('Jubileusz w lidze', 'League milestone')"
+        [attr.aria-label]="i18n.pick('Jubileusz w rozgrywkach', 'Competition milestone')"
         (click)="$event.stopPropagation()"
       >
         <button
@@ -49,8 +49,8 @@ const AUTO_CLOSE_MS = 10000;
           <span>
             {{
               events().length > 1
-                ? i18n.pick('JUBILEUSZE W LIDZE!', 'LEAGUE MILESTONES!')
-                : i18n.pick('JUBILEUSZ W LIDZE!', 'LEAGUE MILESTONE!')
+                ? i18n.pick('JUBILEUSZE W ROZGRYWKACH!', 'COMPETITION MILESTONES!')
+                : i18n.pick('JUBILEUSZ W ROZGRYWKACH!', 'COMPETITION MILESTONE!')
             }}
           </span>
         </div>
@@ -414,10 +414,13 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
   categoryIcon(category: string): SpodaIconName {
     switch (category) {
       case 'MATCHES':
+      case 'DUO_MATCHES':
         return 'football';
       case 'WINS':
+      case 'DUO_WINS':
         return 'trophy';
       case 'GOALS':
+      case 'DUO_TEAM_GOALS':
         return 'target';
       case 'ASSISTS':
         return 'assist';
@@ -436,6 +439,12 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
         return this.i18n.pick(`${threshold}. gol`, `${threshold}th goal`);
       case 'ASSISTS':
         return this.i18n.pick(`${threshold}. asysta`, `${threshold}th assist`);
+      case 'DUO_MATCHES':
+        return this.i18n.pick(`${threshold}. wspólny mecz`, `${threshold}th shared match`);
+      case 'DUO_WINS':
+        return this.i18n.pick(`${threshold}. wspólna wygrana`, `${threshold}th shared win`);
+      case 'DUO_TEAM_GOALS':
+        return this.i18n.pick(`${threshold}. gol drużyny`, `${threshold}th team goal`);
       default:
         return `${threshold}`;
     }
@@ -443,30 +452,57 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
 
   formatHeadline(ev: MilestoneEvent): string {
     if (this.i18n.lang() === 'en') {
+      const compName = this.extractCompetitionName(ev.message);
+      const suffix = compName ? ` in ${compName}!` : '!';
       switch (ev.category) {
         case 'MATCHES':
-          return `${ev.playerAlias} played their ${ev.threshold}th league match!`;
+          return `${ev.playerAlias} played their ${ev.threshold}th match${suffix}`;
         case 'WINS':
-          return `${ev.playerAlias} reached ${ev.threshold} league wins!`;
+          return `${ev.playerAlias} reached ${ev.threshold} wins${suffix}`;
         case 'GOALS':
-          return `${ev.playerAlias} scored their ${ev.threshold}th league goal!`;
+          return `${ev.playerAlias} scored their ${ev.threshold}th goal${suffix}`;
         case 'ASSISTS':
-          return `${ev.playerAlias} recorded their ${ev.threshold}th league assist!`;
+          return `${ev.playerAlias} recorded their ${ev.threshold}th assist${suffix}`;
+        case 'DUO_MATCHES':
+          return `${ev.playerAlias} played their ${ev.threshold}th shared match${suffix}`;
+        case 'DUO_WINS':
+          return `${ev.playerAlias} reached ${ev.threshold} shared wins${suffix}`;
+        case 'DUO_TEAM_GOALS':
+          return `${ev.playerAlias} scored their ${ev.threshold}th team goal${suffix}`;
         default:
           return ev.message;
       }
     }
+
+    if (ev.message && ev.message.trim().length > 0) {
+      return ev.message;
+    }
+
     switch (ev.category) {
       case 'MATCHES':
-        return `${ev.playerAlias} rozegrał ${ev.threshold}. mecz w lidze!`;
+        return `${ev.playerAlias} rozegrał ${ev.threshold}. mecz!`;
       case 'WINS':
-        return `${ev.playerAlias} odniósł ${ev.threshold}. wygraną w lidze!`;
+        return `${ev.playerAlias} odniósł ${ev.threshold}. wygraną!`;
       case 'GOALS':
-        return `${ev.playerAlias} strzelił ${ev.threshold}. gola w lidze!`;
+        return `${ev.playerAlias} zdobył ${ev.threshold}. gola!`;
       case 'ASSISTS':
-        return `${ev.playerAlias} zaliczył ${ev.threshold}. asystę w lidze!`;
+        return `${ev.playerAlias} zaliczył ${ev.threshold}. asystę!`;
+      case 'DUO_MATCHES':
+        return `${ev.playerAlias} rozegrali ${ev.threshold}. wspólny mecz!`;
+      case 'DUO_WINS':
+        return `${ev.playerAlias} odnieśli ${ev.threshold}. wspólną wygraną!`;
+      case 'DUO_TEAM_GOALS':
+        return `${ev.playerAlias} zdobyli ${ev.threshold}. gola drużyny!`;
       default:
-        return ev.message;
+        return `${ev.playerAlias} osiągnął kamień milowy (${ev.threshold})!`;
     }
+  }
+
+  private extractCompetitionName(message?: string): string | null {
+    if (!message) return null;
+    const marker = ' w rozgrywkach: ';
+    const idx = message.indexOf(marker);
+    if (idx === -1) return null;
+    return message.slice(idx + marker.length).replace(/!+$/, '').trim() || null;
   }
 }
