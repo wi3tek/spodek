@@ -7,7 +7,7 @@ import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {EditorCandidate, SeasonService} from '../../core/services/season.service';
 import {Season} from '../../core/models/season.model';
-import {League, LeagueMatchFormat, LeaguePlayerEntry} from '../../core/models/league.model';
+import {GlobalLeagueTableResponse, League, LeagueMatchFormat, LeaguePlayerEntry} from '../../core/models/league.model';
 import {Player} from '../../core/models/player.model';
 import {AdminService} from '../../core/services/admin.service';
 import {PlayerModalComponent} from '../admin/player-modal/player-modal.component';
@@ -24,6 +24,8 @@ import {SpodaIconComponent} from '../../shared/components/spoda-icon/spoda-icon.
 import {LeagueFormModalComponent} from '../../shared/components/league-form-modal/league-form-modal.component';
 import {CupFormModalComponent} from './components/cup-form-modal.component';
 import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/add-player-modal.component';
+import {LeagueGlobalTablePanelComponent} from './components/league-global-table-panel/league-global-table-panel';
+import {PlayerProfileModalComponent} from '../../shared/components/player-profile-modal/player-profile-modal.component';
 
 @Component({
   selector: 'app-league-seasons',
@@ -38,6 +40,8 @@ import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/
     LeagueFormModalComponent,
     CupFormModalComponent,
     AddPlayerModalComponent,
+    LeagueGlobalTablePanelComponent,
+    PlayerProfileModalComponent,
   ],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
@@ -56,6 +60,11 @@ export class LeagueSeasonsComponent implements OnInit {
   private friendService = inject(FriendService);
   private claimService = inject(PlayerClaimService);
   public i18n = inject(I18nService);
+
+  activeLeagueTab = signal<'overview' | 'global-table'>('overview');
+  globalTableData = signal<GlobalLeagueTableResponse | null>(null);
+  isLoadingGlobalTable = signal<boolean>(false);
+  selectedProfilePlayerId = signal<string | null>(null);
 
   aliasEditId = signal<string | null>(null);
   aliasDraft = signal('');
@@ -129,6 +138,9 @@ export class LeagueSeasonsComponent implements OnInit {
 
   @HostListener('document:click')
   onDocumentClick() {
+    if (this.selectedProfilePlayerId()) {
+      this.selectedProfilePlayerId.set(null);
+    }
     if (this.showLeagueActionsMenu()) {
       this.showLeagueActionsMenu.set(false);
     }
@@ -170,6 +182,8 @@ export class LeagueSeasonsComponent implements OnInit {
       .subscribe((id) => {
         if (!id) return;
         this.leagueId.set(id);
+        this.activeLeagueTab.set('overview');
+        this.globalTableData.set(null);
         const navLeague = history.state?.league as League | undefined;
         if (navLeague && navLeague.id === id) {
           this.league.set(navLeague);
@@ -181,6 +195,47 @@ export class LeagueSeasonsComponent implements OnInit {
         }
         this.loadData(id);
       });
+  }
+
+  setLeagueTab(tab: 'overview' | 'global-table') {
+    this.activeLeagueTab.set(tab);
+    const id = this.leagueId();
+    if (tab === 'global-table' && id && !this.globalTableData() && !this.isLoadingGlobalTable()) {
+      this.loadGlobalTable(id);
+    }
+  }
+
+  loadGlobalTable(id: string, skipLoading = false) {
+    this.isLoadingGlobalTable.set(true);
+    this.leagueService
+      .getLeagueGlobalTable(id, skipLoading)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          if (this.leagueId() !== id) return;
+          this.globalTableData.set(res);
+          this.isLoadingGlobalTable.set(false);
+        },
+        error: () => {
+          if (this.leagueId() === id) {
+            this.isLoadingGlobalTable.set(false);
+          }
+        },
+      });
+  }
+
+  private invalidateGlobalTable() {
+    const id = this.leagueId();
+    if (this.activeLeagueTab() === 'global-table' && id) {
+      this.loadGlobalTable(id, true);
+    } else {
+      this.globalTableData.set(null);
+    }
+  }
+
+  openPlayerProfile(playerId: string) {
+    if (!playerId) return;
+    this.selectedProfilePlayerId.set(playerId);
   }
 
   loadData(id: string) {
@@ -658,6 +713,7 @@ export class LeagueSeasonsComponent implements OnInit {
     this.closePlayerModal();
     if (this.leagueId()) {
       this.loadLeaguePlayers(this.leagueId()!, this.playersPage());
+      this.invalidateGlobalTable();
     }
   }
 
@@ -691,6 +747,7 @@ export class LeagueSeasonsComponent implements OnInit {
     this.league.update((curr) => (curr ? {...curr, rosterCount: (curr.rosterCount ?? 0) + 1} : curr));
     if (id) {
       this.loadLeaguePlayers(id, 0);
+      this.invalidateGlobalTable();
     }
   }
 
@@ -722,6 +779,7 @@ export class LeagueSeasonsComponent implements OnInit {
         this.cancelAliasEdit();
         this.toast.show(this.i18n.pick('Zapisano ksywkę w lidze', 'League nickname saved'));
         this.loadLeaguePlayers(leagueId, this.playersPage());
+        this.invalidateGlobalTable();
       },
       error: (err) => {
         this.aliasSaving.set(false);
@@ -741,6 +799,7 @@ export class LeagueSeasonsComponent implements OnInit {
       next: () => {
         this.toast.show(this.i18n.pick('Przywrócono globalną ksywkę', 'Global nickname restored'));
         this.loadLeaguePlayers(leagueId, this.playersPage());
+        this.invalidateGlobalTable();
       },
       error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć ksywki.', 'Cannot remove nickname.'), 'error'),
     });
@@ -765,6 +824,7 @@ export class LeagueSeasonsComponent implements OnInit {
           this.toast.show(`${this.i18n.pick('Usunięto gracza', 'Deleted player')} ${player.alias}`);
           if (this.leagueId()) {
             this.loadLeaguePlayers(this.leagueId()!, 0);
+            this.invalidateGlobalTable();
           }
         },
         error: (err) => {
@@ -799,6 +859,7 @@ export class LeagueSeasonsComponent implements OnInit {
             curr ? {...curr, rosterCount: Math.max(0, (curr.rosterCount ?? 1) - 1)} : curr,
           );
           this.loadLeaguePlayers(lid, 0);
+          this.invalidateGlobalTable();
         },
         error: (err) => {
           this.mutatingPlayerId.set(null);

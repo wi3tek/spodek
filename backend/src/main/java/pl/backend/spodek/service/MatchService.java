@@ -61,12 +61,12 @@ public class MatchService {
 
     public record MatchSaveResult(Match match, List<MilestoneEventDto> milestones) {}
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public Match createMatch(Match match) {
         return createMatchWithMilestones(match).match();
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public MatchSaveResult createMatchWithMilestones(Match match) {
         validateMatchHeader(match);
         sanitizeAndValidateCupMatchFields(match);
@@ -545,12 +545,12 @@ public class MatchService {
         });
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public Match updateMatch(String matchId, Match matchDetails) {
         return updateMatchWithMilestones(matchId, matchDetails).match();
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public MatchSaveResult updateMatchWithMilestones(String matchId, Match matchDetails) {
         validateMatchHeader(matchDetails);
         sanitizeAndValidateCupMatchFields(matchDetails);
@@ -707,7 +707,7 @@ public class MatchService {
         }
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse" }, allEntries = true)
+    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public void deleteMatch(String matchId) {
         Match existingMatch = matchRepository.findById(matchId)
                 .orElseThrow(() -> new IllegalArgumentException("Mecz o podanym ID nie istnieje: " + matchId));

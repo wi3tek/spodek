@@ -1,0 +1,410 @@
+<section class="card global-table-panel animate-in" aria-label="Tabela wszechczasów">
+  <div class="panel-header global-table-header">
+    <div class="panel-title-block">
+      <h2>
+        <app-spoda-icon name="table" [size]="18" />
+        {{ i18n.pick('Tabela wszechczasów', 'All-time table') }}
+        <span class="spoda-badge" style="margin-left: 6px;">{{ visibleSortedRows().length }}</span>
+      </h2>
+      <p class="panel-subtitle">
+        {{
+        selectedCompetitionType() === 'CUP'
+        ? i18n.pick('Zbiorczy bilans graczy ze wszystkich pucharów ligi', 'Cumulative player stats across all league cups')
+        : selectedCompetitionType() === 'ALL'
+        ? i18n.pick('Zbiorczy bilans graczy ze wszystkich sezonów i pucharów', 'Cumulative player stats across all seasons and cups')
+        : i18n.pick('Zbiorczy bilans indywidualny ze wszystkich sezonów ligi (aktywnych i zakończonych)', 'Cumulative individual standings across all league seasons (active & finished)')
+        }}
+      </p>
+    </div>
+
+    <div class="global-header-controls">
+      @if (showCompetitionSwitcher()) {
+      <div class="filter-pills" role="group" [attr.aria-label]="i18n.pick('Zakres rozgrywek', 'Competition scope')">
+        @for (comp of availableCompetitionTypes(); track comp) {
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="selectedCompetitionType() === comp"
+          (click)="selectCompetitionType(comp)"
+        >
+          {{ getCompetitionLabel(comp) }}
+        </button>
+        }
+      </div>
+      }
+
+      @if (showFormatSwitcher()) {
+      <div class="filter-pills" role="group" [attr.aria-label]="i18n.pick('Format meczów', 'Match format')">
+        @for (fmt of availableFormats(); track fmt) {
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="selectedMatchFormat() === fmt"
+          (click)="selectMatchFormat(fmt)"
+        >
+          {{ getFormatLabel(fmt) }}
+        </button>
+        }
+      </div>
+      }
+
+      @if (hiddenPlayersList().length > 0) {
+      <button
+        type="button"
+        class="hidden-players-trigger"
+        (click)="showHiddenModal.set(true)"
+        [title]="i18n.pick('Pokaż ukrytych graczy i przywróć ich do tabeli', 'Show hidden players and restore them to the table')"
+      >
+        <app-spoda-icon name="eye" [size]="14" />
+        <span>{{ i18n.pick('Ukryci', 'Hidden') }} ({{ hiddenPlayersList().length }})</span>
+      </button>
+      }
+    </div>
+  </div>
+
+  @if (isLoading()) {
+  <div class="global-skeleton-list" aria-busy="true">
+    <div class="spoda-skeleton spoda-skeleton--line" style="height: 36px; width: 100%;"></div>
+    <div class="spoda-skeleton spoda-skeleton--line" style="height: 44px; width: 100%;"></div>
+    <div class="spoda-skeleton spoda-skeleton--line" style="height: 44px; width: 100%;"></div>
+    <div class="spoda-skeleton spoda-skeleton--line" style="height: 44px; width: 100%;"></div>
+    <div class="spoda-skeleton spoda-skeleton--line" style="height: 44px; width: 100%;"></div>
+    <div class="spoda-skeleton spoda-skeleton--line" style="height: 44px; width: 100%;"></div>
+  </div>
+  } @else if (visibleSortedRows().length === 0) {
+  <div class="empty-box">
+    <span class="empty-icon"><app-spoda-icon name="table" [size]="28" /></span>
+    <p>
+      {{
+      hiddenPlayersList().length > 0
+      ? i18n.pick('Wszyscy gracze zostali ukryci z widoku tabeli. Kliknij „Ukryci” w prawym górnym rogu, aby ich przywrócić.', 'All players are hidden from this table view. Click “Hidden” in the top-right corner to restore them.')
+      : i18n.pick('Brak graczy do wyświetlenia w tej lidze.', 'No players to display in this league.')
+      }}
+    </p>
+  </div>
+  } @else {
+  <div class="global-table-wrap">
+    <table class="global-table">
+      <thead>
+      <tr>
+        <th class="col-pos">{{ i18n.pick('Poz', 'Pos') }}</th>
+        <th (click)="toggleSort('alias')" class="sortable col-player">
+          {{ i18n.pick('Gracz', 'Player') }}
+          @if (sortKey() === 'alias') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('matchesPlayed')" class="sortable center col-matches" [title]="i18n.pick('Rozegrane mecze', 'Matches played')">
+          {{ i18n.pick('M', 'P') }}
+          @if (sortKey() === 'matchesPlayed') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('wins')" class="sortable center col-landscape" [title]="i18n.pick('Wygrane', 'Wins')">
+          {{ i18n.pick('W', 'W') }}
+          @if (sortKey() === 'wins') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('draws')" class="sortable center col-landscape" [title]="i18n.pick('Remisy', 'Draws')">
+          {{ i18n.pick('R', 'D') }}
+          @if (sortKey() === 'draws') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('losses')" class="sortable center col-landscape" [title]="i18n.pick('Porażki', 'Losses')">
+          {{ i18n.pick('P', 'L') }}
+          @if (sortKey() === 'losses') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('individualGoals')" class="sortable center col-landscape" [title]="i18n.pick('Gole indywidualne', 'Individual goals')">
+          <app-spoda-icon name="football" [size]="13" />
+          @if (sortKey() === 'individualGoals') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('assists')" class="sortable center col-landscape" [title]="i18n.pick('Asysty indywidualne', 'Individual assists')">
+          <app-spoda-icon name="assist" [size]="13" />
+          @if (sortKey() === 'assists') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        @if (hasAnyOwnGoal()) {
+        <th (click)="toggleSort('ownGoals')" class="sortable center col-desktop" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">
+          {{ i18n.pick('SB', 'OG') }}
+          @if (sortKey() === 'ownGoals') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        }
+        <th (click)="toggleSort('goalsScored')" class="sortable center col-tablet" [title]="i18n.pick('Bramki zdobyte w meczach gracza', 'Team goals scored')">
+          {{ i18n.pick('BZ', 'GF') }}
+          @if (sortKey() === 'goalsScored') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('goalsLost')" class="sortable center col-tablet" [title]="i18n.pick('Bramki stracone w meczach gracza', 'Team goals conceded')">
+          {{ i18n.pick('BS', 'GA') }}
+          @if (sortKey() === 'goalsLost') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('goalDifference')" class="sortable center col-landscape" [title]="i18n.pick('Bilans bramkowy (+/-)', 'Goal difference (+/-)')">
+          +/-
+          @if (sortKey() === 'goalDifference') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('yellowCards')" class="sortable center col-desktop" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">
+          <app-spoda-icon name="card-yellow" [size]="13" />
+          @if (sortKey() === 'yellowCards') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('redCards')" class="sortable center col-desktop" [title]="i18n.pick('Czerwone kartki', 'Red cards')">
+          <app-spoda-icon name="card-red" [size]="13" />
+          @if (sortKey() === 'redCards') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        @if (isEloColumnVisible()) {
+        <th (click)="toggleSort('currentElo')" class="sortable center col-elo" [title]="i18n.pick('Aktualny ranking ELO w lidze', 'Current league ELO rating')">
+          ELO
+          @if (sortKey() === 'currentElo') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        }
+        <th (click)="toggleSort('points')" class="sortable center col-landscape" [title]="i18n.pick('Punkty', 'Points')">
+          {{ i18n.pick('Pkt', 'Pts') }}
+          @if (sortKey() === 'points') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('winRatio')" class="sortable highlight col-winratio" [title]="i18n.pick('Współczynnik punktów na mecz', 'Points per match ratio')">
+          {{ i18n.pick('WSP.W', 'WIN RATIO') }}
+          @if (sortKey() === 'winRatio') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th class="col-actions center" [attr.aria-label]="i18n.pick('Akcje', 'Actions')"></th>
+      </tr>
+      </thead>
+
+      <tbody>
+      @for (row of visibleSortedRows(); track row.playerId; let i = $index) {
+      @let isLive = livePlayerSet().has(row.playerId);
+      @let isExpanded = expandedPlayerId() === row.playerId;
+      <tr
+        class="global-row"
+        [class.global-row--live]="isLive"
+        [class.global-row--expanded]="isExpanded"
+        (click)="toggleRowExpand(row.playerId)"
+      >
+        <td class="col-pos">{{ i + 1 }}</td>
+
+        <td class="col-player">
+          <div class="player-cell">
+            <button
+              type="button"
+              class="player-trigger"
+              (click)="$event.stopPropagation(); playerClickOut.emit(row.playerId)"
+              [title]="i18n.pick('Otwórz kartę gracza w lidze', 'Open player league card')"
+            >
+              <app-player-avatar
+                [alias]="row.alias"
+                [imageUrl]="row.imageUrl || undefined"
+                fontSize="0.88rem"
+              />
+            </button>
+
+            @if (row.verifiedAccount) {
+            <span
+              class="verified-mark"
+              [title]="i18n.pick('Konto zweryfikowane', 'Verified account')"
+              [attr.aria-label]="i18n.pick('Konto zweryfikowane', 'Verified account')"
+            >✓</span>
+            }
+
+            @if (isLive) {
+            <span
+              class="live-match-pill"
+              [title]="i18n.pick('Gracz aktualnie rozgrywa mecz na żywo', 'Player is currently in a live match')"
+            >
+                      <span class="live-ball-pulse" aria-hidden="true">
+                        <app-spoda-icon name="football" [size]="12" />
+                      </span>
+                      <span class="live-text">{{ i18n.pick('w trakcie', 'live') }}</span>
+                    </span>
+            }
+          </div>
+        </td>
+
+        <td class="center col-matches">{{ row.matchesPlayed }}</td>
+        <td class="center col-landscape stat-win">{{ row.wins }}</td>
+        <td class="center col-landscape stat-draw">{{ row.draws }}</td>
+        <td class="center col-landscape stat-loss">{{ row.losses }}</td>
+        <td class="center col-landscape">{{ row.individualGoals }}</td>
+        <td class="center col-landscape">{{ row.assists }}</td>
+        @if (hasAnyOwnGoal()) {
+        <td class="center col-desktop">{{ row.ownGoals }}</td>
+        }
+        <td class="center col-tablet">{{ row.goalsScored }}</td>
+        <td class="center col-tablet">{{ row.goalsLost }}</td>
+        <td
+          class="center col-landscape"
+          [class.stat-win]="row.goalDifference > 0"
+          [class.stat-loss]="row.goalDifference < 0"
+          [class.stat-draw]="row.goalDifference === 0"
+        >
+          {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
+        </td>
+        <td class="center col-desktop">{{ row.yellowCards }}</td>
+        <td class="center col-desktop">{{ row.redCards }}</td>
+
+        @if (isEloColumnVisible()) {
+        <td class="center col-elo">
+          <div class="elo-stack">
+            <span class="elo-main">{{ row.currentElo | number:'1.0-0' }}</span>
+            @if (row.eloDifference !== 0) {
+            <small
+              class="elo-diff"
+              [class.stat-win]="row.eloDifference > 0"
+              [class.stat-loss]="row.eloDifference < 0"
+            >
+              {{ row.eloDifference > 0 ? '+' : '' }}{{ row.eloDifference | number:'1.0-0' }}
+            </small>
+            }
+          </div>
+        </td>
+        }
+
+        <td class="center col-landscape" style="font-weight: 700;">{{ row.points }}</td>
+        <td class="highlight-val col-winratio">{{ row.winRatio | number:'1.2-2' }}</td>
+
+        <td class="center col-actions" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="hide-row-btn"
+            (click)="hidePlayer(row.playerId, $event)"
+            [title]="i18n.pick('Ukryj gracza z widoku tabeli', 'Hide player from table view')"
+            [attr.aria-label]="i18n.pick('Ukryj gracza', 'Hide player')"
+          >
+            <app-spoda-icon name="x" [size]="13" />
+          </button>
+        </td>
+      </tr>
+
+      @if (isExpanded) {
+      <tr class="mobile-detail-row">
+        <td [attr.colspan]="isEloColumnVisible() ? 6 : 5">
+          <div class="mobile-detail-card animate-in">
+            <div class="mobile-detail-grid">
+              <div class="md-item">
+                <span class="md-lbl">{{ i18n.pick('Bilans (W-R-P)', 'Record (W-D-L)') }}</span>
+                <strong class="md-val">
+                  <span class="stat-win">{{ row.wins }}</span> -
+                  <span class="stat-draw">{{ row.draws }}</span> -
+                  <span class="stat-loss">{{ row.losses }}</span>
+                </strong>
+              </div>
+              <div class="md-item">
+                <span class="md-lbl">{{ i18n.pick('Punkty', 'Points') }}</span>
+                <strong class="md-val">{{ row.points }}</strong>
+              </div>
+              <div class="md-item">
+                <span class="md-lbl">{{ i18n.pick('Gole / Asysty', 'Goals / Assists') }}</span>
+                <strong class="md-val">{{ row.individualGoals }} / {{ row.assists }}</strong>
+              </div>
+              <div class="md-item">
+                <span class="md-lbl">{{ i18n.pick('Bramki (+/-)', 'Team Goals (+/-)') }}</span>
+                <strong class="md-val">
+                  {{ row.goalsScored }}:{{ row.goalsLost }} ({{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }})
+                </strong>
+              </div>
+              <div class="md-item">
+                <span class="md-lbl">{{ i18n.pick('Kartki (Ż / C)', 'Cards (Y / R)') }}</span>
+                <strong class="md-val">{{ row.yellowCards }} / {{ row.redCards }}</strong>
+              </div>
+              @if (row.ownGoals > 0) {
+              <div class="md-item">
+                <span class="md-lbl">{{ i18n.pick('Samobóje', 'Own goals') }}</span>
+                <strong class="md-val">{{ row.ownGoals }}</strong>
+              </div>
+              }
+            </div>
+
+            <div class="mobile-detail-actions">
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="playerClickOut.emit(row.playerId)"
+              >
+                <app-spoda-icon name="user" [size]="14" />
+                {{ i18n.pick('Profil gracza', 'Player profile') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="hidePlayer(row.playerId)"
+              >
+                <app-spoda-icon name="x" [size]="14" />
+                {{ i18n.pick('Ukryj z tabeli', 'Hide from table') }}
+              </button>
+            </div>
+          </div>
+        </td>
+      </tr>
+      }
+      }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>
+
+@if (showHiddenModal()) {
+<div class="spoda-modal-overlay" (click)="showHiddenModal.set(false)">
+  <div
+    class="spoda-modal-card spoda-modal-card--sm animate-in"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="i18n.pick('Ukryci gracze w tabeli', 'Hidden players in table')"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="spoda-modal-header">
+      <h3>
+        <app-spoda-icon name="eye" [size]="17" />
+        {{ i18n.pick('Ukryci gracze', 'Hidden players') }} ({{ hiddenPlayersList().length }})
+      </h3>
+      <button
+        type="button"
+        class="btn btn--icon"
+        (click)="showHiddenModal.set(false)"
+        [attr.aria-label]="i18n.t('common.close')"
+      >
+        <app-spoda-icon name="x" [size]="16" />
+      </button>
+    </div>
+
+    <div class="spoda-modal-body">
+      <p class="spoda-hint" style="margin: 0;">
+        {{ i18n.pick('Ukrycie dotyczy wyłącznie Twojego widoku tabeli w tej przeglądarce.', 'Hiding applies only to your local view of this table.') }}
+      </p>
+
+      <div class="hidden-players-list">
+        @for (hp of hiddenPlayersList(); track hp.playerId) {
+        <div class="hidden-player-item">
+          <div class="hidden-player-meta">
+            <app-player-avatar
+              [alias]="hp.alias"
+              [imageUrl]="hp.imageUrl || undefined"
+              fontSize="0.88rem"
+            />
+            @if (hp.verifiedAccount) {
+            <span class="verified-mark">✓</span>
+            }
+          </div>
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            (click)="unhidePlayer(hp.playerId)"
+          >
+            <app-spoda-icon name="eye" [size]="14" />
+            {{ i18n.pick('Odkryj', 'Unhide') }}
+          </button>
+        </div>
+        }
+      </div>
+    </div>
+
+    <div class="spoda-modal-footer" style="justify-content: space-between;">
+      <button
+        type="button"
+        class="btn btn--primary btn--sm"
+        (click)="unhideAllPlayers()"
+      >
+        <app-spoda-icon name="refresh" [size]="14" />
+        {{ i18n.pick('Odkryj wszystkich', 'Unhide all') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn--secondary btn--sm"
+        (click)="showHiddenModal.set(false)"
+      >
+        {{ i18n.t('common.close') }}
+      </button>
+    </div>
+  </div>
+</div>
+}
+

@@ -1024,7 +1024,7 @@ public class LeagueService {
     }
 
     private void clearPlayersAndStatsCaches() {
-        for (String name : List.of("playersCache", "seasonById", "seasonByCode", "leagueIdBySeason", "liveResponse", "stats", "teamStats", "leagueTeamAliases", "playerProfileStats")) {
+        for (String name : List.of("playersCache", "seasonById", "seasonByCode", "leagueIdBySeason", "liveResponse", "stats", "teamStats", "leagueTeamAliases", "leagueGlobalTable","playerProfileStats")) {
             Cache cache = cacheManager.getCache(name);
             if (cache != null) cache.clear();
         }

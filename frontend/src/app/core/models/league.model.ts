@@ -80,3 +80,36 @@ export interface SharedLeaguePreview {
   shareCode: string;
   lastMatchAt?: string | null;
 }
+
+export interface GlobalTableEntry {
+  playerId: string;
+  alias: string;
+  imageUrl?: string | null;
+  verifiedAccount: boolean;
+  guest: boolean;
+  managedByAlias?: string | null;
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  individualGoals: number;
+  assists: number;
+  ownGoals: number;
+  goalsScored: number;
+  goalsLost: number;
+  goalDifference: number;
+  yellowCards: number;
+  redCards: number;
+  points: number;
+  winRatio: number;
+  currentElo: number;
+  eloDifference: number;
+}
+
+export interface GlobalLeagueTableResponse {
+  availableCompetitionTypes: ('SEASON' | 'CUP' | 'ALL')[];
+  formatsByCompetitionType: Record<string, string[]>;
+  livePlayerIds: string[];
+  playerEloEnabled: boolean;
+  tables: Record<string, GlobalTableEntry[]>;
+}

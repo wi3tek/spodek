@@ -57,7 +57,7 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                 </span>
                 @if (m.createdAt) {
                   <span class="meta-chunk">
-                    <time class="match-date-mini">{{ m.createdAt | date:'dd.MM, HH:mm' }}</time>
+                    <time class="match-date-mini">{{ m.createdAt | date:'dd.MM.yy, HH:mm' }}</time>
                   </span>
                 }
                 @if (m.penaltyHomeGoals != null && m.penaltyAwayGoals != null) {

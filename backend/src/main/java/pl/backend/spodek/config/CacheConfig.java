@@ -27,6 +27,7 @@ public class CacheConfig {
                 buildCache("teamStats", 30, TimeUnit.MINUTES, 500),
                 buildCache("leagueTeamAliases", 30, TimeUnit.MINUTES, 500),
                 buildCache("leaguePlayerAliases", 30, TimeUnit.MINUTES, 500),
+                buildCache("leagueGlobalTable", 30, TimeUnit.MINUTES, 500),
                 buildCache("playerProfileStats", 30, TimeUnit.MINUTES, 1000),
                 buildCache("userDetailsCache", 2, TimeUnit.MINUTES, 1000),
                 buildCache("appSettings", 10, TimeUnit.MINUTES, 10)

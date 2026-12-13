@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
+  GlobalLeagueTableResponse,
   League,
   LeagueAddablePlayer,
   LeaguePlayerEntry,
@@ -10,6 +11,7 @@ import {
 import { Player } from '../models/player.model';
 import { environment } from '../../../environments/environment';
 import { Observable, finalize, shareReplay, tap } from 'rxjs';
+import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
 @Injectable({ providedIn: 'root' })
 export class LeagueService {
@@ -70,6 +72,16 @@ export class LeagueService {
   getLeagueById(leagueId: string): Observable<League> {
     return this.dedupeGet(`leagues:id:${leagueId}`, () =>
       this.http.get<League>(`${this.apiUrl}/${leagueId}`),
+    );
+  }
+
+  getLeagueGlobalTable(leagueId: string, skipLoading = false): Observable<GlobalLeagueTableResponse> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+    return this.dedupeGet(`leagues:global-table:${leagueId}`, () =>
+      this.http.get<GlobalLeagueTableResponse>(
+        `${this.apiUrl}/${encodeURIComponent(leagueId)}/global-table`,
+        { context },
+      ),
     );
   }
 

@@ -2,8 +2,10 @@ package pl.backend.spodek.web;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import pl.backend.spodek.dto.GlobalLeagueTableDto;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeagueAddablePlayerDto;
 import pl.backend.spodek.dto.LeaguePlayerDtos.LeaguePlayerEntry;
 import pl.backend.spodek.dto.LeaguePlayerDtos.PagedResponse;
@@ -13,10 +15,7 @@ import pl.backend.spodek.dto.RestDtos.PlayerResponse;
 import pl.backend.spodek.dto.RestDtos.TeamAliasRequest;
 import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.security.LeagueAccessService;
-import pl.backend.spodek.service.AdminService;
-import pl.backend.spodek.service.LeagueService;
-import pl.backend.spodek.service.LeaguePlayerAliasService;
-import pl.backend.spodek.service.LeagueTeamAliasService;
+import pl.backend.spodek.service.*;
 
 import java.util.List;
 import java.util.Map;
@@ -33,6 +32,13 @@ public class LeagueController {
     private final LeaguePlayerAliasService leaguePlayerAliasService;
     private final LeagueAccessService accessService;
     private final RestEntityMapper mapper;
+    private final LeagueGlobalTableService leagueGlobalTableService;
+
+    @GetMapping("/{leagueId}/global-table")
+    public GlobalLeagueTableDto.GlobalLeagueTableResponse getLeagueGlobalTable(@PathVariable String leagueId) {
+        accessService.assertCanViewLeague(leagueId);
+        return leagueGlobalTableService.getGlobalTable(leagueId);
+    }
 
     @GetMapping
     public List<LeagueViewResponse> getAllLeagues() {
@@ -78,6 +84,7 @@ public class LeagueController {
         return leagueService.searchAddablePlayers(leagueId, q);
     }
 
+    @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
     @PostMapping("/{leagueId}/roster/players/{playerId}")
     public PlayerResponse addPlayerToRoster(
             @PathVariable String leagueId,
@@ -91,6 +98,7 @@ public class LeagueController {
         return adminService.toPlayerResponse(leagueService.addPlayerToRoster(leagueId, playerId, effectiveAlias), mapper);
     }
 
+    @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
     @PostMapping("/{leagueId}/roster/{userId}")
     public PlayerResponse addUserToRoster(
             @PathVariable String leagueId,
@@ -105,6 +113,7 @@ public class LeagueController {
             @jakarta.validation.constraints.Size(max = 40, message = "Alias w lidze może mieć maksymalnie 40 znaków") String leagueAlias
     ) {}
 
+    @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
     @DeleteMapping("/{leagueId}/roster/players/{playerId}")
     public ResponseEntity<Void> removePlayerFromRoster(
             @PathVariable String leagueId,
@@ -130,6 +139,7 @@ public class LeagueController {
         return leagueService.unhideLeague(leagueId);
     }
 
+    @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
     @PutMapping("/{leagueId}/players/{playerId}/alias")
     public Map<String, String> setLeaguePlayerAlias(
             @PathVariable String leagueId,
@@ -140,6 +150,7 @@ public class LeagueController {
         return Map.of("leagueAlias", effective);
     }
 
+    @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
     @DeleteMapping("/{leagueId}/players/{playerId}/alias")
     public ResponseEntity<Void> removeLeaguePlayerAlias(@PathVariable String leagueId, @PathVariable String playerId) {
         leaguePlayerAliasService.removeAlias(accessService.getCurrentUser(), leagueId, playerId);
