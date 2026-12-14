@@ -220,6 +220,18 @@
   font-weight: 800;
 }
 
+.seasons-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+
+  .comp-filter-toggle-btn {
+    flex-shrink: 0;
+  }
+}
+
 .seasons-header-actions {
   display: flex;
   align-items: center;

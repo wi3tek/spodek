@@ -141,34 +141,35 @@
     <section class="card seasons-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <h2>
-            <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony i puchary', 'Seasons & cups') }}
-            @if (league()?.maxSeasonsPerLeague; as maxSeasons) {
-            <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
+          <div class="seasons-title-row">
+            <h2>
+              <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony i puchary', 'Seasons & cups') }}
+              @if (league()?.maxSeasonsPerLeague; as maxSeasons) {
+              <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
+              }
+            </h2>
+            @if (seasons().length > 1) {
+            <button
+              type="button"
+              class="btn btn--secondary btn--icon comp-filter-toggle-btn"
+              [class.is-open]="showCompetitionsFilter()"
+              [class.has-filters]="activeCompetitionFiltersCount() > 0"
+              (click)="toggleCompetitionsFilter()"
+              [attr.aria-expanded]="showCompetitionsFilter()"
+              [title]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
+              [attr.aria-label]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
+            >
+              <app-spoda-icon name="search" [size]="15" />
+              @if (activeCompetitionFiltersCount() > 0) {
+              <span class="comp-filter-count-dot">{{ activeCompetitionFiltersCount() }}</span>
+              }
+            </button>
             }
-          </h2>
+          </div>
           <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę rozgrywek, aby przejść do meczów, tabeli i statystyk', 'Click a card to open matches, standings, and stats') }}</p>
         </div>
-        @if (seasons().length > 1 || canManageLeague()) {
+        @if (canManageLeague()) {
         <div class="seasons-header-actions">
-          @if (seasons().length > 1) {
-          <button
-            type="button"
-            class="btn btn--secondary btn--icon comp-filter-toggle-btn"
-            [class.is-open]="showCompetitionsFilter()"
-            [class.has-filters]="activeCompetitionFiltersCount() > 0"
-            (click)="toggleCompetitionsFilter()"
-            [attr.aria-expanded]="showCompetitionsFilter()"
-            [title]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
-            [attr.aria-label]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
-          >
-            <app-spoda-icon name="search" [size]="15" />
-            @if (activeCompetitionFiltersCount() > 0) {
-            <span class="comp-filter-count-dot">{{ activeCompetitionFiltersCount() }}</span>
-            }
-          </button>
-          }
-          @if (canManageLeague()) {
           <button type="button" class="btn btn--secondary btn--sm" (click)="openAddSeasonModal()">
             <app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
           </button>
@@ -181,7 +182,6 @@
           >
             <app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Nowy Puchar', 'New Cup') }}
           </button>
-          }
         </div>
         }
       </div>
@@ -657,7 +657,7 @@
       <div class="spoda-form-grid">
         <div class="spoda-field">
           <label class="spoda-label" for="newSeasonName">{{ i18n.pick('Nazwa sezonu *', 'Season name *') }}</label>
-          <input id="newSeasonName" type="text" class="spoda-control"
+          <input id="newSeasonName" type="text" autocomplete="off" autocorrect="off" spellcheck="false" class="spoda-control"
                  [class.spoda-control--error]="newSeasonErrors().name"
                  maxlength="50"
                  [ngModel]="newSeasonName()"
@@ -755,7 +755,7 @@
       <div class="spoda-form-grid">
         <div class="spoda-field">
           <label class="spoda-label" for="editSeasonName">{{ i18n.pick('Nazwa sezonu *', 'Season name *') }}</label>
-          <input id="editSeasonName" type="text" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().name" maxlength="50" [(ngModel)]="editSeason.name" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, name: undefined }))" [disabled]="editSeason.status === 'FINISHED'">
+          <input id="editSeasonName" type="text" autocomplete="off" autocorrect="off" spellcheck="false" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().name" maxlength="50" [(ngModel)]="editSeason.name" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, name: undefined }))" [disabled]="editSeason.status === 'FINISHED'">
           @if (editSeasonErrors().name) {
           <span class="spoda-field-error">{{ editSeasonErrors().name }}</span>
           }

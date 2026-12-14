@@ -218,11 +218,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   showCupDrawTab = computed(() => {
     if (!this.isCup()) return false;
     if (this.season()?.cupConfig?.stageStructure === 'SWISS_PLUS_BRACKET') return false;
-    return (
-      this.isCupDrawLocked() ||
-      Boolean(this.liveCupDraw()?.lastDrawnBall) ||
-      (this.season()?.cupConfig?.drawnEntryIds?.length ?? 0) > 0
-    );
+    return this.isCupDrawLocked();
   });
   hasPlayedCupActivity = computed(
     () => this.matches().length > 0 || Boolean(this.season()?.hasPlayedMatches) || this.cupMaxPlayedSeq() > 0,
@@ -401,6 +397,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
     effect(() => {
       if (!this.showPlayerTable() && this.activeTab() === 'table') {
         this.activeTab.set('all');
+      }
+      if (!this.showCupDrawTab() && this.activeTab() === 'draw') {
+        if (this.showCupGroupsTab()) {
+          this.activeTab.set('groups');
+        } else if (this.showCupBracketTab()) {
+          this.activeTab.set('bracket');
+        } else {
+          this.activeTab.set('all');
+        }
       }
     });
   }

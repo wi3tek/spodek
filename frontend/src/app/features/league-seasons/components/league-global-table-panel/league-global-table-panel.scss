@@ -389,9 +389,15 @@ body.theme-dark .elo-main {
 @media (max-width: 559px) {
   .col-landscape,
   .col-tablet,
-  .col-desktop,
-  .col-actions {
+  .col-desktop {
     display: none;
+  }
+
+  .col-actions {
+    width: 34px;
+    padding-left: 2px;
+    padding-right: 4px;
+    text-align: center;
   }
 
   .global-table th,
@@ -418,9 +424,15 @@ body.theme-dark .elo-main {
 /* 2. Telefon poziomo (560px – 899px): dochodzą W, R, P, G, A, +/-, Pkt */
 @media (min-width: 560px) and (max-width: 899px) {
   .col-tablet,
-  .col-desktop,
-  .col-actions {
+  .col-desktop {
     display: none;
+  }
+
+  .col-actions {
+    width: 36px;
+    padding-left: 2px;
+    padding-right: 4px;
+    text-align: center;
   }
 
   .global-table th,

@@ -68,6 +68,7 @@ export type SpodaIconName =
   | 'download'
   | 'chevron-up'
   | 'chevron-down'
+  | 'whistle'
   | 'x';
 
 @Component({
@@ -111,6 +112,11 @@ export type SpodaIconName =
           <polygon points="12 8.4 15.42 10.89 14.11 14.91 9.89 14.91 8.58 10.89" fill="currentColor" stroke-width="1" />
           <path d="M12 8.4V5.4M15.42 10.89l2.86-.93M14.11 14.91l1.77 2.43M9.89 14.91l-1.77 2.43M8.58 10.89l-2.86-.93" stroke-width="1.3" />
           <path d="M12 5.4l5.88-1.49.4 6.05M18.28 9.96l3.23 5.13-5.63 2.25M15.88 17.34 12 22l-3.88-4.66M8.12 17.34l-5.63-2.25 3.23-5.13M5.72 9.96l.4-6.05L12 5.4" fill="currentColor" stroke-width="1" />
+        }
+        @case ('whistle') {
+          <path d="M11 3h6a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4h-1.5l-2.5 5H9a5 5 0 1 1 0-10h2V3z" />
+          <circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none" />
+          <path d="M17 7h2" />
         }
         @case ('assist') {
           <path d="M3.5 4.5h7l.4 4.2c1.3 1.6 3.4 2.3 5.9 3 2.6.7 4.6 1.9 4.6 4.3V17H3.5Z" fill="currentColor" stroke-width="1.2" />
