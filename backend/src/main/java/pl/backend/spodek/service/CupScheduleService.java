@@ -94,6 +94,7 @@ public class CupScheduleService {
                 || !Objects.equals(prev.getBracketPairingMethod(), next.getBracketPairingMethod())
                 || !Objects.equals(prev.getKnockoutTargetSize(), next.getKnockoutTargetSize())
                 || !Objects.equals(prev.getSwissRounds(), next.getSwissRounds())
+                || !Objects.equals(prev.getDrawStatus(), next.getDrawStatus())
                 || prev.isThirdPlaceMatch() != next.isThirdPlaceMatch()
                 || prev.isTwoLeggedKnockout() != next.isTwoLeggedKnockout()
                 || prev.isSingleMatchFinal() != next.isSingleMatchFinal()
@@ -135,6 +136,16 @@ public class CupScheduleService {
 
         cfg.setTieResolutionRequired(false);
         cfg.setManualTieResolutions(new LinkedHashMap<>());
+
+        if (!cfg.isDrawCompleted()) {
+            cfg.setGroupFixtures(new ArrayList<>());
+            if (Season.CupConfig.STAGE_BRACKET_ONLY.equalsIgnoreCase(stage)) {
+                cfg.setCupBracketSlots(createEmptyFirstRoundSlots(cfg));
+            } else {
+                cfg.setCupBracketSlots(new ArrayList<>());
+            }
+            return;
+        }
 
         if (Season.CupConfig.STAGE_BRACKET_ONLY.equalsIgnoreCase(stage)) {
             cfg.setGroupFixtures(new ArrayList<>());
@@ -272,7 +283,42 @@ public class CupScheduleService {
         return prepared;
     }
 
-    private void applyEntryToSlotSide(
+    public List<Season.CupBracketSlot> createEmptyFirstRoundSlots(Season.CupConfig cfg) {
+        if (cfg == null) {
+            return new ArrayList<>();
+        }
+        int entryCount = cfg.getEntries() != null ? cfg.getEntries().size() : 0;
+        if (entryCount < 2) {
+            return new ArrayList<>();
+        }
+        int bracketSize = 2;
+        while (bracketSize < entryCount && bracketSize < 32) {
+            bracketSize *= 2;
+        }
+        int expectedPairs = Math.max(1, bracketSize / 2);
+        String roundName = switch (bracketSize) {
+            case 2 -> "FINAL";
+            case 4 -> "SEMI_FINAL";
+            case 8 -> "QUARTER_FINAL";
+            case 32 -> "ROUND_OF_32";
+            default -> "ROUND_OF_16";
+        };
+        List<Season.CupBracketSlot> slots = new ArrayList<>(expectedPairs);
+        for (int i = 0; i < expectedPairs; i++) {
+            Season.CupBracketSlot slot = new Season.CupBracketSlot();
+            String slotId = roundName + "-" + (i + 1);
+            slot.setSlotId(slotId);
+            slot.setTieId(slotId);
+            slot.setRound(roundName);
+            slot.setSlotIndex(i);
+            slot.setHomeBye(false);
+            slot.setAwayBye(false);
+            slots.add(slot);
+        }
+        return slots;
+    }
+
+    public void applyEntryToSlotSide(
             Season.CupBracketSlot slot,
             boolean homeSide,
             Season.CupEntry entry,
@@ -488,6 +534,9 @@ public class CupScheduleService {
         }
 
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone. Rozgrywanie meczów jest zablokowane.");
+        }
         String fixtureId = match.getCupFixtureId();
 
         if (!isBlank(fixtureId)) {
@@ -676,6 +725,9 @@ public class CupScheduleService {
             throw new IllegalStateException("Zakończony puchar nie może być modyfikowany.");
         }
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone. Walkowery są zablokowane.");
+        }
         Season.CupGroupFixture fixture = findGroupFixture(cfg, fixtureId);
         if (fixture == null) {
             throw new NoSuchElementException("Nie znaleziono meczu grupowego: " + fixtureId);
@@ -718,6 +770,9 @@ public class CupScheduleService {
             throw new IllegalStateException("Zakończony puchar nie może być modyfikowany.");
         }
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone. Walkowery są zablokowane.");
+        }
         Season.CupGroupFixture fixture = findGroupFixture(cfg, fixtureId);
         if (fixture == null) {
             throw new NoSuchElementException("Nie znaleziono meczu grupowego: " + fixtureId);

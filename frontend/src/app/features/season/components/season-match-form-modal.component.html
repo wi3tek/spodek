@@ -344,7 +344,7 @@
             <div class="suggestions-cards">
               @if (allSuggestedMatches().length === 0) {
                 <div class="suggestion-card placeholder">
-                  <div class="s-teams">{{ i18n.pick('Kliknij "Zaproponuj", aby algorytm dobrał pary ze składu ↑', 'Click "Suggest" to generate balanced pairs ↑') }}<br><small>({{ i18n.pick('Wymagane min. 4 osoby', 'Min. 4 players required') }})</small></div>
+                  <div class="s-teams">{{ i18n.pick('Kliknij "Zaproponuj", aby algorytm dobrał pary ze składu ↑', 'Click "Suggest" to generate balanced pairs ↑') }}<br><small>({{ matchFormat() === 'ONE_VS_ONE' ? i18n.pick('Wymagane min. 2 osoby', 'Min. 2 players required') : i18n.pick('Wymagane min. 4 osoby', 'Min. 4 players required') }})</small></div>
                 </div>
               } @else {
                 @for (s of suggestedMatches(); track $index) {

@@ -95,7 +95,9 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
     if (this.map) {
+      this.map.off();
       this.map.remove();
+      this.map = null;
     }
   }
 
@@ -136,7 +138,9 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
     if (!mapElement) return;
 
     if (this.map) {
+      this.map.off();
       this.map.remove();
+      this.map = null;
     }
 
     this.map = L.map(mapElement, {

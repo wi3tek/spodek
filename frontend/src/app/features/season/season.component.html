@@ -48,7 +48,9 @@
       </span>
       <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
       <div class="masthead-pills">
+        @if (!isSeasonLoading() && season()) {
         <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
+        }
         @if (season()?.startDate) {
         <span class="masthead-pill"><app-spoda-icon name="clock" [size]="14" /> Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
         }
@@ -63,6 +65,7 @@
       </div>
     </div>
 
+    @if (!isReadOnly()) {
     <div class="masthead-actions season-masthead-actions">
       <div class="spoda-gear-menu-wrap" (click)="$event.stopPropagation()">
         <button
@@ -107,6 +110,7 @@
         }
       </div>
     </div>
+    }
   </section>
 
   @if (showRulesPopover()) {
@@ -190,6 +194,20 @@
       @if (showPlayerTable()) {
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')"><app-spoda-icon name="table" [size]="14" /> {{ i18n.t('season.standings') }}</button>
       }
+      @if (showCupDrawTab()) {
+      <button
+        type="button"
+        class="season-tab-btn"
+        [class.active]="activeTab() === 'draw'"
+        (click)="setActiveTab('draw')"
+      >
+        <app-spoda-icon name="trophy" [size]="14" />
+        {{ i18n.pick('Losowanie LIVE', 'LIVE Draw') }}
+        @if (isCupDrawLocked()) {
+        <span class="live-status-dot" aria-hidden="true"></span>
+        }
+      </button>
+      }
       @if (showCupGroupsTab()) {
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'groups'" (click)="setActiveTab('groups')"><app-spoda-icon name="trophy" [size]="14" /> {{ isSwissCup() ? i18n.pick('Faza ligowa', 'League Phase') : i18n.pick('Faza grupowa', 'Group Stage') }}</button>
       }
@@ -220,6 +238,35 @@
       </div>
     </div>
     } @else {
+    @if (isCupDrawLocked() && activeTab() !== 'draw' && activeTab() !== 'all') {
+    <section class="card cup-tie-alert-banner animate-in" style="margin-bottom: 16px;">
+      <div class="cup-tie-alert-text">
+        <app-spoda-icon name="alert" [size]="18" />
+        <span>{{ i18n.pick('Losowanie LIVE nie zostało jeszcze zakończone — rozgrywanie meczów i walkowery są zablokowane.', 'LIVE Draw is not completed yet — playing matches and walkovers are locked.') }}</span>
+      </div>
+      <button type="button" class="btn btn--primary btn--sm" (click)="setActiveTab('draw')">
+        <app-spoda-icon name="trophy" [size]="14" />
+        {{ i18n.pick('Przejdź do Losowania LIVE', 'Open LIVE Draw') }}
+      </button>
+    </section>
+    }
+
+    @if ((activeTab() === 'draw' || (activeTab() === 'all' && isCupDrawLocked())) && showCupDrawTab() && seasonId()) {
+    <app-cup-live-draw-panel
+      [seasonId]="seasonId()!"
+      [season]="season()"
+      [isReadOnly]="isReadOnly()"
+      [canEdit]="canEdit()"
+      [isSeasonFinished]="isSeasonFinished()"
+      [refreshTrigger]="statsRefreshTrigger()"
+      [liveDrawState]="liveCupDraw()"
+      [hasPlayedMatches]="hasPlayedCupActivity()"
+      (drawChangedOut)="onCupDrawChanged($event)"
+      (goToGroupsOut)="setActiveTab('groups')"
+      (goToBracketOut)="setActiveTab('bracket')"
+    ></app-cup-live-draw-panel>
+    }
+
     <div class="grid-layout">
 
       @if (activeTab() === 'all' || activeTab() === 'matches') {
@@ -362,7 +409,7 @@
                   >
                     {{ formatScheduleStatus(gf.status, !!liveMatch, gf.walkoverReason) }}
                   </span>
-            @if (canEdit() && !isSeasonFinished() && gf.status === 'SCHEDULED') {
+            @if (canEdit() && !isSeasonFinished() && gf.status === 'SCHEDULED' && !isCupDrawLocked()) {
             <button
               type="button"
               class="btn btn--xs"
@@ -372,7 +419,7 @@
               [title]="isClubTeamsCup() && !isNext && !liveMatch ? i18n.pick('W Turnieju drużynowym mecze rozgrywane są ściśle wg kolejności', 'In Team Tournament matches must be played in order') : ''"
               (click)="playScheduleGroupFixture(gf)"
             >
-              {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj', 'Play') }}
+              {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj mecz', 'Play match') }}
             </button>
             @if (!liveMatch) {
             <button
@@ -541,7 +588,7 @@
     }
     }
 
-    @if (activeTab() === 'all' && hasCupBracket() && showCupBracketTab() && seasonId()) {
+    @if (activeTab() === 'all' && !isCupDrawLocked() && hasCupBracket() && showCupBracketTab() && seasonId()) {
     <div style="margin-bottom: 20px;">
       <app-cup-bracket-panel
         [seasonId]="seasonId()!"
@@ -564,7 +611,7 @@
     </div>
     }
 
-    @if (activeTab() === 'all' && isReadOnly() && showCupGroupsTab() && !hasCupBracket() && seasonId()) {
+    @if (activeTab() === 'all' && !isCupDrawLocked() && isReadOnly() && showCupGroupsTab() && !hasCupBracket() && seasonId()) {
     <div style="margin-bottom: 20px;">
       <app-cup-standings-panel
         [seasonId]="seasonId()!"

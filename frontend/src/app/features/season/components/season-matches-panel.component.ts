@@ -78,7 +78,7 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                     }
                   }
                 } @else if (canEdit() && season()?.status !== 'FINISHED') {
-                  <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj mecz na żywo', 'Edit live match')" [attr.aria-label]="i18n.pick('Edytuj mecz na żywo', 'Edit live match')"><app-spoda-icon name="edit" [size]="15" /></button>
+                  <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj LIVE', 'Edit LIVE')" [attr.aria-label]="i18n.pick('Edytuj LIVE', 'Edit LIVE')"><app-spoda-icon name="edit" [size]="15" /></button>
                   @if (canDeleteMatch(m)) {
                     <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
                   }

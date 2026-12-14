@@ -55,7 +55,7 @@
             role="menuitem"
             (click)="showLeagueActionsMenu.set(false); shareLeague()"
           >
-            <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="15" /> {{ linkCopied() ? i18n.pick('Skopiowano link', 'Link copied') : i18n.pick('Udostępnij ligę', 'Share league') }}
+            <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="15" /> {{ linkCopied() ? i18n.pick('Skopiowano link', 'Link copied') : i18n.pick('Udostępnij', 'Share') }}
           </button>
           }
           <button
@@ -340,6 +340,11 @@
                 >
                     {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
                   </span>
+                @if (isCup(season) && (season.cupConfig?.drawStatus === 'PENDING' || season.cupConfig?.drawStatus === 'IN_PROGRESS')) {
+                <span class="spoda-badge spoda-badge--active">
+                  {{ season.cupConfig?.drawStatus === 'IN_PROGRESS' ? i18n.pick('Losowanie LIVE', 'LIVE Draw') : i18n.pick('Przed losowaniem', 'Pre-draw') }}
+                </span>
+                }
                 <span class="meta-item">
                     <app-spoda-icon name="clock" [size]="13" />
                     {{ season.startDate | date:'dd.MM.yyyy' }}

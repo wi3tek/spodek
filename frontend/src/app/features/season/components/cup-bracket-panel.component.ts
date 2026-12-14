@@ -554,6 +554,8 @@ export class CupBracketPanelComponent {
 
   canPlaySlotMatch(slot: CupBracketSlotViewDto): boolean {
     if (!this.canManageBracket()) return false;
+    const drawStatus = this.season()?.cupConfig?.drawStatus;
+    if (drawStatus === 'PENDING' || drawStatus === 'IN_PROGRESS') return false;
     if (slot.homeBye || slot.awayBye || slot.walkover) return false;
     if (!slot.homeEntryId || !slot.awayEntryId) return false;
     if (this.slotLiveMatch(slot)) return true;
@@ -671,6 +673,8 @@ export class CupBracketPanelComponent {
 
   canOpenWalkover(slot: CupBracketSlotViewDto): boolean {
     if (!this.canManageBracket()) return false;
+    const drawStatus = this.season()?.cupConfig?.drawStatus;
+    if (drawStatus === 'PENDING' || drawStatus === 'IN_PROGRESS') return false;
     if (this.slotLiveMatch(slot)) return false;
     return Boolean(slot.homeEntryId || slot.awayEntryId || slot.walkover);
   }

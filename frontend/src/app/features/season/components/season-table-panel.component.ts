@@ -946,7 +946,7 @@ export class SeasonTablePanelComponent implements OnDestroy {
     effect(() => {
       const passedLeague = this.league();
       const leagueId = this.season()?.leagueId;
-      if (passedLeague) {
+      if (passedLeague || this.isReadOnly()) {
         this.resolvedLeague.set(null);
         return;
       }

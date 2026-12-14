@@ -1,6 +1,7 @@
 <div class="spoda-modal-overlay">
   <section
     class="spoda-modal-card cup-modal-shell animate-in"
+    [class.cup-modal-shell--compact]="isStructureLocked()"
     role="dialog"
     aria-modal="true"
     aria-labelledby="cupFormModalTitle"
@@ -20,12 +21,21 @@
           </span>
         </h3>
         <p class="spoda-hint cup-modal-subtitle">
-          {{
-          i18n.pick(
-          'Określ podstawy, zbierz uczestników, skonfiguruj zasady i rozlosuj grupy lub drabinkę',
-          'Set basics, gather participants, configure rules, and draw groups or bracket'
-          )
-          }}
+          @if (isStructureLocked()) {
+            {{
+              i18n.pick(
+                'Edycja metadanych rozpoczętego pucharu (nazwa, logo, status, edytorzy)',
+                'Edit ongoing cup metadata (name, logo, status, editors)'
+              )
+            }}
+          } @else {
+            {{
+              i18n.pick(
+                'Określ podstawy, zbierz uczestników, skonfiguruj zasady i rozlosuj grupy lub drabinkę',
+                'Set basics, gather participants, configure rules, and draw groups or bracket'
+              )
+            }}
+          }
         </p>
       </div>
       <button
@@ -38,6 +48,7 @@
       </button>
     </div>
 
+    @if (!isStructureLocked()) {
     <!-- 4-ETAPOWY STEPPER: 1. Podstawy -> 2. Uczestnicy -> 3. Zasady -> 4. Losowanie -->
     <nav class="cup-stepper" role="tablist" [attr.aria-label]="i18n.pick('Etapy kreatora pucharu', 'Cup wizard steps')">
       <button
@@ -135,6 +146,7 @@
         <span class="cup-step-label">{{ i18n.pick('Losowanie', 'Draw & Setup') }}</span>
       </button>
     </nav>
+    }
 
     <!-- GŁÓWNA ZAWARTOŚĆ KROKÓW -->
     <div class="spoda-modal-body cup-modal-body">
@@ -154,7 +166,94 @@
             }}
           </span>
       </div>
-      }
+
+      <div class="cup-basics-layout">
+        <div class="cup-form-grid-2">
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupLockedNameInput">{{ i18n.pick('Nazwa pucharu *', 'Cup name *') }}</label>
+            <input
+              id="cupLockedNameInput"
+              type="text"
+              class="spoda-control"
+              [class.spoda-control--error]="fieldErrors().name"
+              maxlength="80"
+              [ngModel]="name()"
+              (ngModelChange)="name.set($event); fieldErrors.update(e => ({ ...e, name: undefined }))"
+              [placeholder]="i18n.pick('np. Mundial Śpoda 2026...', 'e.g. Summer Cup 2026...')"
+            />
+            @if (fieldErrors().name) {
+            <span class="spoda-field-error">{{ fieldErrors().name }}</span>
+            }
+          </div>
+
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupLockedLogoInput">{{ i18n.pick('Logo / tło pucharu (URL)', 'Cup logo / bg (URL)') }}</label>
+            <input
+              id="cupLockedLogoInput"
+              type="url"
+              class="spoda-control"
+              [class.spoda-control--error]="fieldErrors().logoUrl"
+              maxlength="1024"
+              [ngModel]="logoUrl()"
+              (ngModelChange)="logoUrl.set($event); fieldErrors.update(e => ({ ...e, logoUrl: undefined }))"
+              placeholder="https://..."
+            />
+            @if (fieldErrors().logoUrl) {
+            <span class="spoda-field-error">{{ fieldErrors().logoUrl }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="cup-form-grid-2">
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupLockedStatusSelect">{{ i18n.pick('Status turnieju', 'Tournament status') }}</label>
+            <select
+              id="cupLockedStatusSelect"
+              class="spoda-control"
+              [ngModel]="status()"
+              (ngModelChange)="status.set($event)"
+            >
+              <option value="ACTIVE">{{ i18n.pick('Aktywny', 'Active') }}</option>
+              <option value="FINISHED">{{ i18n.pick('Zakończony', 'Finished') }}</option>
+            </select>
+          </div>
+          @if (status() === 'FINISHED') {
+          <div class="spoda-field">
+            <label class="spoda-label" for="cupLockedEndDateInput">{{ i18n.pick('Data zakończenia', 'End date') }}</label>
+            <input
+              id="cupLockedEndDateInput"
+              type="date"
+              class="spoda-control"
+              [ngModel]="endDate() | date:'yyyy-MM-dd'"
+              (ngModelChange)="updateEndDate($event)"
+            />
+          </div>
+          }
+        </div>
+
+        @if (editorCandidates().length > 0) {
+        <div class="spoda-field">
+          <span class="spoda-label">
+            <app-spoda-icon name="edit" [size]="13" />
+            {{ i18n.pick('Edytorzy pucharu (mogą dodawać i edytować mecze)', 'Cup editors (can add & edit matches)') }}
+          </span>
+          <div class="spoda-editor-chips">
+            @for (u of editorCandidates(); track u.id) {
+            <label class="spoda-editor-chip">
+              <input
+                type="checkbox"
+                [ngModel]="isEditorSelected(u.id)"
+                [disabled]="!isEditorSelected(u.id) && isEditorLimitReached()"
+                (ngModelChange)="toggleEditor(u.id, $event)"
+              />
+              <span>{{ u.name }}</span>
+            </label>
+            }
+          </div>
+        </div>
+        }
+      </div>
+      } @else {
 
       <!-- ==================== KROK 1: PODSTAWY ==================== -->
       @if (activeSection() === 'basics') {
@@ -487,7 +586,7 @@
               >
                 <span class="cup-entry-idx">#{{ cand.sourceRank }}</span>
                 <strong class="cup-drag-chip-label">{{ cand.alias }}</strong>
-                <span class="spoda-badge">{{ cand.sourceWinRatio | number:'1.0-1' }}%</span>
+                <span class="spoda-badge">WSP.W {{ cand.sourceWinRatio | number:'1.2-2' }}</span>
                 <span class="spoda-badge">{{ cand.sourcePoints }} pkt</span>
               </button>
               }
@@ -815,7 +914,7 @@
                     <span class="spoda-badge">#{{ entry.sourceRank }}</span>
                     }
                     @if (entry.sourceWinRatio != null) {
-                    <span class="spoda-badge">WSP.W {{ entry.sourceWinRatio | number:'1.0-1' }}%</span>
+                    <span class="spoda-badge">WSP.W {{ entry.sourceWinRatio | number:'1.2-2' }}</span>
                     }
                     @if (entry.sourcePoints != null) {
                     <span class="spoda-badge">{{ entry.sourcePoints }} pkt</span>
@@ -933,7 +1032,15 @@
           </div>
 
           <div class="spoda-field">
-            <label class="spoda-label" for="cupTieBreaker">{{ i18n.pick('Tie-breaker w grupie / tabeli', 'Group tie-breaker') }}</label>
+            <label class="spoda-label cup-label-with-tip" for="cupTieBreaker">
+              <span>{{ i18n.pick('Tie-breaker w grupie / tabeli', 'Group tie-breaker') }}</span>
+              <app-info-tooltip
+                [text]="i18n.pick(
+                  'UEFA: przy równej liczbie punktów najpierw decydują mecze bezpośrednie (H2H), potem bilans bramek. FIFA: najpierw ogólny bilans bramek, potem strzelone gole i dopiero H2H.',
+                  'UEFA: equal points are broken by head-to-head (H2H) first, then goal difference. FIFA: overall goal difference first, then goals scored, then H2H.'
+                )"
+              />
+            </label>
             <select
               id="cupTieBreaker"
               class="spoda-control"
@@ -947,7 +1054,15 @@
 
           @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
           <div class="spoda-field">
-            <label class="spoda-label" for="cupCrossRanking">{{ i18n.pick('Ranking 2./3. miejsc między grupami', 'Cross-group 2nd/3rd ranking') }}</label>
+            <label class="spoda-label cup-label-with-tip" for="cupCrossRanking">
+              <span>{{ i18n.pick('Ranking 2./3. miejsc między grupami', 'Cross-group 2nd/3rd ranking') }}</span>
+              <app-info-tooltip
+                [text]="i18n.pick(
+                  'Gdy grupy mają różną liczbę drużyn: UEFA odrzuca mecze z ostatnim zespołem w większych grupach, aby każdy miał tyle samo spotkań; PPG porównuje średnią punktów na mecz.',
+                  'When group sizes differ: UEFA drops results against the last-placed team in larger groups so everyone has equal matches; PPG compares average points per game.'
+                )"
+              />
+            </label>
             <select
               id="cupCrossRanking"
               class="spoda-control"
@@ -1008,10 +1123,16 @@
                   type="button"
                   class="btn btn--secondary btn--sm cup-balance-btn"
                   (click)="autoBalanceGroupSizes()"
-                  [title]="i18n.pick('Rozłóż uczestników równo na grupy', 'Auto-balance group sizes')"
+                  [attr.aria-label]="i18n.pick('Rozłóż uczestników równo na grupy', 'Auto-balance group sizes')"
                 >
                   <app-spoda-icon name="refresh" [size]="13" />
                 </button>
+                <app-info-tooltip
+                  [text]="i18n.pick(
+                    'Automatycznie wyrównuje docelowe rozmiary grup, aby różnica między grupami wynosiła najwyżej 1 uczestnika.',
+                    'Automatically balances target group sizes so groups differ by at most 1 participant.'
+                  )"
+                />
                 }
               </div>
             </div>
@@ -1123,20 +1244,44 @@
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="finalTwoLegged()" (ngModelChange)="onFinalTwoLeggedChange($event)" />
             <span>{{ i18n.pick('Dwumecz w finale (mecz i rewanż)', 'Two-legged final (home & away)') }}</span>
+            <app-info-tooltip
+              [text]="i18n.pick(
+                'Finał rozgrywany jest w formie dwóch meczów (mecz i rewanż). O zwycięzcy decyduje łączny wynik bramek.',
+                'The final is played over two legs (home and away). Aggregate goals decide the winner.'
+              )"
+            />
           </label>
           } @else {
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="thirdPlaceMatch()" (ngModelChange)="thirdPlaceMatch.set($event)" />
             <span>{{ i18n.pick('Mecz o 3. miejsce', 'Third place match') }}</span>
+            <app-info-tooltip
+              [text]="i18n.pick(
+                'Dodaje dodatkowy mecz o brązowy medal pomiędzy przegranymi obu półfinałów.',
+                'Adds a third-place playoff between the two losing semifinalists.'
+              )"
+            />
           </label>
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="twoLeggedKnockout()" (ngModelChange)="twoLeggedKnockout.set($event)" />
             <span>{{ i18n.pick('Dwumecze w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout (no away goals)') }}</span>
+            <app-info-tooltip
+              [text]="i18n.pick(
+                'Każda runda pucharowa składa się z meczu i rewanżu. Bramki na wyjeździe nie mają dodatkowej wagi.',
+                'Each knockout tie is played over two legs. Away goals do not count double.'
+              )"
+            />
           </label>
           @if (twoLeggedKnockout()) {
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="singleMatchFinal()" (ngModelChange)="singleMatchFinal.set($event)" />
             <span>{{ i18n.pick('Finał jako 1 mecz (neutralny)', 'Single-match final') }}</span>
+            <app-info-tooltip
+              [text]="i18n.pick(
+                'Mimo dwumeczów we wcześniejszych rundach, wielki finał rozstrzyga się w jednym spotkaniu.',
+                'Even with two-legged earlier rounds, the grand final is decided in a single match.'
+              )"
+            />
           </label>
           }
           }
@@ -1144,6 +1289,12 @@
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="uniqueTeams()" (ngModelChange)="uniqueTeams.set($event)" />
             <span>{{ i18n.pick('Unikalne drużyny (blokuj powtórki w fazie)', 'Unique clubs in phase') }}</span>
+            <app-info-tooltip
+              [text]="i18n.pick(
+                'Uniemożliwia wybranie tego samego klubu przez dwóch graczy lub w kolejnych meczach w ramach tej samej fazy.',
+                'Prevents two players or matches from using the same club within the same phase.'
+              )"
+            />
           </label>
           }
         </div>
@@ -1284,6 +1435,30 @@
           </button>
         </div>
 
+        <label class="cup-live-draw-card" [class.is-active]="liveDrawPending()">
+          <input
+            type="checkbox"
+            [ngModel]="liveDrawPending()"
+            (ngModelChange)="toggleLiveDrawPending($event)"
+          />
+          <div class="cup-live-draw-card-body">
+            <div class="cup-live-draw-card-head">
+              <strong>{{ i18n.pick('Losowanie LIVE (utwórz puchar przed losowaniem)', 'LIVE Draw (save cup before drawing)') }}</strong>
+              <span class="spoda-badge" [class.spoda-badge--active]="liveDrawPending()">
+                {{ liveDrawPending() ? i18n.pick('PRZED LOSOWANIEM', 'PRE-DRAW') : 'LIVE' }}
+              </span>
+            </div>
+            <span class="spoda-hint">
+              {{
+                i18n.pick(
+                  'Zapisze koszyki i pulę uczestników bez rozlosowania grup/par. Losowanie przeprowadzisz kulą po kuli na widoku pucharu — z transmisją na żywo w Kiosk LIVE.',
+                  'Saves pots and entry pool without drawing groups/pairs yet. Run the ball-by-ball draw on the cup screen with live Kiosk broadcast.'
+                )
+              }}
+            </span>
+          </div>
+        </label>
+
         <!-- TRYB 1: RĘCZNY PRZYDZIAŁ -->
         @if (allocationMethod() === 'MANUAL') {
         <div class="cup-unassigned-tray">
@@ -1350,12 +1525,15 @@
             <strong>{{ i18n.pick('Losowanie ze wspólnej puli', 'Random draw from shared pool') }}</strong>
             <p class="spoda-hint" style="margin: 2px 0 0;">
               {{
-              stageStructure() === 'GROUPS_PLUS_BRACKET'
-              ? i18n.pick('Uczestnicy zostaną losowo rozdzieleni do zdefiniowanych grup.', 'Participants will be randomly placed into configured groups.')
-              : i18n.pick('Uczestnicy zostaną losowo rozstawieni w parach 1. rundy (z uwzględnieniem BYE).', 'Participants will be randomly paired for round 1 (with BYEs if needed).')
+              liveDrawPending()
+              ? i18n.pick('Tryb Losowania LIVE włączony — zapisz puchar, aby rozpocząć losowanie na żywo ze wspólnej puli.', 'LIVE Draw enabled — save the cup to start live draw from the shared pool.')
+              : (stageStructure() === 'GROUPS_PLUS_BRACKET'
+                ? i18n.pick('Uczestnicy zostaną losowo rozdzieleni do zdefiniowanych grup.', 'Participants will be randomly placed into configured groups.')
+                : i18n.pick('Uczestnicy zostaną losowo rozstawieni w parach 1. rundy (z uwzględnieniem BYE).', 'Participants will be randomly paired for round 1 (with BYEs if needed).'))
               }}
             </p>
           </div>
+          @if (!liveDrawPending()) {
           <button
             type="button"
             class="btn btn--primary btn--sm"
@@ -1370,6 +1548,7 @@
                     }}
                   </span>
           </button>
+          }
         </div>
         }
 
@@ -1437,6 +1616,12 @@
               >
                 {{ loadingEloPots() ? i18n.pick('Ładowanie...', 'Loading...') : i18n.pick('Podziel na koszyki', 'Split into pots') }}
               </button>
+              <app-info-tooltip
+                [text]="i18n.pick(
+                  'ELO ligowe: aktualny ranking ELO graczy z wybranego sezonu/formatu (dla 2v2 średnia). WSP.W: punkty na mecz (0.00–3.00) z importu. Miejsce z importu: pozycja w tabeli źródłowej. Remisy rozstrzygane są kolejnością na liście.',
+                  'League ELO: current ELO from selected season/format (avg for 2v2). WSP.W: points per game (0.00–3.00) from import. Imported rank: source table position. Ties keep list order.'
+                )"
+              />
               }
 
               <button
@@ -1448,6 +1633,7 @@
               </button>
             </div>
 
+            @if (!liveDrawPending()) {
             <div class="cup-uefa-toolbar-group">
               @if (currentDrawPot(); as nextPot) {
               <button
@@ -1489,6 +1675,11 @@
               </button>
               }
             </div>
+            } @else {
+            <span class="spoda-badge spoda-badge--active">
+              {{ i18n.pick('Losowanie odbędzie się LIVE po zapisie', 'Draw will run LIVE after saving') }}
+            </span>
+            }
           </div>
 
           @if (potsExpanded()) {
@@ -1561,11 +1752,21 @@
                   <span class="cup-uefa-ball-shine"></span>
                   }
                   <span class="cup-uefa-ball-text" [title]="entry.displayName">{{ entry.displayName }}</span>
+                  <select
+                    class="cup-uefa-ball-move"
+                    [ngModel]="bucket.potNumber"
+                    (ngModelChange)="setEntryPot(entry.entryId, $event)"
+                    [attr.aria-label]="i18n.pick('Przenieś do koszyka', 'Move to pot')"
+                  >
+                    @for (pNum of potNumbers(); track pNum) {
+                    <option [ngValue]="pNum">K{{ pNum }}</option>
+                    }
+                  </select>
                   <button
                     type="button"
                     class="cup-uefa-ball-remove"
                     (click)="setEntryPot(entry.entryId, null)"
-                    [title]="i18n.pick('Wyjmij kulę z koszyka', 'Remove ball from pot')"
+                    [attr.aria-label]="i18n.pick('Wyjmij kulę z koszyka', 'Remove ball from pot')"
                   >×</button>
                 </div>
                 } @empty {
@@ -1747,10 +1948,54 @@
         }
       </fieldset>
       }
+      }
     </div>
 
     <!-- STOPKA MODALA -->
     <div class="spoda-modal-footer cup-modal-footer">
+      @if (isStructureLocked()) {
+      <div class="cup-footer-status">
+        <span class="spoda-hint">{{ i18n.pick('Struktura turnieju zablokowana', 'Tournament structure locked') }}</span>
+      </div>
+
+      <div class="cup-footer-buttons">
+        @if (isEdit() && cup()) {
+        <button
+          type="button"
+          class="btn btn--danger btn--sm cup-delete-btn"
+          [disabled]="saving() || deleting()"
+          (click)="deleteOut.emit(cup()!)"
+        >
+          <app-spoda-icon name="trash" [size]="14" />
+          <span>
+            {{
+              deleting()
+                ? i18n.pick('Usuwanie...', 'Deleting...')
+                : i18n.pick('Usuń puchar', 'Delete cup')
+            }}
+          </span>
+        </button>
+        }
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary btn--sm"
+          [disabled]="saving() || deleting()"
+          (click)="submit()"
+        >
+          <app-spoda-icon name="check" [size]="14" />
+          <span>
+            {{
+              saving()
+                ? i18n.pick('Zapisywanie...', 'Saving...')
+                : i18n.pick('Zapisz zmiany', 'Save changes')
+            }}
+          </span>
+        </button>
+      </div>
+      } @else {
       <div class="cup-footer-status">
         @if (!canProceedFromPool() || poolNeedsWarningBadge()) {
         <span class="spoda-hint">
@@ -1773,7 +2018,13 @@
         } @else {
         <span class="cup-footer-ready">
             <app-spoda-icon name="check" [size]="13" />
-            <span>{{ i18n.pick('Turniej gotowy do zapisu', 'Tournament ready to save') }}</span>
+            <span>
+              {{
+                liveDrawPending() && stageStructure() !== 'SWISS_PLUS_BRACKET'
+                  ? i18n.pick('Gotowy do zapisu przed losowaniem (Losowanie LIVE)', 'Ready to save in pre-draw state (LIVE Draw)')
+                  : i18n.pick('Turniej gotowy do zapisu', 'Tournament ready to save')
+              }}
+            </span>
           </span>
         }
       </div>
@@ -1832,12 +2083,15 @@
               {{
                 saving()
                   ? i18n.pick('Zapisywanie...', 'Saving...')
-                  : (isEdit() ? i18n.pick('Zapisz zmiany', 'Save changes') : i18n.pick('Utwórz puchar', 'Create cup'))
+                  : (liveDrawPending() && stageStructure() !== 'SWISS_PLUS_BRACKET'
+                    ? (isEdit() ? i18n.pick('Zapisz przed losowaniem', 'Save pre-draw') : i18n.pick('Utwórz przed losowaniem', 'Create pre-draw'))
+                    : (isEdit() ? i18n.pick('Zapisz zmiany', 'Save changes') : i18n.pick('Utwórz puchar', 'Create cup')))
               }}
             </span>
         </button>
         }
       </div>
+      }
     </div>
   </section>
 </div>

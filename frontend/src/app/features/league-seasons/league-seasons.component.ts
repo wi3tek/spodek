@@ -437,6 +437,7 @@ export class LeagueSeasonsComponent implements OnInit {
           text: shareText,
           url: shareUrl,
         });
+        this.toast.show(this.i18n.pick('Udostępniono ligę', 'League shared'));
         return;
       } catch {
         // Anulowano lub brak wsparcia Web Share API

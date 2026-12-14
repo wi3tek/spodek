@@ -576,7 +576,7 @@
     border-style: dashed;
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 900px) {
     grid-template-columns: 1fr;
     gap: 8px;
   }
@@ -682,7 +682,12 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+
+  @media (max-width: 900px) {
+    justify-content: flex-start;
+  }
 }
 
 .fixture-status-pill {

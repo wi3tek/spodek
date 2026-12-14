@@ -608,7 +608,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const min = this.minAllowedMatchweek();
     let validWeek = newWeek;
 
-    if (newWeek > max) {
+    if (!newWeek || Number.isNaN(Number(newWeek))) {
+      validWeek = min;
+    } else if (newWeek > max) {
       this.toast.show(
         this.i18n.pick(
           `Nie możesz przeskoczyć do kolejki ${newWeek}. Najpierw rozegraj kolejkę ${max - 1}.`,
@@ -625,8 +627,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
         ),
         'error',
       );
-      validWeek = min;
-    } else if (!newWeek) {
       validWeek = min;
     }
 

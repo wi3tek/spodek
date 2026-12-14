@@ -247,16 +247,42 @@ public class SeasonService {
                                 ? cupScheduleService.hasPlayedOrWalkoverActivity(id, previousCupConfig)
                                 : matchRepository.existsBySeasonId(id);
 
-                        if (hasPlayedOrWalkover && haveCupRulesChanged(
+                        boolean drawInProgress = previousCupConfig != null
+                                && Season.CupConfig.DRAW_STATUS_IN_PROGRESS.equalsIgnoreCase(previousCupConfig.getDrawStatus());
+                        boolean rulesChanged = haveCupRulesChanged(
                                 previousCupConfig,
                                 normalizedNextCupConfig,
                                 previousUniqueTeams,
                                 existing.isUniqueTeams(),
                                 previousMinMatches,
-                                existing.getMinPlayerMatchAmount())) {
+                                existing.getMinPlayerMatchAmount());
+
+                        if (hasPlayedOrWalkover && rulesChanged) {
                             throw new IllegalStateException(
                                     "Nie można modyfikować struktury, zasad ani uczestników pucharu po rozegraniu pierwszego meczu. Usuń wyniki meczów, aby odblokować edycję."
                             );
+                        }
+                        if (drawInProgress && rulesChanged) {
+                            throw new IllegalStateException(
+                                    "Nie można modyfikować struktury ani uczestników pucharu w trakcie losowania LIVE. Zresetuj losowanie, aby odblokować edycję."
+                            );
+                        }
+
+                        if (!rulesChanged && previousCupConfig != null) {
+                            if (normalizedNextCupConfig.getDrawnPots().isEmpty()
+                                    && previousCupConfig.getDrawnPots() != null
+                                    && !previousCupConfig.getDrawnPots().isEmpty()) {
+                                normalizedNextCupConfig.setDrawnPots(new ArrayList<>(previousCupConfig.getDrawnPots()));
+                            }
+                            if (normalizedNextCupConfig.getDrawnEntryIds().isEmpty()
+                                    && previousCupConfig.getDrawnEntryIds() != null
+                                    && !previousCupConfig.getDrawnEntryIds().isEmpty()) {
+                                normalizedNextCupConfig.setDrawnEntryIds(new ArrayList<>(previousCupConfig.getDrawnEntryIds()));
+                            }
+                            if (normalizedNextCupConfig.getLastDrawEvent() == null
+                                    && previousCupConfig.getLastDrawEvent() != null) {
+                                normalizedNextCupConfig.setLastDrawEvent(previousCupConfig.getLastDrawEvent());
+                            }
                         }
 
                         if (!hasPlayedOrWalkover
@@ -900,6 +926,40 @@ public class SeasonService {
         cfg.setEloEnabled(true);
         cfg.setPlayerTableEnabled(!participantsMode);
         cfg.setPlayerTableSortBy(normalizePlayerTableSortBy(raw.getPlayerTableSortBy()));
+        int normalizedPotCount = raw.getPotCount() != null ? Math.clamp(raw.getPotCount(), 2, 8) : 4;
+        cfg.setPotCount(normalizedPotCount);
+        Map<String, Integer> normalizedPots = new LinkedHashMap<>();
+        if (raw.getPotByEntryId() != null) {
+            for (Map.Entry<String, Integer> e : raw.getPotByEntryId().entrySet()) {
+                if (e.getKey() == null || e.getKey().isBlank() || e.getValue() == null) continue;
+                int pot = e.getValue();
+                if (pot >= 1 && pot <= normalizedPotCount) {
+                    normalizedPots.put(e.getKey(), pot);
+                }
+            }
+        }
+        cfg.setPotByEntryId(normalizedPots);
+        cfg.setDrawStatus(normalizeDrawStatus(raw.getDrawStatus()));
+        if (Season.CupConfig.DRAW_STATUS_PENDING.equals(cfg.getDrawStatus())) {
+            cfg.setDrawnPots(new ArrayList<>());
+            cfg.setDrawnEntryIds(new ArrayList<>());
+            cfg.setLastDrawEvent(null);
+        } else {
+            List<Integer> normalizedDrawnPots = raw.getDrawnPots() == null ? new ArrayList<>() : raw.getDrawnPots().stream()
+                    .filter(Objects::nonNull)
+                    .filter(p -> p >= 1 && p <= normalizedPotCount)
+                    .distinct()
+                    .collect(Collectors.toCollection(ArrayList::new));
+            cfg.setDrawnPots(normalizedDrawnPots);
+            List<String> normalizedDrawnIds = raw.getDrawnEntryIds() == null ? new ArrayList<>() : raw.getDrawnEntryIds().stream()
+                    .filter(Objects::nonNull)
+                    .map(String::trim)
+                    .filter(s -> !s.isBlank())
+                    .distinct()
+                    .collect(Collectors.toCollection(ArrayList::new));
+            cfg.setDrawnEntryIds(normalizedDrawnIds);
+            cfg.setLastDrawEvent(raw.getLastDrawEvent());
+        }
 
         List<Season.CupGroupConfig> normalizedGroups = new ArrayList<>();
         if (raw.getCupGroups() != null) {
@@ -1083,6 +1143,16 @@ public class SeasonService {
         return 32;
     }
 
+    private String normalizeDrawStatus(String raw) {
+        if (Season.CupConfig.DRAW_STATUS_PENDING.equalsIgnoreCase(raw)) {
+            return Season.CupConfig.DRAW_STATUS_PENDING;
+        }
+        if (Season.CupConfig.DRAW_STATUS_IN_PROGRESS.equalsIgnoreCase(raw)) {
+            return Season.CupConfig.DRAW_STATUS_IN_PROGRESS;
+        }
+        return Season.CupConfig.DRAW_STATUS_COMPLETED;
+    }
+
     private String normalizePlayerTableSortBy(String raw) {
         if (raw == null || raw.isBlank()) return Season.CupConfig.SORT_BY_ELO;
         String upper = raw.trim().toUpperCase(Locale.ROOT);
@@ -1121,6 +1191,9 @@ public class SeasonService {
                 || prev.isEloEnabled() != next.isEloEnabled()
                 || prev.isPlayerTableEnabled() != next.isPlayerTableEnabled()
                 || !Objects.equals(prev.getPlayerTableSortBy(), next.getPlayerTableSortBy())
+                || !Objects.equals(prev.getDrawStatus(), next.getDrawStatus())
+                || !Objects.equals(prev.getPotCount(), next.getPotCount())
+                || !Objects.equals(prev.getPotByEntryId(), next.getPotByEntryId())
                 || !Objects.equals(prev.getCupGroups(), next.getCupGroups())
                 || !Objects.equals(prev.getEntries(), next.getEntries());
     }

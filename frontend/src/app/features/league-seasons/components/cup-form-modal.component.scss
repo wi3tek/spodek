@@ -11,6 +11,11 @@
     width: 96vw;
     max-height: 92dvh;
   }
+
+  &--compact {
+    width: min(95vw, 560px);
+    max-width: 560px;
+  }
 }
 
 /* ==================== NAGŁÓWEK MODALA ==================== */
@@ -723,6 +728,12 @@
   cursor: pointer;
 }
 
+.cup-label-with-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ==================== KROK 2: WSPÓLNA PULA UCZESTNIKÓW ==================== */
 
 .cup-pool-mismatch-alert {
@@ -1229,6 +1240,53 @@
   letter-spacing: -1px;
 }
 
+.cup-live-draw-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px dashed color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+  background: color-mix(in srgb, var(--beer-gold) 6%, var(--surface-bg));
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  input[type='checkbox'] {
+    margin-top: 3px;
+    width: 17px;
+    height: 17px;
+    accent-color: var(--beer-gold);
+    flex-shrink: 0;
+  }
+
+  &.is-active {
+    border-style: solid;
+    border-color: var(--beer-gold);
+    background: color-mix(in srgb, var(--beer-gold) 12%, var(--surface-bg));
+  }
+}
+
+.cup-live-draw-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cup-live-draw-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  strong {
+    font-size: 0.85rem;
+    color: var(--heading-color);
+  }
+}
+
 .cup-quick-draw-banner {
   display: flex;
   align-items: center;
@@ -1491,6 +1549,25 @@
 
   @media (max-width: 440px) {
     max-width: 78px;
+  }
+}
+
+.cup-uefa-ball-move {
+  display: none;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.22);
+  background: rgba(255, 255, 255, 0.85);
+  color: #0f172a;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  @media (max-width: 900px), (hover: none) {
+    display: inline-block;
   }
 }
 

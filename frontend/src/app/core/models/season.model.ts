@@ -8,6 +8,21 @@ export type CupStageStructure = 'BRACKET_ONLY' | 'GROUPS_PLUS_BRACKET' | 'SWISS_
 export type CupGroupTieBreaker = 'UEFA_H2H_FIRST' | 'FIFA_GD_FIRST';
 export type CupCrossGroupRankingMethod = 'UEFA_DROP_LAST' | 'PPG';
 export type CupPlayerTableSortBy = 'ELO' | 'WIN_RATIO' | 'POINTS';
+export type CupDrawStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
+
+export interface CupDrawEventDto {
+  entryId: string;
+  displayName: string;
+  teamId?: string | null;
+  potNumber?: number | null;
+  targetType?: 'GROUP' | 'BRACKET_SLOT' | string | null;
+  targetId?: string | null;
+  targetLabel?: string | null;
+  targetSide?: 'HOME' | 'AWAY' | string | null;
+  ballNumber: number;
+  totalBalls: number;
+  drawnAt?: string | null;
+}
 
 export interface CupEntry {
   entryId: string;
@@ -69,6 +84,12 @@ export interface CupConfig {
   eloEnabled: boolean;
   playerTableEnabled: boolean;
   playerTableSortBy: CupPlayerTableSortBy;
+  potCount?: number | null;
+  potByEntryId?: Record<string, number | null> | null;
+  drawStatus?: CupDrawStatus | string | null;
+  drawnPots?: number[];
+  drawnEntryIds?: string[];
+  lastDrawEvent?: CupDrawEventDto | null;
   cupGroups: CupGroupConfig[];
   groupFixtures?: CupGroupFixtureDto[];
   cupBracketSlots: CupBracketSlot[];
@@ -523,4 +544,80 @@ export function formatCupStageLabel(
     return `${base} • ${isPolish ? '1. mecz' : '1st Leg'}`;
   }
   return base;
+}
+
+export interface CupDrawBallDto {
+  entryId: string;
+  teamId?: string | null;
+  assetId?: number | null;
+  logoUrl?: string | null;
+  shield?: any | null;
+  displayName: string;
+  playerIds: string[];
+  potNumber?: number | null;
+  drawn: boolean;
+  targetType?: 'GROUP' | 'BRACKET_SLOT' | string | null;
+  targetId?: string | null;
+  targetLabel?: string | null;
+  targetSide?: 'HOME' | 'AWAY' | string | null;
+}
+
+export interface CupDrawPotDto {
+  potNumber: number;
+  drawn: boolean;
+  current: boolean;
+  totalCount: number;
+  remainingCount: number;
+  balls: CupDrawBallDto[];
+}
+
+export interface CupDrawGroupDto {
+  groupId: string;
+  name: string;
+  maxSize: number;
+  entries: CupDrawBallDto[];
+}
+
+export interface CupDrawSlotDto {
+  slotId: string;
+  round: string;
+  slotIndex: number;
+  home?: CupDrawBallDto | null;
+  away?: CupDrawBallDto | null;
+  homeBye: boolean;
+  awayBye: boolean;
+}
+
+export interface CupDrawLastBallDto {
+  entryId: string;
+  teamId?: string | null;
+  assetId?: number | null;
+  logoUrl?: string | null;
+  shield?: any | null;
+  displayName: string;
+  potNumber?: number | null;
+  targetType?: 'GROUP' | 'BRACKET_SLOT' | string | null;
+  targetId?: string | null;
+  targetLabel?: string | null;
+  targetSide?: 'HOME' | 'AWAY' | string | null;
+  ballNumber: number;
+  totalBalls: number;
+  drawnAt?: string | null;
+}
+
+export interface CupDrawStateDto {
+  seasonId: string;
+  drawStatus: CupDrawStatus | string;
+  stageStructure: CupStageStructure | string;
+  bracketMode: CupBracketMode | string;
+  potCount: number;
+  drawnPots: number[];
+  drawnEntryIds: string[];
+  currentPotNumber?: number | null;
+  totalBalls: number;
+  drawnBalls: number;
+  lastDrawnBall?: CupDrawLastBallDto | null;
+  pots: CupDrawPotDto[];
+  groups: CupDrawGroupDto[];
+  bracketSlots: CupDrawSlotDto[];
 }

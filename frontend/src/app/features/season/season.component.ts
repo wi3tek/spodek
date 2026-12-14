@@ -39,9 +39,11 @@ import { SeasonMilestonesPanelComponent } from './components/season-milestones-p
 import { CupStandingsPanelComponent } from './components/cup-standings-panel.component';
 import { CupBracketPanelComponent } from './components/cup-bracket-panel.component';
 import { CupTieResolutionModalComponent } from './components/cup-tie-resolution-modal.component';
+import { CupLiveDrawPanelComponent } from './components/cup-live-draw-panel.component';
 import {
   CupBracketFixtureDto,
   CupBracketResponse,
+  CupDrawStateDto,
   CupGroupFixtureDto,
   CupMatchLaunchContext,
   CupNextFixtureDto,
@@ -77,6 +79,7 @@ import { CupChampionBannerComponent } from '../../shared/components/cup-champion
     CupStandingsPanelComponent,
     CupBracketPanelComponent,
     CupTieResolutionModalComponent,
+    CupLiveDrawPanelComponent,
     SpodaIconComponent,
     TeamCrestComponent,
     MilestoneConfettiModalComponent,
@@ -108,6 +111,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private hasAppliedInitialCupTab = false;
   private cupTieModalDismissed = false;
   private pendingAutoSwitchToBracket = false;
+  private liveDrawSwitchTimer: ReturnType<typeof setTimeout> | null = null;
 
   seasonId = signal<string | null>(null);
   season = signal<any>(null);
@@ -118,7 +122,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   tableData = signal<any[]>([]);
   leagueTeamAliases = signal<Record<string, string>>({});
 
-  activeTab = signal<'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'stats' | 'milestones'>('all');
+  activeTab = signal<'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones'>('all');
   activeMatchweek = signal<number>(1);
   isReadOnly = signal<boolean>(false);
   liveError = signal<string | null>(null);
@@ -129,6 +133,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   cupMatchContext = signal<CupMatchLaunchContext | null>(null);
   liveCupStandings = signal<CupStandingsResponse | null>(null);
   liveCupBracket = signal<CupBracketResponse | null>(null);
+  liveCupDraw = signal<CupDrawStateDto | null>(null);
   cupSchedule = signal<CupScheduleResponse | null>(null);
   showCupTieModal = signal(false);
 
@@ -198,6 +203,24 @@ export class SeasonComponent implements OnInit, OnDestroy {
     ),
   );
   isCup = computed(() => this.season()?.competitionType === 'CUP');
+  cupDrawStatus = computed<'PENDING' | 'IN_PROGRESS' | 'COMPLETED'>(() => {
+    const raw = this.liveCupDraw()?.drawStatus ?? this.season()?.cupConfig?.drawStatus;
+    if (raw === 'PENDING' || raw === 'IN_PROGRESS') return raw;
+    return 'COMPLETED';
+  });
+  isCupDrawLocked = computed(() => this.isCup() && this.cupDrawStatus() !== 'COMPLETED');
+  showCupDrawTab = computed(() => {
+    if (!this.isCup()) return false;
+    if (this.season()?.cupConfig?.stageStructure === 'SWISS_PLUS_BRACKET') return false;
+    return (
+      this.isCupDrawLocked() ||
+      Boolean(this.liveCupDraw()?.lastDrawnBall) ||
+      (this.season()?.cupConfig?.drawnEntryIds?.length ?? 0) > 0
+    );
+  });
+  hasPlayedCupActivity = computed(
+    () => this.matches().length > 0 || Boolean(this.season()?.hasPlayedMatches) || this.cupMaxPlayedSeq() > 0,
+  );
   effectiveMatchFormat = computed<LeagueMatchFormat>(() => {
     const s = this.season();
     if (s?.competitionType === 'CUP') {
@@ -269,7 +292,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       }));
   });
   hasPlayableCupMatch = computed(() => {
-    if (!this.isCup()) return false;
+    if (!this.isCup() || this.isCupDrawLocked()) return false;
     const sched = this.cupSchedule();
     if (!sched) return false;
     if (sched.nextFixture) return true;
@@ -403,6 +426,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.liveSubscription?.unsubscribe();
+    if (this.liveDrawSwitchTimer) {
+      clearTimeout(this.liveDrawSwitchTimer);
+      this.liveDrawSwitchTimer = null;
+    }
   }
 
   @HostListener('document:click')
@@ -462,6 +489,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   private applyLiveUpdate(res: any) {
+    const wasDrawLocked = this.isCupDrawLocked();
     this.season.set(res.season);
     this.seasonId.set(res.season.id);
     const sorted = res.matches.sort(
@@ -472,9 +500,23 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.tableData.set(res.table);
     this.liveCupStandings.set(res?.cupStandings ?? null);
     this.liveCupBracket.set(res?.cupBracket ?? null);
+    this.liveCupDraw.set(res?.cupDraw ?? null);
     this.cupSchedule.set(res?.cupSchedule ?? null);
     if (res?.cupSchedule && !this.hasAppliedInitialCupTab) {
       this.applyDefaultCupTab(res.cupSchedule);
+    } else if (wasDrawLocked && !this.isCupDrawLocked() && this.activeTab() === 'draw') {
+      if (this.liveDrawSwitchTimer) {
+        clearTimeout(this.liveDrawSwitchTimer);
+      }
+      this.liveDrawSwitchTimer = setTimeout(() => {
+        if (this.activeTab() !== 'draw') return;
+        if (this.showCupGroupsTab()) {
+          this.activeTab.set('groups');
+        } else if (this.showCupBracketTab()) {
+          this.activeTab.set('bracket');
+        }
+        this.liveDrawSwitchTimer = null;
+      }, 4500);
     }
     this.isSeasonLoading.set(false);
     this.statsRefreshTrigger.update((v) => v + 1);
@@ -500,6 +542,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
       if (season) {
         this.season.set(season);
         if (season.competitionType === 'CUP') {
+          if (season.cupConfig?.drawStatus === 'PENDING' || season.cupConfig?.drawStatus === 'IN_PROGRESS') {
+            this.hasAppliedInitialCupTab = true;
+            this.activeTab.set('draw');
+          }
           this.refreshCupSchedule(id, true);
           this.refreshCupBracket(id, false);
         } else {
@@ -527,6 +573,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private applyDefaultCupTab(schedule: CupScheduleResponse) {
     if (this.hasAppliedInitialCupTab) return;
     this.hasAppliedInitialCupTab = true;
+    if (this.isCupDrawLocked()) {
+      this.activeTab.set('draw');
+      return;
+    }
     if (schedule.phase === 'GROUPS' && this.showCupGroupsTab()) {
       this.activeTab.set('groups');
     } else if (this.showCupBracketTab()) {
@@ -630,7 +680,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
   }
 
-  setActiveTab(tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'stats' | 'milestones') {
+  setActiveTab(tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones') {
     if (
       tab === 'bracket' &&
       this.showCupGroupsTab() &&
@@ -641,6 +691,19 @@ export class SeasonComponent implements OnInit, OnDestroy {
     }
     this.hasAppliedInitialCupTab = true;
     this.activeTab.set(tab);
+  }
+
+  onCupDrawChanged(state: CupDrawStateDto) {
+    this.liveCupDraw.set(state);
+    const sid = this.seasonId();
+    if (sid) {
+      this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+      if (state.drawStatus === 'COMPLETED') {
+        this.refreshCupSchedule(sid);
+        this.refreshCupBracket(sid, false);
+      }
+    }
+    this.statsRefreshTrigger.update((v) => v + 1);
   }
 
   onCupSeasonUpdated(updatedSeason: any) {
@@ -689,6 +752,16 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   onPlayBracketSlotMatch(ctx: CupMatchLaunchContext) {
+    if (this.isCupDrawLocked()) {
+      this.toast.show(
+        this.i18n.pick(
+          'Zakończ losowanie LIVE przed rozpoczęciem meczów.',
+          'Complete the LIVE draw before starting matches.',
+        ),
+        'error',
+      );
+      return;
+    }
     if (ctx.existingMatchId) {
       const existing = this.matches().find((m) => m.id === ctx.existingMatchId);
       if (existing && !existing.finished) {
@@ -751,6 +824,16 @@ export class SeasonComponent implements OnInit, OnDestroy {
     }
 
     if (this.isCup()) {
+      if (this.isCupDrawLocked()) {
+        this.toast.show(
+          this.i18n.pick(
+            'Zakończ losowanie LIVE przed rozpoczęciem meczów.',
+            'Complete the LIVE draw before starting matches.',
+          ),
+          'error',
+        );
+        return;
+      }
       const sched = this.cupSchedule();
       if (sched?.requiresTieResolution) {
         if (
@@ -820,7 +903,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   playScheduleGroupFixture(gf: CupGroupFixtureDto) {
-    if (!this.canEdit() || this.isSeasonFinished() || gf.status !== 'SCHEDULED') return;
+    if (this.isCupDrawLocked() || !this.canEdit() || this.isSeasonFinished() || gf.status !== 'SCHEDULED') return;
     if (
       this.isClubTeamsCup() &&
       this.nextScheduleFixtureKey() !== gf.fixtureId &&
@@ -832,7 +915,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   playScheduleBracketFixture(bf: CupBracketFixtureDto) {
-    if (!this.canEdit() || this.isSeasonFinished() || bf.projected || bf.status !== 'SCHEDULED') return;
+    if (this.isCupDrawLocked() || !this.canEdit() || this.isSeasonFinished() || bf.projected || bf.status !== 'SCHEDULED') return;
     if (!bf.homeEntryId || !bf.awayEntryId) return;
     if (
       this.isClubTeamsCup() &&
@@ -1031,6 +1114,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   openGroupWalkoverModal(gf: CupGroupFixtureDto) {
+    if (this.isCupDrawLocked()) return;
     this.scheduleWalkoverTarget.set({ kind: 'GROUP', fixture: gf });
     this.scheduleWalkoverWinnerSide.set('HOME');
     this.scheduleWalkoverReason.set('WALKOVER');
@@ -1038,6 +1122,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   openBracketWalkoverModal(bf: CupBracketFixtureDto) {
+    if (this.isCupDrawLocked()) return;
     this.scheduleWalkoverTarget.set({ kind: 'BRACKET', fixture: bf });
     this.scheduleWalkoverWinnerSide.set(bf.homeEntryId ? 'HOME' : 'AWAY');
     this.scheduleWalkoverReason.set('WALKOVER');

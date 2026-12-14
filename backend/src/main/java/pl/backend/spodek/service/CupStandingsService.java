@@ -185,6 +185,9 @@ public class CupStandingsService {
         }
 
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone.");
+        }
         if (!isGroupStageComplete(seasonId, cfg)) {
             throw new IllegalStateException("Nie można przejść do drabinki przed zakończeniem wszystkich meczów fazy grupowej.");
         }
@@ -242,6 +245,9 @@ public class CupStandingsService {
         }
 
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone.");
+        }
         if (!isGroupStageComplete(seasonId, cfg)) {
             throw new IllegalStateException("Rozstrzyganie remisów jest dostępne dopiero po zakończeniu wszystkich meczów fazy grupowej.");
         }

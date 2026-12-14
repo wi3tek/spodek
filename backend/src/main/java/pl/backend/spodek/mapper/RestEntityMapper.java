@@ -46,6 +46,8 @@ public interface RestEntityMapper {
     @Mapping(target = "playerTableEnabled", defaultValue = "true")
     Season.CupConfig toCupConfig(CupConfigDto dto);
     CupConfigDto toCupConfigDto(Season.CupConfig config);
+    Season.CupDrawEvent toCupDrawEvent(CupDrawEventDto dto);
+    CupDrawEventDto toCupDrawEventDto(Season.CupDrawEvent event);
     Season.CupGroupConfig toCupGroupConfig(CupGroupConfigDto dto);
     CupGroupConfigDto toCupGroupConfigDto(Season.CupGroupConfig group);
     Season.CupEntry toCupEntry(CupEntryDto dto);

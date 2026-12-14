@@ -10,7 +10,8 @@ public record LiveResponse(
         List<MilestoneEventDto> recentMilestones,
         CupStandingsDtos.CupStandingsResponse cupStandings,
         CupBracketDtos.CupBracketResponse cupBracket,
-        CupScheduleDtos.CupScheduleResponse cupSchedule
+        CupScheduleDtos.CupScheduleResponse cupSchedule,
+        CupDrawDtos.CupDrawStateDto cupDraw
 ) {
     public LiveResponse {
         recentMilestones = recentMilestones == null ? List.of() : List.copyOf(recentMilestones);
@@ -26,6 +27,6 @@ public record LiveResponse(
         if (active.size() == recentMilestones.size()) {
             return this;
         }
-        return new LiveResponse(season, matches, table, active, cupStandings, cupBracket, cupSchedule);
+        return new LiveResponse(season, matches, table, active, cupStandings, cupBracket, cupSchedule, cupDraw);
     }
 }

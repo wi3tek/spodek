@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.AdminUserDtos;
 import pl.backend.spodek.dto.CupBracketDtos.*;
+import pl.backend.spodek.dto.CupDrawDtos.CupDrawStateDto;
 import pl.backend.spodek.dto.CupScheduleDtos.CupScheduleResponse;
 import pl.backend.spodek.dto.CupStandingsDtos.CupStandingsResponse;
 import pl.backend.spodek.dto.CupStandingsDtos.GenerateCupBracketRequest;
@@ -20,6 +21,7 @@ import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.CupBracketService;
+import pl.backend.spodek.service.CupDrawService;
 import pl.backend.spodek.service.CupScheduleService;
 import pl.backend.spodek.service.CupStandingsService;
 import pl.backend.spodek.service.SeasonService;
@@ -37,6 +39,7 @@ public class SeasonController {
     private final CupStandingsService cupStandingsService;
     private final CupBracketService cupBracketService;
     private final CupScheduleService cupScheduleService;
+    private final CupDrawService cupDrawService;
     private final LeagueAccessService accessService;
     private final UserRepository userRepository;
     private final RestEntityMapper mapper;
@@ -248,6 +251,36 @@ public class SeasonController {
     ) {
         accessService.assertCanEditSeasonMatches(seasonId);
         return ResponseEntity.ok(cupBracketService.swapSlotParticipants(seasonId, request));
+    }
+
+    @GetMapping("/{seasonId}/cup-draw")
+    public ResponseEntity<CupDrawStateDto> getCupDrawState(@PathVariable String seasonId) {
+        accessService.assertCanViewSeason(seasonId);
+        return ResponseEntity.ok(cupDrawService.getDrawState(seasonId));
+    }
+
+    @PostMapping("/{seasonId}/cup-draw/ball")
+    public ResponseEntity<CupDrawStateDto> drawNextCupBall(@PathVariable String seasonId) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupDrawService.drawNextBall(seasonId));
+    }
+
+    @PostMapping("/{seasonId}/cup-draw/pot")
+    public ResponseEntity<CupDrawStateDto> drawNextCupPot(@PathVariable String seasonId) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupDrawService.drawNextPot(seasonId));
+    }
+
+    @PostMapping("/{seasonId}/cup-draw/all")
+    public ResponseEntity<CupDrawStateDto> drawAllCupRemaining(@PathVariable String seasonId) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupDrawService.drawAllRemaining(seasonId));
+    }
+
+    @PostMapping("/{seasonId}/cup-draw/reset")
+    public ResponseEntity<CupDrawStateDto> resetCupDraw(@PathVariable String seasonId) {
+        accessService.assertCanEditSeasonMatches(seasonId);
+        return ResponseEntity.ok(cupDrawService.resetDraw(seasonId));
     }
 
     public record SeasonPermissionsResponse(

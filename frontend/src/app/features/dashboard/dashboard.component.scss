@@ -188,3 +188,11 @@
     min-width: 0;
   }
 }
+
+
+// Etap 2 RWD Fixes
+@media (max-width: 480px) {
+  .league-item.league-card {
+    align-items: flex-start;
+  }
+}

@@ -13,11 +13,12 @@ import { LeagueService } from '../../../core/services/league.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { LeaguePlayerEntry } from '../../../core/models/league.model';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
+import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
 
 @Component({
   selector: 'app-player-picker-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, PlayerAvatarComponent],
+  imports: [CommonModule, FormsModule, PlayerAvatarComponent, InfoTooltipComponent],
   templateUrl: './player-picker-panel.component.html',
   styleUrls: ['./player-picker-panel.component.scss'],
 })

@@ -124,6 +124,10 @@ public class Season extends BaseDocument {
         public static final String SORT_BY_WIN_RATIO = "WIN_RATIO";
         public static final String SORT_BY_POINTS = "POINTS";
 
+        public static final String DRAW_STATUS_PENDING = "PENDING";
+        public static final String DRAW_STATUS_IN_PROGRESS = "IN_PROGRESS";
+        public static final String DRAW_STATUS_COMPLETED = "COMPLETED";
+
         private String presetId;
         private String bracketMode = BRACKET_MODE_CLUB_TEAMS;
         private LeagueMatchFormat matchFormat;
@@ -140,6 +144,12 @@ public class Season extends BaseDocument {
         private boolean eloEnabled = true;
         private boolean playerTableEnabled = true;
         private String playerTableSortBy = SORT_BY_ELO;
+        private Integer potCount = 4;
+        private Map<String, Integer> potByEntryId = new LinkedHashMap<>();
+        private String drawStatus = DRAW_STATUS_COMPLETED;
+        private List<Integer> drawnPots = new ArrayList<>();
+        private List<String> drawnEntryIds = new ArrayList<>();
+        private CupDrawEvent lastDrawEvent;
 
         private List<CupGroupConfig> cupGroups = new ArrayList<>();
         private List<CupGroupFixture> groupFixtures = new ArrayList<>();
@@ -148,6 +158,25 @@ public class Season extends BaseDocument {
         private Map<String, List<String>> manualTieResolutions = new LinkedHashMap<>();
         private boolean tieResolutionRequired;
 
+        public boolean isDrawCompleted() {
+            return drawStatus == null || drawStatus.isBlank() || DRAW_STATUS_COMPLETED.equalsIgnoreCase(drawStatus);
+        }
+
+    }
+
+    @Data
+    public static class CupDrawEvent {
+        private String entryId;
+        private String displayName;
+        private String teamId;
+        private Integer potNumber;
+        private String targetType;
+        private String targetId;
+        private String targetLabel;
+        private String targetSide;
+        private int ballNumber;
+        private int totalBalls;
+        private LocalDateTime drawnAt;
     }
 
     @Data

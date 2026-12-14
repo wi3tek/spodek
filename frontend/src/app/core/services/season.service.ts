@@ -5,6 +5,7 @@ import { Observable, finalize, shareReplay, tap } from 'rxjs';
 import {
   CupBracketResponse,
   CupCrossGroupRankingMethod,
+  CupDrawStateDto,
   CupGroupTieBreaker,
   CupScheduleResponse,
   CupStandingsResponse,
@@ -226,5 +227,26 @@ export class SeasonService {
     request: SwapCupBracketSlotsRequest,
   ): Observable<CupBracketResponse> {
     return this.http.put<CupBracketResponse>(`${this.apiUrl}/${seasonId}/cup-bracket/slots/swap`, request);
+  }
+
+  getCupDrawState(seasonId: string, skipLoading = false): Observable<CupDrawStateDto> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+    return this.http.get<CupDrawStateDto>(`${this.apiUrl}/${seasonId}/cup-draw`, { context });
+  }
+
+  drawNextCupBall(seasonId: string): Observable<CupDrawStateDto> {
+    return this.http.post<CupDrawStateDto>(`${this.apiUrl}/${seasonId}/cup-draw/ball`, {});
+  }
+
+  drawNextCupPot(seasonId: string): Observable<CupDrawStateDto> {
+    return this.http.post<CupDrawStateDto>(`${this.apiUrl}/${seasonId}/cup-draw/pot`, {});
+  }
+
+  drawAllCupRemaining(seasonId: string): Observable<CupDrawStateDto> {
+    return this.http.post<CupDrawStateDto>(`${this.apiUrl}/${seasonId}/cup-draw/all`, {});
+  }
+
+  resetCupDraw(seasonId: string): Observable<CupDrawStateDto> {
+    return this.http.post<CupDrawStateDto>(`${this.apiUrl}/${seasonId}/cup-draw/reset`, {});
   }
 }

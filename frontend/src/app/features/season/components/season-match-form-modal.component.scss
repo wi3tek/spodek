@@ -2522,3 +2522,26 @@
     }
   }
 }
+
+
+// Etap 2 RWD & Contrast Fixes
+.match-status-segment .status-seg-btn {
+  padding: 0 10px;
+
+  @media (max-width: 400px) {
+    padding: 0 6px;
+    font-size: 11px;
+    gap: 3px;
+  }
+}
+
+.search-input {
+  background: var(--surface-bg);
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+
+  &::placeholder {
+    color: var(--text-muted);
+    opacity: 0.85;
+  }
+}

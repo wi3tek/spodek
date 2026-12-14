@@ -532,6 +532,7 @@
         background-color: var(--card-bg, #ffffff);
         border: 1px solid var(--border-color, #e2e8f0);
         border-radius: 10px;
+        min-height: 40px;
         padding: 8px 34px 8px 12px;
         font-size: 0.86rem;
         font-weight: 700;
@@ -654,6 +655,25 @@
           }
         }
       }
+    }
+  }
+}
+
+
+// Etap 2 RWD Fixes
+@media (min-width: 700px) and (max-width: 1024px) {
+  .fun-facts-grid .fun-fact-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .rel-table {
+    table-layout: fixed;
+    th, td {
+      padding: 6px 2px;
+      font-size: 0.72rem;
+      overflow-wrap: anywhere;
     }
   }
 }

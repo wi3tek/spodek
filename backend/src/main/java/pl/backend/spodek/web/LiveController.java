@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import pl.backend.spodek.dto.CupBracketDtos.CupBracketResponse;
+import pl.backend.spodek.dto.CupDrawDtos.CupDrawStateDto;
 import pl.backend.spodek.dto.CupScheduleDtos.CupScheduleResponse;
 import pl.backend.spodek.dto.CupStandingsDtos.CupStandingsResponse;
 import pl.backend.spodek.dto.LiveResponse;
@@ -15,6 +16,7 @@ import pl.backend.spodek.dto.TeamStatsDto;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.service.CupBracketService;
+import pl.backend.spodek.service.CupDrawService;
 import pl.backend.spodek.service.CupScheduleService;
 import pl.backend.spodek.service.CupStandingsService;
 import pl.backend.spodek.service.LiveService;
@@ -36,6 +38,7 @@ public class LiveController {
     private final CupStandingsService cupStandingsService;
     private final CupBracketService cupBracketService;
     private final CupScheduleService cupScheduleService;
+    private final CupDrawService cupDrawService;
     private final SeasonRepository seasonRepository;
     private final TeamStatsService teamStatsService;
     private final StatsService statsService;
@@ -101,5 +104,11 @@ public class LiveController {
     public ResponseEntity<CupScheduleResponse> getCupScheduleByCode(@PathVariable String seasonCode) {
         Season season = seasonService.getBySeasonCode(seasonCode);
         return ResponseEntity.ok(cupScheduleService.getSchedule(season));
+    }
+
+    @GetMapping("/cup-draw/code/{seasonCode}")
+    public ResponseEntity<CupDrawStateDto> getCupDrawByCode(@PathVariable String seasonCode) {
+        Season season = seasonService.getBySeasonCode(seasonCode);
+        return ResponseEntity.ok(cupDrawService.buildDrawState(season));
     }
 }

@@ -282,6 +282,9 @@ public class CupBracketService {
             throw new IllegalStateException("Zakończony puchar nie może być modyfikowany.");
         }
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone. Walkowery są zablokowane.");
+        }
         List<Season.CupBracketSlot> slots = requireBracketSlots(cfg);
         Season.CupBracketSlot slot = findSlotByIdOrThrow(slots, slotId);
 
@@ -331,6 +334,9 @@ public class CupBracketService {
             throw new IllegalStateException("Zakończony puchar nie może być modyfikowany.");
         }
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone. Walkowery są zablokowane.");
+        }
         List<Season.CupBracketSlot> slots = requireBracketSlots(cfg);
         Season.CupBracketSlot slot = findSlotByIdOrThrow(slots, slotId);
 
@@ -370,6 +376,9 @@ public class CupBracketService {
 
         Season season = loadCupSeasonOrThrow(seasonId);
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone. Walkowery są zablokowane.");
+        }
         List<Season.CupBracketSlot> slots = requireBracketSlots(cfg);
 
         Season.CupBracketSlot source = findSlotByIdOrThrow(slots, request.sourceSlotId());
@@ -416,6 +425,9 @@ public class CupBracketService {
         }
         Season season = loadCupSeasonOrThrow(seasonId);
         Season.CupConfig cfg = season.getCupConfig();
+        if (!cfg.isDrawCompleted()) {
+            throw new IllegalStateException("Losowanie pucharu nie zostało jeszcze zakończone. Walkowery są zablokowane.");
+        }
         List<Season.CupBracketSlot> slots = requireBracketSlots(cfg);
         Season.CupBracketSlot slot = findSlotByIdOrThrow(slots, slotId);
 
@@ -520,6 +532,9 @@ public class CupBracketService {
             boolean homeCanArrive,
             boolean awayCanArrive
     ) {
+        if (!cfg.isDrawCompleted()) {
+            return new TieEvaluation(null, null, null, null, null, false, false);
+        }
         if (slot.isWalkover() && !isBlank(slot.getWinnerEntryId())) {
             String winnerId = slot.getWinnerEntryId();
             String winnerSide = resolveWinnerSide(slot, winnerId);

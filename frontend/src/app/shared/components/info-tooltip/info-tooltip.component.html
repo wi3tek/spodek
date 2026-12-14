@@ -1,0 +1,31 @@
+<span
+  class="info-tooltip-wrap"
+  (mouseenter)="onMouseEnter()"
+  (mouseleave)="onMouseLeave()"
+>
+  <button
+    #triggerBtn
+    type="button"
+    class="info-tooltip-trigger"
+    [style.width.px]="size()"
+    [style.height.px]="size()"
+    [attr.aria-label]="ariaLabel() || text()"
+    [attr.aria-expanded]="isOpen()"
+    (click)="toggle($event)"
+  >
+    <span aria-hidden="true">?</span>
+  </button>
+
+  @if (isOpen() && popoverPos(); as pos) {
+  <div
+    class="info-tooltip-popover"
+    role="tooltip"
+    [class.info-tooltip-popover--above]="pos.above"
+    [style.top.px]="pos.top"
+    [style.left.px]="pos.left"
+    (click)="$event.stopPropagation()"
+  >
+    {{ text() }}
+  </div>
+  }
+</span>

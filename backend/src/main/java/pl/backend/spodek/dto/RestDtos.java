@@ -11,6 +11,7 @@ import pl.backend.spodek.model.LeagueMatchFormat;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -82,6 +83,21 @@ public final class RestDtos {
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CupDrawEventDto(
+            String entryId,
+            String displayName,
+            String teamId,
+            Integer potNumber,
+            String targetType,
+            String targetId,
+            String targetLabel,
+            String targetSide,
+            int ballNumber,
+            int totalBalls,
+            LocalDateTime drawnAt
+    ) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record CupConfigDto(
             @Size(max = 40) String presetId,
             @Size(max = 30) String bracketMode,
@@ -99,6 +115,12 @@ public final class RestDtos {
             Boolean eloEnabled,
             Boolean playerTableEnabled,
             @Size(max = 30) String playerTableSortBy,
+            @Min(2) @Max(8) Integer potCount,
+            Map<String, Integer> potByEntryId,
+            @Size(max = 30) String drawStatus,
+            List<Integer> drawnPots,
+            List<String> drawnEntryIds,
+            CupDrawEventDto lastDrawEvent,
             @Valid List<CupGroupConfigDto> cupGroups,
             @Valid List<CupBracketSlotDto> cupBracketSlots,
             @Valid List<CupEntryDto> entries

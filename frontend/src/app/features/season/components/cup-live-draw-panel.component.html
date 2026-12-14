@@ -1,0 +1,341 @@
+<section class="card cup-live-draw-panel animate-in" aria-label="Losowanie LIVE">
+  <header class="live-draw-header">
+    <div class="live-draw-title-wrap">
+      <div class="live-draw-title-row">
+        <span class="live-draw-icon">
+          <app-spoda-icon name="trophy" [size]="20" />
+        </span>
+        <h2>{{ i18n.pick('Losowanie LIVE', 'LIVE Draw') }}</h2>
+
+        @switch (drawStatus()) {
+          @case ('PENDING') {
+            <span class="draw-status-pill draw-status-pill--pending">
+              {{ i18n.pick('Oczekuje na start', 'Pending start') }}
+            </span>
+          }
+          @case ('IN_PROGRESS') {
+            <span class="draw-status-pill draw-status-pill--live">
+              <span class="live-status-dot" aria-hidden="true"></span>
+              {{ i18n.pick('Na żywo', 'In progress') }}
+            </span>
+          }
+          @default {
+            <span class="draw-status-pill draw-status-pill--done">
+              <app-spoda-icon name="check" [size]="12" />
+              {{ i18n.pick('Zakończone', 'Completed') }}
+            </span>
+          }
+        }
+      </div>
+
+      @if (effectiveState(); as st) {
+        <div class="live-draw-progress-row">
+          <div class="live-draw-progress-track" role="progressbar" [attr.aria-valuenow]="progressPercent()" aria-valuemin="0" aria-valuemax="100">
+            <div class="live-draw-progress-fill" [style.width.%]="progressPercent()"></div>
+          </div>
+          <span class="live-draw-progress-label tabular-nums">
+            {{ st.drawnBalls }}/{{ st.totalBalls }} {{ i18n.pick('kul', 'balls') }} ({{ progressPercent() }}%)
+          </span>
+        </div>
+      }
+    </div>
+
+    @if (canControlDraw()) {
+      <div class="live-draw-controls">
+        @if (drawStatus() !== 'COMPLETED') {
+          <button
+            type="button"
+            class="btn btn--primary btn--sm live-draw-primary-btn"
+            [disabled]="acting() || loading()"
+            (click)="drawNextBall()"
+          >
+            <app-spoda-icon name="trophy" [size]="15" />
+            <span>
+              @if (acting()) {
+                {{ i18n.pick('Losowanie...', 'Drawing...') }}
+              } @else if (drawStatus() === 'PENDING') {
+                {{ i18n.pick('Rozpocznij i wylosuj kulę', 'Start & draw ball') }}
+              } @else {
+                {{ i18n.pick('Wylosuj kolejną kulę', 'Draw next ball') }}
+              }
+            </span>
+          </button>
+
+          @if (effectiveState()?.currentPotNumber; as curPot) {
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              [disabled]="acting() || loading()"
+              (click)="drawNextPot()"
+            >
+              {{ i18n.pick('Wylosuj Koszyk ' + curPot, 'Draw Pot ' + curPot) }}
+            </button>
+          }
+
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="acting() || loading()"
+            (click)="drawAllRemaining()"
+          >
+            <app-spoda-icon name="refresh" [size]="14" />
+            {{ i18n.pick('Wylosuj wszystko', 'Draw all') }}
+          </button>
+        }
+
+        @if ((effectiveState()?.drawnBalls ?? 0) > 0) {
+          <button
+            type="button"
+            class="btn btn--danger btn--sm"
+            [disabled]="acting() || loading()"
+            (click)="resetDraw()"
+          >
+            {{ i18n.pick('Resetuj losowanie', 'Reset draw') }}
+          </button>
+        }
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="live-draw-alert live-draw-alert--error">
+      <app-spoda-icon name="alert" [size]="16" />
+      <span>{{ error() }}</span>
+    </div>
+  }
+
+  @if (loading() && !effectiveState()) {
+    <div class="live-draw-skeleton">
+      <div class="spoda-skeleton spoda-skeleton--card" style="height: 110px;"></div>
+      <div class="spoda-skeleton spoda-skeleton--card" style="height: 180px;"></div>
+    </div>
+  } @else if (effectiveState(); as st) {
+
+    <!-- SPOTLIGHT OSTATNIEJ WYLOSOWANEJ KULI -->
+    <div class="live-draw-stage" [class.is-revealing]="ballRevealActive()" [class.is-done]="drawStatus() === 'COMPLETED'">
+      @if (st.lastDrawnBall; as lastBall) {
+        <div class="stage-ball-reveal">
+          <div class="stage-ball-meta">
+            <span class="stage-ball-seq tabular-nums">
+              {{ i18n.pick('Kula', 'Ball') }} #{{ lastBall.ballNumber }}/{{ lastBall.totalBalls }}
+            </span>
+            @if (lastBall.potNumber) {
+              <span class="stage-pot-chip">{{ i18n.pick('Koszyk', 'Pot') }} {{ lastBall.potNumber }}</span>
+            }
+          </div>
+
+          <div class="stage-ball-center">
+            <div class="stage-ball-sphere">
+              @if (lastBall.teamId || lastBall.assetId || lastBall.logoUrl || lastBall.shield) {
+                <app-team-crest
+                  [teamId]="lastBall.teamId"
+                  [assetId]="lastBall.assetId"
+                  [logoUrl]="lastBall.logoUrl"
+                  [shield]="lastBall.shield"
+                  [teamName]="lastBall.displayName"
+                  [size]="34"
+                />
+              } @else {
+                <span class="stage-ball-shine">⚽</span>
+              }
+              <strong class="stage-ball-name">{{ lastBall.displayName }}</strong>
+            </div>
+
+            <span class="stage-arrow" aria-hidden="true">→</span>
+
+            <div class="stage-target-box">
+              <small>{{ lastBall.targetType === 'GROUP' ? i18n.pick('Trafia do grupy', 'Drawn to group') : i18n.pick('Trafia do pary', 'Drawn to match') }}</small>
+              <strong>
+                {{ lastBall.targetLabel }}
+                @if (lastBall.targetSide) {
+                  ({{ lastBall.targetSide === 'HOME' ? i18n.pick('Gospodarz', 'Home') : i18n.pick('Gość', 'Away') }})
+                }
+              </strong>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="stage-waiting">
+          <div class="stage-waiting-orb" aria-hidden="true">🏆</div>
+          <div>
+            <strong>{{ i18n.pick('Oczekiwanie na pierwszą kulę...', 'Waiting for the first ball...') }}</strong>
+            <p class="spoda-hint">
+              {{
+                canControlDraw()
+                  ? i18n.pick('Kliknij „Rozpocznij i wylosuj kulę”, aby odkrywać losowanie na żywo.', 'Click “Start & draw ball” to reveal the draw live.')
+                  : i18n.pick('Prowadzący wkrótce rozpocznie losowanie. Ekran odświeża się automatycznie na żywo.', 'The host will start the draw shortly. This screen updates automatically in real time.')
+              }}
+            </p>
+          </div>
+        </div>
+      }
+
+      @if (drawStatus() === 'COMPLETED') {
+        <div class="stage-completed-bar">
+          <span>
+            <app-spoda-icon name="check" [size]="15" />
+            {{ i18n.pick('Wszystkie kule wylosowane! Rozgrywanie meczów jest odblokowane.', 'All balls drawn! Playing matches is now unlocked.') }}
+          </span>
+          @if (st.stageStructure === 'GROUPS_PLUS_BRACKET') {
+            <button type="button" class="btn btn--primary btn--sm" (click)="goToGroupsOut.emit()">
+              {{ i18n.pick('Przejdź do grup i terminarza', 'Go to groups & schedule') }}
+            </button>
+          } @else {
+            <button type="button" class="btn btn--primary btn--sm" (click)="goToBracketOut.emit()">
+              {{ i18n.pick('Przejdź do drabinki', 'Go to bracket') }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- KOSZYKI -->
+    <div class="live-draw-section">
+      <h3 class="live-draw-section-title">
+        <app-spoda-icon name="sliders" [size]="16" />
+        {{ i18n.pick('Koszyki losowania', 'Draw pots') }}
+      </h3>
+      <div class="live-draw-pots-grid">
+        @for (pot of st.pots; track pot.potNumber) {
+          <div
+            class="live-pot-card"
+            [class.is-current]="pot.current"
+            [class.is-drawn]="pot.drawn"
+          >
+            <div class="live-pot-head">
+              <strong>{{ i18n.pick('Koszyk', 'Pot') }} {{ pot.potNumber }}</strong>
+              @if (pot.drawn) {
+                <span class="spoda-badge spoda-badge--active">{{ i18n.pick('Wylosowany', 'Drawn') }}</span>
+              } @else if (pot.current) {
+                <span class="spoda-badge live-pot-current-badge">{{ i18n.pick('Aktywny', 'Active') }}</span>
+              } @else {
+                <span class="spoda-badge tabular-nums">{{ pot.remainingCount }}/{{ pot.totalCount }}</span>
+              }
+            </div>
+
+            <div class="live-pot-balls">
+              @for (ball of pot.balls; track ball.entryId) {
+                <div class="live-ball-chip" [class.is-drawn]="ball.drawn">
+                  @if (ball.teamId || ball.assetId || ball.logoUrl || ball.shield) {
+                    <app-team-crest
+                      [teamId]="ball.teamId"
+                      [assetId]="ball.assetId"
+                      [logoUrl]="ball.logoUrl"
+                      [shield]="ball.shield"
+                      [teamName]="ball.displayName"
+                      [size]="16"
+                    />
+                  } @else {
+                    <span class="live-ball-dot"></span>
+                  }
+                  <span class="live-ball-name">{{ ball.displayName }}</span>
+                  @if (ball.drawn && ball.targetLabel) {
+                    <span class="live-ball-target">→ {{ ball.targetLabel }}</span>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- DOCELOWE GRUPY LUB PARY DRABINKI -->
+    @if (st.stageStructure === 'GROUPS_PLUS_BRACKET') {
+      <div class="live-draw-section">
+        <h3 class="live-draw-section-title">
+          <app-spoda-icon name="table" [size]="16" />
+          {{ i18n.pick('Grupy turnieju', 'Tournament groups') }}
+        </h3>
+        <div class="live-draw-groups-grid">
+          @for (group of st.groups; track group.groupId) {
+            <div class="live-group-card" [class.is-full]="group.entries.length >= group.maxSize">
+              <div class="live-group-head">
+                <strong>{{ group.name }}</strong>
+                <span class="spoda-badge tabular-nums" [class.spoda-badge--active]="group.entries.length >= group.maxSize">
+                  {{ group.entries.length }}/{{ group.maxSize }}
+                </span>
+              </div>
+              <div class="live-group-slots">
+                @for (entry of group.entries; track entry.entryId; let idx = $index) {
+                  <div
+                    class="live-group-slot live-group-slot--filled"
+                    [class.is-latest]="st.lastDrawnBall?.entryId === entry.entryId"
+                  >
+                    <span class="slot-pos">{{ idx + 1 }}.</span>
+                    @if (entry.teamId || entry.assetId || entry.logoUrl || entry.shield) {
+                      <app-team-crest
+                        [teamId]="entry.teamId"
+                        [assetId]="entry.assetId"
+                        [logoUrl]="entry.logoUrl"
+                        [shield]="entry.shield"
+                        [teamName]="entry.displayName"
+                        [size]="18"
+                      />
+                    }
+                    <span class="slot-name">{{ entry.displayName }}</span>
+                    @if (entry.potNumber) {
+                      <span class="slot-pot-tag">K{{ entry.potNumber }}</span>
+                    }
+                  </div>
+                }
+                @for (emptyIdx of emptySlotsRange(group.entries.length, group.maxSize); track emptyIdx) {
+                  <div class="live-group-slot live-group-slot--empty">
+                    <span class="slot-pos">{{ group.entries.length + emptyIdx + 1 }}.</span>
+                    <span class="slot-placeholder">{{ i18n.pick('Oczekuje na kulę...', 'Waiting for ball...') }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    } @else if (st.stageStructure === 'BRACKET_ONLY') {
+      <div class="live-draw-section">
+        <h3 class="live-draw-section-title">
+          <app-spoda-icon name="trophy" [size]="16" />
+          {{ i18n.pick('Pary 1. rundy drabinki', '1st Round Bracket Pairs') }}
+        </h3>
+        <div class="live-draw-pairs-grid">
+          @for (slot of st.bracketSlots; track slot.slotId) {
+            <div class="live-pair-card">
+              <div class="live-pair-head">
+                <span>{{ i18n.pick('Para', 'Match') }} #{{ slot.slotIndex + 1 }}</span>
+              </div>
+              <div class="live-pair-side" [class.is-filled]="!!slot.home" [class.is-bye]="slot.homeBye" [class.is-latest]="slot.home && st.lastDrawnBall?.entryId === slot.home.entryId">
+                @if (slot.home; as home) {
+                  @if (home.teamId || home.assetId || home.logoUrl || home.shield) {
+                    <app-team-crest [teamId]="home.teamId" [assetId]="home.assetId" [logoUrl]="home.logoUrl" [shield]="home.shield" [teamName]="home.displayName" [size]="18" />
+                  }
+                  <span class="slot-name">{{ home.displayName }}</span>
+                  @if (home.potNumber) {
+                    <span class="slot-pot-tag">K{{ home.potNumber }}</span>
+                  }
+                } @else if (slot.homeBye) {
+                  <span class="slot-placeholder">BYE</span>
+                } @else {
+                  <span class="slot-placeholder">{{ i18n.pick('Gospodarz — oczekuje...', 'Home — waiting...') }}</span>
+                }
+              </div>
+              <div class="live-pair-side" [class.is-filled]="!!slot.away" [class.is-bye]="slot.awayBye" [class.is-latest]="slot.away && st.lastDrawnBall?.entryId === slot.away.entryId">
+                @if (slot.away; as away) {
+                  @if (away.teamId || away.assetId || away.logoUrl || away.shield) {
+                    <app-team-crest [teamId]="away.teamId" [assetId]="away.assetId" [logoUrl]="away.logoUrl" [shield]="away.shield" [teamName]="away.displayName" [size]="18" />
+                  }
+                  <span class="slot-name">{{ away.displayName }}</span>
+                  @if (away.potNumber) {
+                    <span class="slot-pot-tag">K{{ away.potNumber }}</span>
+                  }
+                } @else if (slot.awayBye) {
+                  <span class="slot-placeholder">BYE</span>
+                } @else {
+                  <span class="slot-placeholder">{{ i18n.pick('Gość — oczekuje...', 'Away — waiting...') }}</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</section>

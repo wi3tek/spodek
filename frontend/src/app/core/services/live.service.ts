@@ -6,6 +6,7 @@ import { LeagueMilestonesResponse } from './stats.service';
 import {
   CupBracketResponse,
   CupCrossGroupRankingMethod,
+  CupDrawStateDto,
   CupGroupTieBreaker,
   CupScheduleResponse,
   CupStandingsResponse,
@@ -48,6 +49,12 @@ export class LiveService {
   getLiveCupSchedule(seasonCode: string): Observable<CupScheduleResponse> {
     return this.http.get<CupScheduleResponse>(
       `${environment.apiUrl}/public/live/cup-schedule/code/${encodeURIComponent(seasonCode)}`,
+    );
+  }
+
+  getLiveCupDraw(seasonCode: string): Observable<CupDrawStateDto> {
+    return this.http.get<CupDrawStateDto>(
+      `${environment.apiUrl}/public/live/cup-draw/code/${encodeURIComponent(seasonCode)}`,
     );
   }
 

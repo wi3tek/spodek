@@ -637,6 +637,9 @@ public class MatchService {
     }
 
     private void validatePlayersAvailability(Match newMatch, String currentMatchId) {
+        if (newMatch.isFinished()) {
+            return;
+        }
         Set<String> incomingPlayers = new HashSet<>();
 
         if (newMatch.getHomeSide() != null && newMatch.getHomeSide().getPlayers() != null) {

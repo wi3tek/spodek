@@ -129,7 +129,7 @@ class MatchServiceTest {
         incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b"), ps("c"), ps("d"), ps("e")));
         League league = new League();
         league.setId("l1");
-        league.setMatchFormat(LeagueMatchFormat.MIXED.name());
+        league.setMatchFormat(LeagueMatchFormat.TWO_VS_TWO.name());
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
         when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
 
