@@ -192,7 +192,15 @@
               <button type="button" class="dropdown-item danger" (click)="logout()">
                 <app-spoda-icon name="logout" [size]="15" /> {{ i18n.t('nav.logout') }}
               </button>
-              <div class="dropdown-version">ŚPODA•FC v{{ appVersion }}</div>
+              <a
+                class="dropdown-version"
+                routerLink="/changelog"
+                (click)="closeUserMenu()"
+                [title]="i18n.pick('Zobacz historię zmian i wersji', 'View version changelog')"
+              >
+                <span>ŚPODA•FC v{{ appVersion }}</span>
+                <app-spoda-icon name="info" [size]="13" />
+              </a>
             </div>
           }
         </div>
@@ -368,7 +376,15 @@
       <button type="button" class="drawer-link logout-link" (click)="logout()">
         <app-spoda-icon name="logout" [size]="17" /> {{ isReadOnly() || !authService.isTokenValid() ? i18n.t('nav.exit') : i18n.t('nav.logout') }}
       </button>
-      <div class="drawer-version">ŚPODA•FC • v{{ appVersion }}</div>
+      <a
+        class="drawer-version"
+        routerLink="/changelog"
+        (click)="closeMobileMenu()"
+        [title]="i18n.pick('Zobacz historię zmian i wersji', 'View version changelog')"
+      >
+        <span>ŚPODA•FC • v{{ appVersion }}</span>
+        <app-spoda-icon name="info" [size]="13" />
+      </a>
     </div>
   </div>
 </nav>

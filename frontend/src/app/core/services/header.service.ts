@@ -71,6 +71,17 @@ export class HeaderService {
       };
     }
 
+    if (path.startsWith('/changelog')) {
+      return {
+        ...this.defaultState,
+        title: 'Historia wersji',
+        backLink: isAuthenticated ? '/dashboard' : '/login',
+        backText: '← Wróć',
+        isReadOnly: !isAuthenticated,
+        isVisible: isAuthenticated,
+      };
+    }
+
     if (path.startsWith('/live/')) {
       return {
         ...this.defaultState,

@@ -19,7 +19,14 @@ import { APP_VERSION } from '../../core/constants/app-version';
           <div>
             <h1>
               <app-spoda-icon name="book" [size]="22" /> {{ i18n.pick('Jak korzystać ze ŚPODA•FC', 'How to use ŚPODA•FC') }}
-              <span class="guide-version">v{{ appVersion }}</span>
+              <a
+                class="guide-version"
+                routerLink="/changelog"
+                [title]="i18n.pick('Zobacz historię wersji', 'View version history')"
+              >
+                v{{ appVersion }}
+                <app-spoda-icon name="info" [size]="12" />
+              </a>
             </h1>
             <p class="lead">
               {{ i18n.pick(
@@ -450,7 +457,9 @@ import { APP_VERSION } from '../../core/constants/app-version';
         margin: 0;
       }
       .guide-version {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
         margin-left: 8px;
         padding: 2px 8px;
         border-radius: 999px;
@@ -460,6 +469,13 @@ import { APP_VERSION } from '../../core/constants/app-version';
         background: var(--surface-bg, #f8fafc);
         border: 1px solid var(--border-color, #e2e8f0);
         color: var(--text-muted);
+        text-decoration: none;
+        transition: border-color 0.15s ease, color 0.15s ease;
+
+        &:hover {
+          border-color: var(--accent-gold, #d97706);
+          color: var(--accent-gold, #d97706);
+        }
       }
       h2 {
         margin: 0 0 10px;

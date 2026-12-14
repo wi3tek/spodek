@@ -83,6 +83,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/guide/guide.component').then((m) => m.GuideComponent),
   },
   {
+    path: 'changelog',
+    loadComponent: () =>
+      import('./features/changelog/changelog.component').then((m) => m.ChangelogComponent),
+  },
+  {
     path: 'messages',
     loadComponent: () =>
       import('./features/support/messages.component').then((m) => m.MessagesComponent),

@@ -466,12 +466,23 @@
   }
 
   .dropdown-version {
-    padding: 6px 12px 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 12px 4px;
+    border-radius: 8px;
     font-size: 0.72rem;
     font-weight: 700;
     color: var(--text-muted);
-    text-align: center;
+    text-decoration: none;
     letter-spacing: 0.03em;
+    transition: color 0.15s ease, background 0.15s ease;
+
+    &:hover {
+      color: var(--accent-gold, #d97706);
+      background: var(--surface-bg, rgba(0, 0, 0, 0.04));
+    }
   }
 }
 
@@ -808,11 +819,23 @@
 
     .drawer-version {
       margin-top: 8px;
-      text-align: center;
+      padding: 6px 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
       font-size: 0.74rem;
       font-weight: 700;
       color: var(--text-muted);
+      text-decoration: none;
       letter-spacing: 0.03em;
+      transition: color 0.15s ease, background 0.15s ease;
+
+      &:hover {
+        color: var(--accent-gold, #d97706);
+        background: var(--surface-bg, rgba(0, 0, 0, 0.04));
+      }
     }
   }
 }

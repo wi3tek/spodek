@@ -40,6 +40,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
         return this.i18n.t('nav.leaguesHub');
       case 'Instrukcja obsługi':
         return this.i18n.pick('Instrukcja obsługi', 'User Guide');
+      case 'Historia wersji':
+        return this.i18n.pick('Historia wersji', 'Version History');
       case 'Statystyki gracza':
         return this.i18n.pick('Statystyki gracza', 'Player Stats');
       case 'Pierwsze kroki':
