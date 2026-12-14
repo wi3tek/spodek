@@ -438,6 +438,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   isExtraStatsExpanded(player: any): boolean {
     return (
+      Boolean(this.editingMatch()) ||
       this.hasExtraPlayerStats(player) ||
       this.expandedExtraStatsPlayerIds().includes(player?.playerId)
     );

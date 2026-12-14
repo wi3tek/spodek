@@ -149,6 +149,11 @@ export class PlayerPickerPanelComponent {
   }
 
   private comparePlayers(a: LeaguePlayerEntry, b: LeaguePlayerEntry): number {
+    const aBusy = this.isInProgress(a.id) ? 1 : 0;
+    const bBusy = this.isInProgress(b.id) ? 1 : 0;
+    if (aBusy !== bBusy) {
+      return aBusy - bBusy;
+    }
     const aTime = a.lastMatchAt ? Date.parse(a.lastMatchAt) : 0;
     const bTime = b.lastMatchAt ? Date.parse(b.lastMatchAt) : 0;
     if (aTime !== bTime) {
