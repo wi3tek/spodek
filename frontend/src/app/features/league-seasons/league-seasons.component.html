@@ -9,15 +9,6 @@
           <app-spoda-icon [name]="league()?.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="14" />
           {{ league()?.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league') }}
         </span>
-        <span
-          class="masthead-pill"
-          [title]="league()?.matchFormat === 'MIXED' && league()?.playerEloEnabled !== false ? i18n.pick('Format mieszany (1v1 i 2v2): indywidualne ELO ma większą chwiejność przy mieszaniu formatów.', 'Mixed format (1v1 and 2v2): individual ELO fluctuates more when mixing formats.') : ''"
-        >
-          {{ getFormatLabel(league()?.matchFormat) }}
-          @if (league()?.matchFormat === 'MIXED' && league()?.playerEloEnabled !== false) {
-            <span class="mixed-elo-star" aria-hidden="true">*</span>
-          }
-        </span>
         <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Sezony:', 'Seasons:') }} {{ league()?.activeSeasonsCount ?? seasons().length }} / {{ league()?.totalSeasonsCount ?? seasons().length }}</span>
         <span class="masthead-pill"><app-spoda-icon name="users" [size]="14" /> {{ i18n.pick('Gracze:', 'Players:') }} {{ playersTotalElements() }}</span>
         @if (league()?.shareCode) {
@@ -31,12 +22,6 @@
         </button>
         }
       </div>
-      @if (league()?.matchFormat === 'MIXED' && league()?.playerEloEnabled !== false) {
-      <p class="masthead-mixed-note">
-        <span class="mixed-elo-star" aria-hidden="true">*</span>
-        {{ i18n.pick('Format mieszany (1v1 i 2v2): indywidualne ELO ma większą chwiejność niż w stałym formacie.', 'Mixed format (1v1 and 2v2): individual ELO fluctuates more than in a fixed format.') }}
-      </p>
-      }
     </div>
 
     <div class="masthead-actions">
@@ -115,7 +100,7 @@
       (click)="setLeagueTab('overview')"
     >
       <app-spoda-icon name="stadium" [size]="15" />
-      <span>{{ i18n.pick('Rozgrywki', 'Competitions') }}</span>
+      <span>{{ i18n.pick('Rozgrywki i gracze', 'Competitions & players') }}</span>
     </button>
     <button
       type="button"
@@ -126,7 +111,7 @@
       (click)="setLeagueTab('global-table')"
     >
       <app-spoda-icon name="table" [size]="15" />
-      <span>{{ i18n.pick('Tabela wszechczasów', 'All-time table') }}</span>
+      <span>{{ i18n.pick('Tabela globalna', 'Global standings') }}</span>
     </button>
   </nav>
 
@@ -152,8 +137,26 @@
           </h2>
           <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę rozgrywek, aby przejść do meczów, tabeli i statystyk', 'Click a card to open matches, standings, and stats') }}</p>
         </div>
-        @if (canManageLeague()) {
+        @if (seasons().length > 1 || canManageLeague()) {
         <div class="seasons-header-actions">
+          @if (seasons().length > 1) {
+          <button
+            type="button"
+            class="btn btn--secondary btn--icon comp-filter-toggle-btn"
+            [class.is-open]="showCompetitionsFilter()"
+            [class.has-filters]="activeCompetitionFiltersCount() > 0"
+            (click)="toggleCompetitionsFilter()"
+            [attr.aria-expanded]="showCompetitionsFilter()"
+            [title]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
+            [attr.aria-label]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
+          >
+            <app-spoda-icon name="search" [size]="15" />
+            @if (activeCompetitionFiltersCount() > 0) {
+            <span class="comp-filter-count-dot">{{ activeCompetitionFiltersCount() }}</span>
+            }
+          </button>
+          }
+          @if (canManageLeague()) {
           <button type="button" class="btn btn--secondary btn--sm" (click)="openAddSeasonModal()">
             <app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
           </button>
@@ -166,13 +169,119 @@
           >
             <app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Nowy Puchar', 'New Cup') }}
           </button>
+          }
         </div>
         }
       </div>
 
+      @if (seasons().length > 1 && showCompetitionsFilter()) {
+      <div class="competitions-filter-bar animate-in" role="region" [attr.aria-label]="i18n.pick('Filtrowanie rozgrywek', 'Filter competitions')">
+        <div class="comp-search-row">
+          <div class="comp-search-box">
+            <app-spoda-icon name="search" [size]="14" />
+            <input
+              type="text"
+              class="comp-search-input"
+              [ngModel]="competitionSearch()"
+              (ngModelChange)="competitionSearch.set($event)"
+              [placeholder]="i18n.pick('Szukaj sezonu lub pucharu...', 'Search season or cup...')"
+              [attr.aria-label]="i18n.pick('Szukaj rozgrywek po nazwie', 'Search competitions by name')"
+            />
+            @if (competitionSearch()) {
+            <button
+              type="button"
+              class="comp-search-clear"
+              (click)="competitionSearch.set('')"
+              [attr.aria-label]="i18n.pick('Wyczyść wyszukiwanie', 'Clear search')"
+            >
+              <app-spoda-icon name="x" [size]="13" />
+            </button>
+            }
+          </div>
+
+          @if (hasActiveCompetitionFilters()) {
+          <button
+            type="button"
+            class="comp-reset-btn"
+            (click)="resetCompetitionFilters()"
+          >
+            <app-spoda-icon name="refresh" [size]="12" />
+            <span>{{ i18n.pick('Wyczyść', 'Reset') }} ({{ filteredSeasons().length }}/{{ seasons().length }})</span>
+          </button>
+          }
+        </div>
+
+        <div class="comp-pills-row">
+          <div class="comp-pill-group" role="group" [attr.aria-label]="i18n.pick('Typ rozgrywek', 'Competition type')">
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionTypeFilter() === 'ALL'"
+              (click)="competitionTypeFilter.set('ALL')"
+            >{{ i18n.pick('Wszystkie', 'All') }}</button>
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionTypeFilter() === 'SEASON'"
+              (click)="competitionTypeFilter.set('SEASON')"
+            >{{ i18n.pick('Sezony', 'Seasons') }}</button>
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionTypeFilter() === 'CUP'"
+              (click)="competitionTypeFilter.set('CUP')"
+            >{{ i18n.pick('Puchary', 'Cups') }}</button>
+          </div>
+
+          <div class="comp-pill-group" role="group" [attr.aria-label]="i18n.pick('Format meczu', 'Match format')">
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionFormatFilter() === 'ALL'"
+              (click)="competitionFormatFilter.set('ALL')"
+            >{{ i18n.pick('Każdy format', 'Any format') }}</button>
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionFormatFilter() === 'TWO_VS_TWO'"
+              (click)="competitionFormatFilter.set('TWO_VS_TWO')"
+            >2v2</button>
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionFormatFilter() === 'ONE_VS_ONE'"
+              (click)="competitionFormatFilter.set('ONE_VS_ONE')"
+            >1v1</button>
+          </div>
+
+          <div class="comp-pill-group" role="group" [attr.aria-label]="i18n.pick('Status rozgrywek', 'Competition status')">
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionStatusFilter() === 'ALL'"
+              (click)="competitionStatusFilter.set('ALL')"
+            >{{ i18n.pick('Każdy status', 'Any status') }}</button>
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionStatusFilter() === 'ACTIVE'"
+              (click)="competitionStatusFilter.set('ACTIVE')"
+            >{{ i18n.pick('Aktywne', 'Active') }}</button>
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionStatusFilter() === 'FINISHED'"
+              (click)="competitionStatusFilter.set('FINISHED')"
+            >{{ i18n.pick('Zakończone', 'Finished') }}</button>
+          </div>
+        </div>
+      </div>
+      }
+
       <div class="league-list season-list">
-        @for (season of seasons(); track season.id) {
+        @for (season of filteredSeasons(); track season.id) {
         @let seasonBg = season.logoUrl || season.image;
+        @let seasonFmt = resolveSeasonFormat(season);
         <div class="league-item season-item clickable card-clickable"
              [class.has-bg]="commonService.isSafeImageUrl(seasonBg)"
              [routerLink]="['/season', season.id]"
@@ -223,6 +332,7 @@
                     <app-spoda-icon [name]="isCup(season) ? 'trophy' : 'calendar'" [size]="12" />
                     {{ isCup(season) ? i18n.pick('Puchar', 'Cup') : i18n.pick('Sezon', 'Season') }}
                   </span>
+                <span class="spoda-badge spoda-badge--format">{{ getFormatLabel(seasonFmt) }}</span>
                 <span
                   class="spoda-badge season-status-badge"
                   [class.spoda-badge--active]="season.status === 'ACTIVE'"
@@ -247,6 +357,14 @@
           <div class="spoda-skeleton spoda-skeleton--card"></div>
           <div class="spoda-skeleton spoda-skeleton--card"></div>
           <div class="spoda-skeleton spoda-skeleton--card"></div>
+        </div>
+        } @else if (hasActiveCompetitionFilters() && seasons().length > 0) {
+        <div class="empty-box">
+          <span class="empty-icon"><app-spoda-icon name="search" [size]="28" /></span>
+          <p>{{ i18n.pick('Brak rozgrywek spełniających wybrane kryteria filtrowania.', 'No competitions match the selected filters.') }}</p>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="resetCompetitionFilters()">
+            <app-spoda-icon name="refresh" [size]="14" /> {{ i18n.pick('Resetuj filtry', 'Reset filters') }}
+          </button>
         </div>
         } @else {
         <div class="empty-box">
@@ -532,6 +650,16 @@
         </div>
 
         <div class="spoda-field">
+          <label class="spoda-label" for="newSeasonFormat">{{ i18n.pick('Format rozgrywek *', 'Match format *') }}</label>
+          <select id="newSeasonFormat" class="spoda-control"
+                  [ngModel]="newSeasonMatchFormat()"
+                  (ngModelChange)="newSeasonMatchFormat.set($event)">
+            <option value="TWO_VS_TWO">2v2</option>
+            <option value="ONE_VS_ONE">1v1</option>
+          </select>
+        </div>
+
+        <div class="spoda-field">
           <label class="spoda-label" for="newSeasonMinMatches">{{ i18n.pick('Min. meczów (do klasyfikacji)', 'Min. matches (standings)') }}</label>
           <input id="newSeasonMinMatches" type="number" min="0" max="200" class="spoda-control"
                  [class.spoda-control--error]="newSeasonErrors().minMatches"
@@ -543,13 +671,13 @@
           }
         </div>
 
-        <div class="spoda-field spoda-field--full">
+        <div class="spoda-field">
           <label class="spoda-label" for="newSeasonLogo">{{ i18n.pick('Logo sezonu (URL)', 'Season logo (URL)') }}</label>
           <input id="newSeasonLogo" type="url" class="spoda-control"
                  [class.spoda-control--error]="newSeasonErrors().logoUrl"
                  [ngModel]="newSeasonLogoUrl()"
                  (ngModelChange)="newSeasonLogoUrl.set($event); newSeasonErrors.update(e => ({ ...e, logoUrl: undefined }))"
-                 [placeholder]="i18n.pick('Podaj URL loga i tła sezonu (https://...)', 'Enter season logo & background URL (https://...)')">
+                 [placeholder]="i18n.pick('https://...', 'https://...')">
           @if (newSeasonErrors().logoUrl) {
           <span class="spoda-field-error">{{ newSeasonErrors().logoUrl }}</span>
           }
@@ -615,6 +743,16 @@
         </div>
 
         <div class="spoda-field">
+          <label class="spoda-label" for="editSeasonFormat">{{ i18n.pick('Format rozgrywek', 'Match format') }}</label>
+          <select id="editSeasonFormat" class="spoda-control"
+                  [(ngModel)]="editSeason.matchFormat"
+                  [disabled]="editSeason.status === 'FINISHED'">
+            <option value="TWO_VS_TWO">2v2</option>
+            <option value="ONE_VS_ONE">1v1</option>
+          </select>
+        </div>
+
+        <div class="spoda-field">
           <label class="spoda-label" for="editSeasonMinMatches">{{ i18n.pick('Min. meczów (do tabeli)', 'Min. matches (standings)') }}</label>
           <input id="editSeasonMinMatches" type="number" min="0" max="200" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().minMatches" [(ngModel)]="editSeason.minPlayerMatchAmount" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, minMatches: undefined }))" [disabled]="editSeason.status === 'FINISHED'">
           @if (editSeasonErrors().minMatches) {
@@ -623,7 +761,7 @@
         </div>
 
         @if (editSeason.status === 'FINISHED') {
-        <div class="spoda-field spoda-field--full">
+        <div class="spoda-field">
           <label class="spoda-label" for="editSeasonEndDate">{{ i18n.pick('Data zakończenia', 'End date') }}</label>
           <input id="editSeasonEndDate" type="date" class="spoda-control" [ngModel]="editSeason.endDate | date:'yyyy-MM-dd'" (ngModelChange)="updateEndDate(editSeason, $event)">
         </div>

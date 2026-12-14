@@ -8,14 +8,7 @@ import pl.backend.spodek.dto.FunFact;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.dto.TeamShieldDto;
-import pl.backend.spodek.model.AppUser;
-import pl.backend.spodek.model.League;
-import pl.backend.spodek.model.Match;
-import pl.backend.spodek.model.Matchweek;
-import pl.backend.spodek.model.Player;
-import pl.backend.spodek.model.PlayerRatingHistory;
-import pl.backend.spodek.model.Season;
-import pl.backend.spodek.model.Team;
+import pl.backend.spodek.model.*;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
@@ -82,11 +75,21 @@ public class StatsService {
         List<Match> leagueMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
                 .filter(Match::isFinished)
                 .toList();
-        List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId);
 
         String effectiveSeasonId = resolveEffectiveSeasonIdForCompetitionType(
                 seasonId, normalizedCompetitionType, leagueSeasons, seasonsById
         );
+
+        Season targetSeason = (effectiveSeasonId != null && !effectiveSeasonId.isBlank())
+                ? seasonsById.get(effectiveSeasonId)
+                : null;
+        String targetFormat = targetSeason != null
+                ? targetSeason.getEffectiveMatchFormat().name()
+                : LeagueMatchFormat.DEFAULT.name();
+
+        List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
+                .filter(rh -> targetFormat.equals(rh.getEffectiveMatchFormat()))
+                .toList();
 
         List<Match> seasonMatches = (effectiveSeasonId != null && !effectiveSeasonId.isBlank())
                 ? matchRepository.findBySeasonIdAndFinished(effectiveSeasonId, true).stream()
@@ -889,9 +892,16 @@ public class StatsService {
             }
         }
 
-        List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId);
-        BigDecimal currentElo = ratingHistory.stream()
+        List<PlayerRatingHistory> playerHist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
                 .filter(r -> playerId.equals(r.getPlayerId()))
+                .toList();
+        BigDecimal currentElo2v2 = playerHist.stream()
+                .filter(r -> "TWO_VS_TWO".equals(r.getEffectiveMatchFormat()))
+                .reduce((first, second) -> second)
+                .map(PlayerRatingHistory::getRatingAfter)
+                .orElse(BigDecimal.valueOf(1000));
+        BigDecimal currentElo1v1 = playerHist.stream()
+                .filter(r -> "ONE_VS_ONE".equals(r.getEffectiveMatchFormat()))
                 .reduce((first, second) -> second)
                 .map(PlayerRatingHistory::getRatingAfter)
                 .orElse(BigDecimal.valueOf(1000));
@@ -944,7 +954,7 @@ public class StatsService {
                 leagueSummary.yellowCards(),
                 leagueSummary.redCards(),
                 leagueSummary.hattricks(),
-                currentElo,
+                currentElo2v2,
                 leagueSummary.lastMatchAt(),
                 leagueSummary.lastWinAt(),
                 leagueSummary.lastDrawAt(),
@@ -959,8 +969,10 @@ public class StatsService {
                 leagueSummary.cleanSheetStreak(),
                 leagueSummary.scoringStreak(),
                 leagueSummary.braceStreak(),
-                globalStats
-        );
+                globalStats,
+                currentElo2v2,
+                currentElo1v1
+                );
     }
 
     private MatchMetricsSummary computeMatchMetricsSummary(List<Match> sortedMatches, String playerId) {
@@ -1153,6 +1165,8 @@ public class StatsService {
 
         Map<String, Map<String, PlayerRatingHistory>> ratingByLeagueAndMatch = new HashMap<>();
         Map<String, BigDecimal> currentEloByLeague = new HashMap<>();
+        Map<String, BigDecimal> currentElo1v1ByLeague = new HashMap<>();
+        Map<String, BigDecimal> currentElo2v2ByLeague = new HashMap<>();
         Map<String, Map<String, BigDecimal>> allPlayersLatestEloByLeague = new HashMap<>();
         Map<String, Map<String, Map<String, BigDecimal>>> allPlayersEloByMatchByLeague = new HashMap<>();
         Map<String, Map<String, String>> aliasesByLeague = new HashMap<>();
@@ -1162,7 +1176,8 @@ public class StatsService {
             Map<String, PlayerRatingHistory> byMatch = new HashMap<>();
             Map<String, BigDecimal> latestByPlayer = new HashMap<>();
             Map<String, Map<String, BigDecimal>> eloByMatchAll = new HashMap<>();
-            BigDecimal lastElo = BigDecimal.valueOf(1000);
+            BigDecimal lastElo2v2 = BigDecimal.valueOf(1000);
+            BigDecimal lastElo1v1 = BigDecimal.valueOf(1000);
             for (PlayerRatingHistory rh : hist) {
                 if (rh.getPlayerId() != null && rh.getRatingAfter() != null) {
                     latestByPlayer.put(rh.getPlayerId(), rh.getRatingAfter());
@@ -1176,12 +1191,18 @@ public class StatsService {
                         byMatch.put(rh.getMatchId(), rh);
                     }
                     if (rh.getRatingAfter() != null) {
-                        lastElo = rh.getRatingAfter();
+                        if ("ONE_VS_ONE".equals(rh.getEffectiveMatchFormat())) {
+                            lastElo1v1 = rh.getRatingAfter();
+                        } else {
+                            lastElo2v2 = rh.getRatingAfter();
+                        }
                     }
                 }
             }
             ratingByLeagueAndMatch.put(lId, byMatch);
-            currentEloByLeague.put(lId, lastElo);
+            currentElo2v2ByLeague.put(lId, lastElo2v2);
+            currentElo1v1ByLeague.put(lId, lastElo1v1);
+            currentEloByLeague.put(lId, lastElo2v2.max(lastElo1v1));
             allPlayersLatestEloByLeague.put(lId, latestByPlayer);
             allPlayersEloByMatchByLeague.put(lId, eloByMatchAll);
             aliasesByLeague.put(lId, leagueTeamAliasService.getAliasMap(lId));
@@ -1392,7 +1413,9 @@ public class StatsService {
                     computeWinPercentage(lAcc.wins, lAcc.matches),
                     leagueSeasonTitles,
                     leagueCupTitles,
-                    seasonStatsList
+                    seasonStatsList,
+                    currentElo2v2ByLeague.getOrDefault( lId, BigDecimal.valueOf(1000)),
+                    currentElo1v1ByLeague.getOrDefault( lId, BigDecimal.valueOf(1000))
             ));
         }
         leaguesList.sort(Comparator.comparingInt(StatsDto.PlayerLeagueCareerStats::matchesPlayed).reversed());

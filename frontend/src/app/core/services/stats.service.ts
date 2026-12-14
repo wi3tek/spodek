@@ -153,6 +153,8 @@ export interface PlayerProfileStatsResponse {
   scoringStreak: StreakMetric;
   braceStreak: StreakMetric;
   global?: GlobalProfileStats | null;
+  currentElo2v2?: number;
+  currentElo1v1?: number;
 }
 
 export interface StatsResponse {
@@ -229,6 +231,8 @@ export interface PlayerLeagueCareerStats {
   seasonTitlesCount: number;
   cupTitlesCount: number;
   seasons: PlayerSeasonCareerStats[];
+  currentElo2v2?: number;
+  currentElo1v1?: number;
 }
 
 export interface PlayerCareerTotals {

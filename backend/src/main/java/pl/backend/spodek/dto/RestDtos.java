@@ -29,8 +29,7 @@ public final class RestDtos {
             @Size(max = 30) String status,
             @Size(max = 30) String type,
             @Size(max = 20) String visibility,
-            @Size(max = 20) String sportType,
-            @Size(max = 20) String matchFormat
+            @Size(max = 20) String sportType
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -118,7 +117,8 @@ public final class RestDtos {
             LocalDateTime endDate,
             Set<String> editorUserIds,
             @Size(max = 20) String competitionType,
-            @Valid CupConfigDto cupConfig
+            @Valid CupConfigDto cupConfig,
+            @Size(max = 20) String matchFormat
     ) {}
 
     public record SeasonResponse(
@@ -140,6 +140,7 @@ public final class RestDtos {
             LocalDateTime updatedAt,
             LocalDateTime lastMatchAt,
             String competitionType,
+            String matchFormat,
             CupConfigDto cupConfig,
             boolean hasPlayedMatches,
             String cupChampionName,
@@ -257,7 +258,9 @@ public final class RestDtos {
             String leagueId,
             String leagueName,
             long matchesCount,
-            BigDecimal currentElo
+            BigDecimal currentElo,
+            BigDecimal currentElo2v2,
+            BigDecimal currentElo1v1
     ) {}
 
     public record MyPlayerResponse(

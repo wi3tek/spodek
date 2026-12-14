@@ -144,7 +144,9 @@ public class StatsDto {
             StreakMetric cleanSheetStreak,
             StreakMetric scoringStreak,
             StreakMetric braceStreak,
-            GlobalProfileStats global
+            GlobalProfileStats global,
+            BigDecimal currentElo2v2,
+            BigDecimal currentElo1v1
     ) {}
 
     public record PlayerRecentMatchDto(
@@ -211,7 +213,9 @@ public class StatsDto {
             double winPercentage,
             int seasonTitlesCount,
             int cupTitlesCount,
-            List<PlayerSeasonCareerStats> seasons
+            List<PlayerSeasonCareerStats> seasons,
+            BigDecimal currentElo2v2,
+            BigDecimal currentElo1v1
     ) {}
 
     public record PlayerCareerTotals(

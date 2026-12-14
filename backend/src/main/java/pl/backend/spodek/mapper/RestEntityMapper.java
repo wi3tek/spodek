@@ -32,6 +32,7 @@ public interface RestEntityMapper {
 
     @Mapping(target = "matchmakingMode", expression = "java(season.getEffectiveMatchmakingMode())")
     @Mapping(target = "competitionType", expression = "java(season.getEffectiveCompetitionType())")
+    @Mapping(target = "matchFormat", expression = "java(season.getEffectiveMatchFormat().name())")
     @Mapping(target = "hasPlayedMatches", constant = "false")
     @Mapping(target = "cupChampionName", ignore = true)
     @Mapping(target = "cupPlayerChampionId", ignore = true)
@@ -41,7 +42,7 @@ public interface RestEntityMapper {
     @Mapping(target = "thirdPlaceMatch", defaultValue = "false")
     @Mapping(target = "twoLeggedKnockout", defaultValue = "false")
     @Mapping(target = "singleMatchFinal", defaultValue = "true")
-    @Mapping(target = "eloEnabled", defaultValue = "false")
+    @Mapping(target = "eloEnabled", defaultValue = "true")
     @Mapping(target = "playerTableEnabled", defaultValue = "true")
     Season.CupConfig toCupConfig(CupConfigDto dto);
     CupConfigDto toCupConfigDto(Season.CupConfig config);

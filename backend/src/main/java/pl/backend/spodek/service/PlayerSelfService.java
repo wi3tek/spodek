@@ -176,8 +176,16 @@ public class PlayerSelfService {
         List<MyPlayerLeagueBadge> leagueBadges = matchesPerLeague.entrySet().stream()
                 .map(entry -> {
                     String lId = entry.getKey();
-                    BigDecimal currentElo = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(lId).stream()
+                    List<PlayerRatingHistory> playerLeagueHist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(lId).stream()
                             .filter(r -> player.getId().equals(r.getPlayerId()))
+                            .toList();
+                    BigDecimal elo2v2 = playerLeagueHist.stream()
+                            .filter(r -> "TWO_VS_TWO".equals(r.getEffectiveMatchFormat()))
+                            .reduce((first, second) -> second)
+                            .map(PlayerRatingHistory::getRatingAfter)
+                            .orElse(BigDecimal.valueOf(1000));
+                    BigDecimal elo1v1 = playerLeagueHist.stream()
+                            .filter(r -> "ONE_VS_ONE".equals(r.getEffectiveMatchFormat()))
                             .reduce((first, second) -> second)
                             .map(PlayerRatingHistory::getRatingAfter)
                             .orElse(BigDecimal.valueOf(1000));
@@ -185,7 +193,9 @@ public class PlayerSelfService {
                             lId,
                             leagueNames.getOrDefault(lId, "Liga"),
                             entry.getValue(),
-                            currentElo
+                            elo2v2,
+                            elo2v2,
+                            elo1v1
                     );
                 })
                 .sorted(Comparator.comparingLong(MyPlayerLeagueBadge::matchesCount).reversed())

@@ -15,6 +15,8 @@ export interface MyPlayerLeagueBadge {
   leagueName: string;
   matchesCount: number;
   currentElo: number;
+  currentElo2v2?: number;
+  currentElo1v1?: number;
 }
 
 export interface MyPlayer {
@@ -28,6 +30,8 @@ export interface MyPlayer {
   goals: number;
   assists: number;
   leagues: MyPlayerLeagueBadge[];
+  currentElo2v2?: number;
+  currentElo1v1?: number;
 }
 
 export interface MyPlayersOverview {

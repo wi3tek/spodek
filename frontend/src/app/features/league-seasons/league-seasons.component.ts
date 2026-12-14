@@ -24,8 +24,8 @@ import {SpodaIconComponent} from '../../shared/components/spoda-icon/spoda-icon.
 import {LeagueFormModalComponent} from '../../shared/components/league-form-modal/league-form-modal.component';
 import {CupFormModalComponent} from './components/cup-form-modal.component';
 import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/add-player-modal.component';
-import {LeagueGlobalTablePanelComponent} from './components/league-global-table-panel/league-global-table-panel';
 import {PlayerProfileModalComponent} from '../../shared/components/player-profile-modal/player-profile-modal.component';
+import {LeagueGlobalTablePanelComponent} from './components/league-global-table-panel/league-global-table-panel';
 
 @Component({
   selector: 'app-league-seasons',
@@ -61,11 +61,6 @@ export class LeagueSeasonsComponent implements OnInit {
   private claimService = inject(PlayerClaimService);
   public i18n = inject(I18nService);
 
-  activeLeagueTab = signal<'overview' | 'global-table'>('overview');
-  globalTableData = signal<GlobalLeagueTableResponse | null>(null);
-  isLoadingGlobalTable = signal<boolean>(false);
-  selectedProfilePlayerId = signal<string | null>(null);
-
   aliasEditId = signal<string | null>(null);
   aliasDraft = signal('');
   aliasSaving = signal(false);
@@ -80,6 +75,58 @@ export class LeagueSeasonsComponent implements OnInit {
   playersTotalElements = signal<number>(0);
   playersTotalPages = signal<number>(0);
   playersSort = signal<'LAST_MATCH' | 'MATCHES_COUNT'>('LAST_MATCH');
+
+  activeLeagueTab = signal<'overview' | 'global-table'>('overview');
+  globalTableData = signal<GlobalLeagueTableResponse | null>(null);
+  isLoadingGlobalTable = signal<boolean>(false);
+  selectedProfilePlayerId = signal<string | null>(null);
+
+  showCompetitionsFilter = signal<boolean>(false);
+  competitionSearch = signal<string>('');
+  competitionTypeFilter = signal<'ALL' | 'SEASON' | 'CUP'>('ALL');
+  competitionFormatFilter = signal<'ALL' | 'TWO_VS_TWO' | 'ONE_VS_ONE'>('ALL');
+  competitionStatusFilter = signal<'ALL' | 'ACTIVE' | 'FINISHED'>('ALL');
+
+  activeCompetitionFiltersCount = computed(() => {
+    let count = 0;
+    if (this.competitionSearch().trim()) count++;
+    if (this.competitionTypeFilter() !== 'ALL') count++;
+    if (this.competitionFormatFilter() !== 'ALL') count++;
+    if (this.competitionStatusFilter() !== 'ALL') count++;
+    return count;
+  });
+
+  hasActiveCompetitionFilters = computed(() => this.activeCompetitionFiltersCount() > 0);
+
+  filteredSeasons = computed<Season[]>(() => {
+    const query = this.competitionSearch().trim().toLowerCase();
+    const typeFilter = this.competitionTypeFilter();
+    const formatFilter = this.competitionFormatFilter();
+    const statusFilter = this.competitionStatusFilter();
+
+    return this.seasons().filter((s) => {
+      if (query && !(s.name || '').toLowerCase().includes(query)) {
+        return false;
+      }
+      if (typeFilter === 'CUP' && s.competitionType !== 'CUP') {
+        return false;
+      }
+      if (typeFilter === 'SEASON' && s.competitionType === 'CUP') {
+        return false;
+      }
+      const effectiveFmt = this.resolveSeasonFormat(s);
+      if (formatFilter !== 'ALL' && effectiveFmt !== formatFilter) {
+        return false;
+      }
+      if (statusFilter === 'ACTIVE' && s.status !== 'ACTIVE') {
+        return false;
+      }
+      if (statusFilter === 'FINISHED' && s.status !== 'FINISHED') {
+        return false;
+      }
+      return true;
+    });
+  });
 
   editorCandidates = signal<EditorCandidate[]>([]);
   canManageLeague = computed(() => Boolean(this.league()?.canManage));
@@ -111,6 +158,7 @@ export class LeagueSeasonsComponent implements OnInit {
   newSeasonImage = signal<string>('');
   newSeasonMinMatches = signal<number>(10);
   newSeasonUniqueTeams = signal<boolean>(true);
+  newSeasonMatchFormat = signal<LeagueMatchFormat>('TWO_VS_TWO');
   openPlayerMenuId = signal<string | null>(null);
 
   editingSeasonId = signal<string | null>(null);
@@ -138,9 +186,6 @@ export class LeagueSeasonsComponent implements OnInit {
 
   @HostListener('document:click')
   onDocumentClick() {
-    if (this.selectedProfilePlayerId()) {
-      this.selectedProfilePlayerId.set(null);
-    }
     if (this.showLeagueActionsMenu()) {
       this.showLeagueActionsMenu.set(false);
     }
@@ -169,6 +214,9 @@ export class LeagueSeasonsComponent implements OnInit {
     if (this.showAddPlayerModal()) {
       this.showAddPlayerModal.set(false);
     }
+    if (this.selectedProfilePlayerId()) {
+      this.selectedProfilePlayerId.set(null);
+    }
   }
 
   ngOnInit() {
@@ -184,6 +232,8 @@ export class LeagueSeasonsComponent implements OnInit {
         this.leagueId.set(id);
         this.activeLeagueTab.set('overview');
         this.globalTableData.set(null);
+        this.showCompetitionsFilter.set(false);
+        this.resetCompetitionFilters();
         const navLeague = history.state?.league as League | undefined;
         if (navLeague && navLeague.id === id) {
           this.league.set(navLeague);
@@ -236,6 +286,20 @@ export class LeagueSeasonsComponent implements OnInit {
   openPlayerProfile(playerId: string) {
     if (!playerId) return;
     this.selectedProfilePlayerId.set(playerId);
+  }
+
+  resetCompetitionFilters(): void {
+    this.competitionSearch.set('');
+    this.competitionTypeFilter.set('ALL');
+    this.competitionFormatFilter.set('ALL');
+    this.competitionStatusFilter.set('ALL');
+  }
+
+  resolveSeasonFormat(season: Season): LeagueMatchFormat {
+    if (season.competitionType === 'CUP' && season.cupConfig?.matchFormat) {
+      return season.cupConfig.matchFormat;
+    }
+    return season.matchFormat === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO';
   }
 
   loadData(id: string) {
@@ -416,6 +480,7 @@ export class LeagueSeasonsComponent implements OnInit {
       );
       return;
     }
+    this.newSeasonMatchFormat.set('TWO_VS_TWO');
     this.newSeasonErrors.set({});
     this.showAddForm.set(true);
   }
@@ -466,6 +531,7 @@ export class LeagueSeasonsComponent implements OnInit {
     );
     if (this.leagueId()) {
       this.loadData(this.leagueId()!);
+      this.invalidateGlobalTable();
     }
   }
 
@@ -510,6 +576,7 @@ export class LeagueSeasonsComponent implements OnInit {
       logoUrl: unifiedLogo,
       minPlayerMatchAmount: minMatches,
       uniqueTeams: this.newSeasonUniqueTeams(),
+      matchFormat: this.newSeasonMatchFormat(),
       matchmakingMode: 'FAIR_MIX',
       status: 'ACTIVE',
     };
@@ -521,11 +588,13 @@ export class LeagueSeasonsComponent implements OnInit {
         this.newSeasonImage.set('');
         this.newSeasonMinMatches.set(10);
         this.newSeasonUniqueTeams.set(true);
+        this.newSeasonMatchFormat.set('TWO_VS_TWO');
         this.newSeasonLogoUrl.set('');
         this.newSeasonErrors.set({});
         this.showAddForm.set(false);
         this.toast.show(this.i18n.pick('Utworzono nowy sezon', 'New season created'));
         this.loadData(id);
+        this.invalidateGlobalTable();
       },
       error: (err) => {
         this.creatingSeason.set(false);
@@ -541,13 +610,16 @@ export class LeagueSeasonsComponent implements OnInit {
     }
     this.editSeasonErrors.set({});
     const unifiedLogo = (season.logoUrl || season.image || '').trim();
+    const resolvedFormat = this.resolveSeasonFormat(season);
     season.logoUrl = unifiedLogo;
     season.image = unifiedLogo;
+    season.matchFormat = resolvedFormat;
     this.editingSeasonId.set(season.id!);
     this.originalSeason.set({
       ...season,
       logoUrl: unifiedLogo,
       image: unifiedLogo,
+      matchFormat: resolvedFormat,
       editorUserIds: [...(season.editorUserIds || [])],
     });
     if (!season.editorUserIds) {
@@ -586,6 +658,7 @@ export class LeagueSeasonsComponent implements OnInit {
       season.image !== original.image ||
       season.minPlayerMatchAmount !== original.minPlayerMatchAmount ||
       season.uniqueTeams !== original.uniqueTeams ||
+      season.matchFormat !== original.matchFormat ||
       season.status !== original.status ||
       season.endDate !== original.endDate ||
       season.logoUrl !== original?.logoUrl ||
@@ -640,8 +713,8 @@ export class LeagueSeasonsComponent implements OnInit {
       message: isCup
         ? hasCupActivity
           ? this.i18n.pick(
-            `Czy na pewno chcesz usunąć puchar "${season.name}"? Puchar zostanie usunięty wraz ze wszystkimi rozegranymi meczami i statystykami tego turnieju (bez wpływu na ELO ligi).`,
-            `Are you sure you want to delete cup "${season.name}"? The cup will be deleted along with all played matches and tournament stats (without affecting league ELO).`,
+            `Czy na pewno chcesz usunąć puchar "${season.name}"? Puchar zostanie usunięty wraz ze wszystkimi rozegranymi meczami i statystykami tego turnieju.`,
+            `Are you sure you want to delete cup "${season.name}"? The cup will be deleted along with all played matches and tournament stats.`,
           )
           : this.i18n.pick(
             `Czy na pewno chcesz usunąć puchar "${season.name}"?`,
@@ -674,7 +747,10 @@ export class LeagueSeasonsComponent implements OnInit {
               ? this.i18n.pick('Usunięto puchar', 'Cup deleted')
               : this.i18n.pick('Usunięto sezon', 'Season deleted'),
           );
-          if (this.leagueId()) this.loadData(this.leagueId()!);
+          if (this.leagueId()) {
+            this.loadData(this.leagueId()!);
+            this.invalidateGlobalTable();
+          }
         },
         error: (err) => {
           this.deletingSeasonId.set(null);
@@ -933,6 +1009,7 @@ export class LeagueSeasonsComponent implements OnInit {
       logoUrl: unifiedLogo,
       image: unifiedLogo,
       uniqueTeams: season.uniqueTeams,
+      matchFormat: this.resolveSeasonFormat(season),
     };
 
     this.seasonService.updateSeason(season.id, payload).subscribe({
@@ -943,7 +1020,10 @@ export class LeagueSeasonsComponent implements OnInit {
         this.originalSeason.set(null);
         this.toast.show(this.i18n.pick('Zapisano ustawienia sezonu', 'Season settings saved'));
 
-        if (this.leagueId()) this.loadData(this.leagueId()!);
+        if (this.leagueId()) {
+          this.loadData(this.leagueId()!);
+          this.invalidateGlobalTable();
+        }
       },
       error: (err) => {
         this.savingEditSeason.set(false);
@@ -983,8 +1063,17 @@ export class LeagueSeasonsComponent implements OnInit {
   }
 
   getFormatLabel(format?: LeagueMatchFormat): string {
-    if (format === 'ONE_VS_ONE') return '1v1';
-    if (format === 'MIXED') return this.i18n.pick('Mieszany', 'Mixed');
-    return '2v2';
+    return format === 'ONE_VS_ONE' ? '1v1' : '2v2';
+  }
+
+  // 3. Dodaj metodę przełączania widoczności filtrów z autofocusem na pole wyszukiwania:
+  toggleCompetitionsFilter(): void {
+    const next = !this.showCompetitionsFilter();
+    this.showCompetitionsFilter.set(next);
+    if (next) {
+      setTimeout(() => {
+        document.querySelector<HTMLInputElement>('.comp-search-input')?.focus();
+      }, 30);
+    }
   }
 }

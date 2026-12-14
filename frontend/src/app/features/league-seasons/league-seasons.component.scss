@@ -54,6 +54,172 @@
   }
 }
 
+.comp-filter-toggle-btn {
+  position: relative;
+
+  &.is-open,
+  &.has-filters {
+    background: var(--beer-gold-soft);
+    border-color: var(--beer-gold);
+    color: var(--heading-color);
+  }
+}
+
+.comp-filter-count-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--beer-gold);
+  color: #1f140a;
+  font-size: 0.65rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.competitions-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+}
+
+.comp-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.comp-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+
+  &:focus-within {
+    border-color: var(--beer-gold);
+    box-shadow: 0 0 0 2px var(--beer-gold-soft);
+  }
+}
+
+.comp-search-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px !important;
+  height: 30px;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+.comp-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--surface-hover);
+    color: var(--heading-color);
+  }
+}
+
+.comp-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--beer-gold-soft);
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+  color: var(--heading-color);
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    border-color: var(--beer-gold);
+  }
+}
+
+.comp-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.comp-pill-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.comp-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(.active) {
+    color: var(--text-dark);
+    background: var(--surface-bg);
+  }
+
+  &.active {
+    background: var(--beer-gold-soft);
+    color: var(--heading-color);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--beer-gold) 55%, transparent);
+  }
+}
+
+.spoda-badge--format {
+  background: color-mix(in srgb, var(--primary-brown) 12%, var(--card-bg));
+  color: var(--heading-color);
+  border: 1px solid color-mix(in srgb, var(--primary-brown) 32%, var(--border-color));
+  font-weight: 800;
+}
+
 .seasons-header-actions {
   display: flex;
   align-items: center;
@@ -735,10 +901,9 @@
 
 .season-details {
   display: flex;
-  gap: 4px 10px;
+  gap: 4px 8px;
   align-items: center;
-  flex-wrap: nowrap;
-  white-space: nowrap;
+  flex-wrap: wrap;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-muted);
@@ -948,18 +1113,4 @@ body.theme-dark {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-}
-
-.mixed-elo-star {
-  color: var(--beer-gold);
-  font-weight: 900;
-  margin-left: 2px;
-}
-
-.masthead-mixed-note {
-  margin: 8px 0 0;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.86);
-  line-height: 1.35;
 }

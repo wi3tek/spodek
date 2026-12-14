@@ -31,9 +31,8 @@ public class LeagueGlobalTableService {
 
     private static final String FORMAT_ONE_VS_ONE = "ONE_VS_ONE";
     private static final String FORMAT_TWO_VS_TWO = "TWO_VS_TWO";
-    private static final String FORMAT_MIXED = "MIXED";
     private static final String ALL_KEY = "ALL";
-    private static final List<String> FORMAT_ORDER = List.of(FORMAT_TWO_VS_TWO, FORMAT_ONE_VS_ONE, FORMAT_MIXED);
+    private static final List<String> FORMAT_ORDER = List.of(FORMAT_TWO_VS_TWO, FORMAT_ONE_VS_ONE);
 
     private final LeagueAccessService accessService;
     private final SeasonRepository seasonRepository;
@@ -50,9 +49,11 @@ public class LeagueGlobalTableService {
 
         List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
         Map<String, String> seasonTypeById = new HashMap<>();
+        Map<String, String> seasonFormatById = new HashMap<>();
         for (Season s : seasons) {
             if (s.getId() != null) {
                 seasonTypeById.put(s.getId(), s.isCup() ? Season.COMPETITION_TYPE_CUP : Season.COMPETITION_TYPE_SEASON);
+                seasonFormatById.put(s.getId(), s.getEffectiveMatchFormat().name());
             }
         }
 
@@ -86,10 +87,13 @@ public class LeagueGlobalTableService {
 
         Map<String, String> leagueAliases = leaguePlayerAliasService.getAliases(leagueId);
 
-        Map<String, PlayerRatingHistory> latestRatingByPlayer = new HashMap<>();
+        Map<String, Map<String, PlayerRatingHistory>> latestRatingByFormatAndPlayer = new HashMap<>();
         for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId)) {
             if (rh.getPlayerId() != null) {
-                latestRatingByPlayer.put(rh.getPlayerId(), rh);
+                String fmtKey = rh.getEffectiveMatchFormat();
+                latestRatingByFormatAndPlayer
+                        .computeIfAbsent(fmtKey, k -> new HashMap<>())
+                        .put(rh.getPlayerId(), rh);
             }
         }
 
@@ -101,7 +105,7 @@ public class LeagueGlobalTableService {
         boolean hasCupMatches = false;
         for (Match match : finishedMatches) {
             String compType = resolveMatchCompetitionType(match, seasonTypeById);
-            String fmt = resolveMatchFormat(match);
+            String fmt = resolveMatchFormat(match, seasonFormatById);
             presentFormatsByComp.computeIfAbsent(compType, k -> new LinkedHashSet<>()).add(fmt);
             presentFormatsByComp.get(ALL_KEY).add(fmt);
             if (Season.COMPETITION_TYPE_CUP.equals(compType)) {
@@ -121,8 +125,6 @@ public class LeagueGlobalTableService {
                     .collect(Collectors.toCollection(ArrayList::new));
             if (ordered.isEmpty()) {
                 ordered.add(FORMAT_TWO_VS_TWO);
-            } else if (ordered.size() > 1) {
-                ordered.add(ALL_KEY);
             }
             formatsByCompetitionType.put(compType, List.copyOf(ordered));
         }
@@ -141,14 +143,12 @@ public class LeagueGlobalTableService {
 
         for (Match match : finishedMatches) {
             String compType = resolveMatchCompetitionType(match, seasonTypeById);
-            String fmt = resolveMatchFormat(match);
+            String fmt = resolveMatchFormat(match, seasonFormatById);
 
             Set<String> targetKeys = new LinkedHashSet<>();
             targetKeys.add(compType + ":" + fmt);
-            targetKeys.add(compType + ":" + ALL_KEY);
             if (hasCupMatches) {
                 targetKeys.add(ALL_KEY + ":" + fmt);
-                targetKeys.add(ALL_KEY + ":" + ALL_KEY);
             }
 
             for (String key : targetKeys) {
@@ -162,14 +162,16 @@ public class LeagueGlobalTableService {
         Map<String, List<GlobalTableEntry>> tables = new LinkedHashMap<>();
         for (Map.Entry<String, Map<String, PlayerAccumulator>> bucketEntry : buckets.entrySet()) {
             String bucketKey = bucketEntry.getKey();
-            boolean isCupBucket = bucketKey.startsWith(Season.COMPETITION_TYPE_CUP + ":");
+            String fmtPart = bucketKey.substring(bucketKey.indexOf(':') + 1);
+            Map<String, PlayerRatingHistory> formatRatings =
+                    latestRatingByFormatAndPlayer.getOrDefault(fmtPart, Map.of());
             List<GlobalTableEntry> entries = buildEntries(
                     bucketEntry.getValue(),
                     playersById,
                     leagueAliases,
                     managerAliases,
-                    latestRatingByPlayer,
-                    playerEloEnabled && !isCupBucket
+                    formatRatings,
+                    playerEloEnabled
             );
             tables.put(bucketKey, entries);
         }
@@ -315,18 +317,15 @@ public class LeagueGlobalTableService {
         return Season.COMPETITION_TYPE_SEASON;
     }
 
-    private String resolveMatchFormat(Match match) {
+    private String resolveMatchFormat(Match match, Map<String, String> seasonFormatById) {
+        if (match.getSeasonId() != null && seasonFormatById.containsKey(match.getSeasonId())) {
+            return seasonFormatById.get(match.getSeasonId());
+        }
         int homeCount = (match.getHomeSide() != null && match.getHomeSide().getPlayers() != null)
                 ? match.getHomeSide().getPlayers().size() : 0;
         int awayCount = (match.getAwaySide() != null && match.getAwaySide().getPlayers() != null)
                 ? match.getAwaySide().getPlayers().size() : 0;
-        if (homeCount == 1 && awayCount == 1) {
-            return FORMAT_ONE_VS_ONE;
-        }
-        if (homeCount == 2 && awayCount == 2) {
-            return FORMAT_TWO_VS_TWO;
-        }
-        return FORMAT_MIXED;
+        return (homeCount == 1 && awayCount == 1) ? FORMAT_ONE_VS_ONE : FORMAT_TWO_VS_TWO;
     }
 
     private void collectPlayerIds(Match match, Set<String> target) {

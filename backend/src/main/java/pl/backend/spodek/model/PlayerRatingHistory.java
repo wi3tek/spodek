@@ -14,10 +14,8 @@ import java.math.BigDecimal;
 @Builder
 @EqualsAndHashCode(callSuper = true)
 @CompoundIndexes({
-        // 1. Obsługuje: findFirstByLeagueIdAndPlayerIdOrderByCreatedAtDesc (Eksperckie dopasowanie ESR pod historię gracza)
         @CompoundIndex(name = "prh_league_player_created_idx", def = "{'leagueId': 1, 'playerId': 1, 'createdAt': -1}"),
-
-        // 2. Obsługuje: findByLeagueIdOrderByCreatedAtAsc oraz deleteByLeagueIdAndCreatedAtGreaterThanEqual
+        @CompoundIndex(name = "prh_league_format_player_created_idx", def = "{'leagueId': 1, 'matchFormat': 1, 'playerId': 1, 'createdAt': -1}"),
         @CompoundIndex(name = "prh_league_created_idx", def = "{'leagueId': 1, 'createdAt': 1}")
 })
 public class PlayerRatingHistory extends BaseDocument {
@@ -25,10 +23,15 @@ public class PlayerRatingHistory extends BaseDocument {
     @Id
     private String id;
     private String playerId;
-    private String matchId;     // Powiązanie z meczem, który wywołał zmianę
-    private String leagueId;    // Do szybkiego filtrowania rankingu w lidze
+    private String matchId;
+    private String leagueId;
+    private String matchFormat; // "ONE_VS_ONE" | "TWO_VS_TWO"
 
-    private BigDecimal ratingBefore; // Stan przed meczem
-    private BigDecimal ratingAfter;  // Stan po meczu
-    private BigDecimal ratingDifference; // O ile się zmienił (zyskano/stracono)
+    private BigDecimal ratingBefore;
+    private BigDecimal ratingAfter;
+    private BigDecimal ratingDifference;
+
+    public String getEffectiveMatchFormat() {
+        return LeagueMatchFormat.fromString(matchFormat).name();
+    }
 }

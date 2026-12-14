@@ -279,7 +279,12 @@ public class MatchmakingService {
         double baseElo = baseDefault.doubleValue();
         LocalDateTime lastEloDate = null;
         if (leagueId != null) {
-            Optional<PlayerRatingHistory> latestOpt = ratingRepository.findFirstByLeagueIdAndPlayerIdOrderByCreatedAtDesc(leagueId, playerId);
+            Optional<PlayerRatingHistory> latestOpt = ratingRepository
+                    .findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(
+                            leagueId,
+                            pl.backend.spodek.model.LeagueMatchFormat.TWO_VS_TWO.name(),
+                            playerId
+                    );
             if (latestOpt.isPresent() && latestOpt.get().getRatingAfter() != null) {
                 baseElo = latestOpt.get().getRatingAfter().doubleValue();
                 lastEloDate = latestOpt.get().getCreatedAt();

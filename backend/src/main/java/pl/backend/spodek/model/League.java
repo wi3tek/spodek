@@ -41,8 +41,10 @@ public class League extends BaseDocument {
 
     private LocalDateTime lastMatchAt;
 
-    private String sportType; // null => EA_FC (dokumenty sprzed migracji)
-    private String matchFormat; // null => TWO_VS_TWO (dokumenty sprzed Etapu 2A)
+    private String sportType;
+
+    @Deprecated(since = "2027-01-01", forRemoval = true)
+    private String matchFormat;
 
     @Builder.Default
     private Set<String> rosterPlayerIds = new LinkedHashSet<>();

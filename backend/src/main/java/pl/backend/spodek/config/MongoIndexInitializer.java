@@ -13,19 +13,11 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
-import pl.backend.spodek.model.AppNotification;
-import pl.backend.spodek.model.AppUser;
-import pl.backend.spodek.model.Friendship;
-import pl.backend.spodek.model.League;
-import pl.backend.spodek.model.LeagueTeamAlias;
-import pl.backend.spodek.model.LeaguePlayerAlias;
-import pl.backend.spodek.model.Player;
-import pl.backend.spodek.model.PlayerClaimRequest;
-import pl.backend.spodek.model.RefreshToken;
-import pl.backend.spodek.model.Season;
-import pl.backend.spodek.model.SupportThread;
+import pl.backend.spodek.model.*;
+import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.service.LeagueService;
 
 import java.time.Duration;
@@ -41,6 +33,9 @@ public class MongoIndexInitializer implements CommandLineRunner {
     private final LeagueRepository leagueRepository;
     private final MatchRepository matchRepository;
     private final LeagueService leagueService;
+    private final SeasonRepository seasonRepository;
+    private final RatingHistoryService ratingHistoryService;
+
 
     @Override
     public void run(String... args) {
@@ -54,6 +49,8 @@ public class MongoIndexInitializer implements CommandLineRunner {
         migratePlayerIndexes();
         backfillLeaguesMetadata();
         backfillSeasonsCompetitionType();
+        backfillSeasonsMatchFormat();
+        backfillRatingHistoryMatchFormats();
 
         ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
@@ -228,5 +225,61 @@ public class MongoIndexInitializer implements CommandLineRunner {
         } catch (Exception ex) {
             log.warn(">>> Pominięto tworzenie indeksu złożonego {} na {}: {}", indexName, entityClass.getSimpleName(), ex.getMessage());
         }
+    }
+
+    private void backfillSeasonsMatchFormat() {
+        List<League> leagues = leagueRepository.findAll();
+        java.util.Map<String, String> legacyLeagueFormats = new java.util.HashMap<>();
+        for (League l : leagues) {
+            if (l.getId() != null) {
+                legacyLeagueFormats.put(l.getId(), LeagueMatchFormat.fromString(l.getMatchFormat()).name());
+            }
+        }
+
+        List<Season> allSeasons = seasonRepository.findAll();
+        int updatedCount = 0;
+        for (Season s : allSeasons) {
+            String rawFormat = s.getMatchFormat();
+            boolean missingOrMixed = rawFormat == null
+                    || rawFormat.isBlank()
+                    || "MIXED".equalsIgnoreCase(rawFormat.trim());
+            if (!missingOrMixed) {
+                continue;
+            }
+            String resolvedFormat;
+            if (s.isCup() && s.getCupConfig() != null && s.getCupConfig().getMatchFormat() != null) {
+                resolvedFormat = s.getCupConfig().getMatchFormat().name();
+            } else {
+                resolvedFormat = legacyLeagueFormats.getOrDefault(
+                        s.getLeagueId(),
+                        LeagueMatchFormat.DEFAULT.name()
+                );
+            }
+            s.setMatchFormat(resolvedFormat);
+            seasonRepository.save(s);
+            updatedCount++;
+        }
+        if (updatedCount > 0) {
+            log.info(">>> Backfilled matchFormat (1v1/2v2) for {} existing seasons/cups", updatedCount);
+        }
+    }
+
+    private void backfillRatingHistoryMatchFormats() {
+        Query missingFormatQuery = new Query(new Criteria().orOperator(
+                Criteria.where("matchFormat").exists(false),
+                Criteria.where("matchFormat").is(null),
+                Criteria.where("matchFormat").is("")
+        ));
+        boolean needsRecalc = mongoTemplate.exists(missingFormatQuery, pl.backend.spodek.model.PlayerRatingHistory.class);
+        if (!needsRecalc) {
+            return;
+        }
+        List<League> leagues = leagueRepository.findAll();
+        for (League league : leagues) {
+            if (league.getId() != null) {
+                ratingHistoryService.recalculateFullLeagueHistory(league.getId());
+            }
+        }
+        log.info(">>> Przeliczono historię ELO per format dla {} lig", leagues.size());
     }
 }

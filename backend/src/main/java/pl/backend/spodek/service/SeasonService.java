@@ -163,12 +163,14 @@ public class SeasonService {
                         "Tworzenie nowych pucharów jest obecnie wyłączone."
                 );
             }
-            season.setCupConfig(normalizeCupConfig(season.getCupConfig(), league));
+            season.setCupConfig(normalizeCupConfig(season.getCupConfig()));
+            season.setMatchFormat(season.getCupConfig().getMatchFormat().name());
             if (cupScheduleService != null) {
                 cupScheduleService.initializeScheduleForNewCup(season);
             }
         } else {
             season.setCupConfig(null);
+            season.setMatchFormat(LeagueMatchFormat.fromString(season.getMatchFormat()).name());
         }
         season.setName(InputSanitizer.trimBounded(season.getName(), "Nazwa sezonu", 80, true));
         season.setImage(InputSanitizer.normalizeHttpUrl(season.getImage(), "URL tła sezonu", 1024));
@@ -227,7 +229,8 @@ public class SeasonService {
 
                     Season.CupConfig normalizedNextCupConfig = null;
                     if (Season.COMPETITION_TYPE_CUP.equals(effectiveType) && season.getCupConfig() != null) {
-                        normalizedNextCupConfig = normalizeCupConfig(season.getCupConfig(), league);
+                        normalizedNextCupConfig = normalizeCupConfig(season.getCupConfig());
+                        existing.setMatchFormat(normalizedNextCupConfig.getMatchFormat().name());
                         if (previousCupConfig != null && !haveCupRulesChanged(
                                 previousCupConfig,
                                 normalizedNextCupConfig,
@@ -286,6 +289,19 @@ public class SeasonService {
                         );
                     } else if (transitioningToActive) {
                         existing.setMilestonesSnapshot(null);
+                    }
+
+                    if (!Season.COMPETITION_TYPE_CUP.equals(effectiveType)
+                            && season.getMatchFormat() != null
+                            && !season.getMatchFormat().isBlank()) {
+                        String nextFormat = LeagueMatchFormat.fromString(season.getMatchFormat()).name();
+                        if (!nextFormat.equals(existing.getEffectiveMatchFormat().name())
+                                && matchRepository.existsBySeasonId(id)) {
+                            throw new IllegalStateException(
+                                    "Nie można zmienić formatu rozgrywek (1v1 / 2v2) po rozegraniu pierwszego meczu w sezonie."
+                            );
+                        }
+                        existing.setMatchFormat(nextFormat);
                     }
 
                     Season saved = seasonRepository.save(existing);
@@ -478,8 +494,14 @@ public class SeasonService {
         String leagueId = matches.get(0).getLeagueId();
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
 
+        String seasonFormat = season != null
+                ? season.getEffectiveMatchFormat().name()
+                : LeagueMatchFormat.DEFAULT.name();
+
         List<PlayerRatingHistory> eloHist = leagueId != null
-                ? ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId)
+                ? ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
+                .filter(rh -> seasonFormat.equals(rh.getEffectiveMatchFormat()))
+                .toList()
                 : Collections.emptyList();
 
         Map<String, Map<String, BigDecimal>> eloByMatch = new HashMap<>();
@@ -834,13 +856,13 @@ public class SeasonService {
         return Season.COMPETITION_TYPE_SEASON;
     }
 
-    private Season.CupConfig normalizeCupConfig(Season.CupConfig raw, League league) {
+    private Season.CupConfig normalizeCupConfig(Season.CupConfig raw) {
         Season.CupConfig cfg = new Season.CupConfig();
-        LeagueMatchFormat leagueFormat = league != null ? league.getEffectiveMatchFormat() : LeagueMatchFormat.DEFAULT;
+        LeagueMatchFormat defaultFormat = LeagueMatchFormat.DEFAULT;
         if (raw == null) {
-            cfg.setMatchFormat(leagueFormat);
-            cfg.setPlayerFormat(leagueFormat.name());
-            cfg.setEloEnabled(false);
+            cfg.setMatchFormat(defaultFormat);
+            cfg.setPlayerFormat(defaultFormat.name());
+            cfg.setEloEnabled(true);
             cfg.setPlayerTableEnabled(true);
             return cfg;
         }
@@ -849,7 +871,7 @@ public class SeasonService {
                 ? Season.CupConfig.BRACKET_MODE_PARTICIPANTS
                 : Season.CupConfig.BRACKET_MODE_CLUB_TEAMS;
         boolean participantsMode = Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equals(bracketMode);
-        LeagueMatchFormat effectiveFormat = raw.getMatchFormat() != null ? raw.getMatchFormat() : leagueFormat;
+        LeagueMatchFormat effectiveFormat = raw.getMatchFormat() != null ? raw.getMatchFormat() : defaultFormat;
         cfg.setBracketMode(bracketMode);
         cfg.setMatchFormat(effectiveFormat);
         cfg.setPlayerFormat(effectiveFormat.name());
@@ -875,7 +897,7 @@ public class SeasonService {
         cfg.setCrossGroupRankingMethod(Season.CupConfig.CROSS_GROUP_PPG.equalsIgnoreCase(raw.getCrossGroupRankingMethod())
                 ? Season.CupConfig.CROSS_GROUP_PPG
                 : Season.CupConfig.CROSS_GROUP_UEFA_DROP_LAST);
-        cfg.setEloEnabled(false);
+        cfg.setEloEnabled(true);
         cfg.setPlayerTableEnabled(!participantsMode);
         cfg.setPlayerTableSortBy(normalizePlayerTableSortBy(raw.getPlayerTableSortBy()));
 

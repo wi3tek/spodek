@@ -74,9 +74,6 @@ export class LeagueGlobalTablePanelComponent {
   showFormatSwitcher = computed(() => this.availableFormats().length > 1);
 
   isEloColumnVisible = computed(() => {
-    if (this.selectedCompetitionType() === 'CUP') {
-      return false;
-    }
     const respFlag = this.data()?.playerEloEnabled;
     if (typeof respFlag === 'boolean') {
       return respFlag;
@@ -171,14 +168,6 @@ export class LeagueGlobalTablePanelComponent {
     if (!formats.includes(this.selectedMatchFormat())) {
       this.selectedMatchFormat.set(formats.includes('TWO_VS_TWO') ? 'TWO_VS_TWO' : formats[0]);
     }
-
-    if (type === 'CUP' && this.sortKey() === 'currentElo') {
-      this.sortKey.set('winRatio');
-      this.sortDirection.set('desc');
-    } else if (type !== 'CUP' && this.isEloColumnVisible() && this.sortKey() === 'winRatio') {
-      this.sortKey.set('currentElo');
-      this.sortDirection.set('desc');
-    }
   }
 
   selectMatchFormat(fmt: string): void {
@@ -243,10 +232,7 @@ export class LeagueGlobalTablePanelComponent {
   }
 
   getFormatLabel(fmt: string): string {
-    if (fmt === 'TWO_VS_TWO') return '2v2';
-    if (fmt === 'ONE_VS_ONE') return '1v1';
-    if (fmt === 'MIXED') return this.i18n.pick('Mieszane', 'Mixed');
-    return this.i18n.pick('Wszystkie', 'All');
+    return fmt === 'ONE_VS_ONE' ? '1v1' : '2v2';
   }
 
   private getStorageKey(leagueId: string): string {

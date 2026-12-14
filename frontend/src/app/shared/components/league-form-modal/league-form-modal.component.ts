@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { League, LeagueMatchFormat } from '../../../core/models/league.model';
+import { League } from '../../../core/models/league.model';
 import { CommonService } from '../../../core/services/common.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { LeagueService } from '../../../core/services/league.service';
@@ -29,8 +29,8 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
             <p class="spoda-hint" style="margin: 2px 0 0;">
               {{
                 isEdit()
-                  ? i18n.pick('Zmień nazwę, logo, widoczność lub format rozgrywek', 'Update name, logo, visibility, or match format')
-                  : i18n.pick('Utwórz przestrzeń dla swojej grupy lub turnieju', 'Create a space for your group or tournament')
+                  ? i18n.pick('Zmień nazwę, logo lub widoczność ligi', 'Update name, logo, or league visibility')
+                  : i18n.pick('Utwórz przestrzeń dla swojej grupy lub społeczności', 'Create a space for your group or community')
               }}
             </p>
           </div>
@@ -55,7 +55,7 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
               (click)="goToStep(1)"
             >
               <span class="league-modal-tab__num">1</span>
-              {{ i18n.pick('Nazwa i format', 'Name & format') }}
+              {{ i18n.pick('Nazwa i logo', 'Name & logo') }}
             </button>
             <button
               type="button"
@@ -93,21 +93,6 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
                     required
                     autofocus
                   />
-                </div>
-
-                <div class="spoda-field spoda-field--full">
-                  <label class="spoda-label" for="leagueFormatSelect">{{ i18n.pick('Format rozgrywek', 'Match format') }}</label>
-                  <select
-                    id="leagueFormatSelect"
-                    class="spoda-control"
-                    name="leagueMatchFormat"
-                    [ngModel]="matchFormat()"
-                    (ngModelChange)="matchFormat.set($event)"
-                  >
-                    <option value="ONE_VS_ONE">1v1</option>
-                    <option value="TWO_VS_TWO">2v2</option>
-                    <option value="MIXED">{{ i18n.pick('Mieszany', 'Mixed') }}</option>
-                  </select>
                 </div>
 
                 <div class="spoda-field spoda-field--full">
@@ -317,7 +302,6 @@ export class LeagueFormModalComponent implements OnInit {
   description = signal('');
   logoUrl = signal('');
   visibility = signal<'PRIVATE' | 'PUBLIC'>('PRIVATE');
-  matchFormat = signal<LeagueMatchFormat>('TWO_VS_TWO');
   saving = signal(false);
   error = signal<string | null>(null);
 
@@ -347,7 +331,6 @@ export class LeagueFormModalComponent implements OnInit {
       this.description.set(current.description ?? '');
       this.logoUrl.set(current.logoUrl ?? '');
       this.visibility.set(current.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE');
-      this.matchFormat.set(current.matchFormat ?? 'TWO_VS_TWO');
     }
   }
 
@@ -377,7 +360,6 @@ export class LeagueFormModalComponent implements OnInit {
       description: this.description().trim(),
       logoUrl: trimmedLogo,
       visibility: this.visibility(),
-      matchFormat: this.matchFormat(),
     };
 
     const current = this.league();
@@ -394,9 +376,9 @@ export class LeagueFormModalComponent implements OnInit {
         this.saving.set(false);
         this.error.set(
           err?.error?.message ||
-            (this.isEdit()
-              ? this.i18n.pick('Nie udało się zapisać zmian ligi.', 'Failed to save league changes.')
-              : this.i18n.pick('Nie udało się utworzyć ligi.', 'Failed to create league.')),
+          (this.isEdit()
+            ? this.i18n.pick('Nie udało się zapisać zmian ligi.', 'Failed to save league changes.')
+            : this.i18n.pick('Nie udało się utworzyć ligi.', 'Failed to create league.')),
         );
       },
     });

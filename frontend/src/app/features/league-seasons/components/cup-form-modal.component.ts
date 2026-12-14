@@ -1040,7 +1040,7 @@ export class CupFormModalComponent implements OnInit {
   }
 
   private resolveDefaultCupMatchFormat(): LeagueMatchFormat {
-    return this.league()?.matchFormat === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO';
+    return 'TWO_VS_TWO';
   }
 
   onCupMatchFormatChange(format: LeagueMatchFormat): void {
@@ -1050,7 +1050,7 @@ export class CupFormModalComponent implements OnInit {
 
   onBracketModeChange(mode: CupBracketMode): void {
     this.bracketMode.set(mode);
-    this.eloEnabled.set(false);
+    this.eloEnabled.set(true);
     this.playerTableEnabled.set(mode === 'CLUB_TEAMS');
     this.pendingPairPlayerIds.set([]);
     this.importCandidates.set([]);

@@ -1,4 +1,4 @@
-export type LeagueMatchFormat = 'ONE_VS_ONE' | 'TWO_VS_TWO' | 'MIXED';
+export type LeagueMatchFormat = 'ONE_VS_ONE' | 'TWO_VS_TWO';
 
 export interface League {
   id?: string;
@@ -20,7 +20,6 @@ export interface League {
   lastMatchAt?: string;
   sportType?: string;
   maxPlayersPerSide?: number;
-  matchFormat?: LeagueMatchFormat;
   activeSeasonsCount?: number;
   totalSeasonsCount?: number;
   playerEloEnabled?: boolean;

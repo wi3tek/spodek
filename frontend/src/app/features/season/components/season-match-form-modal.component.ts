@@ -355,29 +355,18 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   matchFormat = computed<LeagueMatchFormat>(() => {
     if (this.isCup()) {
-      return this.cupConfig()?.matchFormat ?? this.effectiveLeague()?.matchFormat ?? 'TWO_VS_TWO';
+      return this.cupConfig()?.matchFormat ?? this.season()?.matchFormat ?? 'TWO_VS_TWO';
     }
-    return this.effectiveLeague()?.matchFormat ?? 'TWO_VS_TWO';
+    return this.season()?.matchFormat ?? 'TWO_VS_TWO';
   });
 
-  sportMaxPlayersPerSide = computed(
-    () => this.effectiveLeague()?.maxPlayersPerSide ?? 4,
+  minPlayersPerSide = computed(() =>
+    this.matchFormat() === 'ONE_VS_ONE' ? 1 : Math.min(2, this.sportMaxPlayersPerSide()),
   );
 
-  minPlayersPerSide = computed(() => {
-    const format = this.matchFormat();
-    if (format === 'ONE_VS_ONE') return 1;
-    if (format === 'TWO_VS_TWO') return Math.min(2, this.sportMaxPlayersPerSide());
-    return 1;
-  });
-
-  maxPlayersPerSide = computed(() => {
-    const sportMax = this.sportMaxPlayersPerSide();
-    const format = this.matchFormat();
-    if (format === 'ONE_VS_ONE') return 1;
-    if (format === 'TWO_VS_TWO') return Math.min(2, sportMax);
-    return sportMax;
-  });
+  maxPlayersPerSide = computed(() =>
+    this.matchFormat() === 'ONE_VS_ONE' ? 1 : Math.min(2, this.sportMaxPlayersPerSide()),
+  );
 
   sidePlayerCountHint(side: 'home' | 'away'): string | null {
     const count = (side === 'home' ? this.newMatch.homeSide?.players?.length : this.newMatch.awaySide?.players?.length) ?? 0;
@@ -387,11 +376,12 @@ export class SeasonMatchFormModalComponent implements OnInit {
     if (this.matchFormat() === 'ONE_VS_ONE') {
       return this.i18n.pick('Wymagany 1 gracz (format 1v1)', '1 player required (1v1 format)');
     }
-    if (this.matchFormat() === 'TWO_VS_TWO') {
-      return this.i18n.pick('Wymaganych 2 graczy w drużynie (format 2v2)', '2 players required per side (2v2 format)');
-    }
-    return this.i18n.pick(`Wymagane od ${min} do ${max} graczy`, `Requires ${min} to ${max} players`);
+    return this.i18n.pick('Wymaganych 2 graczy w drużynie (format 2v2)', '2 players required per side (2v2 format)');
   }
+
+  sportMaxPlayersPerSide = computed(
+    () => this.effectiveLeague()?.maxPlayersPerSide ?? 4,
+  );
 
   currentMatchmakingMode = computed(
     () => this.matchmakingModeOverride() ?? (this.season()?.matchmakingMode || 'FAIR_MIX'),

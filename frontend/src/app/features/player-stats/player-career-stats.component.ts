@@ -225,7 +225,8 @@ import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.confi
                     <span class="mini-pill">{{ i18n.pick('Z/R/P:', 'W/D/L:') }} <strong>{{ l.wins }}/{{ l.draws }}/{{ l.losses }}</strong></span>
                     <span class="mini-pill">⚽ <strong>{{ l.goals }}</strong></span>
                     <span class="mini-pill">👟 <strong>{{ l.assists }}</strong></span>
-                    <span class="mini-pill mini-pill--gold">ELO: <strong>{{ l.currentElo | number: '1.0-0' }}</strong></span>
+                    <span class="mini-pill mini-pill--gold">ELO 2v2: <strong>{{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}</strong></span>
+                    <span class="mini-pill mini-pill--gold">ELO 1v1: <strong>{{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}</strong></span>
                     @if (l.seasonTitlesCount > 0) {
                       <span
                         class="mini-pill trophy-pill trophy-pill--gold"

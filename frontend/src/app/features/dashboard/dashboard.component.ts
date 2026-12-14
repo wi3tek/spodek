@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LeagueService } from '../../core/services/league.service';
-import { League, LeagueMatchFormat } from '../../core/models/league.model';
+import { League } from '../../core/models/league.model';
 import { HeaderService } from '../../core/services/header.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -344,12 +344,6 @@ export class DashboardComponent implements OnInit {
         ? this.i18n.pick('Zapisano ustawienia ligi', 'League settings saved')
         : this.i18n.pick('Utworzono nową ligę', 'New league created'),
     );
-  }
-
-  getFormatLabel(format?: LeagueMatchFormat): string {
-    if (format === 'ONE_VS_ONE') return '1v1';
-    if (format === 'MIXED') return this.i18n.pick('Mieszany', 'Mixed');
-    return '2v2';
   }
 
   getSeasonsCountLabel(league: League): string {

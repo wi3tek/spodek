@@ -40,8 +40,12 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
               <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl ?? undefined" fontSize="1.15rem">
               </app-player-avatar>
               <div class="profile-elo-pill">
-                <span>Aktualne ELO</span>
-                <strong class="tabular-nums">{{ p.currentElo | number: '1.0-0' }}</strong>
+                <span>ELO 2v2 / 1v1</span>
+                <strong class="tabular-nums">
+                  {{ (p.currentElo2v2 ?? p.currentElo) | number: '1.0-0' }}
+                  <span style="opacity: 0.45; font-weight: 500;">/</span>
+                  {{ (p.currentElo1v1 ?? 1000) | number: '1.0-0' }}
+                </strong>
               </div>
             </div>
 

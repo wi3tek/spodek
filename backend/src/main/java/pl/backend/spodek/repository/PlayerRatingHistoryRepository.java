@@ -16,4 +16,7 @@ public interface PlayerRatingHistoryRepository extends MongoRepository<PlayerRat
     List<PlayerRatingHistory> findByLeagueIdOrderByCreatedAtAsc(String leagueId);
 
     void deleteByLeagueId(String leagueId);
+
+    Optional<PlayerRatingHistory> findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(String leagueId, String matchFormat, String playerId);
+
 }

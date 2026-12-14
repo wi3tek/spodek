@@ -56,6 +56,7 @@ public class Season extends BaseDocument {
     public static final String COMPETITION_TYPE_CUP = "CUP";
 
     private String competitionType = COMPETITION_TYPE_SEASON; // "SEASON" | "CUP"
+    private String matchFormat = LeagueMatchFormat.DEFAULT.name(); // "ONE_VS_ONE" | "TWO_VS_TWO"
     private CupConfig cupConfig;
 
     private Set<String> editorUserIds = new HashSet<>();
@@ -67,6 +68,13 @@ public class Season extends BaseDocument {
         private List<StatsDto.AchievedMilestone> achievedInSeason = new ArrayList<>();
         private List<StatsDto.AchievedDuoMilestone> achievedDuos = new ArrayList<>();
         private List<StatsDto.SeasonDebutant> debutants = new ArrayList<>();
+    }
+
+    public LeagueMatchFormat getEffectiveMatchFormat() {
+        if (isCup() && cupConfig != null && cupConfig.getMatchFormat() != null) {
+            return cupConfig.getMatchFormat();
+        }
+        return LeagueMatchFormat.fromString(matchFormat);
     }
 
     public String getEffectiveCompetitionType() {

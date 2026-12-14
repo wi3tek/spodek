@@ -174,7 +174,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                       <div class="my-player-leagues">
                         @for (l of p.leagues; track l.leagueId) {
                           <a class="league-pill" [routerLink]="['/league', l.leagueId]">
-                            {{ l.leagueName }} • {{ l.currentElo | number: '1.0-0' }} ELO ({{ l.matchesCount }})
+                            {{ l.leagueName }} • 2v2: {{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }} · 1v1: {{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }} ({{ l.matchesCount }})
                           </a>
                         }
                       </div>

@@ -24,7 +24,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { LeagueService } from '../../core/services/league.service';
-import { League } from '../../core/models/league.model';
+import {League, LeagueMatchFormat} from '../../core/models/league.model';
 import { I18nService } from '../../core/services/i18n.service';
 import { MilestoneEvent } from '../../core/services/stats.service';
 
@@ -198,12 +198,12 @@ export class SeasonComponent implements OnInit, OnDestroy {
     ),
   );
   isCup = computed(() => this.season()?.competitionType === 'CUP');
-  effectiveMatchFormat = computed(() => {
+  effectiveMatchFormat = computed<LeagueMatchFormat>(() => {
     const s = this.season();
     if (s?.competitionType === 'CUP') {
-      return s.cupConfig?.matchFormat ?? this.league()?.matchFormat ?? 'TWO_VS_TWO';
+      return s.cupConfig?.matchFormat ?? s.matchFormat ?? 'TWO_VS_TWO';
     }
-    return this.league()?.matchFormat ?? 'TWO_VS_TWO';
+    return s?.matchFormat ?? 'TWO_VS_TWO';
   });
   nextScheduleFixtureKey = computed(() => {
     const nf = this.cupSchedule()?.nextFixture;

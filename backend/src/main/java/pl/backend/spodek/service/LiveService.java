@@ -50,6 +50,7 @@ public class LiveService {
                 base.updatedAt(),
                 base.lastMatchAt(),
                 base.competitionType(),
+                base.matchFormat(),
                 base.cupConfig(),
                 !matchesBySeason.isEmpty(),
                 champions.cupChampionName(),

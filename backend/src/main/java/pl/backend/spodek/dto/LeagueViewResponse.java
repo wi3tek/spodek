@@ -22,7 +22,6 @@ public record LeagueViewResponse(
         LocalDateTime lastMatchAt,
         String sportType,
         int maxPlayersPerSide,
-        String matchFormat,
         int activeSeasonsCount,
         int totalSeasonsCount,
         boolean playerEloEnabled,

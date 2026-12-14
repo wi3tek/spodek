@@ -110,6 +110,7 @@ public class SeasonController {
                 base.updatedAt(),
                 base.lastMatchAt(),
                 base.competitionType(),
+                base.matchFormat(),
                 base.cupConfig(),
                 hasPlayedMatches,
                 champions.cupChampionName(),

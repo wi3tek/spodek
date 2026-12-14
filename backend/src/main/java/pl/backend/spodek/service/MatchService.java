@@ -91,9 +91,7 @@ public class MatchService {
 
         List<MilestoneEventDto> detectedMilestones = List.of();
         if (savedMatch.isFinished()) {
-            if (!isCupEloDisabled(savedMatch.getSeasonId())) {
-                ratingHistoryService.applyMatchRating(savedMatch);
-            }
+            ratingHistoryService.applyMatchRating(savedMatch);
             if (cupScheduleService != null) {
                 cupScheduleService.onCupMatchFinished(savedMatch);
             } else {
@@ -599,7 +597,7 @@ public class MatchService {
         }
 
         clearLiveRatings(existingMatch);
-        if (!matchDetails.isFinished() && !isCupEloDisabled(existingMatch.getSeasonId())) {
+        if (!matchDetails.isFinished()) {
             ratingHistoryService.enrichMatchWithLiveRating(existingMatch);
         }
 
@@ -611,9 +609,7 @@ public class MatchService {
 
         List<MilestoneEventDto> detectedMilestones = List.of();
         if (!wasFinished && updatedMatch.isFinished()) {
-            if (!isCupEloDisabled(updatedMatch.getSeasonId())) {
-                ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
-            }
+            ratingHistoryService.recalculateHistoryFromMatch(updatedMatch.getLeagueId(), updatedMatch.getCreatedAt());
             if (cupScheduleService != null) {
                 cupScheduleService.onCupMatchFinished(updatedMatch);
             } else {
@@ -740,10 +736,8 @@ public class MatchService {
         updateSeasonLastMatchAt(seasonId, latestSeasonRemaining);
 
         if (existingMatch.isFinished()) {
-            if (!isCupEloDisabled(seasonId)) {
-                log.info("🗑️ Usunięto zakończony mecz {}. Uruchamiam przeliczanie wsteczne ELO.", matchId);
-                ratingHistoryService.recalculateHistoryFromMatch(leagueId, existingMatch.getCreatedAt());
-            }
+            log.info("🗑️ Usunięto zakończony mecz {}. Uruchamiam przeliczanie wsteczne ELO.", matchId);
+            ratingHistoryService.recalculateHistoryFromMatch(leagueId, existingMatch.getCreatedAt());
             removeRecentMilestonesForMatch(seasonId, matchId);
             if (cupScheduleService != null) {
                 cupScheduleService.onCupMatchDeleted(existingMatch);
@@ -887,19 +881,17 @@ public class MatchService {
 
     private SideBounds resolveSideBounds(String leagueId, String seasonId) {
         SportType sportType = SportType.DEFAULT;
-        LeagueMatchFormat matchFormat = LeagueMatchFormat.DEFAULT;
         if (leagueId != null && !leagueId.isBlank()) {
             League league = leagueRepository.findById(leagueId).orElse(null);
             if (league != null) {
                 sportType = league.getEffectiveSportType();
-                matchFormat = league.getEffectiveMatchFormat();
             }
         }
+        LeagueMatchFormat matchFormat = LeagueMatchFormat.DEFAULT;
         if (seasonId != null && !seasonId.isBlank()) {
             Season season = seasonRepository.findById(seasonId).orElse(null);
-            if (season != null && season.isCup() && season.getCupConfig() != null
-                    && season.getCupConfig().getMatchFormat() != null) {
-                matchFormat = season.getCupConfig().getMatchFormat();
+            if (season != null) {
+                matchFormat = season.getEffectiveMatchFormat();
             }
         }
         return resolveSideBounds(sportType, matchFormat);
@@ -910,17 +902,7 @@ public class MatchService {
         return switch (matchFormat) {
             case ONE_VS_ONE -> new SideBounds(1, 1, "1v1");
             case TWO_VS_TWO -> new SideBounds(Math.min(2, sportMax), Math.min(2, sportMax), "2v2");
-            case MIXED -> new SideBounds(1, sportMax, "MIXED");
         };
-    }
-
-    private boolean isCupEloDisabled(String seasonId) {
-        if (seasonId == null || seasonId.isBlank()) {
-            return false;
-        }
-        return seasonRepository.findById(seasonId)
-                .map(Season::isCup)
-                .orElse(false);
     }
 
     private void sanitizeAndValidateCupMatchFields(Match match) {

@@ -84,9 +84,8 @@ ensureLineChartRegistered();
                 <th
                   (click)="toggleSort('currentElo')"
                   class="sortable center col-rating"
-                  [title]="showMixedEloNote() ? mixedEloHint() : ''"
                 >
-                  RATING@if (showMixedEloNote()) {<span class="elo-mixed-asterisk" aria-hidden="true">*</span>}
+                  RATING
                   @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
                 </th>
               }
@@ -182,12 +181,6 @@ ensureLineChartRegistered();
           </tbody>
         </table>
       </div>
-      @if (showMixedEloNote()) {
-        <p class="elo-mixed-legend">
-          <span class="elo-mixed-asterisk">*</span>
-          {{ mixedEloHint() }}
-        </p>
-      }
     </ng-template>
 
     <section class="card stats-panel">
@@ -779,20 +772,6 @@ ensureLineChartRegistered();
         }
       }
 
-      .elo-mixed-asterisk {
-        color: var(--beer-gold);
-        font-weight: 900;
-        margin-left: 1px;
-      }
-
-      .elo-mixed-legend {
-        margin: 8px 4px 0;
-        font-size: 0.74rem;
-        font-weight: 600;
-        color: var(--text-muted);
-        line-height: 1.35;
-      }
-
       .rotate-hint-close {
         background: transparent;
         border: none;
@@ -839,15 +818,6 @@ export class SeasonTablePanelComponent implements OnDestroy {
     }
     return 'winRatio';
   });
-  showMixedEloNote = computed(
-    () => this.isPlayerEloEnabled() && this.effectiveLeague()?.matchFormat === 'MIXED',
-  );
-  mixedEloHint = computed(() =>
-    this.i18n.pick(
-      'Format mieszany (1v1 i 2v2): łączenie różnych formatów zwiększa chwiejność indywidualnego ELO.',
-      'Mixed format (1v1 and 2v2): combining formats increases individual ELO volatility.',
-    ),
-  );
 
   playerClickOut = output<string>();
 
