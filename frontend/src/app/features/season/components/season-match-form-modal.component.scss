@@ -2545,3 +2545,85 @@
     opacity: 0.85;
   }
 }
+
+
+/* Etap 2: Sugerowane mecze v2 - opisy trybow i rozbudowany modal pomocy */
+.mode-dropdown-menu {
+  min-width: 265px;
+  max-width: min(330px, 88vw);
+}
+
+.mode-dropdown-option {
+  align-items: flex-start;
+
+  .mode-icon,
+  .mode-check {
+    margin-top: 2px;
+  }
+
+  .mode-option-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mode-option-desc {
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--text-muted);
+  }
+}
+
+.mode-active-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 10px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.matchmaking-help-item {
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .help-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+
+    span {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+  }
+
+  .help-bullets {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--text-dark);
+  }
+
+  &--example {
+    border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+    background: color-mix(in srgb, var(--beer-gold-soft) 35%, var(--surface-bg));
+  }
+}

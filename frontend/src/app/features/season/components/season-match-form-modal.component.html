@@ -311,7 +311,10 @@
                           (click)="setMatchmakingModeOverride(opt.value)"
                         >
                           <span class="mode-icon" aria-hidden="true"><app-spoda-icon [name]="opt.iconName" [size]="14" /></span>
-                          <span class="mode-option-label">{{ i18n.pick(opt.pl, opt.en) }}</span>
+                          <span class="mode-option-content">
+                            <span class="mode-option-label">{{ i18n.pick(opt.pl, opt.en) }}</span>
+                            <small class="mode-option-desc">{{ i18n.pick(opt.shortPl, opt.shortEn) }}</small>
+                          </span>
                           @if (opt.value === currentMatchmakingMode()) {
                             <span class="mode-check" aria-hidden="true"><app-spoda-icon name="check" [size]="13" /></span>
                           }
@@ -340,6 +343,11 @@
                 </button>
               </div>
             </div>
+
+            <p class="mode-active-hint">
+              <app-spoda-icon [name]="currentMatchmakingModeOption().iconName" [size]="13" />
+              <span>{{ i18n.pick(currentMatchmakingModeOption().shortPl, currentMatchmakingModeOption().shortEn) }}</span>
+            </p>
 
             <div class="suggestions-cards">
               @if (allSuggestedMatches().length === 0) {
@@ -1100,13 +1108,14 @@
 </div>
 
 @if (showMatchmakingHelpModal()) {
-  <div class="spoda-modal-overlay">
+  <div class="spoda-modal-overlay" (click)="showMatchmakingHelpModal.set(false)">
     <div
       class="spoda-modal-card animate-in"
-      style="max-width: 640px; width: min(94vw, 640px);"
+      style="max-width: 700px; width: min(94vw, 700px);"
       role="dialog"
       aria-modal="true"
       aria-label="Zasady losowania składów 2v2"
+      (click)="$event.stopPropagation()"
     >
       <div class="spoda-modal-header">
         <h3><app-spoda-icon name="sliders" [size]="18" /> {{ i18n.pick('Zasady losowania składów 2v2', '2v2 Matchmaking Rules') }}</h3>
@@ -1116,19 +1125,61 @@
         <div class="matchmaking-help-list">
           <div class="matchmaking-help-item">
             <h4><app-spoda-icon name="sliders" [size]="15" /> {{ i18n.pick('Sprawiedliwe mieszanie (Zalecany)', 'Fair Mix (Recommended)') }}</h4>
-            <p>{{ i18n.pick('Priorytetem jest równa liczba meczów w kolejce, rotacja osób na ławce, unikanie powtarzających się par oraz delikatne wyrównanie sił wg ELO i formy.', 'Prioritizes equal match count, bench rotation, avoiding repeated pairs, and balancing strength via ELO and recent form.') }}</p>
+            <p>{{ i18n.pick('Łączy równą rotację z ławki i mieszanie par ze strefą tolerancji ELO ±150 pkt. Jeśli różnica sum ELO drużyn nie przekracza 150 pkt, kara za siłę wynosi 0 — dzięki temu silniejsi gracze mogą normalnie zagrać razem. Powyżej 150 pkt naliczana jest łagodna kara od nadwyżki (mnożnik 0.25×).', 'Combines equal bench rotation and pair mixing with a ±150 ELO buffer. If team ELO sums differ by 150 or less, the strength penalty is 0 — allowing strong players to pair up. Above 150, a gentle penalty applies to the excess (0.25× multiplier).') }}</p>
+            <div class="help-tags">
+              <span>{{ i18n.pick('Ławka: TAK', 'Bench: YES') }}</span>
+              <span>{{ i18n.pick('Partnerzy/Rywale: TAK', 'Pairs/Rivals: YES') }}</span>
+              <span>{{ i18n.pick('ELO: bufor 150 pkt (0.25×)', 'ELO: 150 buffer (0.25×)') }}</span>
+              <span>{{ i18n.pick('Forma 5M: TAK', '5M Form: YES') }}</span>
+            </div>
           </div>
+
           <div class="matchmaking-help-item">
-            <h4><app-spoda-icon name="calendar" [size]="15" /> {{ i18n.pick('Nowy start w tym sezonie', 'Fresh Season Start') }}</h4>
-            <p>{{ i18n.pick('Zachowuje rotację i mieszanie składów, ale ignoruje historyczne ELO z poprzednich sezonów.', 'Keeps bench rotation and mixing, ignoring historical ELO from previous seasons.') }}</p>
+            <h4><app-spoda-icon name="calendar" [size]="15" /> {{ i18n.pick('Nowy start (sezonowe ELO)', 'Fresh start (season ELO)') }}</h4>
+            <p>{{ i18n.pick('Zachowuje pełną rotację ławki i unikanie powtórek par, ale ignoruje historyczne ELO z poprzednich sezonów. Każdy gracz zaczyna od bazowego 1000 pkt i buduje siłę wyłącznie wynikami z bieżącego sezonu (±15 pkt/mecz + forma z 5 meczów, mnożnik ELO 0.30× bez bufora).', 'Keeps full bench rotation and pair mixing while ignoring historical ELO from previous seasons. Everyone starts at 1000 and builds rating strictly from current season results (±15 pts/match + 5-match form, 0.30× ELO multiplier without buffer).') }}</p>
+            <div class="help-tags">
+              <span>{{ i18n.pick('Ławka: TAK', 'Bench: YES') }}</span>
+              <span>{{ i18n.pick('Partnerzy/Rywale: TAK', 'Pairs/Rivals: YES') }}</span>
+              <span>{{ i18n.pick('ELO: tylko sezonowe (0.30×)', 'ELO: season-only (0.30×)') }}</span>
+              <span>{{ i18n.pick('Forma 5M: TAK (sezon)', '5M Form: YES (season)') }}</span>
+            </div>
           </div>
+
           <div class="matchmaking-help-item">
-            <h4><app-spoda-icon name="refresh" [size]="15" /> {{ i18n.pick('Tylko rotacja (Bez ELO)', 'Rotation Only (No ELO)') }}</h4>
-            <p>{{ i18n.pick('Pomija ELO i formę — liczy się wyłącznie sprawiedliwy czas gry oraz mieszanie par i przeciwników.', 'Ignores ELO and form — focuses purely on fair playtime and partner/opponent mixing.') }}</p>
+            <h4><app-spoda-icon name="refresh" [size]="15" /> {{ i18n.pick('Tylko mieszanie (bez ELO)', 'Rotation only (no ELO)') }}</h4>
+            <p>{{ i18n.pick('Całkowicie pomija ranking ELO oraz formę z ostatnich meczów. Algorytm skupia się wyłącznie na równym czasie gry, ochronie ławki oraz jak największej różnorodności partnerów i rywali.', 'Completely ignores ELO and recent form. Focuses strictly on equal playtime, bench protection, and maximum variety of teammates and opponents.') }}</p>
+            <div class="help-tags">
+              <span>{{ i18n.pick('Ławka: TAK', 'Bench: YES') }}</span>
+              <span>{{ i18n.pick('Partnerzy/Rywale: TAK', 'Pairs/Rivals: YES') }}</span>
+              <span>{{ i18n.pick('ELO: BRAK', 'ELO: OFF') }}</span>
+              <span>{{ i18n.pick('Forma 5M: BRAK', '5M Form: OFF') }}</span>
+            </div>
           </div>
+
           <div class="matchmaking-help-item">
-            <h4><app-spoda-icon name="shield" [size]="15" /> {{ i18n.pick('Równe siły (Priorytet ELO)', 'Balanced Teams (ELO Priority)') }}</h4>
-            <p>{{ i18n.pick('Mocniej wyrównuje średnie ELO obu zespołów przy zachowaniu ochrony ławki.', 'Strongly balances average team ELO while protecting bench rotation.') }}</p>
+            <h4><app-spoda-icon name="shield" [size]="15" /> {{ i18n.pick('Równe siły (ELO)', 'Balanced (ELO)') }}</h4>
+            <p>{{ i18n.pick('Tryb turniejowy bez bufora tolerancji (0 pkt) i z pełnym mnożnikiem ELO (1.0×). Nawet niewielka różnica sił między drużynami jest punktowana, przy zachowaniu priorytetu równej liczby meczów i rotacji ławki.', 'Competitive mode with 0 buffer and full 1.0× ELO weight. Even small team strength differences are penalized, while still protecting equal match counts and bench rotation.') }}</p>
+            <div class="help-tags">
+              <span>{{ i18n.pick('Ławka: TAK', 'Bench: YES') }}</span>
+              <span>{{ i18n.pick('Partnerzy/Rywale: TAK', 'Pairs/Rivals: YES') }}</span>
+              <span>{{ i18n.pick('ELO: pełne, bez bufora (1.0×)', 'ELO: full, 0 buffer (1.0×)') }}</span>
+              <span>{{ i18n.pick('Forma 5M: TAK', '5M Form: YES') }}</span>
+            </div>
+          </div>
+
+          <div class="matchmaking-help-item matchmaking-help-item--weights">
+            <h4><app-spoda-icon name="trophy" [size]="15" /> {{ i18n.pick('Wpływ wag i ważonej formy dnia', 'Weights & Time-Weighted Form') }}</h4>
+            <ul class="help-bullets">
+              <li><strong>{{ i18n.pick('Równa liczba meczów (1000 pkt):', 'Equal match count (1000 pts):') }}</strong> {{ i18n.pick('Najwyższy priorytet — nikt nie gra znacznie więcej od reszty.', 'Highest priority — keeps total games played balanced.') }}</li>
+              <li><strong>{{ i18n.pick('Ławka i zmęczenie (-100/-1000 pkt vs +50/+300/+2000 pkt):', 'Bench & fatigue (-100/-1000 vs +50/+300/+2000):') }}</strong> {{ i18n.pick('Czekający na ławce dostają silny bonus wejścia; 3–4 mecze z rzędu uruchamiają blokadę.', 'Benched players get a strong priority bonus; 3–4 consecutive games trigger fatigue lock.') }}</li>
+              <li><strong>{{ i18n.pick('Powtórki par i rywali (120 / 60 pkt):', 'Pair & rival repeats (120 / 60 pts):') }}</strong> {{ i18n.pick('Powtórka partnera kosztuje 120 pkt (2 pary = 240), a rywala 60 pkt (4 pary = 240). Poprzednie kolejki sezonu ważą 20%.', 'Repeating a teammate costs 120 pts (2 pairs = 240) and an opponent 60 pts (4 pairs = 240). Earlier matchweeks count at 20%.') }}</li>
+              <li><strong>{{ i18n.pick('Ważona forma z 5 meczów (do ±60 pkt):', 'Weighted 5-match form (up to ±60 pts):') }}</strong> {{ i18n.pick('Nowsze mecze mają większą wagę niż starsze, a mecze z dzisiejszej kolejki liczą się dodatkowo 1.5× mocniej.', 'Newer games weigh more than older ones, and matches from today’s matchweek get an extra 1.5× boost.') }}</li>
+            </ul>
+          </div>
+
+          <div class="matchmaking-help-item matchmaking-help-item--example">
+            <h4><app-spoda-icon name="info" [size]="15" /> {{ i18n.pick('Przykład praktyczny', 'Practical Example') }}</h4>
+            <p>{{ i18n.pick('Gracze A (1220) i B (1140) grali razem w poprzednim meczu, a na ławce czekają C (1050) i D (980). Układ A+C (2270) vs B+D (2120) ma różnicę 150 pkt. W trybie „Sprawiedliwe mieszanie” mieści się to w buforze (0 pkt kary za ELO i 0 pkt za pary). Ponowne sklejenie A+B dodałoby +120 pkt za partnera oraz karę za nadwyżkę ELO. W trybie „Równe siły” te 150 pkt różnicy daje +75 pkt kary (150 × 0.5 × 1.0), więc algorytm mocniej dąży do wyrównania sum ELO.', 'Players A (1220) and B (1140) teamed up in the previous match, while C (1050) and D (980) are available. Pairing A+C (2270) vs B+D (2120) gives a 150-pt difference. In Fair Mix this sits inside the buffer (0 ELO penalty and 0 pair repeat penalty). Pairing A+B again would add +120 for repeating a teammate plus excess ELO penalty. In Balanced (ELO), that 150-pt gap adds +75 penalty (150 × 0.5 × 1.0), pushing harder for equal team ratings.') }}</p>
           </div>
         </div>
       </div>

@@ -45,6 +45,16 @@ rating:
   default-start-rating: 1000
   match-weight-index-default: 20
   rating-difference-index: 400
+  provisional-matches-threshold: 10
+  k-provisional: 40
+  intermediate-matches-threshold: 25
+  k-intermediate: 28
+  veteran-matches-threshold: 100
+  k-veteran: 18
+  k-master: 15
+  recalibration-break-days: 180
+  recalibration-matches-count: 5
+  recalibration-min-k: 30
 
 # ===================================================================
 # KONFIGURACJA ALGORYTMU MATCHMAKINGU (FIFA SCORE APP)
@@ -58,23 +68,22 @@ matchmaking:
 
     history:
       # Wpływ na powtarzalność par (gracze w jednej drużynie).
-      # Wysoka wartość (>100): System agresywnie wymusza grę z nowym partnerem.
-      # Niska wartość (<20): Często te same dwójki będą grać ze sobą.
-      same-team-penalty: 50
+      # 2 pary partnerów w 2v2 * 120 = 240 pkt (równowaga z 4 parami rywali * 60 = 240 pkt).
+      same-team-penalty: 120
 
       # Wpływ na powtarzalność rywali (gracz przeciwko graczowi).
-      # Wysoka wartość (>150): System unika powtarzania pojedynków z poprzednich meczów.
-      # Niska wartość (<30): Ci sami gracze będą często na siebie wpadać.
-      same-opponent-penalty: 100
+      same-opponent-penalty: 60
       # Łagodniejsza pamięć składów z poprzednich kolejek w tym samym sezonie (0.2 = 20% powyższych kar).
       season-history-weight: 0.2
 
     elo:
       # Bazowy mnożnik różnicy sił zespołów (skalowany trybem sezonu: FAIR_MIX 0.25x, SEASON_RESET 0.30x, BALANCED_ELO 1.0x).
       difference-weight: 0.5
+      # Bufor tolerancji różnicy sum ELO drużyn w trybie FAIR_MIX (eloDiff <= 150 => 0 pkt kary).
+      fair-mix-tolerance: 150
       # Po tylu dniach bez meczu w lidze stare ELO wygasza odchylenie od 1000 o 50% na potrzeby losowania.
       decay-after-days: 400
-      # Korekta za każdy wynik z ostatnich 5 meczów (+12 wygrana, -12 porażka => max +/- 60 pkt).
+      # Bazowy krok korekty za wynik z ostatnich 5 meczów (ważone czasowo, skala ok. +/- 60 pkt).
       form-step: 12
 
   streaks:

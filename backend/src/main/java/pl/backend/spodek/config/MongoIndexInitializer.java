@@ -50,7 +50,8 @@ public class MongoIndexInitializer implements CommandLineRunner {
         backfillLeaguesMetadata();
         backfillSeasonsCompetitionType();
         backfillSeasonsMatchFormat();
-        backfillRatingHistoryMatchFormats();
+        boolean recalculatedByFormatMigration = backfillRatingHistoryMatchFormats();
+        migrateToEloV2IfNeeded(recalculatedByFormatMigration);
 
         ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
@@ -264,7 +265,7 @@ public class MongoIndexInitializer implements CommandLineRunner {
         }
     }
 
-    private void backfillRatingHistoryMatchFormats() {
+    private boolean backfillRatingHistoryMatchFormats() {
         Query missingFormatQuery = new Query(new Criteria().orOperator(
                 Criteria.where("matchFormat").exists(false),
                 Criteria.where("matchFormat").is(null),
@@ -272,7 +273,7 @@ public class MongoIndexInitializer implements CommandLineRunner {
         ));
         boolean needsRecalc = mongoTemplate.exists(missingFormatQuery, pl.backend.spodek.model.PlayerRatingHistory.class);
         if (!needsRecalc) {
-            return;
+            return false;
         }
         List<League> leagues = leagueRepository.findAll();
         for (League league : leagues) {
@@ -281,5 +282,30 @@ public class MongoIndexInitializer implements CommandLineRunner {
             }
         }
         log.info(">>> Przeliczono historię ELO per format dla {} lig", leagues.size());
+        return true;
+    }
+
+    private void migrateToEloV2IfNeeded(boolean alreadyRecalculatedAll) {
+        final String migrationId = "elo_v2_adaptive_k_2026_12";
+        var migrations = mongoTemplate.getCollection("app_migrations");
+        if (migrations.find(new org.bson.Document("_id", migrationId)).first() != null) {
+            return;
+        }
+
+        int recalculatedCount = 0;
+        if (!alreadyRecalculatedAll) {
+            List<League> leagues = leagueRepository.findAll();
+            for (League league : leagues) {
+                if (league.getId() != null) {
+                    ratingHistoryService.recalculateFullLeagueHistory(league.getId());
+                    recalculatedCount++;
+                }
+            }
+            log.info(">>> ELO v2 (Adaptive K + re-kalibracja >=180d): przeliczono historię dla {} lig", recalculatedCount);
+        }
+
+        migrations.insertOne(new org.bson.Document("_id", migrationId)
+                .append("appliedAt", java.time.Instant.now().toString())
+                .append("recalculatedLeagues", recalculatedCount));
     }
 }

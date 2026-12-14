@@ -21,13 +21,22 @@ import { I18nService } from '../../../core/services/i18n.service';
 import { LeagueService } from '../../../core/services/league.service';
 import { League } from '../../../core/models/league.model';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
+import { EloHowToModalComponent } from '../../../shared/components/elo-how-to-modal/elo-how-to-modal.component';
 
 ensureLineChartRegistered();
 
 @Component({
   selector: 'app-season-table-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, PlayerAvatarComponent, SpodaIconComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    PlayerAvatarComponent,
+    SpodaIconComponent,
+    InfoTooltipComponent,
+    EloHowToModalComponent,
+  ],
   template: `
     <ng-template #seasonTableTpl let-full="full">
       <div
@@ -85,8 +94,17 @@ ensureLineChartRegistered();
                   (click)="toggleSort('currentElo')"
                   class="sortable center col-rating"
                 >
-                  RATING
-                  @if (sortKey() === 'currentElo') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                  <span class="elo-th-wrap">
+                    <span>ELO</span>
+                    <button
+                      type="button"
+                      class="elo-howto-trigger"
+                      (click)="$event.stopPropagation(); showEloHowToModal.set(true)"
+                      [title]="i18n.pick('Jak działa ranking ELO?', 'How ELO rating works?')"
+                      [attr.aria-label]="i18n.pick('Jak działa ranking ELO?', 'How ELO rating works?')"
+                    >?</button>
+                    @if (sortKey() === 'currentElo') { <span>{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+                  </span>
                 </th>
               }
               <th (click)="toggleSort('points')" class="sortable center col-points">
@@ -162,7 +180,15 @@ ensureLineChartRegistered();
                 @if (isPlayerEloEnabled()) {
                   <td class="center col-rating" style="font-weight: 700;">
                     <div style="display: flex; flex-direction: column; align-items: center; line-height: 1;">
-                      <span style="color: var(--primary-brown);">{{ (row.currentElo || 1000) | number:'1.0-0' }}</span>
+                      <span class="elo-val-inline" style="color: var(--primary-brown);">
+                        <span>{{ (row.currentElo || 1000) | number:'1.0-0' }}</span>
+                        @if (isEloProvisional(row)) {
+                          <app-info-tooltip
+                            [text]="eloProvisionalTooltip(row)"
+                            [size]="13"
+                          />
+                        }
+                      </span>
                       @if (row.eloDifference !== 0) {
                         <small
                           [style.color]="row.eloDifference > 0 ? '#22c55e' : '#ef4444'"
@@ -316,6 +342,10 @@ ensureLineChartRegistered();
         </div>
       </div>
     }
+
+    @if (showEloHowToModal()) {
+      <app-elo-how-to-modal (closeOut)="showEloHowToModal.set(false)" />
+    }
   `,
   styles: [
     `
@@ -431,7 +461,7 @@ ensureLineChartRegistered();
             }
 
             .col-rating {
-              width: 44px;
+              width: 54px;
             }
 
             .col-points {
@@ -787,6 +817,45 @@ ensureLineChartRegistered();
           opacity: 1;
         }
       }
+
+      .elo-th-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+      }
+
+      .elo-howto-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 15px;
+        height: 15px;
+        padding: 0;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        background: var(--card-bg);
+        color: var(--text-muted);
+        font-size: 0.65rem;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+          border-color: var(--beer-gold);
+          color: var(--heading-color);
+          background: var(--beer-gold-soft);
+          outline: none;
+        }
+      }
+
+      .elo-val-inline {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+      }
     `,
   ],
 })
@@ -825,6 +894,7 @@ export class SeasonTablePanelComponent implements OnDestroy {
   sortDirection = signal<'asc' | 'desc'>('desc');
   filterByMinMatches = signal<boolean>(false);
   showFullTableModal = signal<boolean>(false);
+  showEloHowToModal = signal<boolean>(false);
   isChartFullScreen = signal<boolean>(false);
   showRotateHint = signal<boolean>(false);
   bumpChartInterval = signal<'match' | 'matchweek'>('match');
@@ -879,6 +949,22 @@ export class SeasonTablePanelComponent implements OnDestroy {
       return row?.rank ?? index + 1;
     }
     return index + 1;
+  }
+
+  isEloProvisional(row: any): boolean {
+    if (typeof row?.eloProvisional === 'boolean') {
+      return row.eloProvisional;
+    }
+    return typeof row?.matchesInFormat === 'number' && row.matchesInFormat < 10;
+  }
+
+  eloProvisionalTooltip(row: any): string {
+    const count = Number(row?.matchesInFormat ?? 0);
+    const fmtLabel = this.season()?.matchFormat === 'ONE_VS_ONE' ? '1v1' : '2v2';
+    return this.i18n.pick(
+      `Kalibracja rankingu (${fmtLabel}): ${count}/10 meczów (wyższe K=40)`,
+      `Rating calibrating (${fmtLabel}): ${count}/10 matches (higher K=40)`,
+    );
   }
 
   unqualifiedTooltip(row: any): string {
@@ -995,7 +1081,9 @@ export class SeasonTablePanelComponent implements OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscapeKey() {
-    if (this.isChartFullScreen()) {
+    if (this.showEloHowToModal()) {
+      this.showEloHowToModal.set(false);
+    } else if (this.isChartFullScreen()) {
       this.toggleFullScreenChart();
     } else if (this.showFullTableModal()) {
       this.closeFullTableModal();

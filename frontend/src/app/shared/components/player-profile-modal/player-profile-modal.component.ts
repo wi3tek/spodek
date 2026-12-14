@@ -7,11 +7,12 @@ import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../../core/config/app-stats.co
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
 import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
+import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
 
 @Component({
   selector: 'app-player-profile-modal',
   standalone: true,
-  imports: [CommonModule, DatePipe, RouterLink, PlayerAvatarComponent, SpodaLoaderComponent, SpodaIconComponent],
+  imports: [CommonModule, DatePipe, RouterLink, PlayerAvatarComponent, SpodaLoaderComponent, SpodaIconComponent, InfoTooltipComponent],
   template: `
     <div class="spoda-modal-overlay" (click)="closeOut.emit()">
       <div
@@ -41,10 +42,20 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
               </app-player-avatar>
               <div class="profile-elo-pill">
                 <span>ELO 2v2 / 1v1</span>
-                <strong class="tabular-nums">
-                  {{ (p.currentElo2v2 ?? p.currentElo) | number: '1.0-0' }}
+                <strong class="tabular-nums profile-elo-values">
+                  <span class="elo-pair-val">
+                    {{ (p.currentElo2v2 ?? p.currentElo) | number: '1.0-0' }}
+                    @if (isProvisional(p.eloProvisional2v2, p.matchesInFormat2v2)) {
+                      <app-info-tooltip [text]="provisionalTooltip('2v2', p.matchesInFormat2v2)" [size]="13" />
+                    }
+                  </span>
                   <span style="opacity: 0.45; font-weight: 500;">/</span>
-                  {{ (p.currentElo1v1 ?? 1000) | number: '1.0-0' }}
+                  <span class="elo-pair-val">
+                    {{ (p.currentElo1v1 ?? 1000) | number: '1.0-0' }}
+                    @if (isProvisional(p.eloProvisional1v1, p.matchesInFormat1v1)) {
+                      <app-info-tooltip [text]="provisionalTooltip('1v1', p.matchesInFormat1v1)" [size]="13" />
+                    }
+                  </span>
                 </strong>
               </div>
             </div>
@@ -281,6 +292,12 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
         font-size: 1.25rem;
         color: var(--beer-gold);
       }
+      .profile-elo-values,
+      .elo-pair-val {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
       .stats-kpis {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -411,6 +428,19 @@ export class PlayerProfileModalComponent implements OnInit {
     return this.i18n.pick(
       `Wszystkie indywidualne statystyki gracza (gole, asysty, kartki, serie itd.) są zliczane od daty ${this.individualStatsSince}.`,
       `All individual player statistics (goals, assists, cards, streaks, etc.) have been tracked since ${this.individualStatsSince}.`,
+    );
+  }
+
+  isProvisional(flag?: boolean, matchesInFormat?: number): boolean {
+    if (typeof flag === 'boolean') return flag;
+    return typeof matchesInFormat === 'number' && matchesInFormat < 10;
+  }
+
+  provisionalTooltip(fmtLabel: '2v2' | '1v1', matchesInFormat?: number): string {
+    const count = matchesInFormat ?? 0;
+    return this.i18n.pick(
+      `Kalibracja rankingu (${fmtLabel}): ${count}/10 meczów (wyższe K=40)`,
+      `Rating calibrating (${fmtLabel}): ${count}/10 matches (higher K=40)`,
     );
   }
 

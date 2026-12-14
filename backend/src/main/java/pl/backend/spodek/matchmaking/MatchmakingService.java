@@ -201,7 +201,7 @@ public class MatchmakingService {
         for (Player p : players) {
             BigDecimal effectiveElo = resolveEffectiveElo(
                     p.getId(), leagueId, effectiveMode, baseDefault,
-                    decayCutoff, formStep, seasonFinishedMatches, leagueFinishedMatches
+                    decayCutoff, formStep, currentMatchweek, seasonFinishedMatches, leagueFinishedMatches
             );
             map.put(p.getId(), new PlayerContext(p.getId(), leagueNames.getOrDefault(p.getId(), p.getAlias()), effectiveElo));
         }
@@ -254,6 +254,7 @@ public class MatchmakingService {
             BigDecimal baseDefault,
             LocalDateTime decayCutoff,
             int formStep,
+            int currentMatchweek,
             List<Match> seasonFinishedMatches,
             List<Match> leagueFinishedMatches
     ) {
@@ -272,7 +273,7 @@ public class MatchmakingService {
             for (Match m : playerSeasonMatches) {
                 seasonalScore += matchOutcomeSign(m, playerId) * 15.0;
             }
-            double formDelta = computeRecentFormDelta(playerId, playerSeasonMatches, List.of(), decayCutoff, formStep);
+            double formDelta = computeRecentFormDelta(playerId, playerSeasonMatches, List.of(), decayCutoff, formStep, currentMatchweek);
             return BigDecimal.valueOf(seasonalScore + formDelta).setScale(1, RoundingMode.HALF_UP);
         }
 
@@ -297,7 +298,7 @@ public class MatchmakingService {
             baseElo = defaultVal + (baseElo - defaultVal) * 0.5;
         }
 
-        double formDelta = computeRecentFormDelta(playerId, seasonFinishedMatches, leagueFinishedMatches, decayCutoff, formStep);
+        double formDelta = computeRecentFormDelta(playerId, seasonFinishedMatches, leagueFinishedMatches, decayCutoff, formStep, currentMatchweek);
         return BigDecimal.valueOf(baseElo + formDelta).setScale(1, RoundingMode.HALF_UP);
     }
 
@@ -306,33 +307,42 @@ public class MatchmakingService {
             List<Match> seasonMatchesDesc,
             List<Match> leagueMatchesDesc,
             LocalDateTime decayCutoff,
-            int formStep
+            int formStep,
+            int currentMatchweek
     ) {
-        List<Integer> outcomes = new ArrayList<>(5);
+        final double[] recencyWeights = {1.4, 1.2, 1.0, 0.8, 0.6};
+        final double todayMultiplier = 1.5;
+
+        record FormEntry(int outcome, boolean isToday) {}
+        List<FormEntry> entries = new ArrayList<>(5);
         Set<String> seenIds = new HashSet<>();
 
         for (Match m : seasonMatchesDesc) {
-            if (outcomes.size() >= 5) break;
+            if (entries.size() >= 5) break;
             if (extractIds(m.getHomeSide()).contains(playerId) || extractIds(m.getAwaySide()).contains(playerId)) {
-                outcomes.add(matchOutcomeSign(m, playerId));
+                entries.add(new FormEntry(matchOutcomeSign(m, playerId), m.getMatchweek() == currentMatchweek));
                 if (m.getId() != null) seenIds.add(m.getId());
             }
         }
 
         for (Match m : leagueMatchesDesc) {
-            if (outcomes.size() >= 5) break;
+            if (entries.size() >= 5) break;
             if (m.getId() != null && seenIds.contains(m.getId())) continue;
             if (m.getCreatedAt() != null && m.getCreatedAt().isBefore(decayCutoff)) break;
             if (extractIds(m.getHomeSide()).contains(playerId) || extractIds(m.getAwaySide()).contains(playerId)) {
-                outcomes.add(matchOutcomeSign(m, playerId));
+                entries.add(new FormEntry(matchOutcomeSign(m, playerId), false));
             }
         }
 
-        int sum = 0;
-        for (int o : outcomes) {
-            sum += o;
+        double weightedSum = 0.0;
+        for (int i = 0; i < entries.size(); i++) {
+            FormEntry entry = entries.get(i);
+            double weight = recencyWeights[i] * (entry.isToday() ? todayMultiplier : 1.0);
+            weightedSum += entry.outcome() * weight;
         }
-        return sum * (double) formStep;
+
+        double maxDelta = 5.0 * formStep;
+        return Math.max(-maxDelta, Math.min(maxDelta, weightedSum * formStep));
     }
 
     private int matchOutcomeSign(Match m, String playerId) {

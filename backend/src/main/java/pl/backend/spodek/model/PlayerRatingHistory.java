@@ -8,6 +8,7 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Document(collection = "player_rating_history")
 @Data
@@ -30,6 +31,10 @@ public class PlayerRatingHistory extends BaseDocument {
     private BigDecimal ratingBefore;
     private BigDecimal ratingAfter;
     private BigDecimal ratingDifference;
+    private BigDecimal kFactor;
+    private Integer matchesInFormatAfter;
+    private LocalDateTime lastMatchAt;
+    private Integer recalibrationRemainingAfter;
 
     public String getEffectiveMatchFormat() {
         return LeagueMatchFormat.fromString(matchFormat).name();

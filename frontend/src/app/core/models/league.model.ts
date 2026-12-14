@@ -103,6 +103,8 @@ export interface GlobalTableEntry {
   winRatio: number;
   currentElo: number;
   eloDifference: number;
+  matchesInFormat?: number;
+  eloProvisional?: boolean;
 }
 
 export interface GlobalLeagueTableResponse {

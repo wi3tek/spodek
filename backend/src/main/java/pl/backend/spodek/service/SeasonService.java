@@ -18,6 +18,7 @@ import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.repository.LeagueIdProjection;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
@@ -532,6 +533,7 @@ public class SeasonService {
 
         Map<String, Map<String, BigDecimal>> eloByMatch = new HashMap<>();
         Map<String, PlayerRatingHistory> latestRatingByPlayer = new HashMap<>();
+        Map<String, Integer> matchesInFormatByPlayer = new HashMap<>();
 
         for (PlayerRatingHistory rh : eloHist) {
             if (rh.getMatchId() != null) {
@@ -540,6 +542,7 @@ public class SeasonService {
             }
             if (rh.getPlayerId() != null) {
                 latestRatingByPlayer.put(rh.getPlayerId(), rh);
+                matchesInFormatByPlayer.merge(rh.getPlayerId(), 1, Integer::sum);
             }
         }
 
@@ -557,6 +560,7 @@ public class SeasonService {
 
         for (SeasonTableEntryDTO entry : statsMap.values()) {
             PlayerRatingHistory latestRating = latestRatingByPlayer.get(entry.getPlayerId());
+            int matchesInFormat = matchesInFormatByPlayer.getOrDefault(entry.getPlayerId(), 0);
 
             if (latestRating != null) {
                 entry.setCurrentElo(latestRating.getRatingAfter());
@@ -565,6 +569,8 @@ public class SeasonService {
                 entry.setCurrentElo(BigDecimal.valueOf(1000));
                 entry.setEloDifference(BigDecimal.ZERO);
             }
+            entry.setMatchesInFormat(matchesInFormat);
+            entry.setEloProvisional(matchesInFormat < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD);
             entry.setGoalDifference(entry.getGoalsScored() - entry.getGoalsLost());
             entry.setDebutant(debutantIds.contains(entry.getPlayerId()));
         }

@@ -144,8 +144,17 @@
         </th>
         @if (isEloColumnVisible()) {
         <th (click)="toggleSort('currentElo')" class="sortable center col-elo" [title]="i18n.pick('Aktualny ranking ELO w lidze', 'Current league ELO rating')">
-          ELO
-          @if (sortKey() === 'currentElo') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+          <span class="elo-th-wrap">
+            <span>ELO</span>
+            <button
+              type="button"
+              class="elo-howto-trigger"
+              (click)="$event.stopPropagation(); showEloHowToModal.set(true)"
+              [title]="i18n.pick('Jak działa ranking ELO?', 'How ELO rating works?')"
+              [attr.aria-label]="i18n.pick('Jak działa ranking ELO?', 'How ELO rating works?')"
+            >?</button>
+            @if (sortKey() === 'currentElo') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+          </span>
         </th>
         }
         <th (click)="toggleSort('points')" class="sortable center col-landscape" [title]="i18n.pick('Punkty', 'Points')">
@@ -234,7 +243,16 @@
         @if (isEloColumnVisible()) {
         <td class="center col-elo">
           <div class="elo-stack">
-            <span class="elo-main">{{ row.currentElo | number:'1.0-0' }}</span>
+            <span class="elo-main-wrap">
+              <span class="elo-main">{{ row.currentElo | number:'1.0-0' }}</span>
+              @if (isEloProvisional(row)) {
+              <app-info-tooltip
+                [text]="eloProvisionalTooltip(row)"
+                [size]="13"
+                (click)="$event.stopPropagation()"
+              />
+              }
+            </span>
             @if (row.eloDifference !== 0) {
             <small
               class="elo-diff"
@@ -406,5 +424,9 @@
     </div>
   </div>
 </div>
+}
+
+@if (showEloHowToModal()) {
+<app-elo-how-to-modal (closeOut)="showEloHowToModal.set(false)" />
 }
 

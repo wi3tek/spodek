@@ -12,7 +12,7 @@ import pl.backend.spodek.security.AppUserContext;
 import java.util.Optional;
 
 @Configuration
-@EnableMongoAuditing // TO JEST KLUCZOWE! Włącza nasłuchiwanie na zapis do bazy
+@EnableMongoAuditing(modifyOnCreate = false) // TO JEST KLUCZOWE! Włącza nasłuchiwanie na zapis do bazy; zachowuje jawnie ustawione createdAt przy przeliczeniach historii
 public class MongoAuditConfig implements AuditorAware<String> {
 
     @Override

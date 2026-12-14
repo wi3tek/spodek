@@ -31,7 +31,9 @@ public final class GlobalLeagueTableDto {
             int points,
             BigDecimal winRatio,
             BigDecimal currentElo,
-            BigDecimal eloDifference
+            BigDecimal eloDifference,
+            int matchesInFormat,
+            boolean eloProvisional
     ) {}
 
     public record GlobalLeagueTableResponse(

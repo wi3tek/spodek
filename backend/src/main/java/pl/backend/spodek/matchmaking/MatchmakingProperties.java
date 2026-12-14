@@ -28,8 +28,9 @@ public class MatchmakingProperties {
         @Data
         public static class Elo {
             private double differenceWeight = 0.5; // Bazowy mnożnik różnicy sił
+            private double fairMixTolerance = 150; // Bufor tolerancji różnicy sum ELO w trybie FAIR_MIX
             private int decayAfterDays = 400;      // Po ilu dniach przerwy wygaszać odchylenie starego ELO
-            private int formStep = 12;             // Korekta za każdy wynik w ostatnich 5 meczach (+/- 60 pkt)
+            private int formStep = 12;             // Bazowy krok korekty formy w ostatnich 5 meczach (+/- 60 pkt)
         }
     }
 

@@ -24,6 +24,12 @@ public class EloBalanceRule implements MatchScoringRule {
         double awayElo = ctx.away1().getElo().doubleValue() + ctx.away2().getElo().doubleValue();
         double eloDiff = Math.abs(homeElo - awayElo);
 
+        // W trybie FAIR_MIX obowiązuje strefa tolerancji ELO (np. 150 pkt), by nie blokować silnych duetów
+        double tolerance = (mode == null || Season.MATCHMAKING_FAIR_MIX.equals(mode))
+                ? Math.max(0.0, properties.getWeights().getElo().getFairMixTolerance())
+                : 0.0;
+        double effectiveDiff = Math.max(0.0, eloDiff - tolerance);
+
         // W domyślnym FAIR_MIX / SEASON_RESET waga ELO jest łagodna, by nigdy nie blokować rotacji par
         double modeMultiplier = switch (mode) {
             case Season.MATCHMAKING_BALANCED_ELO -> 1.0;
@@ -31,7 +37,7 @@ public class EloBalanceRule implements MatchScoringRule {
             default -> 0.25;
         };
 
-        double penalty = eloDiff * properties.getWeights().getElo().getDifferenceWeight() * modeMultiplier;
+        double penalty = effectiveDiff * properties.getWeights().getElo().getDifferenceWeight() * modeMultiplier;
         return new RuleResult(penalty, eloDiff < 50 ? "Dobry balans sił" : null);
     }
 }

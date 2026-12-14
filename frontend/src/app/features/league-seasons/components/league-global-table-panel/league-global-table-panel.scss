@@ -309,6 +309,45 @@ body.theme-dark .stat-win {
   line-height: 1.05;
 }
 
+.elo-th-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.elo-howto-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  background: var(--card-bg);
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--beer-gold);
+    color: var(--heading-color);
+    background: var(--beer-gold-soft);
+    outline: none;
+  }
+}
+
+.elo-main-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
 .elo-main {
   font-weight: 800;
   color: var(--primary-brown);

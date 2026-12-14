@@ -14,6 +14,7 @@ import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
+import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
@@ -179,23 +180,31 @@ public class PlayerSelfService {
                     List<PlayerRatingHistory> playerLeagueHist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(lId).stream()
                             .filter(r -> player.getId().equals(r.getPlayerId()))
                             .toList();
-                    BigDecimal elo2v2 = playerLeagueHist.stream()
+                    List<PlayerRatingHistory> hist2v2 = playerLeagueHist.stream()
                             .filter(r -> "TWO_VS_TWO".equals(r.getEffectiveMatchFormat()))
-                            .reduce((first, second) -> second)
-                            .map(PlayerRatingHistory::getRatingAfter)
-                            .orElse(BigDecimal.valueOf(1000));
-                    BigDecimal elo1v1 = playerLeagueHist.stream()
+                            .toList();
+                    List<PlayerRatingHistory> hist1v1 = playerLeagueHist.stream()
                             .filter(r -> "ONE_VS_ONE".equals(r.getEffectiveMatchFormat()))
-                            .reduce((first, second) -> second)
-                            .map(PlayerRatingHistory::getRatingAfter)
-                            .orElse(BigDecimal.valueOf(1000));
+                            .toList();
+                    BigDecimal elo2v2 = hist2v2.isEmpty()
+                            ? BigDecimal.valueOf(1000)
+                            : hist2v2.getLast().getRatingAfter();
+                    BigDecimal elo1v1 = hist1v1.isEmpty()
+                            ? BigDecimal.valueOf(1000)
+                            : hist1v1.getLast().getRatingAfter();
+                    int m2v2 = hist2v2.size();
+                    int m1v1 = hist1v1.size();
                     return new MyPlayerLeagueBadge(
                             lId,
                             leagueNames.getOrDefault(lId, "Liga"),
                             entry.getValue(),
                             elo2v2,
                             elo2v2,
-                            elo1v1
+                            elo1v1,
+                            m2v2,
+                            m1v1,
+                            m2v2 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD,
+                            m1v1 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD
                     );
                 })
                 .sorted(Comparator.comparingLong(MyPlayerLeagueBadge::matchesCount).reversed())

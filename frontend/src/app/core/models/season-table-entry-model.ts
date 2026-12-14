@@ -17,6 +17,8 @@ export interface SeasonTableEntry {
   winRatio: number;
   currentElo?: number;
   eloDifference?: number;
+  matchesInFormat?: number;
+  eloProvisional?: boolean;
   rank?: number | null;
   qualified?: boolean;
   debutant?: boolean;

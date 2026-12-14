@@ -125,11 +125,46 @@ export class SeasonMatchFormModalComponent implements OnInit {
     return this.allCommentaryInsights().slice(start, start + 3);
   });
 
-  readonly matchmakingModes: Array<{ value: string; iconName: SpodaIconName; pl: string; en: string }> = [
-    { value: 'FAIR_MIX', iconName: 'sliders', pl: 'Sprawiedliwe mieszanie', en: 'Fair mix' },
-    { value: 'SEASON_RESET', iconName: 'calendar', pl: 'Nowy start (sezonowe ELO)', en: 'Fresh start (season ELO)' },
-    { value: 'ROTATION_ONLY', iconName: 'refresh', pl: 'Tylko mieszanie (bez ELO)', en: 'Rotation only (no ELO)' },
-    { value: 'BALANCED_ELO', iconName: 'shield', pl: 'Równe siły (ELO)', en: 'Balanced (ELO)' },
+  readonly matchmakingModes: Array<{
+    value: string;
+    iconName: SpodaIconName;
+    pl: string;
+    en: string;
+    shortPl: string;
+    shortEn: string;
+  }> = [
+    {
+      value: 'FAIR_MIX',
+      iconName: 'sliders',
+      pl: 'Sprawiedliwe mieszanie',
+      en: 'Fair mix',
+      shortPl: 'Rotacja ławki + nowe pary + bufor ELO ±150 pkt',
+      shortEn: 'Bench rotation + new pairs + ±150 ELO buffer',
+    },
+    {
+      value: 'SEASON_RESET',
+      iconName: 'calendar',
+      pl: 'Nowy start (sezonowe ELO)',
+      en: 'Fresh start (season ELO)',
+      shortPl: 'Rotacja + mieszanie + ELO liczone od zera w sezonie',
+      shortEn: 'Rotation + mixing + ELO reset for current season',
+    },
+    {
+      value: 'ROTATION_ONLY',
+      iconName: 'refresh',
+      pl: 'Tylko mieszanie (bez ELO)',
+      en: 'Rotation only (no ELO)',
+      shortPl: 'Wyłącznie rotacja ławki i nowych par (bez ELO)',
+      shortEn: 'Pure bench rotation and new pairs (no ELO)',
+    },
+    {
+      value: 'BALANCED_ELO',
+      iconName: 'shield',
+      pl: 'Równe siły (ELO)',
+      en: 'Balanced (ELO)',
+      shortPl: 'Pełny balans sił ELO (0 bufora) + ochrona ławki',
+      shortEn: 'Full ELO balance (0 buffer) + bench protection',
+    },
   ];
   showModeDropdown = signal(false);
 

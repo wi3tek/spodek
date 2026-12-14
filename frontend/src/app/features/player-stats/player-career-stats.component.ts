@@ -6,11 +6,12 @@ import { HeaderService } from '../../core/services/header.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PlayerCareerStatsResponse, StatsService } from '../../core/services/stats.service';
 import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.config';
+import { InfoTooltipComponent } from '../../shared/components/info-tooltip/info-tooltip.component';
 
 @Component({
   selector: 'app-player-career-stats',
   standalone: true,
-  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink],
+  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink, InfoTooltipComponent],
   template: `
     <div class="dashboard-container career-page">
       @if (loading()) {
@@ -225,8 +226,18 @@ import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.confi
                     <span class="mini-pill">{{ i18n.pick('Z/R/P:', 'W/D/L:') }} <strong>{{ l.wins }}/{{ l.draws }}/{{ l.losses }}</strong></span>
                     <span class="mini-pill">⚽ <strong>{{ l.goals }}</strong></span>
                     <span class="mini-pill">👟 <strong>{{ l.assists }}</strong></span>
-                    <span class="mini-pill mini-pill--gold">ELO 2v2: <strong>{{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}</strong></span>
-                    <span class="mini-pill mini-pill--gold">ELO 1v1: <strong>{{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}</strong></span>
+                    <span class="mini-pill mini-pill--gold">
+                      ELO 2v2: <strong>{{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}</strong>
+                      @if (isProvisional(l.eloProvisional2v2, l.matchesInFormat2v2)) {
+                        <app-info-tooltip [text]="provisionalTooltip('2v2', l.matchesInFormat2v2)" [size]="13" />
+                      }
+                    </span>
+                    <span class="mini-pill mini-pill--gold">
+                      ELO 1v1: <strong>{{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}</strong>
+                      @if (isProvisional(l.eloProvisional1v1, l.matchesInFormat1v1)) {
+                        <app-info-tooltip [text]="provisionalTooltip('1v1', l.matchesInFormat1v1)" [size]="13" />
+                      }
+                    </span>
                     @if (l.seasonTitlesCount > 0) {
                       <span
                         class="mini-pill trophy-pill trophy-pill--gold"
@@ -554,6 +565,9 @@ import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.confi
         gap: 6px;
       }
       .mini-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
         padding: 3px 9px;
         border-radius: 999px;
         background: var(--surface-bg);
@@ -761,6 +775,19 @@ export class PlayerCareerStatsComponent implements OnInit {
     return this.i18n.pick(
       `Wszystkie indywidualne statystyki gracza (gole, asysty, kartki, serie itd.) są liczone od daty ${this.individualStatsSince}.`,
       `All individual player statistics (goals, assists, cards, streaks, etc.) are counted from ${this.individualStatsSince}.`,
+    );
+  }
+
+  isProvisional(flag?: boolean, matchesInFormat?: number): boolean {
+    if (typeof flag === 'boolean') return flag;
+    return typeof matchesInFormat === 'number' && matchesInFormat < 10;
+  }
+
+  provisionalTooltip(fmtLabel: '2v2' | '1v1', matchesInFormat?: number): string {
+    const count = matchesInFormat ?? 0;
+    return this.i18n.pick(
+      `Kalibracja rankingu (${fmtLabel}): ${count}/10 meczów (wyższe K=40)`,
+      `Rating calibrating (${fmtLabel}): ${count}/10 matches (higher K=40)`,
     );
   }
 

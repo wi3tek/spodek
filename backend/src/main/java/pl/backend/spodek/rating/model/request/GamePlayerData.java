@@ -16,4 +16,6 @@ public class GamePlayerData {
     private BigDecimal rating;
 
     private BigDecimal ratingDifference;
+
+    private BigDecimal matchWeightIndex;
 }

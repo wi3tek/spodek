@@ -146,7 +146,11 @@ public class StatsDto {
             StreakMetric braceStreak,
             GlobalProfileStats global,
             BigDecimal currentElo2v2,
-            BigDecimal currentElo1v1
+            BigDecimal currentElo1v1,
+            int matchesInFormat2v2,
+            int matchesInFormat1v1,
+            boolean eloProvisional2v2,
+            boolean eloProvisional1v1
     ) {}
 
     public record PlayerRecentMatchDto(
@@ -215,7 +219,11 @@ public class StatsDto {
             int cupTitlesCount,
             List<PlayerSeasonCareerStats> seasons,
             BigDecimal currentElo2v2,
-            BigDecimal currentElo1v1
+            BigDecimal currentElo1v1,
+            int matchesInFormat2v2,
+            int matchesInFormat1v1,
+            boolean eloProvisional2v2,
+            boolean eloProvisional1v1
     ) {}
 
     public record PlayerCareerTotals(

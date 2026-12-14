@@ -3,6 +3,7 @@ package pl.backend.spodek.rating.service;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.rating.model.enums.RatingMode;
 import pl.backend.spodek.rating.model.request.GamePlayerData;
 import pl.backend.spodek.rating.model.request.GameTeamData;
@@ -49,6 +50,43 @@ public class RatingService {
                 .build();
     }
 
+    public BigDecimal resolveAdaptiveK(
+            int previousMatchesCount,
+            boolean inRecalibration,
+            RatingProperties properties
+    ) {
+        int provisionalThreshold = properties != null ? properties.getProvisionalMatchesThreshold() : 10;
+        int intermediateThreshold = properties != null ? properties.getIntermediateMatchesThreshold() : 25;
+        int veteranThreshold = properties != null ? properties.getVeteranMatchesThreshold() : 100;
+
+        BigDecimal kTenure;
+        if (previousMatchesCount < provisionalThreshold) {
+            kTenure = properties != null && properties.getKProvisional() != null
+                    ? properties.getKProvisional()
+                    : BigDecimal.valueOf(40);
+        } else if (previousMatchesCount < intermediateThreshold) {
+            kTenure = properties != null && properties.getKIntermediate() != null
+                    ? properties.getKIntermediate()
+                    : BigDecimal.valueOf(28);
+        } else if (previousMatchesCount < veteranThreshold) {
+            kTenure = properties != null && properties.getKVeteran() != null
+                    ? properties.getKVeteran()
+                    : BigDecimal.valueOf(18);
+        } else {
+            kTenure = properties != null && properties.getKMaster() != null
+                    ? properties.getKMaster()
+                    : BigDecimal.valueOf(15);
+        }
+
+        if (!inRecalibration) {
+            return kTenure;
+        }
+        BigDecimal minRecalK = properties != null && properties.getRecalibrationMinK() != null
+                ? properties.getRecalibrationMinK()
+                : BigDecimal.valueOf(30);
+        return kTenure.max(minRecalK);
+    }
+
     private List<GamePlayerData> prepareRatingMap(
             List<GamePlayerData> players,
             Map<String, BigDecimal> actualScores,
@@ -60,14 +98,16 @@ public class RatingService {
                 .map( player -> {
                     BigDecimal actualScore = actualScores.get( player.getId() );
                     BigDecimal expectedScore = expectedScores.get( player.getId() );
+                    BigDecimal playerWeightIndex = Optional.ofNullable(player.getMatchWeightIndex()).orElse(matchWeightIndex);
 
                     BigDecimal ratingDifference = calculateRatingDifference( actualScore, expectedScore,
-                            goalsDifferenceIndex,matchWeightIndex );
+                            goalsDifferenceIndex, playerWeightIndex );
 
                     return GamePlayerData.builder()
                             .id( player.getId() )
                             .rating( prepareRating( player.getRating(), ratingDifference ) )
                             .ratingDifference( ratingDifference )
+                            .matchWeightIndex( playerWeightIndex )
                             .build();
                 } )
                 .toList();

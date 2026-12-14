@@ -17,6 +17,10 @@ export interface MyPlayerLeagueBadge {
   currentElo: number;
   currentElo2v2?: number;
   currentElo1v1?: number;
+  matchesInFormat2v2?: number;
+  matchesInFormat1v1?: number;
+  eloProvisional2v2?: boolean;
+  eloProvisional1v1?: boolean;
 }
 
 export interface MyPlayer {

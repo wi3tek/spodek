@@ -282,7 +282,11 @@ public final class RestDtos {
             long matchesCount,
             BigDecimal currentElo,
             BigDecimal currentElo2v2,
-            BigDecimal currentElo1v1
+            BigDecimal currentElo1v1,
+            int matchesInFormat2v2,
+            int matchesInFormat1v1,
+            boolean eloProvisional2v2,
+            boolean eloProvisional1v1
     ) {}
 
     public record MyPlayerResponse(

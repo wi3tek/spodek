@@ -9,6 +9,7 @@ import pl.backend.spodek.dto.SeasonTableEntryDTO;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.model.*;
+import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
@@ -895,16 +896,22 @@ public class StatsService {
         List<PlayerRatingHistory> playerHist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
                 .filter(r -> playerId.equals(r.getPlayerId()))
                 .toList();
-        BigDecimal currentElo2v2 = playerHist.stream()
+        List<PlayerRatingHistory> hist2v2 = playerHist.stream()
                 .filter(r -> "TWO_VS_TWO".equals(r.getEffectiveMatchFormat()))
-                .reduce((first, second) -> second)
-                .map(PlayerRatingHistory::getRatingAfter)
-                .orElse(BigDecimal.valueOf(1000));
-        BigDecimal currentElo1v1 = playerHist.stream()
+                .toList();
+        List<PlayerRatingHistory> hist1v1 = playerHist.stream()
                 .filter(r -> "ONE_VS_ONE".equals(r.getEffectiveMatchFormat()))
-                .reduce((first, second) -> second)
-                .map(PlayerRatingHistory::getRatingAfter)
-                .orElse(BigDecimal.valueOf(1000));
+                .toList();
+        BigDecimal currentElo2v2 = hist2v2.isEmpty()
+                ? BigDecimal.valueOf(1000)
+                : hist2v2.getLast().getRatingAfter();
+        BigDecimal currentElo1v1 = hist1v1.isEmpty()
+                ? BigDecimal.valueOf(1000)
+                : hist1v1.getLast().getRatingAfter();
+        int matchesInFormat2v2 = hist2v2.size();
+        int matchesInFormat1v1 = hist1v1.size();
+        boolean eloProvisional2v2 = matchesInFormat2v2 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD;
+        boolean eloProvisional1v1 = matchesInFormat1v1 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD;
 
         MatchMetricsSummary leagueSummary = computeMatchMetricsSummary(leagueMatches, playerId);
 
@@ -971,7 +978,11 @@ public class StatsService {
                 leagueSummary.braceStreak(),
                 globalStats,
                 currentElo2v2,
-                currentElo1v1
+                currentElo1v1,
+                matchesInFormat2v2,
+                matchesInFormat1v1,
+                eloProvisional2v2,
+                eloProvisional1v1
                 );
     }
 
@@ -1167,6 +1178,8 @@ public class StatsService {
         Map<String, BigDecimal> currentEloByLeague = new HashMap<>();
         Map<String, BigDecimal> currentElo1v1ByLeague = new HashMap<>();
         Map<String, BigDecimal> currentElo2v2ByLeague = new HashMap<>();
+        Map<String, Integer> matchesCount1v1ByLeague = new HashMap<>();
+        Map<String, Integer> matchesCount2v2ByLeague = new HashMap<>();
         Map<String, Map<String, BigDecimal>> allPlayersLatestEloByLeague = new HashMap<>();
         Map<String, Map<String, Map<String, BigDecimal>>> allPlayersEloByMatchByLeague = new HashMap<>();
         Map<String, Map<String, String>> aliasesByLeague = new HashMap<>();
@@ -1178,6 +1191,8 @@ public class StatsService {
             Map<String, Map<String, BigDecimal>> eloByMatchAll = new HashMap<>();
             BigDecimal lastElo2v2 = BigDecimal.valueOf(1000);
             BigDecimal lastElo1v1 = BigDecimal.valueOf(1000);
+            int count2v2 = 0;
+            int count1v1 = 0;
             for (PlayerRatingHistory rh : hist) {
                 if (rh.getPlayerId() != null && rh.getRatingAfter() != null) {
                     latestByPlayer.put(rh.getPlayerId(), rh.getRatingAfter());
@@ -1190,8 +1205,14 @@ public class StatsService {
                     if (rh.getMatchId() != null) {
                         byMatch.put(rh.getMatchId(), rh);
                     }
+                    boolean is1v1 = "ONE_VS_ONE".equals(rh.getEffectiveMatchFormat());
+                    if (is1v1) {
+                        count1v1++;
+                    } else {
+                        count2v2++;
+                    }
                     if (rh.getRatingAfter() != null) {
-                        if ("ONE_VS_ONE".equals(rh.getEffectiveMatchFormat())) {
+                        if (is1v1) {
                             lastElo1v1 = rh.getRatingAfter();
                         } else {
                             lastElo2v2 = rh.getRatingAfter();
@@ -1202,6 +1223,8 @@ public class StatsService {
             ratingByLeagueAndMatch.put(lId, byMatch);
             currentElo2v2ByLeague.put(lId, lastElo2v2);
             currentElo1v1ByLeague.put(lId, lastElo1v1);
+            matchesCount2v2ByLeague.put(lId, count2v2);
+            matchesCount1v1ByLeague.put(lId, count1v1);
             currentEloByLeague.put(lId, lastElo2v2.max(lastElo1v1));
             allPlayersLatestEloByLeague.put(lId, latestByPlayer);
             allPlayersEloByMatchByLeague.put(lId, eloByMatchAll);
@@ -1396,6 +1419,8 @@ public class StatsService {
             totalSeasonTitlesCount += leagueSeasonTitles;
             totalCupTitlesCount += leagueCupTitles;
 
+            int m2v2 = matchesCount2v2ByLeague.getOrDefault(lId, 0);
+            int m1v1 = matchesCount1v1ByLeague.getOrDefault(lId, 0);
             leaguesList.add(new StatsDto.PlayerLeagueCareerStats(
                     lId,
                     leagueName,
@@ -1415,7 +1440,11 @@ public class StatsService {
                     leagueCupTitles,
                     seasonStatsList,
                     currentElo2v2ByLeague.getOrDefault( lId, BigDecimal.valueOf(1000)),
-                    currentElo1v1ByLeague.getOrDefault( lId, BigDecimal.valueOf(1000))
+                    currentElo1v1ByLeague.getOrDefault( lId, BigDecimal.valueOf(1000)),
+                    m2v2,
+                    m1v1,
+                    m2v2 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD,
+                    m1v1 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD
             ));
         }
         leaguesList.sort(Comparator.comparingInt(StatsDto.PlayerLeagueCareerStats::matchesPlayed).reversed());

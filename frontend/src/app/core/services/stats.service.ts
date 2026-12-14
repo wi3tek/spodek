@@ -155,6 +155,10 @@ export interface PlayerProfileStatsResponse {
   global?: GlobalProfileStats | null;
   currentElo2v2?: number;
   currentElo1v1?: number;
+  matchesInFormat2v2?: number;
+  matchesInFormat1v1?: number;
+  eloProvisional2v2?: boolean;
+  eloProvisional1v1?: boolean;
 }
 
 export interface StatsResponse {
@@ -233,6 +237,10 @@ export interface PlayerLeagueCareerStats {
   seasons: PlayerSeasonCareerStats[];
   currentElo2v2?: number;
   currentElo1v1?: number;
+  matchesInFormat2v2?: number;
+  matchesInFormat1v1?: number;
+  eloProvisional2v2?: boolean;
+  eloProvisional1v1?: boolean;
 }
 
 export interface PlayerCareerTotals {

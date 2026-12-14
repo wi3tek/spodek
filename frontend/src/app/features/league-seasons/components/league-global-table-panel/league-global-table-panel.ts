@@ -13,6 +13,8 @@ import {GlobalLeagueTableResponse, GlobalTableEntry, League} from "../../../../c
 import {I18nService} from '../../../../core/services/i18n.service';
 import {PlayerAvatarComponent} from '../../../../shared/components/player-avatar/player-avatar.component';
 import {SpodaIconComponent} from '../../../../shared/components/spoda-icon/spoda-icon.component';
+import {InfoTooltipComponent} from '../../../../shared/components/info-tooltip/info-tooltip.component';
+import {EloHowToModalComponent} from '../../../../shared/components/elo-how-to-modal/elo-how-to-modal.component';
 
 
 export type GlobalTableSortKey =
@@ -36,7 +38,7 @@ export type GlobalTableSortKey =
 @Component({
   selector: 'app-league-global-table-panel',
   standalone: true,
-  imports: [CommonModule, PlayerAvatarComponent, SpodaIconComponent],
+  imports: [CommonModule, PlayerAvatarComponent, SpodaIconComponent, InfoTooltipComponent, EloHowToModalComponent],
   templateUrl: './league-global-table-panel.html',
   styleUrls: ['./league-global-table-panel.scss'],
 })
@@ -57,6 +59,7 @@ export class LeagueGlobalTablePanelComponent {
 
   hiddenPlayerIds = signal<string[]>([]);
   showHiddenModal = signal<boolean>(false);
+  showEloHowToModal = signal<boolean>(false);
   expandedPlayerId = signal<string | null>(null);
 
   availableCompetitionTypes = computed<('SEASON' | 'CUP' | 'ALL')[]>(
@@ -154,7 +157,9 @@ export class LeagueGlobalTablePanelComponent {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
-    if (this.showHiddenModal()) {
+    if (this.showEloHowToModal()) {
+      this.showEloHowToModal.set(false);
+    } else if (this.showHiddenModal()) {
       this.showHiddenModal.set(false);
     }
   }
@@ -233,6 +238,22 @@ export class LeagueGlobalTablePanelComponent {
 
   getFormatLabel(fmt: string): string {
     return fmt === 'ONE_VS_ONE' ? '1v1' : '2v2';
+  }
+
+  isEloProvisional(row: GlobalTableEntry): boolean {
+    if (typeof row.eloProvisional === 'boolean') {
+      return row.eloProvisional;
+    }
+    return typeof row.matchesInFormat === 'number' && row.matchesInFormat < 10;
+  }
+
+  eloProvisionalTooltip(row: GlobalTableEntry): string {
+    const count = row.matchesInFormat ?? 0;
+    const fmtLabel = this.getFormatLabel(this.selectedMatchFormat());
+    return this.i18n.pick(
+      `Kalibracja rankingu (${fmtLabel}): ${count}/10 meczów (wyższe K=40)`,
+      `Rating calibrating (${fmtLabel}): ${count}/10 matches (higher K=40)`,
+    );
   }
 
   private getStorageKey(leagueId: string): string {

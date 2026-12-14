@@ -12,6 +12,7 @@ import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
 import pl.backend.spodek.repository.PlayerRepository;
@@ -88,12 +89,16 @@ public class LeagueGlobalTableService {
         Map<String, String> leagueAliases = leaguePlayerAliasService.getAliases(leagueId);
 
         Map<String, Map<String, PlayerRatingHistory>> latestRatingByFormatAndPlayer = new HashMap<>();
+        Map<String, Map<String, Integer>> matchesCountByFormatAndPlayer = new HashMap<>();
         for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId)) {
             if (rh.getPlayerId() != null) {
                 String fmtKey = rh.getEffectiveMatchFormat();
                 latestRatingByFormatAndPlayer
                         .computeIfAbsent(fmtKey, k -> new HashMap<>())
                         .put(rh.getPlayerId(), rh);
+                matchesCountByFormatAndPlayer
+                        .computeIfAbsent(fmtKey, k -> new HashMap<>())
+                        .merge(rh.getPlayerId(), 1, Integer::sum);
             }
         }
 
@@ -165,12 +170,15 @@ public class LeagueGlobalTableService {
             String fmtPart = bucketKey.substring(bucketKey.indexOf(':') + 1);
             Map<String, PlayerRatingHistory> formatRatings =
                     latestRatingByFormatAndPlayer.getOrDefault(fmtPart, Map.of());
+            Map<String, Integer> formatMatchesCount =
+                    matchesCountByFormatAndPlayer.getOrDefault(fmtPart, Map.of());
             List<GlobalTableEntry> entries = buildEntries(
                     bucketEntry.getValue(),
                     playersById,
                     leagueAliases,
                     managerAliases,
                     formatRatings,
+                    formatMatchesCount,
                     playerEloEnabled
             );
             tables.put(bucketKey, entries);
@@ -191,6 +199,7 @@ public class LeagueGlobalTableService {
             Map<String, String> leagueAliases,
             Map<String, String> managerAliases,
             Map<String, PlayerRatingHistory> latestRatingByPlayer,
+            Map<String, Integer> formatMatchesCountByPlayer,
             boolean sortByElo
     ) {
         List<GlobalTableEntry> list = new ArrayList<>(accMap.size());
@@ -215,6 +224,8 @@ public class LeagueGlobalTableService {
             BigDecimal eloDiff = latestRating != null && latestRating.getRatingDifference() != null
                     ? latestRating.getRatingDifference()
                     : BigDecimal.ZERO;
+            int matchesInFormat = formatMatchesCountByPlayer.getOrDefault(pid, 0);
+            boolean eloProvisional = matchesInFormat < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD;
 
             String userId = player.getUserId();
             boolean verifiedAccount = userId != null && !userId.isBlank();
@@ -251,7 +262,9 @@ public class LeagueGlobalTableService {
                     points,
                     winRatio,
                     currentElo,
-                    eloDiff
+                    eloDiff,
+                    matchesInFormat,
+                    eloProvisional
             ));
         }
 

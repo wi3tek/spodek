@@ -22,6 +22,7 @@ import pl.backend.spodek.repository.SeasonRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +62,7 @@ public class RatingHistoryService {
 
     private void applyMatchRating(
             Match match,
-            Map<String, BigDecimal> ratingCache,
+            Map<String, PlayerFormatState> stateCache,
             Map<String, String> seasonFormatCache
     ) {
         if (match == null || hasMissingPlayers(match)) {
@@ -70,10 +71,25 @@ public class RatingHistoryService {
             return;
         }
         String matchFormat = resolveMatchFormat(match, seasonFormatCache);
-        RatingRequest request = buildRatingRequest(match, matchFormat, ratingCache);
+        LocalDateTime matchTime = resolveMatchTimestamp(match);
+        Map<String, PlayerMatchPlan> plans = new HashMap<>();
+        RatingRequest request = buildRatingRequest(match, matchFormat, matchTime, stateCache, plans);
         RatingResponse response = ratingService.calculateRating(request);
-        saveHistoryRecords(match, matchFormat, response);
-        response.getPlayers().forEach(p -> ratingCache.put(matchFormat + ":" + p.getId(), p.getRating()));
+        saveHistoryRecords(match, matchFormat, matchTime, response, plans);
+        response.getPlayers().forEach(p -> {
+            PlayerMatchPlan plan = plans.get(p.getId());
+            if (plan != null) {
+                stateCache.put(
+                        matchFormat + ":" + p.getId(),
+                        new PlayerFormatState(
+                                p.getRating(),
+                                plan.matchesAfter(),
+                                matchTime,
+                                plan.recalibrationRemainingAfter()
+                        )
+                );
+            }
+        });
     }
 
     public void recalculateFullLeagueHistory(String leagueId) {
@@ -89,10 +105,10 @@ public class RatingHistoryService {
                 .findByLeagueIdAndFinishedAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(
                         leagueId, true, LocalDateTime.of(1970, 1, 1, 0, 0));
 
-        Map<String, BigDecimal> ratingCache = new HashMap<>();
+        Map<String, PlayerFormatState> stateCache = new HashMap<>();
         Map<String, String> seasonFormatCache = new HashMap<>();
         for (Match match : allFinished) {
-            applyMatchRating(match, ratingCache, seasonFormatCache);
+            applyMatchRating(match, stateCache, seasonFormatCache);
         }
     }
 
@@ -109,17 +125,23 @@ public class RatingHistoryService {
         List<Match> matchesToRecalculate = matchRepository
                 .findByLeagueIdAndFinishedAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(leagueId, true, changeTime);
 
-        Map<String, BigDecimal> ratingCache = new HashMap<>();
+        Map<String, PlayerFormatState> stateCache = new HashMap<>();
         Map<String, String> seasonFormatCache = new HashMap<>();
         for (Match match : matchesToRecalculate) {
-            applyMatchRating(match, ratingCache, seasonFormatCache);
+            applyMatchRating(match, stateCache, seasonFormatCache);
         }
     }
 
-    private RatingRequest buildRatingRequest(Match match, String matchFormat, Map<String, BigDecimal> ratingCache) {
+    private RatingRequest buildRatingRequest(
+            Match match,
+            String matchFormat,
+            LocalDateTime matchTime,
+            Map<String, PlayerFormatState> stateCache,
+            Map<String, PlayerMatchPlan> plans
+    ) {
         return RatingRequest.builder()
-                .teamA(mapToTeamData(match.getHomeSide(), match.getLeagueId(), matchFormat, ratingCache))
-                .teamB(mapToTeamData(match.getAwaySide(), match.getLeagueId(), matchFormat, ratingCache))
+                .teamA(mapToTeamData(match.getHomeSide(), match.getLeagueId(), matchFormat, matchTime, stateCache, plans))
+                .teamB(mapToTeamData(match.getAwaySide(), match.getLeagueId(), matchFormat, matchTime, stateCache, plans))
                 .mode(RatingMode.TEAM.name())
                 .matchWeightIndex(ratingProperties.getMatchWeightIndexDefault())
                 .penaltyWinnerSide(match.getPenaltyWinnerSide())
@@ -130,19 +152,20 @@ public class RatingHistoryService {
             Match.MatchSide side,
             String leagueId,
             String matchFormat,
-            Map<String, BigDecimal> ratingCache
+            LocalDateTime matchTime,
+            Map<String, PlayerFormatState> stateCache,
+            Map<String, PlayerMatchPlan> plans
     ) {
         List<GamePlayerData> playersData = side.getPlayers().stream()
                 .map(playerStats -> {
                     String playerId = playerStats.getPlayerId();
-                    String cacheKey = matchFormat + ":" + playerId;
-                    BigDecimal currentRating = ratingCache.computeIfAbsent(
-                            cacheKey,
-                            k -> getLatestRatingForPlayer(leagueId, matchFormat, playerId)
-                    );
+                    PlayerFormatState state = resolvePlayerState(leagueId, matchFormat, playerId, stateCache);
+                    PlayerMatchPlan plan = buildPlayerMatchPlan(state, matchTime);
+                    plans.put(playerId, plan);
                     return GamePlayerData.builder()
                             .id(playerId)
-                            .rating(currentRating)
+                            .rating(state.rating())
+                            .matchWeightIndex(plan.kFactor())
                             .build();
                 })
                 .toList();
@@ -153,17 +176,83 @@ public class RatingHistoryService {
                 .build();
     }
 
-    private void saveHistoryRecords(Match match, String matchFormat, RatingResponse response) {
+    private PlayerFormatState resolvePlayerState(
+            String leagueId,
+            String matchFormat,
+            String playerId,
+            Map<String, PlayerFormatState> stateCache
+    ) {
+        String cacheKey = matchFormat + ":" + playerId;
+        return stateCache.computeIfAbsent(cacheKey, k ->
+                historyRepository
+                        .findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(leagueId, matchFormat, playerId)
+                        .map(rh -> {
+                            BigDecimal rating = rh.getRatingAfter() != null
+                                    ? rh.getRatingAfter()
+                                    : ratingProperties.getDefaultStartRating();
+                            int finishedMatches = rh.getMatchesInFormatAfter() != null ? rh.getMatchesInFormatAfter() : 0;
+                            LocalDateTime lastAt = rh.getLastMatchAt() != null ? rh.getLastMatchAt() : rh.getCreatedAt();
+                            int recalRemaining = rh.getRecalibrationRemainingAfter() != null
+                                    ? rh.getRecalibrationRemainingAfter()
+                                    : 0;
+                            return new PlayerFormatState(rating, finishedMatches, lastAt, recalRemaining);
+                        })
+                        .orElseGet(() -> new PlayerFormatState(
+                                ratingProperties.getDefaultStartRating(),
+                                0,
+                                null,
+                                0
+                        ))
+        );
+    }
+
+    private PlayerMatchPlan buildPlayerMatchPlan(PlayerFormatState state, LocalDateTime matchTime) {
+        int activeRecalibration = state.recalibrationRemaining();
+        if (state.lastMatchAt() != null && matchTime != null && !matchTime.isBefore(state.lastMatchAt())) {
+            long daysSinceLastMatch = ChronoUnit.DAYS.between(state.lastMatchAt(), matchTime);
+            if (daysSinceLastMatch >= ratingProperties.getRecalibrationBreakDays()) {
+                activeRecalibration = ratingProperties.getRecalibrationMatchesCount();
+            }
+        }
+        boolean inRecalibration = activeRecalibration > 0;
+        BigDecimal kFactor = ratingService.resolveAdaptiveK(state.finishedMatches(), inRecalibration, ratingProperties);
+        int matchesAfter = state.finishedMatches() + 1;
+        int recalRemainingAfter = inRecalibration ? Math.max(0, activeRecalibration - 1) : 0;
+        return new PlayerMatchPlan(kFactor, matchesAfter, recalRemainingAfter);
+    }
+
+    private LocalDateTime resolveMatchTimestamp(Match match) {
+        return match != null && match.getCreatedAt() != null ? match.getCreatedAt() : LocalDateTime.now();
+    }
+
+    private void saveHistoryRecords(
+            Match match,
+            String matchFormat,
+            LocalDateTime matchTime,
+            RatingResponse response,
+            Map<String, PlayerMatchPlan> plans
+    ) {
         List<PlayerRatingHistory> historyRecords = response.getPlayers().stream()
-                .map(playerData -> PlayerRatingHistory.builder()
-                        .playerId(playerData.getId())
-                        .matchId(match.getId())
-                        .leagueId(match.getLeagueId())
-                        .matchFormat(matchFormat)
-                        .ratingBefore(playerData.getRating().subtract(playerData.getRatingDifference()))
-                        .ratingAfter(playerData.getRating())
-                        .ratingDifference(playerData.getRatingDifference())
-                        .build())
+                .map(playerData -> {
+                    PlayerMatchPlan plan = plans.get(playerData.getId());
+                    PlayerRatingHistory record = PlayerRatingHistory.builder()
+                            .playerId(playerData.getId())
+                            .matchId(match.getId())
+                            .leagueId(match.getLeagueId())
+                            .matchFormat(matchFormat)
+                            .ratingBefore(playerData.getRating().subtract(playerData.getRatingDifference()))
+                            .ratingAfter(playerData.getRating())
+                            .ratingDifference(playerData.getRatingDifference())
+                            .kFactor(plan != null ? plan.kFactor() : playerData.getMatchWeightIndex())
+                            .matchesInFormatAfter(plan != null ? plan.matchesAfter() : null)
+                            .lastMatchAt(matchTime)
+                            .recalibrationRemainingAfter(plan != null ? plan.recalibrationRemainingAfter() : 0)
+                            .build();
+                    if (match.getCreatedAt() != null) {
+                        record.setCreatedAt(match.getCreatedAt());
+                    }
+                    return record;
+                })
                 .toList();
 
         historyRepository.saveAll(historyRecords);
@@ -176,12 +265,26 @@ public class RatingHistoryService {
             return;
         }
         String matchFormat = resolveMatchFormat(match, new HashMap<>());
-        RatingRequest request = buildRatingRequest(match, matchFormat, new HashMap<>());
+        LocalDateTime matchTime = resolveMatchTimestamp(match);
+        RatingRequest request = buildRatingRequest(match, matchFormat, matchTime, new HashMap<>(), new HashMap<>());
         RatingResponse response = ratingService.calculateRating(request);
 
         updateSideWithLiveRatings(match.getHomeSide(), response);
         updateSideWithLiveRatings(match.getAwaySide(), response);
     }
+
+    private record PlayerFormatState(
+            BigDecimal rating,
+            int finishedMatches,
+            LocalDateTime lastMatchAt,
+            int recalibrationRemaining
+    ) {}
+
+    private record PlayerMatchPlan(
+            BigDecimal kFactor,
+            int matchesAfter,
+            int recalibrationRemainingAfter
+    ) {}
 
     private String resolveMatchFormat(Match match, Map<String, String> seasonFormatCache) {
         String seasonId = match.getSeasonId();

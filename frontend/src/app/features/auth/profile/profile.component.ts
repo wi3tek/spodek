@@ -174,7 +174,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                       <div class="my-player-leagues">
                         @for (l of p.leagues; track l.leagueId) {
                           <a class="league-pill" [routerLink]="['/league', l.leagueId]">
-                            {{ l.leagueName }} • 2v2: {{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }} · 1v1: {{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }} ({{ l.matchesCount }})
+                            {{ l.leagueName }} • 2v2: {{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}@if (l.eloProvisional2v2) {<span class="elo-provisional-mark" [title]="i18n.pick('Kalibracja 2v2: ' + (l.matchesInFormat2v2 ?? 0) + '/10 meczów', '2v2 calibration: ' + (l.matchesInFormat2v2 ?? 0) + '/10 matches')">?</span>} · 1v1: {{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}@if (l.eloProvisional1v1) {<span class="elo-provisional-mark" [title]="i18n.pick('Kalibracja 1v1: ' + (l.matchesInFormat1v1 ?? 0) + '/10 meczów', '1v1 calibration: ' + (l.matchesInFormat1v1 ?? 0) + '/10 matches')">?</span>} ({{ l.matchesCount }})
                           </a>
                         }
                       </div>
@@ -771,6 +771,20 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           color: var(--text-muted);
           font-weight: 600;
         }
+      }
+      .elo-provisional-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 13px;
+        height: 13px;
+        margin-left: 2px;
+        border-radius: 999px;
+        border: 1px solid rgba(148, 163, 184, 0.55);
+        font-size: 0.62rem;
+        font-weight: 800;
+        color: var(--text-muted);
+        vertical-align: middle;
       }
       .my-player-actions {
         display: flex;
