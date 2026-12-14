@@ -357,9 +357,10 @@ export interface TeamTooltipDetails {
         flex-shrink: 0;
 
         &.live-pill {
-          background: linear-gradient(135deg, #3b2614 0%, #7d2f1e 100%);
-          border-color: var(--beer-gold);
-          box-shadow: 0 6px 18px rgba(193, 68, 42, 0.32);
+          border-color: rgba(34, 197, 94, 0.72);
+          box-shadow:
+            0 6px 18px rgba(22, 163, 74, 0.24),
+            inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
       }
 

@@ -26,14 +26,15 @@
       @for (p of pagedPlayers(); track p.id) {
         @let selected = isSelected(p.id);
         @let busy = isInProgress(p.id);
-        @let disabled = !selected && isMaxReached();
+        @let disabled = !selected && (busy || isMaxReached());
         <button
           type="button"
           class="ppp-card"
           [class.ppp-card--selected]="selected"
-          [class.ppp-card--busy]="busy"
+          [class.ppp-card--busy]="busy && !selected"
           [class.ppp-card--disabled]="disabled"
           [disabled]="disabled"
+          [attr.aria-disabled]="disabled"
           (click)="onCardClick(p)"
         >
           <div class="ppp-card-body">

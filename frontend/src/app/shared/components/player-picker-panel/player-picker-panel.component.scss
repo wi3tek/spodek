@@ -117,8 +117,15 @@
 }
 
 .ppp-card--busy {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.06);
+  border-color: var(--border-color);
+  background: var(--surface-bg);
+  cursor: not-allowed;
+  opacity: 0.65;
+
+  .ppp-card-identity {
+    filter: grayscale(1);
+    opacity: 0.72;
+  }
 }
 
 .ppp-busy-badge {

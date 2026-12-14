@@ -4,12 +4,13 @@ import { MatchBannerComponent } from '../../../shared/components/match-banner/ma
 import { I18nService } from '../../../core/services/i18n.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
 import { formatCupStageLabel } from '../../../core/models/season.model';
 
 @Component({
   selector: 'app-season-matches-panel',
   standalone: true,
-  imports: [CommonModule, MatchBannerComponent, SpodaIconComponent],
+  imports: [CommonModule, MatchBannerComponent, SpodaIconComponent, InfoTooltipComponent],
   template: `
     <section class="card matches-panel">
       <div class="panel-header matches-header">
@@ -28,12 +29,11 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
             </button>
           }
         </div>
-        <p class="panel-subtitle">{{ i18n.pick('Kliknij ikonę oka na karcie meczu, aby zobaczyć szczegóły i komentarze', 'Click the eye icon on a match card to view details and commentary') }}</p>
       </div>
 
       <div class="match-list" [class.match-list--grid]="fullWidth()">
         @for (m of paginatedMatches(); track m.id) {
-          <div class="match-element animate-in" [attr.data-match-id]="m.id" [class.finished]="m.finished" [class.is-live]="!m.finished">
+          <div class="match-element animate-in" [attr.data-match-id]="m.id" [class.finished]="m.finished" [class.is-live]="!m.finished" (click)="viewMatchOut.emit(m)">
             <div class="match-header-row">
               <div class="match-meta-left">
 <!--                <span class="match-index-label">#{{ $index + 1 + (currentPage() - 1) * pageSize }}</span>-->
@@ -50,14 +50,18 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                     <span class="spoda-badge">{{ i18n.pick('Koniec', 'FT') }}</span>
                   } @else {
                     <span class="spoda-badge spoda-badge--active">
-                      <span class="blinking-ball"><img src="/trionda.png" alt="" /></span>
+                      <span class="live-dot" aria-hidden="true"></span>
                       {{ i18n.pick('Na żywo', 'Live') }}
                     </span>
                   }
                 </span>
                 @if (m.createdAt) {
-                  <span class="meta-chunk">
-                    <time class="match-date-mini">{{ m.createdAt | date:'dd.MM.yy, HH:mm' }}</time>
+                  <span class="meta-chunk match-date-mini">
+                    <app-info-tooltip
+                      [label]="(m.createdAt | date:'dd.MM, HH:mm') || ''"
+                      [text]="(m.createdAt | date:'d MMMM yyyy, HH:mm') || ''"
+                      [ariaLabel]="i18n.pick('Pełna data meczu', 'Full match date')"
+                    />
                   </span>
                 }
                 @if (m.penaltyHomeGoals != null && m.penaltyAwayGoals != null) {
@@ -67,8 +71,12 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                 }
               </div>
 
-              <div class="header-right-actions">
-                <button type="button" class="btn btn--icon" (click)="viewMatchOut.emit(m)" [title]="i18n.pick('Szczegóły meczu', 'Match details')" [attr.aria-label]="i18n.pick('Szczegóły meczu', 'Match details')"><app-spoda-icon name="eye" [size]="15" /></button>
+              <div class="header-right-actions" (click)="$event.stopPropagation()">
+                @if (m.comments?.length) {
+                  <span class="match-comments-badge" [title]="i18n.pick('Komentarze', 'Comments')">
+                    💬 {{ m.comments.length }}
+                  </span>
+                }
                 @if (m.finished) {
                   @if (canDeleteMatch(m)) {
                     @if (isCupMatchDeleteBlocked(m)) {
@@ -128,8 +136,6 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                     <span class="player-stats-mini">
                       @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="12" />{{ p.goals }}</small> }
                       @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="12" />{{ p.assists }}</small> }
-                      @if (p.yellowCards > 0) { <small class="stat-yellow"><app-spoda-icon name="card-yellow" [size]="12" />{{ p.yellowCards }}</small> }
-                      @if (p.redCards > 0) { <small class="stat-red"><app-spoda-icon name="card-red" [size]="12" />{{ p.redCards }}</small> }
                     </span>
                   </div>
                 }
@@ -146,8 +152,6 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                 @for (p of m.awaySide.players; track p.playerId) {
                   <div class="player-entry">
                     <span class="player-stats-mini">
-                      @if (p.redCards > 0) { <small class="stat-red"><app-spoda-icon name="card-red" [size]="12" />{{ p.redCards }}</small> }
-                      @if (p.yellowCards > 0) { <small class="stat-yellow"><app-spoda-icon name="card-yellow" [size]="12" />{{ p.yellowCards }}</small> }
                       @if (p.assists > 0) { <small><app-spoda-icon name="assist" [size]="12" />{{ p.assists }}</small> }
                       @if (p.goals > 0) { <small><app-spoda-icon name="football" [size]="12" />{{ p.goals }}</small> }
                     </span>
@@ -255,11 +259,24 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         flex-direction: column;
         gap: 8px;
         background: var(--surface-bg);
-        border: 1px solid color-mix(in srgb, var(--beer-gold) 55%, var(--border-color));
+        border: 1px solid var(--border-color);
         border-radius: var(--radius-md);
         padding: 12px 14px;
-        box-shadow: inset 3px 0 0 var(--beer-gold);
+        cursor: pointer;
         transition: border-color 0.16s ease, background-color 0.16s ease;
+
+        &.is-live {
+          background: color-mix(in srgb, #22c55e 6%, var(--surface-bg));
+          border-color: color-mix(in srgb, #22c55e 45%, var(--border-color));
+          box-shadow: inset 4px 0 0 #22c55e;
+
+          .spoda-badge--active {
+            background: #16a34a;
+            color: #ffffff;
+            border-color: #15803d;
+            font-weight: 800;
+          }
+        }
 
         &.finished {
           border-color: var(--border-color);
@@ -365,27 +382,37 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         font-variant-numeric: tabular-nums;
       }
 
-      .blinking-ball {
+      .match-comments-badge {
         display: inline-flex;
         align-items: center;
-        animation: heartbeat-ball 1.2s infinite ease-in-out;
-
-        img {
-          height: 14px;
-          width: 14px;
-          object-fit: contain;
-        }
+        gap: 3px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--text-muted);
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
       }
 
-      @keyframes heartbeat-ball {
-        0%,
-        100% {
-          transform: scale(1);
-          opacity: 1;
+      .live-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #ffffff;
+        box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.75);
+        animation: live-pulse 1.4s infinite ease-in-out;
+      }
+
+      @keyframes live-pulse {
+        0%, 100% {
+          transform: scale(0.92);
+          box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7);
         }
         50% {
-          transform: scale(1.22);
-          opacity: 0.75;
+          transform: scale(1.12);
+          box-shadow: 0 0 0 4px rgba(255, 255, 255, 0);
         }
       }
 

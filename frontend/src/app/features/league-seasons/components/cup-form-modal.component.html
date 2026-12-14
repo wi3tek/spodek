@@ -327,7 +327,7 @@
                   <app-spoda-icon name="users" [size]="15" />
                   <strong>{{ i18n.pick('Puchar graczy', 'Players cup') }}</strong>
                 </div>
-                <span>{{ i18n.pick('Uczestnikami są gracze lub stałe pary bez ELO.', 'Players or fixed pairs compete without ELO.') }}</span>
+                <span>{{ i18n.pick('Uczestnikami są gracze lub stałe pary.', 'Players or fixed pairs compete.') }}</span>
               </button>
             </div>
           </div>
@@ -740,47 +740,105 @@
           </div>
 
           @if (bracketMode() === 'CLUB_TEAMS') {
-          <div class="cup-add-entry-row">
-            <div class="cup-team-search-wrap">
-              <input
-                type="text"
-                class="spoda-control"
+          <div class="cup-team-filters">
+            <div class="cup-team-filter-pills" role="group" [attr.aria-label]="i18n.pick('Kategoria drużyny', 'Team category')">
+              @for (cat of poolTeamCategoryOptions(); track cat.value) {
+              <button
+                type="button"
+                class="cup-filter-pill"
+                [class.active]="poolTeamCategory() === cat.value"
                 [disabled]="targetParticipantsCount() !== null && isPoolComplete()"
-                [ngModel]="poolTeamSearchQuery()"
-                (ngModelChange)="poolTeamSearchQuery.set($event); showPoolTeamDropdown.set(true)"
-                (focus)="!(targetParticipantsCount() !== null && isPoolComplete()) && showPoolTeamDropdown.set(true)"
-                (blur)="showPoolTeamDropdown.set(false)"
-                [placeholder]="
-                      targetParticipantsCount() !== null && isPoolComplete()
-                        ? i18n.pick('Osiągnięto wymaganą liczbę drużyn w puli', 'Required number of teams in pool reached')
-                        : i18n.pick('Wyszukaj i kliknij klub, aby dodać do puli...', 'Search and click a club to add to pool...')
-                    "
-              />
-              @if (showPoolTeamDropdown()) {
-              <div class="cup-team-suggestions">
-                @for (t of filterTeamsForQuery(poolTeamSearchQuery()); track t.id; let idx = $index) {
-                @let added = isTeamAlreadyAdded(t.id);
-                <button
-                  type="button"
-                  class="cup-team-suggestion-item"
-                  [class.cup-team-suggestion-item--added]="added"
-                  [disabled]="added"
-                  (mousedown)="$event.preventDefault(); selectPoolTeam(t)"
-                >
-                  <span class="cup-team-pos">{{ idx + 1 }}.</span>
-                  <app-team-crest [team]="t" [teamName]="resolveTeamLabel(t, leagueTeamAliases())" [size]="18" />
-                  <span class="cup-team-name">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</span>
-                  <span class="cup-team-ovr">{{ t.overallRating ?? '—' }}</span>
-                  @if (added) {
-                  <span class="spoda-badge">{{ i18n.pick('W puli', 'In pool') }}</span>
-                  }
-                </button>
-                } @empty {
-                <div class="cup-team-suggestion-empty">{{ i18n.pick('Brak pasujących drużyn', 'No matching teams') }}</div>
-                }
-              </div>
+                (click)="setPoolTeamCategory(cat.value)"
+              >
+                {{ cat.label }}
+              </button>
               }
             </div>
+
+            <div class="cup-add-entry-row">
+              <div class="cup-team-search-wrap">
+                <input
+                  type="text"
+                  class="spoda-control"
+                  [disabled]="targetParticipantsCount() !== null && isPoolComplete()"
+                  [ngModel]="poolTeamSearchQuery()"
+                  (ngModelChange)="poolTeamSearchQuery.set($event); showPoolTeamDropdown.set(true)"
+                  (focus)="!(targetParticipantsCount() !== null && isPoolComplete()) && showPoolTeamDropdown.set(true)"
+                  (blur)="showPoolTeamDropdown.set(false)"
+                  [placeholder]="
+                        targetParticipantsCount() !== null && isPoolComplete()
+                          ? i18n.pick('Osiągnięto wymaganą liczbę drużyn w puli', 'Required number of teams in pool reached')
+                          : i18n.pick('Wyszukaj po nazwie lub kraju i kliknij...', 'Search by name or country and click...')
+                      "
+                />
+                @if (showPoolTeamDropdown() && !isPoolTeamFilterActive() && !(targetParticipantsCount() !== null && isPoolComplete())) {
+                <div class="cup-team-suggestions">
+                  <ng-container *ngTemplateOutlet="poolTeamSuggestionsTpl"></ng-container>
+                </div>
+                }
+              </div>
+
+              <select
+                class="spoda-control cup-country-select"
+                [disabled]="targetParticipantsCount() !== null && isPoolComplete()"
+                [ngModel]="poolTeamCountry()"
+                (ngModelChange)="poolTeamCountry.set($event)"
+                [attr.aria-label]="i18n.pick('Filtruj po kraju', 'Filter by country')"
+              >
+                <option value="ALL">{{ i18n.pick('Wszystkie kraje', 'All countries') }}</option>
+                @for (c of poolTeamCountryOptions().countries; track c.key) {
+                <option [value]="c.key">{{ c.label }} ({{ c.count }})</option>
+                }
+                @if (poolTeamCountryOptions().noCountryCount > 0) {
+                <option [value]="noCountryFilterValue">
+                  {{ i18n.pick('Inne / bez kraju', 'Other / no country') }} ({{ poolTeamCountryOptions().noCountryCount }})
+                </option>
+                }
+              </select>
+
+              @if (isPoolTeamFilterActive()) {
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                (click)="resetPoolTeamFilters()"
+                [title]="i18n.pick('Wyczyść filtry drużyny', 'Clear team filters')"
+              >
+                {{ i18n.pick('Wyczyść', 'Clear') }}
+              </button>
+              }
+            </div>
+
+            @if (isPoolTeamFilterActive() && !(targetParticipantsCount() !== null && isPoolComplete())) {
+            <div class="cup-team-suggestions cup-team-suggestions--inline">
+              <ng-container *ngTemplateOutlet="poolTeamSuggestionsTpl"></ng-container>
+            </div>
+            }
+
+            <ng-template #poolTeamSuggestionsTpl>
+              @for (t of filteredPoolTeams(); track t.id; let idx = $index) {
+              @let added = isTeamAlreadyAdded(t.id);
+              <button
+                type="button"
+                class="cup-team-suggestion-item"
+                [class.cup-team-suggestion-item--added]="added"
+                [disabled]="added"
+                (mousedown)="$event.preventDefault(); selectPoolTeam(t)"
+              >
+                <span class="cup-team-pos">{{ idx + 1 }}.</span>
+                <app-team-crest [team]="t" [teamName]="resolveTeamLabel(t, leagueTeamAliases())" [size]="18" />
+                <span class="cup-team-name">{{ resolveTeamLabel(t, leagueTeamAliases()) }}</span>
+                @if (getTeamCountryDisplay(t); as countryLabel) {
+                <span class="cup-team-country">{{ countryLabel }}</span>
+                }
+                <span class="cup-team-ovr">{{ t.overallRating ?? '—' }}</span>
+                @if (added) {
+                <span class="spoda-badge">{{ i18n.pick('W puli', 'In pool') }}</span>
+                }
+              </button>
+              } @empty {
+              <div class="cup-team-suggestion-empty">{{ i18n.pick('Brak pasujących drużyn', 'No matching teams') }}</div>
+              }
+            </ng-template>
           </div>
           } @else {
           @if (targetParticipantsCount() !== null && isPoolComplete()) {

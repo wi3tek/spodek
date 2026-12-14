@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.BulkOperations;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.data.mongodb.core.index.IndexInfo;
@@ -19,6 +20,7 @@ import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.service.LeagueService;
+import pl.backend.spodek.service.TeamCountryCatalog;
 
 import java.time.Duration;
 import java.util.List;
@@ -66,6 +68,7 @@ public class MongoIndexInitializer implements CommandLineRunner {
         backfillSeasonsMatchFormat();
         boolean recalculatedByFormatMigration = backfillRatingHistoryMatchFormats();
         migrateToEloV2IfNeeded(recalculatedByFormatMigration);
+        backfillTeamCountriesIfNeeded();
 
         ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
@@ -403,5 +406,90 @@ public class MongoIndexInitializer implements CommandLineRunner {
         migrations.insertOne(new org.bson.Document("_id", migrationId)
                 .append("appliedAt", java.time.Instant.now().toString())
                 .append("recalculatedLeagues", recalculatedCount));
+    }
+
+    private void backfillTeamCountriesIfNeeded() {
+        final String migrationId = "team_country_pl_en_backfill_2026_12";
+        var migrations = mongoTemplate.getCollection("app_migrations");
+        if (migrations.find(new org.bson.Document("_id", migrationId)).first() != null) {
+            return;
+        }
+
+        List<Team> teams = mongoTemplate.findAll(Team.class);
+        BulkOperations bulkOps = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, Team.class);
+        int updatedCount = 0;
+
+        for (Team team : teams) {
+            if (team.getId() == null) {
+                continue;
+            }
+            String prevCountry = team.getCountry();
+            String prevEn = team.getCountryEn();
+            String prevPl = team.getCountryPl();
+
+            TeamType effectiveType = team.getEffectiveType();
+            boolean hasAnyCountry = !isBlank(prevCountry) || !isBlank(prevEn) || !isBlank(prevPl);
+
+            if (hasAnyCountry) {
+                TeamCountryCatalog.syncTeamCountries(team, effectiveType);
+            } else if (effectiveType.isNationalTeam()) {
+                var resolved = TeamCountryCatalog.resolveNationalTeamCountry(
+                        team.getNamePl(), team.getNameEn(), team.getName());
+                if (resolved.isPresent()) {
+                    team.setCountryEn(resolved.get().en());
+                    team.setCountryPl(resolved.get().pl());
+                    team.setCountry(resolved.get().en());
+                } else {
+                    String fallbackEn = firstNonBlank(team.getNameEn(), team.getName(), team.getNamePl());
+                    String fallbackPl = firstNonBlank(team.getNamePl(), team.getName(), team.getNameEn());
+                    if (fallbackEn != null || fallbackPl != null) {
+                        team.setCountryEn(fallbackEn != null ? fallbackEn : fallbackPl);
+                        team.setCountryPl(fallbackPl != null ? fallbackPl : fallbackEn);
+                        team.setCountry(team.getCountryEn());
+                    }
+                }
+            } else {
+                var guessed = TeamCountryCatalog.guessClubCountry(team);
+                if (guessed.isPresent()) {
+                    team.setCountryEn(guessed.get().en());
+                    team.setCountryPl(guessed.get().pl());
+                    team.setCountry(guessed.get().en());
+                }
+            }
+
+            if (!java.util.Objects.equals(prevCountry, team.getCountry())
+                    || !java.util.Objects.equals(prevEn, team.getCountryEn())
+                    || !java.util.Objects.equals(prevPl, team.getCountryPl())) {
+                Query idQuery = new Query(Criteria.where("_id").is(team.getId()));
+                Update update = new Update()
+                        .set("country", team.getCountry())
+                        .set("countryEn", team.getCountryEn())
+                        .set("countryPl", team.getCountryPl());
+                bulkOps.updateOne(idQuery, update);
+                updatedCount++;
+            }
+        }
+
+        if (updatedCount > 0) {
+            bulkOps.execute();
+            log.info(">>> Backfilled countryEn/countryPl for {} teams", updatedCount);
+        }
+
+        migrations.insertOne(new org.bson.Document("_id", migrationId)
+                .append("appliedAt", java.time.Instant.now().toString())
+                .append("updatedTeams", updatedCount));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v.trim();
+            }
+        }
+        return null;
     }
 }

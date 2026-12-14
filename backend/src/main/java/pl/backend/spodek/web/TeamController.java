@@ -75,6 +75,8 @@ public class TeamController {
                         existing.setType(TeamType.fromCode(request.type()).getCode());
                     }
                     existing.setCountry(request.country());
+                    existing.setCountryPl(request.countryPl());
+                    existing.setCountryEn(request.countryEn());
                     existing.setLogoUrl(request.logoUrl());
                     existing.setPrimaryColor(request.primaryColor());
                     existing.setSecondaryColor(request.secondaryColor());

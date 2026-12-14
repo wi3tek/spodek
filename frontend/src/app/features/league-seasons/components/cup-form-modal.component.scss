@@ -1927,6 +1927,66 @@
   text-align: center;
 }
 
+.cup-team-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cup-team-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cup-filter-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--beer-gold);
+    color: var(--heading-color);
+  }
+
+  &.active {
+    background: var(--brand-gradient);
+    color: #fff;
+    border-color: transparent;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.cup-country-select {
+  flex: 0 1 215px !important;
+  min-width: 155px !important;
+}
+
+.cup-team-suggestions--inline {
+  position: static;
+  max-height: 230px;
+  box-shadow: none;
+}
+
+.cup-team-country {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+
 .cup-add-entry-row {
   display: flex;
   align-items: center;

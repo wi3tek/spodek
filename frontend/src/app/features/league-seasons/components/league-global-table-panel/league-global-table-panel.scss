@@ -61,6 +61,35 @@
   }
 }
 
+.provisional-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+  &:hover:not(.active) {
+    color: var(--text-dark);
+    background: color-mix(in srgb, var(--surface-hover) 70%, transparent);
+  }
+
+  &.active {
+    background: var(--card-bg);
+    border-color: var(--primary-color, var(--beer-gold));
+    color: var(--heading-color);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
 .hidden-players-trigger {
   display: inline-flex;
   align-items: center;

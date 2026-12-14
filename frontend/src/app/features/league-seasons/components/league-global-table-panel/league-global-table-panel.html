@@ -48,6 +48,20 @@
       </div>
       }
 
+      @if (isEloColumnVisible()) {
+      <button
+        type="button"
+        class="provisional-toggle-btn"
+        [class.active]="hideProvisionalElo()"
+        [attr.aria-pressed]="hideProvisionalElo()"
+        (click)="toggleHideProvisionalElo()"
+        [title]="i18n.pick('Ukryj graczy z niepewnym ELO (poniżej 10 meczów w formacie)', 'Hide players with provisional ELO (fewer than 10 matches in format)')"
+      >
+        <app-spoda-icon name="eye" [size]="14" />
+        <span>{{ i18n.pick('Ukryj niepewne ELO', 'Hide provisional ELO') }}</span>
+      </button>
+      }
+
       @if (hiddenPlayersList().length > 0) {
       <button
         type="button"
@@ -75,11 +89,13 @@
   <div class="empty-box">
     <span class="empty-icon"><app-spoda-icon name="table" [size]="28" /></span>
     <p>
-      {{
-      hiddenPlayersList().length > 0
-      ? i18n.pick('Wszyscy gracze zostali ukryci z widoku tabeli. Kliknij „Ukryci” w prawym górnym rogu, aby ich przywrócić.', 'All players are hidden from this table view. Click “Hidden” in the top-right corner to restore them.')
-      : i18n.pick('Brak graczy do wyświetlenia w tej lidze.', 'No players to display in this league.')
-      }}
+      @if (hiddenPlayersList().length > 0 && activeRawRows().length === hiddenPlayersList().length) {
+        {{ i18n.pick('Wszyscy gracze zostali ukryci z widoku tabeli. Kliknij „Ukryci” w prawym górnym rogu, aby ich przywrócić.', 'All players are hidden from this table view. Click “Hidden” in the top-right corner to restore them.') }}
+      } @else if (hideProvisionalElo() && activeRawRows().length > 0) {
+        {{ i18n.pick('Brak graczy z potwierdzonym ELO (min. 10 meczów w tym formacie). Wyłącz filtr „Ukryj niepewne ELO”, aby zobaczyć wszystkich.', 'No players with established ELO (min. 10 matches in this format). Disable “Hide provisional ELO” to see everyone.') }}
+      } @else {
+        {{ i18n.pick('Brak graczy do wyświetlenia w tej lidze.', 'No players to display in this league.') }}
+      }
     </p>
   </div>
   } @else {

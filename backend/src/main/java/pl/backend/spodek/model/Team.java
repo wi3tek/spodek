@@ -20,7 +20,9 @@ public class Team extends BaseDocument {
     private String nameEn;
     private String alias;
     private Integer type; // 0=CLUB, 1=NATIONAL_TEAM, 2=WOMEN_CLUB, 3=WOMEN_NATIONAL_TEAM
-    private String country; // null dla reprezentacji
+    private String country; // kompatybilne pole EN (dla klubów i reprezentacji)
+    private String countryPl;
+    private String countryEn;
     private String logoUrl; // opcjonalny bezpieczny URL zewnetrznego logo
 
     private Integer attackRating;

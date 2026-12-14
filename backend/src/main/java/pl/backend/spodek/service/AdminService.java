@@ -380,9 +380,7 @@ public class AdminService {
                 "Angielska nazwa drużyny", 80, false));
         team.setAlias(InputSanitizer.trimBounded(team.getAlias(), "Alias drużyny", 50, false));
         team.setType(effectiveType.getCode());
-        team.setCountry(effectiveType.isNationalTeam()
-                ? null
-                : InputSanitizer.trimBounded(team.getCountry(), "Kraj klubu", 80, false));
+        TeamCountryCatalog.syncTeamCountries(team, effectiveType);
         team.setLogoUrl(InputSanitizer.normalizeHttpUrl(team.getLogoUrl(), "URL logo drużyny", 1024));
         team.setPrimaryColor(InputSanitizer.normalizeHexColor(team.getPrimaryColor()));
         team.setSecondaryColor(InputSanitizer.normalizeHexColor(team.getSecondaryColor()));
@@ -438,9 +436,9 @@ public class AdminService {
         team.setNamePl(cleanName);
         team.setNameEn(cleanName);
         team.setType(effectiveType.getCode());
-        team.setCountry(effectiveType.isNationalTeam()
-                ? null
-                : InputSanitizer.trimBounded(request.country(), "Kraj klubu", 80, false));
+        team.setCountry(request.country());
+        team.setCountryEn(request.countryEn());
+        team.setCountryPl(request.countryPl());
         team.setLogoUrl(InputSanitizer.normalizeHttpUrl(request.logoUrl(), "URL logo drużyny", 1024));
         team.setAttackRating(attack);
         team.setMidfieldRating(midfield);

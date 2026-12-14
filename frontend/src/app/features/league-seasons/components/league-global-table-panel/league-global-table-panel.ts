@@ -58,6 +58,7 @@ export class LeagueGlobalTablePanelComponent {
   sortDirection = signal<'asc' | 'desc'>('desc');
 
   hiddenPlayerIds = signal<string[]>([]);
+  hideProvisionalElo = signal<boolean>(false);
   showHiddenModal = signal<boolean>(false);
   showEloHowToModal = signal<boolean>(false);
   expandedPlayerId = signal<string | null>(null);
@@ -104,7 +105,10 @@ export class LeagueGlobalTablePanelComponent {
 
   visibleSortedRows = computed<GlobalTableEntry[]>(() => {
     const hidden = this.hiddenSet();
-    const rows = this.activeRawRows().filter((r) => !hidden.has(r.playerId));
+    const hideProvisional = this.hideProvisionalElo();
+    const rows = this.activeRawRows().filter(
+      (r) => !hidden.has(r.playerId) && (!hideProvisional || !this.isEloProvisional(r)),
+    );
     const key = this.sortKey();
     const dir = this.sortDirection();
 
@@ -238,6 +242,10 @@ export class LeagueGlobalTablePanelComponent {
 
   getFormatLabel(fmt: string): string {
     return fmt === 'ONE_VS_ONE' ? '1v1' : '2v2';
+  }
+
+  toggleHideProvisionalElo(): void {
+    this.hideProvisionalElo.update((v) => !v);
   }
 
   isEloProvisional(row: GlobalTableEntry): boolean {

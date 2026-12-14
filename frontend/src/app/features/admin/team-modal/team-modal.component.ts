@@ -19,8 +19,10 @@ import {
   BorderStyle,
   CenterElement,
   PatternType,
+  TEAM_COUNTRY_CATALOG,
   TEAM_TYPE_OPTIONS,
   TopElement,
+  findTeamCountryPair,
 } from '../../../core/models/team.model';
 import { TeamShieldComponent } from '../../../shared/components/team-shield/team-shield.component';
 
@@ -115,6 +117,7 @@ export class TeamModalComponent implements OnInit, OnDestroy {
   private activeObjectUrl: string | null = null;
 
   readonly teamTypes = TEAM_TYPE_OPTIONS;
+  readonly countryCatalog = TEAM_COUNTRY_CATALOG;
 
   formData = signal({
     id: undefined as string | undefined,
@@ -125,6 +128,8 @@ export class TeamModalComponent implements OnInit, OnDestroy {
     alias: '',
     type: 0,
     country: '' as string | null,
+    countryPl: '' as string | null,
+    countryEn: '' as string | null,
     logoUrl: '',
     shapeType: 'SHIELD' as BadgeShape,
     patternType: 'PLAIN' as PatternType,
@@ -195,6 +200,9 @@ export class TeamModalComponent implements OnInit, OnDestroy {
       this.formData.update((current) => ({
         ...current,
         ...t,
+        country: t.country ?? t.countryEn ?? '',
+        countryEn: t.countryEn ?? t.country ?? '',
+        countryPl: t.countryPl ?? '',
         topElement: normalizedTop,
         centerElement: t.centerElement || 'NONE',
         centerText: t.centerText || '',
@@ -221,6 +229,46 @@ export class TeamModalComponent implements OnInit, OnDestroy {
     this.formData.update((data) => ({ ...data, [key as keyof typeof data]: value }));
   }
 
+  onTypeChange(nextType: number) {
+    this.formData.update((data) => {
+      const updated = { ...data, type: nextType };
+      if ((nextType === 1 || nextType === 3) && !data.countryPl?.trim() && !data.countryEn?.trim()) {
+        const pair =
+          findTeamCountryPair(data.nameEn) ||
+          findTeamCountryPair(data.namePl) ||
+          findTeamCountryPair(data.name);
+        if (pair) {
+          updated.countryEn = pair.en;
+          updated.countryPl = pair.pl;
+          updated.country = pair.en;
+        }
+      }
+      return updated;
+    });
+  }
+
+  onCountryChange(sourceLang: 'pl' | 'en', rawValue: string) {
+    const pair = findTeamCountryPair(rawValue);
+    this.formData.update((data) => {
+      if (sourceLang === 'pl') {
+        const nextEn = pair ? pair.en : data.countryEn;
+        return {
+          ...data,
+          countryPl: rawValue,
+          countryEn: nextEn,
+          country: nextEn?.trim() || rawValue.trim() || null,
+        };
+      }
+      const nextPl = pair ? pair.pl : data.countryPl;
+      return {
+        ...data,
+        countryEn: rawValue,
+        countryPl: nextPl,
+        country: rawValue.trim() || nextPl?.trim() || null,
+      };
+    });
+  }
+
   close() {
     this.closeOut.emit();
   }
@@ -232,8 +280,15 @@ export class TeamModalComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const cleanCountryEn = data.countryEn?.trim() || null;
+    const cleanCountryPl = data.countryPl?.trim() || null;
+    const cleanCountry = cleanCountryEn || data.country?.trim() || cleanCountryPl || null;
+
     const payload = {
       ...data,
+      country: cleanCountry,
+      countryEn: cleanCountryEn,
+      countryPl: cleanCountryPl,
       alias: data.alias?.trim() || data.name.trim(),
       centerText: data.centerText?.trim().slice(0, 3).toUpperCase() || null,
       shieldVersion: 2,

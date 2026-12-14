@@ -7,13 +7,18 @@
     #triggerBtn
     type="button"
     class="info-tooltip-trigger"
-    [style.width.px]="size()"
-    [style.height.px]="size()"
+    [class.info-tooltip-trigger--label]="!!label()"
+    [style.width.px]="label() ? null : size()"
+    [style.height.px]="label() ? null : size()"
     [attr.aria-label]="ariaLabel() || text()"
     [attr.aria-expanded]="isOpen()"
     (click)="toggle($event)"
   >
-    <span aria-hidden="true">?</span>
+    @if (label()) {
+      <span>{{ label() }}</span>
+    } @else {
+      <span aria-hidden="true">?</span>
+    }
   </button>
 
   @if (isOpen() && popoverPos(); as pos) {

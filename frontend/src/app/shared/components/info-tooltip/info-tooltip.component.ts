@@ -20,6 +20,7 @@ export class InfoTooltipComponent {
   private readonly hostRef = inject(ElementRef<HTMLElement>);
 
   readonly text = input.required<string>();
+  readonly label = input<string>('');
   readonly ariaLabel = input<string>('');
   readonly size = input<number>(15);
 

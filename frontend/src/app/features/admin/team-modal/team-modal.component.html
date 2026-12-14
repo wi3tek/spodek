@@ -146,7 +146,7 @@
           <span class="group-label">🏷️ Kategoria</span>
           <select
             [ngModel]="formData().type"
-            (ngModelChange)="updateField('type', +$event)"
+            (ngModelChange)="onTypeChange(+$event)"
             class="standard-input"
           >
             @for (opt of teamTypes; track opt.code) {
@@ -154,17 +154,36 @@
             }
           </select>
         </div>
-        @if (formData().type === 0 || formData().type === 2) {
-          <div>
-            <span class="group-label">🌍 Kraj klubu (opcjonalnie)</span>
-            <input
-              [ngModel]="formData().country || ''"
-              (ngModelChange)="updateField('country', $event)"
-              class="standard-input"
-              placeholder="np. Hiszpania, Polska..."
-            />
-          </div>
-        }
+        <div>
+          <span class="group-label">🇵🇱 Kraj (PL)</span>
+          <input
+            [ngModel]="formData().countryPl || ''"
+            (ngModelChange)="onCountryChange('pl', $event)"
+            list="teamCountryPlOptions"
+            class="standard-input"
+            placeholder="np. Hiszpania, Polska..."
+          />
+          <datalist id="teamCountryPlOptions">
+            @for (c of countryCatalog; track c.en) {
+              <option [value]="c.pl">{{ c.en }}</option>
+            }
+          </datalist>
+        </div>
+        <div>
+          <span class="group-label">🇬🇧 Kraj (EN)</span>
+          <input
+            [ngModel]="formData().countryEn || ''"
+            (ngModelChange)="onCountryChange('en', $event)"
+            list="teamCountryEnOptions"
+            class="standard-input"
+            placeholder="e.g. Spain, Poland..."
+          />
+          <datalist id="teamCountryEnOptions">
+            @for (c of countryCatalog; track c.en) {
+              <option [value]="c.en">{{ c.pl }}</option>
+            }
+          </datalist>
+        </div>
         <div>
           <span class="group-label">🇵🇱 Nazwa PL</span>
           <input

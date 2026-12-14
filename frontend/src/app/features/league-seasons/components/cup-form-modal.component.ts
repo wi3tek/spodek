@@ -26,6 +26,15 @@ import {
   Season,
 } from '../../../core/models/season.model';
 import { League, LeagueMatchFormat } from '../../../core/models/league.model';
+import {
+  TEAM_NO_COUNTRY_FILTER,
+  TeamCategoryFilter,
+  extractTeamCountryFilterOptions,
+  getTeamCategoryFilterOptions,
+  getTeamCountryLabel,
+  matchesTeamFilters,
+  matchesTeamSearch,
+} from '../../../core/models/team.model';
 import { Player } from '../../../core/models/player.model';
 import { AdminService } from '../../../core/services/admin.service';
 import { CommonService } from '../../../core/services/common.service';
@@ -333,7 +342,7 @@ export class CupFormModalComponent implements OnInit {
   singleMatchFinal = signal<boolean>(true);
   groupTieBreaker = signal<CupGroupTieBreaker>('UEFA_H2H_FIRST');
   crossGroupRankingMethod = signal<CupCrossGroupRankingMethod>('UEFA_DROP_LAST');
-  eloEnabled = signal<boolean>(false);
+  eloEnabled = signal<boolean>(true);
   playerTableEnabled = signal<boolean>(true);
   playerTableSortBy = signal<CupPlayerTableSortBy>('ELO');
 
@@ -343,7 +352,10 @@ export class CupFormModalComponent implements OnInit {
   // KROK 2: Wspólna pula uczestników
   poolEntries = signal<CupEntry[]>([]);
   poolTeamSearchQuery = signal('');
+  poolTeamCategory = signal<TeamCategoryFilter>('ALL');
+  poolTeamCountry = signal<string>('ALL');
   showPoolTeamDropdown = signal(false);
+  readonly noCountryFilterValue = TEAM_NO_COUNTRY_FILTER;
   pendingPairPlayerIds = signal<string[]>([]);
   activePlayerPickerEntryId = signal<string | null>(null);
   pickerRefreshTrigger = signal(0);
@@ -682,6 +694,33 @@ export class CupFormModalComponent implements OnInit {
     });
   });
 
+  readonly poolTeamCategoryOptions = computed(() =>
+    getTeamCategoryFilterOptions(this.i18n.lang()),
+  );
+
+  readonly poolTeamCountryOptions = computed(() =>
+    extractTeamCountryFilterOptions(this.sortedTeams(), this.i18n.lang(), this.poolTeamCategory()),
+  );
+
+  readonly isPoolTeamFilterActive = computed(
+    () => this.poolTeamCategory() !== 'ALL' || this.poolTeamCountry() !== 'ALL',
+  );
+
+  readonly filteredPoolTeams = computed(() => {
+    const q = this.normalizeLookup(this.poolTeamSearchQuery());
+    const category = this.poolTeamCategory();
+    const country = this.poolTeamCountry();
+    const aliases = this.leagueTeamAliases();
+    const limit = q || this.isPoolTeamFilterActive() ? 100 : 40;
+    return this.sortedTeams()
+      .filter(
+        (t) =>
+          matchesTeamFilters(t, category, country) &&
+          matchesTeamSearch(t, q, aliases[t.id]),
+      )
+      .slice(0, limit);
+  });
+
   ngOnInit(): void {
     const lid = this.leagueId();
     this.adminService.getTeams().subscribe((t) => this.allTeams.set(t || []));
@@ -820,7 +859,7 @@ export class CupFormModalComponent implements OnInit {
     this.singleMatchFinal.set(cfg.singleMatchFinal !== false);
     this.groupTieBreaker.set(cfg.groupTieBreaker || 'UEFA_H2H_FIRST');
     this.crossGroupRankingMethod.set(cfg.crossGroupRankingMethod || 'UEFA_DROP_LAST');
-    this.eloEnabled.set(false);
+    this.eloEnabled.set(cfg.eloEnabled ?? true);
     this.playerTableEnabled.set(this.bracketMode() === 'CLUB_TEAMS');
     this.playerTableSortBy.set(cfg.playerTableSortBy || 'ELO');
 
@@ -1094,7 +1133,6 @@ export class CupFormModalComponent implements OnInit {
 
   onBracketModeChange(mode: CupBracketMode): void {
     this.bracketMode.set(mode);
-    this.eloEnabled.set(true);
     this.playerTableEnabled.set(mode === 'CLUB_TEAMS');
     this.pendingPairPlayerIds.set([]);
     this.importCandidates.set([]);
@@ -1247,6 +1285,29 @@ export class CupFormModalComponent implements OnInit {
     return Boolean(teamId && this.addedTeamIds().has(teamId));
   }
 
+  setPoolTeamCategory(category: TeamCategoryFilter): void {
+    this.poolTeamCategory.set(category);
+    const currentCountry = this.poolTeamCountry();
+    if (currentCountry === 'ALL') return;
+    const opts = this.poolTeamCountryOptions();
+    if (currentCountry === TEAM_NO_COUNTRY_FILTER) {
+      if (opts.noCountryCount === 0) this.poolTeamCountry.set('ALL');
+    } else if (!opts.countries.some((c) => c.key === currentCountry)) {
+      this.poolTeamCountry.set('ALL');
+    }
+  }
+
+  resetPoolTeamFilters(): void {
+    this.poolTeamCategory.set('ALL');
+    this.poolTeamCountry.set('ALL');
+    this.poolTeamSearchQuery.set('');
+    this.showPoolTeamDropdown.set(false);
+  }
+
+  getTeamCountryDisplay(team: any): string {
+    return getTeamCountryLabel(team, this.i18n.lang());
+  }
+
   selectPoolTeam(team: any): void {
     if (!team?.id || this.isTeamAlreadyAdded(team.id)) return;
     if (!this.assertCanAddToPool(1)) return;
@@ -1261,8 +1322,10 @@ export class CupFormModalComponent implements OnInit {
     };
 
     this.poolEntries.update((list) => [...list, entry]);
-    this.poolTeamSearchQuery.set('');
-    this.showPoolTeamDropdown.set(false);
+    if (!this.isPoolTeamFilterActive()) {
+      this.poolTeamSearchQuery.set('');
+      this.showPoolTeamDropdown.set(false);
+    }
   }
 
   onPoolPlayerSingleClick(player: { id: string; alias: string }): void {
@@ -2824,12 +2887,7 @@ export class CupFormModalComponent implements OnInit {
     if (!q) return teams.slice(0, 40);
     const aliases = this.leagueTeamAliases();
     return teams
-      .filter((t) => {
-        const hay = [t.name, t.namePl, t.nameEn, t.alias, aliases[t.id]]
-          .filter(Boolean)
-          .map((v) => this.normalizeLookup(String(v)));
-        return hay.some((h) => h.includes(q));
-      })
+      .filter((t) => matchesTeamSearch(t, q, aliases[t.id]))
       .slice(0, 40);
   }
 
@@ -3106,7 +3164,7 @@ export class CupFormModalComponent implements OnInit {
       singleMatchFinal: this.singleMatchFinal(),
       groupTieBreaker: this.groupTieBreaker(),
       crossGroupRankingMethod: this.crossGroupRankingMethod(),
-      eloEnabled: false,
+      eloEnabled: this.eloEnabled(),
       playerTableEnabled: isClubTeams,
       playerTableSortBy: this.playerTableSortBy(),
       potCount: this.potCount(),
