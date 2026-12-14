@@ -68,7 +68,28 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
+        if ((path.startsWith("/api/public/live/stats/")
+                || path.startsWith("/api/public/live/team-stats/")
+                || path.startsWith("/api/public/live/milestones/")
+                || path.startsWith("/api/public/live/cup-"))
+                && isRateLimited(publicCounters, "pubheavy:" + clientIp, 45)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
         if (path.startsWith("/api/public/live/") && isRateLimited(publicCounters, "pub:" + clientIp, 120)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("POST".equalsIgnoreCase(method) && "/api/matches".equals(path)
+                && isRateLimited(publicCounters, "mcreate:" + clientIp, 40)) {
+            writeTooManyRequests(response);
+            return;
+        }
+
+        if ("POST".equalsIgnoreCase(method) && "/api/matchmaking/suggest".equals(path)
+                && isRateLimited(publicCounters, "mmsug:" + clientIp, 30)) {
             writeTooManyRequests(response);
             return;
         }
@@ -159,8 +180,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String remote = request.getRemoteAddr() != null ? request.getRemoteAddr().trim() : "unknown";
         if (isTrustedProxy(remote)) {
             String cfIp = request.getHeader("CF-Connecting-IP");
-            if (cfIp != null && !cfIp.isBlank() && isPlausibleIpLiteral(cfIp.trim())) {
-                return remote + "|" + cfIp.trim();
+            if (cfIp != null && !cfIp.isBlank() && isPlausibleIpLiteral(cfIp.trim()) && !isTrustedProxy(cfIp.trim())) {
+                return cfIp.trim();
             }
             String forwarded = request.getHeader("X-Forwarded-For");
             if (forwarded != null && !forwarded.isBlank()) {
@@ -176,11 +197,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
                         fallback = hop;
                     }
                     if (!isTrustedProxy(hop)) {
-                        return remote + "|" + hop;
+                        return hop;
                     }
                 }
                 if (fallback != null) {
-                    return remote + "|" + fallback;
+                    return fallback;
                 }
             }
         }
@@ -193,7 +214,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
         try {
             InetAddress addr = InetAddress.getByName(remote);
-            return addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isLinkLocalAddress();
+            if (addr.isLoopbackAddress() || addr.isSiteLocalAddress() || addr.isLinkLocalAddress()) {
+                return true;
+            }
+            byte[] bytes = addr.getAddress();
+            // RFC 6598 CGNAT (100.64.0.0/10) — używane m.in. przez wewnętrzne proxy Railway
+            if (bytes.length == 4 && (bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64) {
+                return true;
+            }
+            // IPv6 ULA (fc00::/7)
+            return bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
         } catch (Exception ex) {
             return false;
         }

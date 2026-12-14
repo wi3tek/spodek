@@ -86,7 +86,21 @@ public class LeagueService {
         Set<String> playedLeagueIds = accessService.getPlayedLeagueIds(user.getId());
         Set<String> editorLeagueIds = accessService.getEditorLeagueIds(user.getId());
 
-        List<League> visibleRaw = leagueRepository.findAll().stream()
+        Set<String> candidateLeagueIds = new LinkedHashSet<>(user.getWatchedLeagueIdsSafe());
+        candidateLeagueIds.addAll(memberLeagueIds);
+        candidateLeagueIds.addAll(editorLeagueIds);
+
+        List<Criteria> visibilityOrCriteria = new ArrayList<>();
+        visibilityOrCriteria.add(Criteria.where("visibility").regex("^PUBLIC$", "i"));
+        if (user.getId() != null && !user.getId().isBlank()) {
+            visibilityOrCriteria.add(Criteria.where("ownerId").is(user.getId()));
+        }
+        if (!candidateLeagueIds.isEmpty()) {
+            visibilityOrCriteria.add(Criteria.where("_id").in(candidateLeagueIds));
+        }
+        Query visibleQuery = new Query(new Criteria().orOperator(visibilityOrCriteria));
+
+        List<League> visibleRaw = mongoTemplate.find(visibleQuery, League.class).stream()
                 .filter(league -> accessService.canViewLeague(user, league, memberLeagueIds, editorLeagueIds))
                 .toList();
 

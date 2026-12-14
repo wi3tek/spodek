@@ -79,6 +79,12 @@ public class AdminService {
                 .collect(Collectors.toMap(Team::getId, t -> t));
     }
 
+    public List<Team> getAllTeamsSorted() {
+        return getTeamsMap().values().stream()
+                .sorted(Comparator.comparing(Team::getOverallRating, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+    }
+
     public List<Player> getPlayersForScope(String leagueId) {
         AppUser currentUser = accessService.getCurrentUser();
         return resolveScopedPlayers(currentUser, leagueId).players();

@@ -2,26 +2,31 @@ package pl.backend.spodek.service;
 
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import pl.backend.spodek.dto.LiveResponse;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 @Service
 public class LiveStreamService {
 
-    private static final int MAX_EMITTERS_PER_SEASON = 1000;
+    private static final long SSE_TIMEOUT_MS = 30 * 60 * 1000L;
+    private static final int MAX_EMITTERS_PER_SEASON = 500;
+    private static final int MAX_TOTAL_EMITTERS = 2000;
 
-    private final Map<String, List<SseEmitter>> emittersMap = new ConcurrentHashMap<>();
+    private final Map<String, Set<SseEmitter>> emittersMap = new ConcurrentHashMap<>();
+    private final AtomicInteger totalEmitters = new AtomicInteger(0);
     private final ExecutorService broadcastExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     @PreDestroy
@@ -30,17 +35,24 @@ public class LiveStreamService {
     }
 
     public SseEmitter subscribe(String seasonCode) {
-        List<SseEmitter> seasonEmitters = emittersMap.computeIfAbsent(seasonCode, k -> new CopyOnWriteArrayList<>());
-        if (seasonEmitters.size() >= MAX_EMITTERS_PER_SEASON) {
-            throw new IllegalStateException("Osiągnięto limit aktywnych widzów na żywo dla tego sezonu.");
+        if (totalEmitters.get() >= MAX_TOTAL_EMITTERS) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Osiągnięto globalny limit aktywnych widzów na żywo.");
         }
 
-        SseEmitter emitter = new SseEmitter(0L);
-        seasonEmitters.add(emitter);
+        Set<SseEmitter> seasonEmitters = emittersMap.computeIfAbsent(seasonCode, k -> ConcurrentHashMap.newKeySet());
+        if (seasonEmitters.size() >= MAX_EMITTERS_PER_SEASON) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Osiągnięto limit aktywnych widzów na żywo dla tego sezonu.");
+        }
 
-        emitter.onCompletion(() -> removeEmitter(seasonCode, emitter));
-        emitter.onTimeout(() -> removeEmitter(seasonCode, emitter));
-        emitter.onError(e -> removeEmitter(seasonCode, emitter));
+        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
+        if (seasonEmitters.add(emitter)) {
+            totalEmitters.incrementAndGet();
+        }
+
+        Runnable cleanup = () -> removeEmitter(seasonCode, emitter);
+        emitter.onCompletion(cleanup);
+        emitter.onTimeout(cleanup);
+        emitter.onError(e -> cleanup.run());
 
         try {
             emitter.send(SseEmitter.event().name("INIT").data("Connected to Kanapa Live!"));
@@ -51,11 +63,13 @@ public class LiveStreamService {
     }
 
     private void removeEmitter(String seasonCode, SseEmitter emitter) {
-        List<SseEmitter> list = emittersMap.get(seasonCode);
-        if (list != null) {
-            list.remove(emitter);
-            if (list.isEmpty()) {
-                emittersMap.remove(seasonCode, list);
+        Set<SseEmitter> set = emittersMap.get(seasonCode);
+        if (set != null) {
+            if (set.remove(emitter)) {
+                totalEmitters.updateAndGet(c -> Math.max(0, c - 1));
+            }
+            if (set.isEmpty()) {
+                emittersMap.remove(seasonCode, set);
             }
         }
     }
@@ -64,12 +78,12 @@ public class LiveStreamService {
         if (seasonCode == null || seasonCode.isBlank()) {
             return false;
         }
-        List<SseEmitter> emitters = emittersMap.get(seasonCode);
+        Set<SseEmitter> emitters = emittersMap.get(seasonCode);
         return emitters != null && !emitters.isEmpty();
     }
 
     public void broadcastUpdate(String seasonCode, LiveResponse liveResponse) {
-        List<SseEmitter> emitters = emittersMap.get(seasonCode);
+        Set<SseEmitter> emitters = emittersMap.get(seasonCode);
         if (emitters == null || emitters.isEmpty()) {
             return;
         }

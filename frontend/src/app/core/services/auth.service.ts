@@ -115,7 +115,8 @@ export class AuthService implements OnDestroy {
   public sessionTimeLeft = signal<number | null>(null);
   public showSessionWarning = signal<boolean>(false);
 
-  private timerRef: ReturnType<typeof setInterval> | null = null;
+  private silentRefreshTimerRef: ReturnType<typeof setTimeout> | null = null;
+  private expiryTimerRef: ReturnType<typeof setTimeout> | null = null;
   private authConfig$?: Observable<AuthConfig>;
   private refreshInFlight$?: Observable<AuthResponse | null>;
   private tokenExpiresAtMs: number | null = null;
@@ -391,49 +392,46 @@ export class AuthService implements OnDestroy {
     this.showSessionWarning.set(false);
     const expiresAtMs = this.tokenExpiresAtMs ?? Date.now() + expiresInSeconds * 1000;
     this.silentRefreshAttemptedForExpMs = null;
-    this.updateTimeLeft(expiresAtMs);
 
-    this.timerRef = setInterval(() => {
-      this.updateTimeLeft(expiresAtMs);
-    }, 1000);
+    const now = Date.now();
+    const msUntilExpiry = Math.max(0, expiresAtMs - now);
+    this.sessionTimeLeft.set(Math.floor(msUntilExpiry / 1000));
+
+    const msUntilSilentRefresh = Math.max(0, msUntilExpiry - this.silentRefreshLeadSeconds * 1000);
+    if (msUntilSilentRefresh === 0) {
+      this.triggerSilentRefresh(expiresAtMs, msUntilExpiry === 0);
+    } else {
+      this.silentRefreshTimerRef = setTimeout(() => {
+        this.triggerSilentRefresh(expiresAtMs, false);
+      }, msUntilSilentRefresh);
+    }
+
+    if (msUntilExpiry > 0) {
+      this.expiryTimerRef = setTimeout(() => {
+        this.sessionTimeLeft.set(0);
+        this.triggerSilentRefresh(expiresAtMs, true);
+      }, msUntilExpiry);
+    }
   }
 
-  private updateTimeLeft(expiresAtMs: number) {
-    const now = Date.now();
-    const left = Math.max(0, Math.floor((expiresAtMs - now) / 1000));
-    this.sessionTimeLeft.set(left);
-
-    // Proaktywny, cichy refresh sesji w tle bez przerywania pracy komunikatem "DOGRYWKA"
-    if (
-      left <= this.silentRefreshLeadSeconds &&
-      this.silentRefreshAttemptedForExpMs !== expiresAtMs
-    ) {
-      this.silentRefreshAttemptedForExpMs = expiresAtMs;
-      this.trySilentRefresh().subscribe({
-        next: (res) => {
-          if (!res && left === 0) {
-            this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
-          }
-        },
-        error: () => {
-          // Błąd sieciowy — ponowimy przy left === 0 lub powrocie karty
-        },
-      });
+  private triggerSilentRefresh(expiresAtMs: number, isExpired: boolean) {
+    if (!isExpired && this.silentRefreshAttemptedForExpMs === expiresAtMs) {
+      return;
     }
-
-    if (left === 0) {
-      this.clearTimer();
-      this.trySilentRefresh().subscribe({
-        next: (res) => {
-          if (!res) {
-            this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
-          }
-        },
-        error: () => {
+    this.silentRefreshAttemptedForExpMs = expiresAtMs;
+    this.trySilentRefresh().subscribe({
+      next: (res) => {
+        if (!res && isExpired) {
+          this.logout('Czas sesji dobiegł końca. Zaloguj się ponownie.');
+        }
+      },
+      error: () => {
+        if (isExpired) {
+          this.sessionTimeLeft.set(0);
           this.showSessionWarning.set(true);
-        },
-      });
-    }
+        }
+      },
+    });
   }
 
   public refreshToken() {
@@ -499,9 +497,13 @@ export class AuthService implements OnDestroy {
   }
 
   private clearTimer() {
-    if (this.timerRef) {
-      clearInterval(this.timerRef);
-      this.timerRef = null;
+    if (this.silentRefreshTimerRef) {
+      clearTimeout(this.silentRefreshTimerRef);
+      this.silentRefreshTimerRef = null;
+    }
+    if (this.expiryTimerRef) {
+      clearTimeout(this.expiryTimerRef);
+      this.expiryTimerRef = null;
     }
   }
 

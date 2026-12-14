@@ -27,10 +27,12 @@ import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -57,7 +59,10 @@ public class MatchService {
     private final CacheEvictionService cacheEvictionService;
 
     private static final long RECENT_MILESTONE_TTL_MINUTES = 5;
-    private final Map<String, List<MilestoneEventDto>> recentSeasonMilestones = new ConcurrentHashMap<>();
+    private final Cache<String, List<MilestoneEventDto>> recentSeasonMilestones = Caffeine.newBuilder()
+            .expireAfterWrite(RECENT_MILESTONE_TTL_MINUTES, TimeUnit.MINUTES)
+            .maximumSize(500)
+            .build();
 
     public record MatchSaveResult(Match match, List<MilestoneEventDto> milestones) {}
 
@@ -495,7 +500,7 @@ public class MatchService {
             return List.of();
         }
         LocalDateTime cutoff = LocalDateTime.now().minusMinutes(RECENT_MILESTONE_TTL_MINUTES);
-        List<MilestoneEventDto> events = recentSeasonMilestones.get(seasonId);
+        List<MilestoneEventDto> events = recentSeasonMilestones.getIfPresent(seasonId);
         if (events == null || events.isEmpty()) {
             return List.of();
         }
@@ -503,7 +508,7 @@ public class MatchService {
                 .filter(e -> e.achievedAt() != null && !e.achievedAt().isBefore(cutoff))
                 .toList();
         if (active.isEmpty()) {
-            recentSeasonMilestones.remove(seasonId);
+            recentSeasonMilestones.invalidate(seasonId);
         } else if (active.size() != events.size()) {
             recentSeasonMilestones.put(seasonId, new ArrayList<>(active));
         }
@@ -515,7 +520,7 @@ public class MatchService {
             return;
         }
         LocalDateTime cutoff = LocalDateTime.now().minusMinutes(RECENT_MILESTONE_TTL_MINUTES);
-        recentSeasonMilestones.compute(seasonId, (key, existing) -> {
+        recentSeasonMilestones.asMap().compute(seasonId, (key, existing) -> {
             Map<String, MilestoneEventDto> merged = new LinkedHashMap<>();
             if (existing != null) {
                 for (MilestoneEventDto item : existing) {
@@ -536,7 +541,7 @@ public class MatchService {
             return;
         }
         String prefix = matchId + ":";
-        recentSeasonMilestones.computeIfPresent(seasonId, (key, existing) -> {
+        recentSeasonMilestones.asMap().computeIfPresent(seasonId, (key, existing) -> {
             List<MilestoneEventDto> remaining = existing.stream()
                     .filter(e -> e.id() == null || !e.id().startsWith(prefix))
                     .toList();

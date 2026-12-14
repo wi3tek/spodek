@@ -522,7 +522,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const wasDrawLocked = this.isCupDrawLocked();
     this.season.set(res.season);
     this.seasonId.set(res.season.id);
-    const sorted = res.matches.sort(
+    const sorted = [...(res.matches ?? [])].sort(
       (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
     this.matches.set(sorted);

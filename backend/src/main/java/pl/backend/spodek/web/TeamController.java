@@ -32,7 +32,7 @@ public class TeamController {
 
     @GetMapping
     public List<TeamResponse> getAllTeams() {
-        return teamRepository.findAll(Sort.by(Sort.Direction.DESC, "overallRating")).stream()
+        return adminService.getAllTeamsSorted().stream()
                 .map(mapper::toTeamResponse)
                 .toList();
     }
