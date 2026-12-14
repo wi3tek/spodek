@@ -474,25 +474,7 @@ public class LeagueService {
     }
 
     private Set<String> resolveAllowedGuestManagerIds(AppUser currentUser, League league) {
-        Set<String> managerIds = new LinkedHashSet<>();
-        if (currentUser != null && currentUser.getId() != null && !currentUser.getId().isBlank()) {
-            managerIds.add(currentUser.getId());
-        }
-        if (league.getOwnerId() != null && !league.getOwnerId().isBlank()) {
-            managerIds.add(league.getOwnerId());
-        }
-        seasonRepository.findByLeagueId(league.getId()).forEach(season ->
-                managerIds.addAll(season.getEditorUserIdsSafe())
-        );
-        Set<String> rosterIds = league.getRosterPlayerIdsSafe();
-        if (!rosterIds.isEmpty()) {
-            playerRepository.findAllById(rosterIds).forEach(p -> {
-                if (p.getUserId() != null && !p.getUserId().isBlank()) {
-                    managerIds.add(p.getUserId());
-                }
-            });
-        }
-        return managerIds;
+        return accessService.resolveAllowedGuestManagerIds(currentUser, league);
     }
 
     public Player addUserToRoster(String leagueId, String userId) {

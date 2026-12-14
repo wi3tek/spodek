@@ -18,6 +18,7 @@ import pl.backend.spodek.mapper.RestEntityMapper;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Season;
+import pl.backend.spodek.repository.UserIdNameProjection;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.CupBracketService;
@@ -48,8 +49,15 @@ public class SeasonController {
     public List<SeasonResponse> getSeasonsByLeague(@PathVariable String leagueId) {
         AppUser user = accessService.getCurrentUser();
         League league = accessService.assertCanViewLeague(user, leagueId);
-        return seasonService.getSeasonsByLeague(leagueId).stream()
-                .map(s -> toScopedSeasonResponse(s, league, user))
+        List<Season> seasons = seasonService.getSeasonsByLeague(leagueId);
+        List<String> cupSeasonIds = seasons.stream()
+                .filter(Season::isCup)
+                .map(Season::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .toList();
+        Set<String> seasonsWithMatches = seasonService.getSeasonIdsWithMatches(cupSeasonIds);
+        return seasons.stream()
+                .map(s -> toScopedSeasonResponse(s, league, user, seasonsWithMatches.contains(s.getId())))
                 .toList();
     }
 
@@ -82,6 +90,11 @@ public class SeasonController {
     }
 
     private SeasonResponse toScopedSeasonResponse(Season season, League league, AppUser user) {
+        boolean hasPlayedMatches = season.isCup() && seasonService.hasPlayedMatches(season.getId());
+        return toScopedSeasonResponse(season, league, user, hasPlayedMatches);
+    }
+
+    private SeasonResponse toScopedSeasonResponse(Season season, League league, AppUser user, boolean hasPlayedMatches) {
         SeasonResponse base = mapper.toSeasonResponse(season);
         boolean canManage = accessService.canManageLeague(user, league);
         boolean isEditor = user != null && user.getId() != null && season.getEditorUserIdsSafe().contains(user.getId());
@@ -89,7 +102,6 @@ public class SeasonController {
 
         String exposedLiveCode = (isPublic || canManage || isEditor) ? base.liveCode() : null;
         Set<String> exposedEditors = canManage ? base.editorUserIds() : Set.of();
-        boolean hasPlayedMatches = season.isCup() && seasonService.hasPlayedMatches(season.getId());
         SeasonService.CupChampions champions = season.isCup()
                 ? seasonService.resolveCupChampions(season)
                 : SeasonService.CupChampions.EMPTY;
@@ -308,10 +320,9 @@ public class SeasonController {
     @GetMapping("/league/{leagueId}/editor-candidates")
     public List<AdminUserDtos.UserLookupResponse> getEditorCandidates(@PathVariable String leagueId) {
         League league = accessService.assertCanManageLeague(leagueId);
-        return userRepository.findAll().stream()
-                .filter(accessService::canPlayOrOrganize)
+        return userRepository.findEditorCandidateProjections().stream()
                 .filter(u -> league.getOwnerId() == null || !league.getOwnerId().equals(u.getId()))
-                .sorted(Comparator.comparing(AppUser::getName, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparing(UserIdNameProjection::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
                 .map(u -> new AdminUserDtos.UserLookupResponse(u.getId(), u.getName()))
                 .toList();
     }

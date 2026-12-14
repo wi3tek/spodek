@@ -2,6 +2,11 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
+import org.springframework.data.mongodb.core.aggregation.SetOperators;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
@@ -10,6 +15,7 @@ import pl.backend.spodek.dto.GuestDtos.ManagedGuestResponse;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Friendship;
+import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.repository.FriendshipRepository;
 import pl.backend.spodek.repository.MatchRepository;
@@ -17,8 +23,12 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
 
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 
 @Slf4j
@@ -34,6 +44,7 @@ public class GuestManagementService {
     private final NotificationService notificationService;
     private final PlayerLinkService playerLinkService;
     private final LimitsProperties limitsProperties;
+    private final MongoTemplate mongoTemplate;
 
     public long countManaged(String userId) {
         return playerRepository.countByManagedByUserIdAndUserIdIsNull(userId);
@@ -81,18 +92,18 @@ public class GuestManagementService {
 
     public List<ManagedGuestResponse> listManaged() {
         AppUser currentUser = accessService.getCurrentUser();
-        return playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
+        List<Player> players = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
-                .map(this::toResponse)
                 .toList();
+        return toResponses(players);
     }
 
     public GuestListResponse getManagedOverview() {
         AppUser currentUser = accessService.getCurrentUser();
-        List<ManagedGuestResponse> guests = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
+        List<Player> players = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
-                .map(this::toResponse)
                 .toList();
+        List<ManagedGuestResponse> guests = toResponses(players);
         long managedCount = guests.stream().filter(g -> !g.inheritedGuest()).count();
         long inheritedCount = guests.stream().filter(ManagedGuestResponse::inheritedGuest).count();
         return new GuestListResponse(
@@ -113,18 +124,18 @@ public class GuestManagementService {
         if (!friends) {
             throw new AccessDeniedException("Goście są widoczni tylko dla znajomych");
         }
-        return playerRepository.findByManagedByUserIdAndUserIdIsNull(friendUserId).stream()
+        List<Player> players = playerRepository.findByManagedByUserIdAndUserIdIsNull(friendUserId).stream()
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
-                .map(this::toResponse)
                 .toList();
+        return toResponses(players);
     }
 
     public List<ManagedGuestResponse> listOrphans() {
-        return playerRepository.findByUserIdIsNull().stream()
+        List<Player> players = playerRepository.findByUserIdIsNull().stream()
                 .filter(p -> p.getManagedByUserId() == null || p.getManagedByUserId().isBlank())
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
-                .map(this::toResponse)
                 .toList();
+        return toResponses(players);
     }
 
     public ManagedGuestResponse transferManagement(String playerId, String toUserId) {
@@ -191,12 +202,70 @@ public class GuestManagementService {
         return toResponse(saved);
     }
 
+    private List<ManagedGuestResponse> toResponses(List<Player> players) {
+        if (players == null || players.isEmpty()) {
+            return List.of();
+        }
+        List<String> ids = players.stream()
+                .map(Player::getId)
+                .filter(id -> id != null && !id.isBlank())
+                .toList();
+        Map<String, Long> matchCounts = countMatchesByPlayerIds(ids);
+        return players.stream()
+                .map(p -> toResponse(p, matchCounts.getOrDefault(p.getId(), 0L)))
+                .toList();
+    }
+
+    private Map<String, Long> countMatchesByPlayerIds(Collection<String> playerIds) {
+        if (playerIds == null || playerIds.isEmpty()) {
+            return Map.of();
+        }
+        if (mongoTemplate == null) {
+            Map<String, Long> fallback = new HashMap<>(playerIds.size() * 2);
+            for (String id : playerIds) {
+                fallback.put(id, matchRepository.countByPlayerInvolvement(id));
+            }
+            return fallback;
+        }
+        Criteria involved = new Criteria().orOperator(
+                Criteria.where("homeSide.players.playerId").in(playerIds),
+                Criteria.where("awaySide.players.playerId").in(playerIds)
+        );
+        Aggregation agg = Aggregation.newAggregation(
+                Aggregation.match(involved),
+                Aggregation.project().and(
+                        SetOperators.SetUnion.arrayAsSet(
+                                ConditionalOperators.ifNull("homeSide.players.playerId").then(Collections.emptyList())
+                        ).union(
+                                ConditionalOperators.ifNull("awaySide.players.playerId").then(Collections.emptyList())
+                        )
+                ).as("playerIds"),
+                Aggregation.unwind("playerIds"),
+                Aggregation.match(Criteria.where("playerIds").in(playerIds)),
+                Aggregation.group("playerIds").count().as("matchesCount")
+        );
+        List<PlayerMatchCount> rows = mongoTemplate.aggregate(agg, Match.class, PlayerMatchCount.class).getMappedResults();
+        Map<String, Long> counts = new HashMap<>(rows.size() * 2);
+        for (PlayerMatchCount row : rows) {
+            if (row.id() != null) {
+                counts.put(row.id(), row.matchesCount());
+            }
+        }
+        return counts;
+    }
+
+    private record PlayerMatchCount(String id, long matchesCount) {}
+
     private ManagedGuestResponse toResponse(Player p) {
+        return toResponse(p, matchRepository.countByPlayerInvolvement(p.getId()));
+    }
+
+    private ManagedGuestResponse toResponse(Player p, long matchesCount) {
         return new ManagedGuestResponse(
                 p.getId(),
                 p.getAlias(),
                 p.getImageUrl(),
-                matchRepository.countByPlayerInvolvement(p.getId()),
+                matchesCount,
                 p.getManagedByUserId(),
                 p.isInheritedGuest(),
                 p.getCreatedAt()

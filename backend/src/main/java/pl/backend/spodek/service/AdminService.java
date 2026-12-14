@@ -2,7 +2,6 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -55,6 +54,7 @@ public class AdminService {
     private final AliasPolicyService aliasPolicyService;
     private final LeaguePlayerAliasService leaguePlayerAliasService;
     private final PlayerLinkService playerLinkService;
+    private final CacheEvictionService cacheEvictionService;
 
     @Cacheable(value = "playersCache")
     public Map<String, Player> getPlayersMap() {
@@ -201,7 +201,6 @@ public class AdminService {
         );
     }
 
-    @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
     public Player savePlayer(Player player) {
         AppUser currentUser = accessService.getCurrentUser();
 
@@ -214,6 +213,7 @@ public class AdminService {
 
             assertCanModifyPlayer(currentUser, existing, "Brak uprawnień do edycji tego gracza");
 
+            Player saved;
             if (existing.getUserId() != null && !existing.getUserId().isBlank()) {
                 AppUser owner = existing.getUserId().equals(currentUser.getId())
                         ? currentUser
@@ -221,16 +221,19 @@ public class AdminService {
                                 .orElseThrow(() -> new NoSuchElementException("Konto gracza nie istnieje"));
                 existing.setImageUrl(cleanImageUrl);
                 existing.setLeagueId(null);
-                return aliasPolicyService.changeGlobalAlias(owner, existing, cleanAlias);
+                saved = aliasPolicyService.changeGlobalAlias(owner, existing, cleanAlias);
+            } else {
+                assertAliasUnique(cleanAlias, existing);
+                existing.setAlias(cleanAlias);
+                existing.syncAliasNormalized();
+                existing.setImageUrl(cleanImageUrl);
+                existing.setLeagueId(null);
+                saved = playerRepository.save(existing);
             }
-
-            assertAliasUnique(cleanAlias, existing);
-
-            existing.setAlias(cleanAlias);
-            existing.syncAliasNormalized();
-            existing.setImageUrl(cleanImageUrl);
-            existing.setLeagueId(null);
-            return playerRepository.save(existing);
+            if (cacheEvictionService != null) {
+                cacheEvictionService.evictForPlayer(saved.getId(), List.of());
+            }
+            return saved;
         }
 
         if (!canCreateGuestPlayer(currentUser)) {
@@ -263,10 +266,12 @@ public class AdminService {
         guestManagementService.assertCanManageMore(currentUser);
         player.setManagedByUserId(currentUser.getId());
         assertAliasUnique(cleanAlias, player);
-        log.info("🧹 [CACHE EVICT] Zmiana w graczach - czyszczę cache.");
         Player saved = playerRepository.save(player);
         if (targetRosterLeague != null && targetRosterLeague.getRosterPlayerIdsSafe().add(saved.getId())) {
             leagueRepository.save(targetRosterLeague);
+        }
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForNewPlayer(targetRosterLeague != null ? targetRosterLeague.getId() : null);
         }
         return saved;
     }
@@ -349,9 +354,13 @@ public class AdminService {
         }
     }
 
-    @CacheEvict(value = { "teamsCache", "liveResponse", "stats", "teamStats" }, allEntries = true)
     public Team saveTeam(Team team) {
-        return normalizeAndSaveTeam(team);
+        boolean isUpdate = team.getId() != null && !team.getId().isBlank();
+        Team saved = normalizeAndSaveTeam(team);
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForTeams(isUpdate && saved.getId() != null ? List.of(saved.getId()) : List.of());
+        }
+        return saved;
     }
 
     private Team normalizeAndSaveTeam(Team team) {
@@ -400,7 +409,6 @@ public class AdminService {
         return trimmed != null ? trimmed.toUpperCase(Locale.ROOT) : null;
     }
 
-    @CacheEvict(value = { "teamsCache", "liveResponse", "stats", "teamStats" }, allEntries = true)
     public Team quickCreateTeamForLeague(String leagueId, RestDtos.QuickTeamCreateRequest request) {
         accessService.assertCanManageLeague(leagueId);
         String cleanName = InputSanitizer.trimBounded(request.name(), "Nazwa drużyny", 80, true);
@@ -439,7 +447,11 @@ public class AdminService {
         team.setDefenseRating(defense);
         team.setOverallRating(overall);
 
-        return normalizeAndSaveTeam(team);
+        Team saved = normalizeAndSaveTeam(team);
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForTeams(List.of());
+        }
+        return saved;
     }
 
     private RatingBounds resolveTeamRatingBounds() {
@@ -479,22 +491,37 @@ public class AdminService {
             int minOverall, int maxOverall
     ) {}
 
-    @CacheEvict(value = { "teamsCache", "liveResponse", "stats", "teamStats" }, allEntries = true)
     public void importTeams(List<Team> teams) {
-        log.info("🧹 [CACHE EVICT] Import drużyn - czyszczę cache.");
+        if (teams == null || teams.isEmpty()) {
+            return;
+        }
+        Set<Integer> assetIds = teams.stream()
+                .map(Team::getAssetId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        Map<Integer, Team> existingByAssetId = assetIds.isEmpty()
+                ? Map.of()
+                : teamRepository.findByAssetIdIn(assetIds).stream()
+                        .filter(t -> t.getAssetId() != null)
+                        .collect(Collectors.toMap(Team::getAssetId, t -> t, (a, b) -> a));
+
+        Set<String> updatedTeamIds = new LinkedHashSet<>();
         teams.forEach(t -> {
             if (t.getAssetId() != null && t.getAssetId() > 0) {
-                teamRepository.findByAssetId(t.getAssetId()).ifPresentOrElse(
-                        existing -> {
-                            existing.setName(t.getName());
-                            existing.setAttackRating(t.getAttackRating());
-                            existing.setMidfieldRating(t.getMidfieldRating());
-                            existing.setDefenseRating(t.getDefenseRating());
-                            existing.setOverallRating(t.getOverallRating());
-                            normalizeAndSaveTeam(existing);
-                        },
-                        () -> normalizeAndSaveTeam(t)
-                );
+                Team existing = existingByAssetId.get(t.getAssetId());
+                if (existing != null) {
+                    existing.setName(t.getName());
+                    existing.setAttackRating(t.getAttackRating());
+                    existing.setMidfieldRating(t.getMidfieldRating());
+                    existing.setDefenseRating(t.getDefenseRating());
+                    existing.setOverallRating(t.getOverallRating());
+                    Team saved = normalizeAndSaveTeam(existing);
+                    if (saved.getId() != null) {
+                        updatedTeamIds.add(saved.getId());
+                    }
+                } else {
+                    existingByAssetId.put(t.getAssetId(), normalizeAndSaveTeam(t));
+                }
             } else {
                 t.setAssetId(null);
                 if (t.getOverallRating() == null) t.setOverallRating(75);
@@ -504,9 +531,11 @@ public class AdminService {
                 normalizeAndSaveTeam(t);
             }
         });
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForTeams(updatedTeamIds);
+        }
     }
 
-    @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
     public void deletePlayer(String id) {
         Player existing = playerRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Gracz nie istnieje"));
@@ -520,6 +549,9 @@ public class AdminService {
                     ? previous
                     : playerLinkService.resolveFallbackManager(id, existing.getUserId());
             playerLinkService.unlinkToInheritedGuest(existing, managerId);
+            if (cacheEvictionService != null) {
+                cacheEvictionService.evictForPlayer(id, List.of());
+            }
             return;
         }
 
@@ -527,6 +559,12 @@ public class AdminService {
         if (playerMatches > 0) {
             throw new IllegalStateException("Gracz ma rozegrane mecze — profil pozostaje w bazie dla spójności statystyk.");
         }
+
+        List<String> rosterLeagueIds = mongoTemplate.find(new Query(Criteria.where("rosterPlayerIds").is(id)), League.class)
+                .stream()
+                .map(League::getId)
+                .filter(Objects::nonNull)
+                .toList();
 
         mongoTemplate.updateMulti(
                 new Query(Criteria.where("presentPlayerIds").is(id)),
@@ -545,5 +583,8 @@ public class AdminService {
         existing.setInheritedGuest(true);
         existing.setUnlinkedAt(LocalDateTime.now());
         playerRepository.save(existing);
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForPlayer(id, rosterLeagueIds);
+        }
     }
 }

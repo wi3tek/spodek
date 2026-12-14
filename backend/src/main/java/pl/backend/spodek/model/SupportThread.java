@@ -43,6 +43,7 @@ public class SupportThread extends BaseDocument {
     private boolean unreadByAdmin;
     private boolean unreadByUser;
 
+    @Indexed
     private String linkedPlayerId;
 
     @Builder.Default

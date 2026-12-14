@@ -108,20 +108,18 @@ public class FriendService {
         }
 
         Set<String> matchedUserIds = new LinkedHashSet<>();
-        for (Player p : playerRepository.findByUserIdIsNotNull()) {
+        for (Player p : playerRepository.findTop20ByAliasNormalizedContainingAndUserIdIsNotNull(query)) {
             if (p.getUserId() == null || p.getUserId().isBlank() || excludedIds.contains(p.getUserId())) {
                 continue;
             }
-            if (p.getAlias() != null && p.getAlias().toLowerCase(Locale.ROOT).contains(query)) {
-                matchedUserIds.add(p.getUserId());
-            }
+            matchedUserIds.add(p.getUserId());
         }
 
-        for (AppUser u : userRepository.findAll()) {
-            if (excludedIds.contains(u.getId())) continue;
-            if (u.getName() != null && u.getName().toLowerCase(Locale.ROOT).contains(query)) {
-                matchedUserIds.add(u.getId());
+        for (AppUser u : userRepository.findTop20ByNameContainingIgnoreCase(query)) {
+            if (excludedIds.contains(u.getId())) {
+                continue;
             }
+            matchedUserIds.add(u.getId());
         }
 
         if (matchedUserIds.isEmpty()) {
@@ -300,18 +298,32 @@ public class FriendService {
         Map<String, League> leaguesById = leagueRepository.findAllById(myLeagueIds).stream()
                 .collect(Collectors.toMap(League::getId, l -> l));
 
-        Map<String, Player> allPlayersById = playerRepository.findAll().stream()
-                .collect(Collectors.toMap(Player::getId, p -> p));
+        Map<String, List<Match>> matchesByLeague = new LinkedHashMap<>();
+        Set<String> involvedPlayerIds = new HashSet<>();
+        for (String leagueId : myLeagueIds) {
+            if (!leaguesById.containsKey(leagueId)) continue;
+            List<Match> matches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
+            matchesByLeague.put(leagueId, matches);
+            for (Match m : matches) {
+                collectPlayerIdsFromSide(m.getHomeSide(), involvedPlayerIds);
+                collectPlayerIdsFromSide(m.getAwaySide(), involvedPlayerIds);
+            }
+        }
+
+        Map<String, Player> playersById = involvedPlayerIds.isEmpty()
+                ? Map.of()
+                : playerRepository.findAllById(involvedPlayerIds).stream()
+                        .collect(Collectors.toMap(Player::getId, p -> p));
 
         Map<String, Set<String>> sharedLeagueNamesByUser = new LinkedHashMap<>();
 
         for (String leagueId : myLeagueIds) {
             League league = leaguesById.get(leagueId);
             if (league == null) continue;
-            List<Match> matches = matchRepository.findByLeagueIdAndFinished(leagueId, true);
+            List<Match> matches = matchesByLeague.getOrDefault(leagueId, List.of());
             for (Match m : matches) {
-                collectUsersFromSide(m.getHomeSide(), allPlayersById, me.getId(), excludedOtherIds, league.getName(), sharedLeagueNamesByUser);
-                collectUsersFromSide(m.getAwaySide(), allPlayersById, me.getId(), excludedOtherIds, league.getName(), sharedLeagueNamesByUser);
+                collectUsersFromSide(m.getHomeSide(), playersById, me.getId(), excludedOtherIds, league.getName(), sharedLeagueNamesByUser);
+                collectUsersFromSide(m.getAwaySide(), playersById, me.getId(), excludedOtherIds, league.getName(), sharedLeagueNamesByUser);
             }
             if (league.getOwnerId() != null && !league.getOwnerId().equals(me.getId()) && !excludedOtherIds.contains(league.getOwnerId())) {
                 sharedLeagueNamesByUser.computeIfAbsent(league.getOwnerId(), k -> new LinkedHashSet<>()).add(league.getName());
@@ -345,6 +357,15 @@ public class FriendService {
                 .toList();
     }
 
+    private void collectPlayerIdsFromSide(Match.MatchSide side, Set<String> targetPlayerIds) {
+        if (side == null || side.getPlayers() == null) return;
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            if (ps.getPlayerId() != null && !ps.getPlayerId().isBlank()) {
+                targetPlayerIds.add(ps.getPlayerId());
+            }
+        }
+    }
+
     private void collectUsersFromSide(
             Match.MatchSide side,
             Map<String, Player> allPlayersById,
@@ -365,8 +386,8 @@ public class FriendService {
     private Map<String, List<FriendPlayerBadge>> loadPlayersByUserIds(Set<String> userIds) {
         if (userIds == null || userIds.isEmpty()) return Map.of();
         Map<String, List<FriendPlayerBadge>> map = new HashMap<>();
-        for (Player p : playerRepository.findAll()) {
-            if (p.getUserId() != null && userIds.contains(p.getUserId())) {
+        for (Player p : playerRepository.findByUserIdIn(userIds)) {
+            if (p.getUserId() != null) {
                 map.computeIfAbsent(p.getUserId(), k -> new ArrayList<>())
                         .add(new FriendPlayerBadge(p.getId(), p.getAlias(), p.getImageUrl()));
             }

@@ -54,7 +54,7 @@ public final class RestDtos {
             @Size(max = 40) String groupId,
             @Size(max = 80) String name,
             @Min(1) @Max(128) Integer maxSize,
-            @Valid List<CupEntryDto> entries
+            @Size(max = 128) @Valid List<CupEntryDto> entries
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -116,14 +116,14 @@ public final class RestDtos {
             Boolean playerTableEnabled,
             @Size(max = 30) String playerTableSortBy,
             @Min(2) @Max(8) Integer potCount,
-            Map<String, Integer> potByEntryId,
+            @Size(max = 256) Map<String, Integer> potByEntryId,
             @Size(max = 30) String drawStatus,
-            List<Integer> drawnPots,
-            List<String> drawnEntryIds,
+            @Size(max = 16) List<Integer> drawnPots,
+            @Size(max = 256) List<String> drawnEntryIds,
             CupDrawEventDto lastDrawEvent,
-            @Valid List<CupGroupConfigDto> cupGroups,
-            @Valid List<CupBracketSlotDto> cupBracketSlots,
-            @Valid List<CupEntryDto> entries
+            @Size(max = 32) @Valid List<CupGroupConfigDto> cupGroups,
+            @Size(max = 256) @Valid List<CupBracketSlotDto> cupBracketSlots,
+            @Size(max = 256) @Valid List<CupEntryDto> entries
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -137,7 +137,7 @@ public final class RestDtos {
             @Size(max = 1024) String logoUrl,
             @Size(max = 40) String matchmakingMode,
             LocalDateTime endDate,
-            Set<String> editorUserIds,
+            @Size(max = 100) Set<String> editorUserIds,
             @Size(max = 20) String competitionType,
             @Valid CupConfigDto cupConfig,
             @Size(max = 20) String matchFormat
@@ -192,7 +192,7 @@ public final class RestDtos {
             @Valid MatchSideInput homeSide,
             @Valid MatchSideInput awaySide,
             boolean finished,
-            List<String> comments,
+            @Size(max = 50) List<@Size(max = 500) String> comments,
             @Size(max = 40) String cupStage,
             @Size(max = 40) String cupGroupId,
             @Size(max = 80) String cupFixtureId,

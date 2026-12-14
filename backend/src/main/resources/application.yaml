@@ -153,8 +153,8 @@ app:
     cookie-secure: true
     cookie-domain: ${AUTH_COOKIE_DOMAIN:.spoda.top}
   admin:
-    email: ${ADMIN_EMAIL:pwietdev@gmail.com}
-    emails: ${ADMIN_EMAILS:pwietdev@gmail.com}
+    email: ${ADMIN_EMAIL:}
+    emails: ${ADMIN_EMAILS:}
     password: ${ADMIN_PASSWORD:}
     name: ${ADMIN_NAME:admin}
   cors:

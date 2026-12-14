@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   Input,
   OnChanges,
   SimpleChanges,
@@ -10,7 +11,9 @@ import {
   ViewChild,
   ElementRef,
   OnDestroy,
+  ViewEncapsulation,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { TeamStatsResponse, TeamStatsService } from '../../core/services/team-stats.service';
 import { CommonService } from '../../core/services/common.service';
@@ -27,7 +30,8 @@ import { Router } from '@angular/router';
   imports: [CommonModule, SpodaLoaderComponent, TeamCrestComponent],
   providers: [DecimalPipe],
   templateUrl: './team-stats.component.html',
-  styleUrls: ['./team-stats.component.scss'],
+  styleUrls: ['../../../../node_modules/leaflet/dist/leaflet.css', './team-stats.component.scss'],
+  encapsulation: ViewEncapsulation.None,
 })
 export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() leagueId?: string | null;
@@ -37,6 +41,7 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   @ViewChild('mapContainer', { static: false }) mapContainer!: ElementRef;
 
+  private destroyRef = inject(DestroyRef);
   private teamStatsService = inject(TeamStatsService);
   private router = inject(Router);
   public commonService = inject(CommonService);
@@ -62,7 +67,7 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
     document.addEventListener('visibilitychange', this.visibilityHandler);
     effect(() => {
       this.commonService.useTeamShield();
-      if (this.statsData() && this.mapContainer?.nativeElement) {
+      if (this.statsData()) {
         setTimeout(() => this.initMap(), 0);
       }
     });
@@ -110,11 +115,11 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
 
     this.teamStatsService
       .getStats(this.leagueId, this.seasonId || '', this.isReadOnlyMode, this.seasonCode)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
           this.statsData.set(data);
           this.isLoading.set(false);
-          setTimeout(() => this.initMap(), 150);
         },
         error: () => this.isLoading.set(false),
       });

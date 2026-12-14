@@ -46,6 +46,7 @@ public class League extends BaseDocument {
     @Deprecated(since = "2027-01-01", forRemoval = true)
     private String matchFormat;
 
+    @Indexed
     @Builder.Default
     private Set<String> rosterPlayerIds = new LinkedHashSet<>();
 

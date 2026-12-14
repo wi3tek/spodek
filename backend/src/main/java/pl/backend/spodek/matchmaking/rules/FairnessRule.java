@@ -6,23 +6,37 @@ import pl.backend.spodek.matchmaking.model.MatchContext;
 import pl.backend.spodek.matchmaking.model.PlayerContext;
 import pl.backend.spodek.matchmaking.model.RuleResult;
 
+import java.util.List;
+import java.util.Map;
+
 @Component
 public class FairnessRule implements MatchScoringRule {
     @Override
     public RuleResult evaluate(MatchContext context, MatchmakingProperties properties) {
-        // Tu również możemy użyć mapToInt dla zachowania spójności
-        int maxPitchPlayed = context.getAllPlayers().stream()
-                .mapToInt(PlayerContext::getTotalPlayed)
-                .max()
-                .orElse(0);
+        PlayerContext h1 = context.home1();
+        PlayerContext h2 = context.home2();
+        PlayerContext a1 = context.away1();
+        PlayerContext a2 = context.away2();
+        int maxPitchPlayed = Math.max(
+                Math.max(h1.getTotalPlayed(), h2.getTotalPlayed()),
+                Math.max(a1.getTotalPlayed(), a2.getTotalPlayed())
+        );
 
-        // ZMIANA: używamy mapToInt() zamiast map()
-        int minBenchPlayed = context.benchIds().stream()
-                .mapToInt(id -> context.contextMap().get(id).getTotalPlayed())
-                .min()
-                .orElse(Integer.MAX_VALUE);
+        List<String> benchIds = context.benchIds();
+        if (benchIds.isEmpty()) {
+            return new RuleResult(0, null);
+        }
 
-        if (!context.benchIds().isEmpty() && maxPitchPlayed > minBenchPlayed) {
+        int minBenchPlayed = Integer.MAX_VALUE;
+        Map<String, PlayerContext> contextMap = context.contextMap();
+        for (int i = 0; i < benchIds.size(); i++) {
+            int played = contextMap.get(benchIds.get(i)).getTotalPlayed();
+            if (played < minBenchPlayed) {
+                minBenchPlayed = played;
+            }
+        }
+
+        if (maxPitchPlayed > minBenchPlayed) {
             double penalty = (maxPitchPlayed - minBenchPlayed) * properties.getWeights().getGlobalMatchDifferencePenalty();
             return new RuleResult(penalty, "Wymagana rotacja z ławką!");
         }

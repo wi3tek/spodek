@@ -2,7 +2,6 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.MatchDTO;
@@ -55,18 +54,17 @@ public class MatchService {
     private final LimitsProperties limitsProperties;
     private final CupBracketService cupBracketService;
     private final CupScheduleService cupScheduleService;
+    private final CacheEvictionService cacheEvictionService;
 
     private static final long RECENT_MILESTONE_TTL_MINUTES = 5;
     private final Map<String, List<MilestoneEventDto>> recentSeasonMilestones = new ConcurrentHashMap<>();
 
     public record MatchSaveResult(Match match, List<MilestoneEventDto> milestones) {}
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public Match createMatch(Match match) {
         return createMatchWithMilestones(match).match();
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public MatchSaveResult createMatchWithMilestones(Match match) {
         validateMatchHeader(match);
         sanitizeAndValidateCupMatchFields(match);
@@ -101,6 +99,9 @@ public class MatchService {
             recordRecentMilestones(savedMatch.getSeasonId(), detectedMilestones);
         }
 
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForMatchChange(leagueId, savedMatch.getSeasonId(), extractMatchPlayerIds(savedMatch));
+        }
         liveEventPublisher.publishEvent(match.getSeasonId(), match.getLeagueId());
         notifyMatchParticipants(savedMatch, leagueId);
         return new MatchSaveResult(savedMatch, detectedMilestones);
@@ -543,16 +544,15 @@ public class MatchService {
         });
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public Match updateMatch(String matchId, Match matchDetails) {
         return updateMatchWithMilestones(matchId, matchDetails).match();
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public MatchSaveResult updateMatchWithMilestones(String matchId, Match matchDetails) {
         validateMatchHeader(matchDetails);
         sanitizeAndValidateCupMatchFields(matchDetails);
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
+        Set<String> affectedPlayerIds = new HashSet<>(extractMatchPlayerIds(existingMatch));
         validateMatchSides(matchDetails, existingMatch.getLeagueId(), existingMatch.getSeasonId());
         validatePlayersAvailability(matchDetails, matchId);
         assertDailyMatchAndRosterLimits(existingMatch.getLeagueId(), matchDetails, false);
@@ -619,6 +619,10 @@ public class MatchService {
             recordRecentMilestones(updatedMatch.getSeasonId(), detectedMilestones);
         }
 
+        affectedPlayerIds.addAll(extractMatchPlayerIds(updatedMatch));
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForMatchChange(updatedMatch.getLeagueId(), updatedMatch.getSeasonId(), affectedPlayerIds);
+        }
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
         return new MatchSaveResult(updatedMatch, detectedMilestones);
     }
@@ -706,7 +710,6 @@ public class MatchService {
         }
     }
 
-    @CacheEvict(value = { "stats", "teamStats", "playerProfileStats", "liveResponse", "leagueGlobalTable" }, allEntries = true)
     public void deleteMatch(String matchId) {
         Match existingMatch = matchRepository.findById(matchId)
                 .orElseThrow(() -> new IllegalArgumentException("Mecz o podanym ID nie istnieje: " + matchId));
@@ -749,6 +752,9 @@ public class MatchService {
             }
         }
 
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForMatchChange(leagueId, seasonId, extractMatchPlayerIds(existingMatch));
+        }
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
     }
 
@@ -835,11 +841,13 @@ public class MatchService {
         if (seasonId == null || seasonId.isBlank()) return;
         seasonRepository.findById(seasonId).ifPresent(season -> {
             season.setLastMatchAt(lastMatchAt);
+            if (season.isCup()) {
+                season.setCupChampionSummary(null);
+            }
             seasonRepository.save(season);
         });
     }
 
-    @CacheEvict(value = "liveResponse", allEntries = true)
     public Match addComment(String matchId, String commentText) {
         Match existingMatch = matchRepository.findById(matchId)
                 .orElseThrow(() -> new NoSuchElementException("Mecz nie istnieje: " + matchId));
@@ -848,6 +856,9 @@ public class MatchService {
         }
         existingMatch.getComments().add(commentText.trim());
         Match saved = matchRepository.save(existingMatch);
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictLiveResponseBySeasonId(saved.getSeasonId());
+        }
         liveEventPublisher.publishEvent(saved.getSeasonId(), saved.getLeagueId());
         return saved;
     }
@@ -976,7 +987,7 @@ public class MatchService {
             }
         }
 
-        assertNoAdminParticipants(seen);
+        accessService.validateLeaguePlayerIds(leagueId, seen);
     }
 
     private void validateParticipantsCupTeams(Match match, String seasonId) {
@@ -994,24 +1005,6 @@ public class MatchService {
         String awayTeamId = match.getAwaySide() != null ? match.getAwaySide().getTeamId() : null;
         if (homeTeamId == null || homeTeamId.isBlank() || awayTeamId == null || awayTeamId.isBlank()) {
             throw new IllegalArgumentException("W trybie Puchar graczy wymagany jest wybór drużyny FIFA dla obu stron.");
-        }
-    }
-
-    private void assertNoAdminParticipants(Set<String> playerIds) {
-        if (playerIds == null || playerIds.isEmpty()) {
-            return;
-        }
-        Set<String> userIds = playerRepository.findAllById(playerIds).stream()
-                .map(Player::getUserId)
-                .filter(id -> id != null && !id.isBlank())
-                .collect(java.util.stream.Collectors.toSet());
-        if (userIds.isEmpty()) {
-            return;
-        }
-        for (AppUser u : userRepository.findAllById(userIds)) {
-            if (accessService.isAdmin(u)) {
-                throw new IllegalArgumentException("Konto administratora nie może brać udziału w meczu.");
-            }
         }
     }
 

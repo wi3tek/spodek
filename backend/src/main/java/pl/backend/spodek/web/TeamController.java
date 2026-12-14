@@ -1,9 +1,11 @@
 package pl.backend.spodek.web;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.RestDtos.QuickTeamCreateRequest;
 import pl.backend.spodek.dto.RestDtos.TeamResponse;
@@ -20,6 +22,7 @@ import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/teams")
+@Validated
 @RequiredArgsConstructor
 public class TeamController {
     private final TeamRepository teamRepository;
@@ -94,7 +97,7 @@ public class TeamController {
 
     @PostMapping("/import")
     @PreAuthorize("hasRole('ADMIN')")
-    public void importTeams(@Valid @RequestBody List<TeamUpsertRequest> requests) {
+    public void importTeams(@RequestBody @Size(max = 1000) List<@Valid TeamUpsertRequest> requests) {
         List<Team> teams = requests.stream().map(mapper::toTeam).toList();
         adminService.importTeams(teams);
     }

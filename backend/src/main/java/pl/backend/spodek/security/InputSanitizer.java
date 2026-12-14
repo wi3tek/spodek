@@ -36,8 +36,8 @@ public final class InputSanitizer {
         }
 
         String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
-        if (!"https".equals(scheme) && !"http".equals(scheme)) {
-            throw new IllegalArgumentException(fieldLabel + " musi zaczynać się od https:// lub http://.");
+        if (!"https".equals(scheme)) {
+            throw new IllegalArgumentException(fieldLabel + " musi zaczynać się od https://.");
         }
         if (uri.getUserInfo() != null && !uri.getUserInfo().isBlank()) {
             throw new IllegalArgumentException(fieldLabel + " nie może zawierać poświadczeń w URL.");

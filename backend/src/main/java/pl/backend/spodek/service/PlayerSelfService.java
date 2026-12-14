@@ -52,11 +52,8 @@ public class PlayerSelfService {
                 .sorted(Comparator.comparing(p -> p.getAlias() != null ? p.getAlias().toLowerCase() : ""))
                 .toList();
 
-        Map<String, String> leagueNames = leagueRepository.findAll().stream()
-                .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
-
         List<MyPlayerResponse> summaries = players.stream()
-                .map(p -> buildSummary(p, leagueNames))
+                .map(this::buildSummary)
                 .toList();
 
         boolean canCreateMore = players.isEmpty();
@@ -103,7 +100,7 @@ public class PlayerSelfService {
         }
 
         log.info("🎮 Użytkownik {} utworzył własnego gracza '{}' ({})", currentUser.getEmail(), saved.getAlias(), saved.getId());
-        return buildSummary(saved, Map.of());
+        return buildSummary(saved);
     }
 
     @CacheEvict(value = { "playersCache", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
@@ -136,12 +133,10 @@ public class PlayerSelfService {
             existing.setLeagueId(null);
             saved = playerRepository.save(existing);
         }
-        Map<String, String> leagueNames = leagueRepository.findAll().stream()
-                .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
-        return buildSummary(saved, leagueNames);
+        return buildSummary(saved);
     }
 
-    private MyPlayerResponse buildSummary(Player player, Map<String, String> leagueNames) {
+    private MyPlayerResponse buildSummary(Player player) {
         List<Match> allMatches = matchRepository.findByPlayerInvolvement(player.getId());
         long totalMatchesCount = allMatches.size();
         int wins = 0;
@@ -174,12 +169,22 @@ public class PlayerSelfService {
             }
         }
 
+        Map<String, String> leagueNames = matchesPerLeague.isEmpty()
+                ? Map.of()
+                : leagueRepository.findAllById(matchesPerLeague.keySet()).stream()
+                        .collect(Collectors.toMap(League::getId, League::getName, (a, b) -> a));
+
+        Map<String, List<PlayerRatingHistory>> ratingHistoryByLeague = matchesPerLeague.isEmpty()
+                ? Map.of()
+                : ratingHistoryRepository.findByLeagueIdInAndPlayerIdOrderByCreatedAtAsc(
+                        matchesPerLeague.keySet(), player.getId()).stream()
+                        .filter(r -> r.getLeagueId() != null)
+                        .collect(Collectors.groupingBy(PlayerRatingHistory::getLeagueId));
+
         List<MyPlayerLeagueBadge> leagueBadges = matchesPerLeague.entrySet().stream()
                 .map(entry -> {
                     String lId = entry.getKey();
-                    List<PlayerRatingHistory> playerLeagueHist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(lId).stream()
-                            .filter(r -> player.getId().equals(r.getPlayerId()))
-                            .toList();
+                    List<PlayerRatingHistory> playerLeagueHist = ratingHistoryByLeague.getOrDefault(lId, List.of());
                     List<PlayerRatingHistory> hist2v2 = playerLeagueHist.stream()
                             .filter(r -> "TWO_VS_TWO".equals(r.getEffectiveMatchFormat()))
                             .toList();

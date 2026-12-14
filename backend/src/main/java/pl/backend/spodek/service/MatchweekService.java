@@ -5,9 +5,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.model.Matchweek;
+import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.MatchweekRepository;
+import pl.backend.spodek.repository.SeasonRepository;
+import pl.backend.spodek.security.LeagueAccessService;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Service
 @RequiredArgsConstructor
@@ -15,6 +19,8 @@ import java.util.List;
 public class MatchweekService {
 
     private final MatchweekRepository matchweekRepository;
+    private final SeasonRepository seasonRepository;
+    private final LeagueAccessService accessService;
 
     // Pobiera istniejącą sesję lub tworzy nową (pustą), jeśli to pierwsza interakcja
     public Matchweek getOrCreateMatchweek(String seasonId, int matchweekNumber) {
@@ -48,6 +54,12 @@ public class MatchweekService {
                         .distinct()
                         .limit(50)
                         .toList();
+
+        if (!sanitizedIds.isEmpty()) {
+            Season season = seasonRepository.findById(seasonId)
+                    .orElseThrow(() -> new NoSuchElementException("Sezon nie istnieje: " + seasonId));
+            accessService.validateLeaguePlayerIds(season.getLeagueId(), sanitizedIds);
+        }
 
         matchweek.setPresentPlayerIds(sanitizedIds);
 

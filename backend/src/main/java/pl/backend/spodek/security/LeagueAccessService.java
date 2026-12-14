@@ -23,9 +23,12 @@ import pl.backend.spodek.repository.UserRepository;
 
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -112,6 +115,121 @@ public class LeagueAccessService {
         if (currentRoster.size() + newAdditions > maxRoster) {
             throw new IllegalStateException("Osiągnięto limit " + maxRoster + " graczy w kadrze ligi dla planu "
                     + ownerPlan + (AppUser.PLAN_FREE.equals(ownerPlan) ? ". Przejdź na plan PRO, aby powiększyć kadrę." : "."));
+        }
+    }
+
+    public Set<String> resolveAllowedGuestManagerIds(AppUser currentUser, League league) {
+        Set<String> managerIds = new LinkedHashSet<>();
+        if (currentUser != null && currentUser.getId() != null && !currentUser.getId().isBlank()) {
+            managerIds.add(currentUser.getId());
+        }
+        if (league == null) {
+            return managerIds;
+        }
+        if (league.getOwnerId() != null && !league.getOwnerId().isBlank()) {
+            managerIds.add(league.getOwnerId());
+        }
+        seasonRepository.findByLeagueId(league.getId()).forEach(season ->
+                managerIds.addAll(season.getEditorUserIdsSafe())
+        );
+        Set<String> rosterIds = league.getRosterPlayerIdsSafe();
+        if (!rosterIds.isEmpty()) {
+            playerRepository.findAllById(rosterIds).forEach(p -> {
+                if (p.getUserId() != null && !p.getUserId().isBlank()) {
+                    managerIds.add(p.getUserId());
+                }
+            });
+        }
+        return managerIds;
+    }
+
+    public void validateLeaguePlayerIds(String leagueId, Collection<String> playerIds) {
+        if (playerIds == null || playerIds.isEmpty()) {
+            return;
+        }
+        Set<String> requestedIds = playerIds.stream()
+                .filter(id -> id != null && !id.isBlank())
+                .map(String::trim)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (requestedIds.isEmpty()) {
+            return;
+        }
+
+        Map<String, Player> playersById = playerRepository.findAllById(requestedIds).stream()
+                .collect(Collectors.toMap(Player::getId, p -> p, (a, b) -> a));
+        for (String requestedId : requestedIds) {
+            if (!playersById.containsKey(requestedId)) {
+                throw new IllegalArgumentException("Gracz nie istnieje: " + requestedId);
+            }
+        }
+
+        Set<String> userIds = playersById.values().stream()
+                .map(Player::getUserId)
+                .filter(id -> id != null && !id.isBlank())
+                .collect(Collectors.toSet());
+        Map<String, AppUser> usersById = userIds.isEmpty()
+                ? Map.of()
+                : userRepository.findAllById(userIds).stream()
+                        .collect(Collectors.toMap(AppUser::getId, u -> u, (a, b) -> a));
+
+        for (Player player : playersById.values()) {
+            String uid = player.getUserId();
+            if (uid != null && !uid.isBlank()) {
+                AppUser user = usersById.get(uid);
+                if (user != null && isAdmin(user)) {
+                    throw new IllegalArgumentException("Konto administratora nie może brać udziału w meczu.");
+                }
+            }
+        }
+
+        if (leagueId == null || leagueId.isBlank()) {
+            throw new IllegalArgumentException("Brak identyfikatora ligi.");
+        }
+        League league = getLeagueOrThrow(leagueId);
+        Set<String> rosterIds = league.getRosterPlayerIdsSafe();
+
+        List<Player> remainingToCheck = new java.util.ArrayList<>();
+        for (Player player : playersById.values()) {
+            if (rosterIds.contains(player.getId())) {
+                continue;
+            }
+            String uid = player.getUserId();
+            if (uid != null && !uid.isBlank() && usersById.containsKey(uid)) {
+                continue;
+            }
+            remainingToCheck.add(player);
+        }
+
+        if (remainingToCheck.isEmpty()) {
+            return;
+        }
+
+        Set<String> matchPlayerIds = new HashSet<>();
+        List<String> remainingIds = remainingToCheck.stream().map(Player::getId).toList();
+        Query homeQuery = new Query(Criteria.where("leagueId").is(leagueId)
+                .and("homeSide.players.playerId").in(remainingIds));
+        matchPlayerIds.addAll(mongoTemplate.findDistinct(homeQuery, "homeSide.players.playerId", Match.class, String.class));
+        Query awayQuery = new Query(Criteria.where("leagueId").is(leagueId)
+                .and("awaySide.players.playerId").in(remainingIds));
+        matchPlayerIds.addAll(mongoTemplate.findDistinct(awayQuery, "awaySide.players.playerId", Match.class, String.class));
+
+        AppUser currentUser = null;
+        try {
+            currentUser = getCurrentUser();
+        } catch (AccessDeniedException ignored) {
+            // Brak kontekstu sesji (np. wywołanie systemowe)
+        }
+        Set<String> allowedManagerIds = resolveAllowedGuestManagerIds(currentUser, league);
+
+        for (Player player : remainingToCheck) {
+            if (matchPlayerIds.contains(player.getId())) {
+                continue;
+            }
+            boolean isGuest = player.getUserId() == null || player.getUserId().isBlank();
+            if (isGuest && player.getManagedByUserId() != null && allowedManagerIds.contains(player.getManagedByUserId())) {
+                continue;
+            }
+            throw new AccessDeniedException("Gracz " + player.getId() + " nie należy do tej ligi ani do dozwolonego opiekuna.");
         }
     }
 

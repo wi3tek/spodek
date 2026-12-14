@@ -365,7 +365,21 @@ public class AccountService {
     }
 
     private void clearDomainCaches() {
-        for (String name : List.of("playersCache", "seasonById", "seasonByCode", "leagueIdBySeason", "liveResponse", "stats", "teamStats", "leagueTeamAliases", "playerProfileStats")) {
+        for (String name : List.of(
+                "playersCache",
+                "seasonById",
+                "seasonByCode",
+                "leagueIdBySeason",
+                "seasonTable",
+                "liveResponse",
+                "stats",
+                "teamStats",
+                "leagueTeamAliases",
+                "leaguePlayerAliases",
+                "leagueGlobalTable",
+                "playerProfileStats",
+                "playerCareerStats"
+        )) {
             Cache cache = cacheManager.getCache(name);
             if (cache != null) cache.clear();
         }

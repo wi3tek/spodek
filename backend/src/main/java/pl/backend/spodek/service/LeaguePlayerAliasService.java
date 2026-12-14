@@ -1,9 +1,7 @@
 package pl.backend.spodek.service;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -31,7 +29,6 @@ import java.util.Set;
  * Unikalność case-insensitive obowiązuje tylko w obrębie ligi (między ligami duplikaty są dozwolone).
  */
 @Service
-@RequiredArgsConstructor
 public class LeaguePlayerAliasService {
 
     public static final int MAX_ALIAS_LENGTH = 40;
@@ -40,6 +37,31 @@ public class LeaguePlayerAliasService {
     private final PlayerRepository playerRepository;
     private final LeagueAccessService accessService;
     private final MongoTemplate mongoTemplate;
+    private final CacheEvictionService cacheEvictionService;
+
+    public LeaguePlayerAliasService(
+            LeaguePlayerAliasRepository aliasRepository,
+            PlayerRepository playerRepository,
+            LeagueAccessService accessService,
+            MongoTemplate mongoTemplate
+    ) {
+        this(aliasRepository, playerRepository, accessService, mongoTemplate, null);
+    }
+
+    @Autowired
+    public LeaguePlayerAliasService(
+            LeaguePlayerAliasRepository aliasRepository,
+            PlayerRepository playerRepository,
+            LeagueAccessService accessService,
+            MongoTemplate mongoTemplate,
+            @Autowired(required = false) CacheEvictionService cacheEvictionService
+    ) {
+        this.aliasRepository = aliasRepository;
+        this.playerRepository = playerRepository;
+        this.accessService = accessService;
+        this.mongoTemplate = mongoTemplate;
+        this.cacheEvictionService = cacheEvictionService;
+    }
 
     @Cacheable(value = "leaguePlayerAliases", key = "#leagueId")
     public Map<String, String> getAliases(String leagueId) {
@@ -65,15 +87,12 @@ public class LeaguePlayerAliasService {
         return result;
     }
 
-    @Caching(evict = {
-            @CacheEvict(value = "leaguePlayerAliases", key = "#leagueId"),
-            @CacheEvict(value = {"liveResponse", "stats", "teamStats", "playerProfileStats"}, allEntries = true)
-    })
     public String setAlias(AppUser user, String leagueId, String playerId, String rawAlias) {
         Player player = authorize(user, leagueId, playerId);
         String alias = InputSanitizer.trimBounded(rawAlias, "Alias w lidze", MAX_ALIAS_LENGTH, false);
         if (alias == null) {
             aliasRepository.deleteByLeagueIdAndPlayerId(leagueId, playerId);
+            evictAliasCaches(leagueId, playerId);
             return player.getAlias();
         }
         assertUniqueInLeague(leagueId, playerId, alias);
@@ -82,6 +101,7 @@ public class LeaguePlayerAliasService {
                 .orElseGet(() -> LeaguePlayerAlias.builder().leagueId(leagueId).playerId(playerId).build());
         entry.setLeagueAlias(alias);
         aliasRepository.save(entry);
+        evictAliasCaches(leagueId, playerId);
         return alias;
     }
 
@@ -93,10 +113,6 @@ public class LeaguePlayerAliasService {
         return alias;
     }
 
-    @Caching(evict = {
-            @CacheEvict(value = "leaguePlayerAliases", key = "#leagueId"),
-            @CacheEvict(value = {"liveResponse", "stats", "teamStats", "playerProfileStats"}, allEntries = true)
-    })
     public String applyAliasOnRosterAdd(String leagueId, String playerId, String rawAlias) {
         String alias = validateAvailableAlias(leagueId, playerId, rawAlias);
         if (alias == null) {
@@ -106,16 +122,14 @@ public class LeaguePlayerAliasService {
                 .orElseGet(() -> LeaguePlayerAlias.builder().leagueId(leagueId).playerId(playerId).build());
         entry.setLeagueAlias(alias);
         aliasRepository.save(entry);
+        evictAliasCaches(leagueId, playerId);
         return alias;
     }
 
-    @Caching(evict = {
-            @CacheEvict(value = "leaguePlayerAliases", key = "#leagueId"),
-            @CacheEvict(value = {"liveResponse", "stats", "teamStats", "playerProfileStats"}, allEntries = true)
-    })
     public void removeAlias(AppUser user, String leagueId, String playerId) {
         authorize(user, leagueId, playerId);
         aliasRepository.deleteByLeagueIdAndPlayerId(leagueId, playerId);
+        evictAliasCaches(leagueId, playerId);
     }
 
     /**
@@ -123,7 +137,6 @@ public class LeaguePlayerAliasService {
      * w której grał - historia lig pozostaje czytelna. Nie nadpisuje istniejących aliasów ligowych
      * i pomija ligę, w której stara nazwa jest już zajęta przez kogoś innego.
      */
-    @CacheEvict(value = {"leaguePlayerAliases", "liveResponse", "stats", "teamStats", "playerProfileStats"}, allEntries = true)
     public void preserveAlias(String playerId, String oldAlias) {
         if (playerId == null || oldAlias == null || oldAlias.isBlank()) {
             return;
@@ -141,6 +154,13 @@ public class LeaguePlayerAliasService {
             }
             aliasRepository.save(LeaguePlayerAlias.builder()
                     .leagueId(leagueId).playerId(playerId).leagueAlias(oldAlias.trim()).build());
+            evictAliasCaches(leagueId, playerId);
+        }
+    }
+
+    private void evictAliasCaches(String leagueId, String playerId) {
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForLeaguePlayerAlias(leagueId, playerId);
         }
     }
 

@@ -3,12 +3,18 @@ package pl.backend.spodek.matchmaking;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.dto.MatchmakingDto;
 import pl.backend.spodek.matchmaking.model.MatchContext;
 import pl.backend.spodek.matchmaking.model.PlayerContext;
 import pl.backend.spodek.matchmaking.model.RuleResult;
 import pl.backend.spodek.matchmaking.rules.MatchScoringRule;
+import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
@@ -17,7 +23,6 @@ import pl.backend.spodek.model.Season;
 import pl.backend.spodek.rating.config.RatingProperties;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.MatchweekRepository;
-import pl.backend.spodek.repository.PlayerRatingHistoryRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 
@@ -37,12 +42,14 @@ import java.util.stream.Collectors;
 @Slf4j
 public class MatchmakingService {
 
+    private static final int MAX_SUGGESTIONS = 15;
+
     private final MatchRepository matchRepository;
     private final PlayerRepository playerRepository;
     private final pl.backend.spodek.repository.LeaguePlayerAliasRepository leaguePlayerAliasRepository;
     private final MatchweekRepository matchweekRepository;
-    private final PlayerRatingHistoryRepository ratingRepository;
     private final SeasonRepository seasonRepository;
+    private final MongoTemplate mongoTemplate;
 
     // WSTRZYKNIĘTE KONFIGURACJE I REGUŁY
     private final MatchmakingProperties matchmakingProperties;
@@ -98,26 +105,55 @@ public class MatchmakingService {
 
         Map<String, PlayerContext> contextMap = buildPlayerContexts(distinctIds, matchesToday, seasonMatches, leagueId, request.matchweek(), effectiveMode);
         List<String> activeIds = distinctIds.stream().filter(contextMap::containsKey).toList();
-        if (activeIds.size() < 4) {
+        int n = activeIds.size();
+        if (n < 4) {
             return Collections.emptyList();
         }
 
-        List<List<String>> foursomes = generateCombinations(activeIds, 4);
-        List<EvaluatedMatch> allPossibilities = new ArrayList<>();
-
-        for (List<String> f : foursomes) {
-            Set<String> foursomeSet = Set.copyOf(f);
-            String p1 = f.get(0), p2 = f.get(1), p3 = f.get(2), p4 = f.get(3);
-            List<String> benchIds = activeIds.stream().filter(id -> !foursomeSet.contains(id)).toList();
-
-            allPossibilities.add(evaluateMatch(p1, p2, p3, p4, benchIds, contextMap, effectiveMode));
-            allPossibilities.add(evaluateMatch(p1, p3, p2, p4, benchIds, contextMap, effectiveMode));
-            allPossibilities.add(evaluateMatch(p1, p4, p2, p3, benchIds, contextMap, effectiveMode));
+        PlayerContext[] activeCtx = new PlayerContext[n];
+        for (int i = 0; i < n; i++) {
+            activeCtx[i] = contextMap.get(activeIds.get(i));
         }
 
-        allPossibilities.sort(Comparator.comparingDouble(EvaluatedMatch::getPenaltyScore));
+        PriorityQueue<EvaluatedMatch> topMatches = new PriorityQueue<>(
+                MAX_SUGGESTIONS + 1,
+                Comparator.comparingDouble(EvaluatedMatch::getPenaltyScore)
+                        .thenComparingLong(EvaluatedMatch::getOrder)
+                        .reversed()
+        );
+        List<String> benchIds = new ArrayList<>(Math.max(0, n - 4));
+        List<String> reasonsBuffer = new ArrayList<>(scoringRules.size());
+        long order = 0L;
 
-        return allPossibilities.stream().limit(15).map(this::mapToDto).toList();
+        for (int a = 0; a < n - 3; a++) {
+            PlayerContext p1 = activeCtx[a];
+            for (int b = a + 1; b < n - 2; b++) {
+                PlayerContext p2 = activeCtx[b];
+                for (int c = b + 1; c < n - 1; c++) {
+                    PlayerContext p3 = activeCtx[c];
+                    for (int d = c + 1; d < n; d++) {
+                        PlayerContext p4 = activeCtx[d];
+
+                        benchIds.clear();
+                        for (int k = 0; k < n; k++) {
+                            if (k != a && k != b && k != c && k != d) {
+                                benchIds.add(activeIds.get(k));
+                            }
+                        }
+
+                        evaluateIntoTop(p1, p2, p3, p4, benchIds, contextMap, effectiveMode, reasonsBuffer, topMatches, order++);
+                        evaluateIntoTop(p1, p3, p2, p4, benchIds, contextMap, effectiveMode, reasonsBuffer, topMatches, order++);
+                        evaluateIntoTop(p1, p4, p2, p3, benchIds, contextMap, effectiveMode, reasonsBuffer, topMatches, order++);
+                    }
+                }
+            }
+        }
+
+        List<EvaluatedMatch> sortedTop = new ArrayList<>(topMatches);
+        sortedTop.sort(Comparator.comparingDouble(EvaluatedMatch::getPenaltyScore)
+                .thenComparingLong(EvaluatedMatch::getOrder));
+
+        return sortedTop.stream().map(this::mapToDto).toList();
     }
 
     private String resolveMode(String modeOverride, Season season) {
@@ -133,33 +169,38 @@ public class MatchmakingService {
         return season != null ? season.getEffectiveMatchmakingMode() : Season.MATCHMAKING_FAIR_MIX;
     }
 
-    // --- CZYSTY, WZORCOWY EVALUATOR ---
-    private EvaluatedMatch evaluateMatch(
-            String t1p1, String t1p2, String t2p1, String t2p2,
-            List<String> benchIds, Map<String, PlayerContext> contextMap, String effectiveMode
+    private void evaluateIntoTop(
+            PlayerContext t1p1, PlayerContext t1p2, PlayerContext t2p1, PlayerContext t2p2,
+            List<String> benchIds, Map<String, PlayerContext> contextMap, String effectiveMode,
+            List<String> reasonsBuffer, PriorityQueue<EvaluatedMatch> topMatches, long order
     ) {
         MatchContext context = new MatchContext(
-                contextMap.get(t1p1), contextMap.get(t1p2),
-                contextMap.get(t2p1), contextMap.get(t2p2),
+                t1p1, t1p2, t2p1, t2p2,
                 benchIds, contextMap, effectiveMode
         );
 
         double totalPenalty = 0.0;
-        List<String> reasons = new ArrayList<>();
+        reasonsBuffer.clear();
 
-        // Magia polimorfizmu - przelatujemy przez wszystkie wstrzyknięte reguły
-        for (MatchScoringRule rule : scoringRules) {
-            RuleResult result = rule.evaluate(context, matchmakingProperties);
+        for (int i = 0; i < scoringRules.size(); i++) {
+            RuleResult result = scoringRules.get(i).evaluate(context, matchmakingProperties);
             if (result.penalty() != 0 || result.reason() != null) {
                 totalPenalty += result.penalty();
                 if (result.reason() != null && !result.reason().isBlank()) {
-                    reasons.add(result.reason());
+                    reasonsBuffer.add(result.reason());
                 }
             }
         }
 
-        String primaryReason = reasons.isEmpty() ? "Święty Graal (Brak Kar)" : String.join(", ", reasons);
-        return new EvaluatedMatch(List.of(context.home1(), context.home2()), List.of(context.away1(), context.away2()), totalPenalty, primaryReason);
+        if (topMatches.size() >= MAX_SUGGESTIONS && totalPenalty >= topMatches.peek().getPenaltyScore()) {
+            return;
+        }
+
+        String primaryReason = reasonsBuffer.isEmpty() ? "Święty Graal (Brak Kar)" : String.join(", ", reasonsBuffer);
+        topMatches.offer(new EvaluatedMatch(List.of(t1p1, t1p2), List.of(t2p1, t2p2), totalPenalty, primaryReason, order));
+        if (topMatches.size() > MAX_SUGGESTIONS) {
+            topMatches.poll();
+        }
     }
 
     private MatchmakingDto.Suggestion mapToDto(EvaluatedMatch em) {
@@ -183,11 +224,7 @@ public class MatchmakingService {
                         .collect(java.util.stream.Collectors.toMap(
                                 a -> a.getPlayerId(), a -> a.getLeagueAlias(), (x, y) -> x))
                 : Map.of();
-        List<Match> leagueFinishedMatches = (leagueId != null)
-                ? matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
-                        .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                        .toList()
-                : List.of();
+
         List<Match> seasonFinishedMatches = seasonMatches.stream()
                 .filter(Match::isFinished)
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
@@ -198,10 +235,21 @@ public class MatchmakingService {
         int formStep = matchmakingProperties.getWeights().getElo().getFormStep();
         LocalDateTime decayCutoff = LocalDateTime.now().minusDays(Math.max(1, decayDays));
 
+        boolean needsLeagueEloAndForm = leagueId != null
+                && !Season.MATCHMAKING_ROTATION_ONLY.equals(effectiveMode)
+                && !Season.MATCHMAKING_SEASON_RESET.equals(effectiveMode);
+
+        Map<String, LatestRatingSnapshot> latestRatings = needsLeagueEloAndForm
+                ? fetchLatestTwoVsTwoRatings(leagueId, presentIds)
+                : Map.of();
+        List<Match> leagueRecentFinishedMatches = needsLeagueEloAndForm
+                ? fetchRecentLeagueFinishedMatchesForPlayers(leagueId, presentIds, decayCutoff)
+                : List.of();
+
         for (Player p : players) {
             BigDecimal effectiveElo = resolveEffectiveElo(
-                    p.getId(), leagueId, effectiveMode, baseDefault,
-                    decayCutoff, formStep, currentMatchweek, seasonFinishedMatches, leagueFinishedMatches
+                    p.getId(), effectiveMode, baseDefault,
+                    decayCutoff, formStep, currentMatchweek, seasonFinishedMatches, leagueRecentFinishedMatches, latestRatings
             );
             map.put(p.getId(), new PlayerContext(p.getId(), leagueNames.getOrDefault(p.getId(), p.getAlias()), effectiveElo));
         }
@@ -247,16 +295,71 @@ public class MatchmakingService {
         return map;
     }
 
+    private Map<String, LatestRatingSnapshot> fetchLatestTwoVsTwoRatings(String leagueId, List<String> playerIds) {
+        if (playerIds == null || playerIds.isEmpty()) {
+            return Map.of();
+        }
+        Criteria formatCriteria = new Criteria().orOperator(
+                Criteria.where("matchFormat").is(LeagueMatchFormat.TWO_VS_TWO.name()),
+                Criteria.where("matchFormat").is(null)
+        );
+        Aggregation agg = Aggregation.newAggregation(
+                Aggregation.match(Criteria.where("leagueId").is(leagueId)
+                        .and("playerId").in(playerIds)
+                        .andOperator(formatCriteria)),
+                Aggregation.sort(Sort.Direction.DESC, "createdAt"),
+                Aggregation.group("playerId")
+                        .first("ratingAfter").as("ratingAfter")
+                        .first("createdAt").as("createdAt")
+        );
+        List<LatestRatingSnapshot> results = mongoTemplate.aggregate(agg, PlayerRatingHistory.class, LatestRatingSnapshot.class)
+                .getMappedResults();
+        Map<String, LatestRatingSnapshot> map = new HashMap<>(results.size() * 2);
+        for (LatestRatingSnapshot snap : results) {
+            if (snap.id() != null) {
+                map.put(snap.id(), snap);
+            }
+        }
+        return map;
+    }
+
+    private List<Match> fetchRecentLeagueFinishedMatchesForPlayers(
+            String leagueId,
+            List<String> playerIds,
+            LocalDateTime decayCutoff
+    ) {
+        if (playerIds == null || playerIds.isEmpty()) {
+            return List.of();
+        }
+        Query query = new Query(Criteria.where("leagueId").is(leagueId)
+                .and("finished").is(true)
+                .and("createdAt").gte(decayCutoff)
+                .orOperator(
+                        Criteria.where("homeSide.players.playerId").in(playerIds),
+                        Criteria.where("awaySide.players.playerId").in(playerIds)
+                ))
+                .with(Sort.by(Sort.Direction.DESC, "createdAt"));
+        query.fields()
+                .include("_id")
+                .include("createdAt")
+                .include("matchweek")
+                .include("homeSide.goals")
+                .include("homeSide.players.playerId")
+                .include("awaySide.goals")
+                .include("awaySide.players.playerId");
+        return mongoTemplate.find(query, Match.class);
+    }
+
     private BigDecimal resolveEffectiveElo(
             String playerId,
-            String leagueId,
             String mode,
             BigDecimal baseDefault,
             LocalDateTime decayCutoff,
             int formStep,
             int currentMatchweek,
             List<Match> seasonFinishedMatches,
-            List<Match> leagueFinishedMatches
+            List<Match> leagueRecentFinishedMatches,
+            Map<String, LatestRatingSnapshot> latestRatings
     ) {
         if (Season.MATCHMAKING_ROTATION_ONLY.equals(mode)) {
             return baseDefault;
@@ -266,7 +369,7 @@ public class MatchmakingService {
             double seasonalScore = baseDefault.doubleValue();
             List<Match> playerSeasonMatches = new ArrayList<>();
             for (Match m : seasonFinishedMatches) {
-                if (extractIds(m.getHomeSide()).contains(playerId) || extractIds(m.getAwaySide()).contains(playerId)) {
+                if (containsPlayer(m.getHomeSide(), playerId) || containsPlayer(m.getAwaySide(), playerId)) {
                     playerSeasonMatches.add(m);
                 }
             }
@@ -279,17 +382,10 @@ public class MatchmakingService {
 
         double baseElo = baseDefault.doubleValue();
         LocalDateTime lastEloDate = null;
-        if (leagueId != null) {
-            Optional<PlayerRatingHistory> latestOpt = ratingRepository
-                    .findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(
-                            leagueId,
-                            pl.backend.spodek.model.LeagueMatchFormat.TWO_VS_TWO.name(),
-                            playerId
-                    );
-            if (latestOpt.isPresent() && latestOpt.get().getRatingAfter() != null) {
-                baseElo = latestOpt.get().getRatingAfter().doubleValue();
-                lastEloDate = latestOpt.get().getCreatedAt();
-            }
+        LatestRatingSnapshot latest = latestRatings.get(playerId);
+        if (latest != null && latest.ratingAfter() != null) {
+            baseElo = latest.ratingAfter().doubleValue();
+            lastEloDate = latest.createdAt();
         }
 
         // Jeśli gracz nie grał od > 400 dni, wygaszamy połowę odchylenia od 1000, by stare ELO nie zamrażało składów
@@ -298,7 +394,7 @@ public class MatchmakingService {
             baseElo = defaultVal + (baseElo - defaultVal) * 0.5;
         }
 
-        double formDelta = computeRecentFormDelta(playerId, seasonFinishedMatches, leagueFinishedMatches, decayCutoff, formStep, currentMatchweek);
+        double formDelta = computeRecentFormDelta(playerId, seasonFinishedMatches, leagueRecentFinishedMatches, decayCutoff, formStep, currentMatchweek);
         return BigDecimal.valueOf(baseElo + formDelta).setScale(1, RoundingMode.HALF_UP);
     }
 
@@ -319,7 +415,7 @@ public class MatchmakingService {
 
         for (Match m : seasonMatchesDesc) {
             if (entries.size() >= 5) break;
-            if (extractIds(m.getHomeSide()).contains(playerId) || extractIds(m.getAwaySide()).contains(playerId)) {
+            if (containsPlayer(m.getHomeSide(), playerId) || containsPlayer(m.getAwaySide(), playerId)) {
                 entries.add(new FormEntry(matchOutcomeSign(m, playerId), m.getMatchweek() == currentMatchweek));
                 if (m.getId() != null) seenIds.add(m.getId());
             }
@@ -329,7 +425,7 @@ public class MatchmakingService {
             if (entries.size() >= 5) break;
             if (m.getId() != null && seenIds.contains(m.getId())) continue;
             if (m.getCreatedAt() != null && m.getCreatedAt().isBefore(decayCutoff)) break;
-            if (extractIds(m.getHomeSide()).contains(playerId) || extractIds(m.getAwaySide()).contains(playerId)) {
+            if (containsPlayer(m.getHomeSide(), playerId) || containsPlayer(m.getAwaySide(), playerId)) {
                 entries.add(new FormEntry(matchOutcomeSign(m, playerId), false));
             }
         }
@@ -347,10 +443,23 @@ public class MatchmakingService {
 
     private int matchOutcomeSign(Match m, String playerId) {
         if (m.getHomeSide() == null || m.getAwaySide() == null) return 0;
-        boolean inHome = extractIds(m.getHomeSide()).contains(playerId);
+        boolean inHome = containsPlayer(m.getHomeSide(), playerId);
         int myGoals = inHome ? m.getHomeSide().getGoals() : m.getAwaySide().getGoals();
         int oppGoals = inHome ? m.getAwaySide().getGoals() : m.getHomeSide().getGoals();
         return Integer.compare(myGoals, oppGoals);
+    }
+
+    private boolean containsPlayer(Match.MatchSide side, String playerId) {
+        if (side == null || side.getPlayers() == null || playerId == null) {
+            return false;
+        }
+        List<Match.PlayerStats> players = side.getPlayers();
+        for (int i = 0; i < players.size(); i++) {
+            if (playerId.equals(players.get(i).getPlayerId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void updateHistoryMap(Set<String> groupA, Set<String> groupB, Map<String, PlayerContext> map, boolean isTeammate, boolean seasonLevel) {
@@ -373,23 +482,7 @@ public class MatchmakingService {
         return side.getPlayers().stream().map(Match.PlayerStats::getPlayerId).collect(Collectors.toSet());
     }
 
-    private List<List<String>> generateCombinations(List<String> items, int k) {
-        List<List<String>> result = new ArrayList<>();
-        combineRecursive(items, k, 0, new ArrayList<>(k), result);
-        return result;
-    }
-
-    private void combineRecursive(List<String> items, int k, int start, List<String> current, List<List<String>> result) {
-        if (current.size() == k) {
-            result.add(new ArrayList<>(current));
-            return;
-        }
-        for (int i = start; i <= items.size() - (k - current.size()); i++) {
-            current.add(items.get(i));
-            combineRecursive(items, k, i + 1, current, result);
-            current.remove(current.size() - 1);
-        }
-    }
+    private record LatestRatingSnapshot(String id, BigDecimal ratingAfter, LocalDateTime createdAt) {}
 
     @Data
     private static class EvaluatedMatch {
@@ -397,5 +490,6 @@ public class MatchmakingService {
         final List<PlayerContext> away;
         final double penaltyScore;
         final String reason;
+        final long order;
     }
 }

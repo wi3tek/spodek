@@ -3,9 +3,13 @@ package pl.backend.spodek.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
+import org.springframework.data.mongodb.core.aggregation.ConditionalOperators;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
@@ -54,6 +58,8 @@ public class SeasonService {
     private final LimitsProperties limitsProperties;
     private final StatsService statsService;
     private final CupScheduleService cupScheduleService;
+    private final MongoTemplate mongoTemplate;
+    private final CacheEvictionService cacheEvictionService;
 
     @Value("${app.cup.enabled:false}")
     private boolean cupEnabled;
@@ -102,11 +108,44 @@ public class SeasonService {
         accessService.assertCanViewLeague(leagueId);
         List<Season> seasons = seasonRepository.findByLeagueId(leagueId);
 
-        for (Season s : seasons) {
-            if (!Season.STATUS_FINISHED.equalsIgnoreCase(s.getStatus()) && s.getLastMatchAt() == null) {
-                matchRepository.findFirstBySeasonIdOrderByUpdatedAtDescCreatedAtDesc(s.getId())
-                        .map(m -> m.getUpdatedAt() != null ? m.getUpdatedAt() : m.getCreatedAt())
-                        .ifPresent(s::setLastMatchAt);
+        List<String> missingLastMatchSeasonIds = seasons.stream()
+                .filter(s -> !Season.STATUS_FINISHED.equalsIgnoreCase(s.getStatus())
+                        && s.getLastMatchAt() == null
+                        && s.getId() != null)
+                .map(Season::getId)
+                .toList();
+
+        if (!missingLastMatchSeasonIds.isEmpty()) {
+            if (mongoTemplate != null) {
+                Aggregation agg = Aggregation.newAggregation(
+                        Aggregation.match(Criteria.where("seasonId").in(missingLastMatchSeasonIds)),
+                        Aggregation.project("seasonId")
+                                .and(ConditionalOperators.ifNull("updatedAt").thenValueOf("createdAt"))
+                                .as("activityAt"),
+                        Aggregation.group("seasonId").max("activityAt").as("lastMatchAt")
+                );
+                Map<String, LocalDateTime> lastMatchMap = new HashMap<>();
+                for (SeasonLastMatchRow row : mongoTemplate.aggregate(agg, Match.class, SeasonLastMatchRow.class).getMappedResults()) {
+                    if (row.id() != null && row.lastMatchAt() != null) {
+                        lastMatchMap.put(row.id(), row.lastMatchAt());
+                    }
+                }
+                for (Season s : seasons) {
+                    if (s.getLastMatchAt() == null && s.getId() != null) {
+                        LocalDateTime resolved = lastMatchMap.get(s.getId());
+                        if (resolved != null) {
+                            s.setLastMatchAt(resolved);
+                        }
+                    }
+                }
+            } else {
+                for (Season s : seasons) {
+                    if (!Season.STATUS_FINISHED.equalsIgnoreCase(s.getStatus()) && s.getLastMatchAt() == null) {
+                        matchRepository.findFirstBySeasonIdOrderByUpdatedAtDescCreatedAtDesc(s.getId())
+                                .map(m -> m.getUpdatedAt() != null ? m.getUpdatedAt() : m.getCreatedAt())
+                                .ifPresent(s::setLastMatchAt);
+                    }
+                }
             }
         }
 
@@ -189,10 +228,6 @@ public class SeasonService {
         return seasonRepository.save(season);
     }
 
-    @Caching(evict = {
-            @CacheEvict(value = "seasonById", key = "#id"),
-            @CacheEvict(value = { "seasonByCode", "liveResponse", "stats" }, allEntries = true)
-    })
     public Season updateSeason(String id, Season season) {
         return seasonRepository.findById(id)
                 .map(existing -> {
@@ -316,6 +351,7 @@ public class SeasonService {
                         );
                     } else if (transitioningToActive) {
                         existing.setMilestonesSnapshot(null);
+                        existing.setCupChampionSummary(null);
                     }
 
                     if (!Season.COMPETITION_TYPE_CUP.equals(effectiveType)
@@ -331,7 +367,15 @@ public class SeasonService {
                         existing.setMatchFormat(nextFormat);
                     }
 
+                    if (transitioningToFinished && Season.COMPETITION_TYPE_CUP.equals(effectiveType)) {
+                        CupChampions computed = computeCupChampionsLightweight(existing, resolveFinalWinnerName(existing));
+                        existing.setCupChampionSummary(toChampionSummary(computed));
+                    }
+
                     Season saved = seasonRepository.save(existing);
+                    if (cacheEvictionService != null) {
+                        cacheEvictionService.evictForSeasonUpdate(saved.getLeagueId(), saved.getId(), saved.getLiveCode());
+                    }
 
                     if (Season.COMPETITION_TYPE_CUP.equals(effectiveType)
                             && normalizedNextCupConfig != null
@@ -358,11 +402,27 @@ public class SeasonService {
         return matchRepository.existsBySeasonId(seasonId);
     }
 
-    @Caching(evict = {
-            @CacheEvict(value = "seasonById", key = "#seasonId"),
-            @CacheEvict(value = "leagueIdBySeason", key = "#seasonId"),
-            @CacheEvict(value = { "seasonByCode", "liveResponse", "stats", "teamStats", "playerProfileStats" }, allEntries = true)
-    })
+    public Set<String> getSeasonIdsWithMatches(Collection<String> seasonIds) {
+        if (seasonIds == null || seasonIds.isEmpty()) {
+            return Set.of();
+        }
+        if (mongoTemplate != null) {
+            return new HashSet<>(mongoTemplate.findDistinct(
+                    new Query(Criteria.where("seasonId").in(seasonIds)),
+                    "seasonId",
+                    Match.class,
+                    String.class
+            ));
+        }
+        Set<String> result = new HashSet<>();
+        for (String id : seasonIds) {
+            if (hasPlayedMatches(id)) {
+                result.add(id);
+            }
+        }
+        return result;
+    }
+
     public void deleteSeason(String seasonId) {
         Season existing = accessService.getSeasonOrThrow(seasonId);
         accessService.assertCanManageLeague(existing.getLeagueId());
@@ -385,6 +445,9 @@ public class SeasonService {
 
         matchweekRepository.deleteBySeasonId(seasonId);
         seasonRepository.delete(existing);
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictForSeasonDelete(existing.getLeagueId(), seasonId, existing.getLiveCode());
+        }
         log.info("🗑️ Usunięto sezon {} z ligi {}", seasonId, existing.getLeagueId());
     }
 
@@ -440,29 +503,168 @@ public class SeasonService {
             return CupChampions.EMPTY;
         }
         String cupChampionName = resolveFinalWinnerName(season);
-        String cupPlayerChampionId = null;
-        String cupPlayerChampionAlias = null;
+
+        if (precomputedTable == null && season.getCupChampionSummary() != null) {
+            Season.CupChampionSummary summary = season.getCupChampionSummary();
+            String effectiveTeamChampion = (cupChampionName != null && !cupChampionName.isBlank())
+                    ? cupChampionName
+                    : summary.getChampionName();
+            String pId = summary.getPlayerChampionId();
+            String pAlias = summary.getPlayerChampionAlias();
+            if (pId != null && season.getLeagueId() != null && adminService != null) {
+                Player player = adminService.getPlayersMapForLeague(season.getLeagueId()).get(pId);
+                if (player != null && player.getAlias() != null) {
+                    pAlias = player.getAlias();
+                }
+            }
+            return new CupChampions(effectiveTeamChampion, pId, pAlias);
+        }
 
         boolean finalResolved = cupChampionName != null && !cupChampionName.isBlank();
         if ((Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus()) || finalResolved)
                 && isPlayerTableEnabled(season)) {
-            List<SeasonTableEntryDTO> table = precomputedTable != null
-                    ? precomputedTable
-                    : getSeasonTable(season.getId());
-            SeasonTableEntryDTO leader = table.stream()
-                    .filter(e -> e.isQualified() && e.getRank() != null && e.getRank() == 1)
-                    .findFirst()
-                    .orElse(table.stream()
-                            .filter(e -> e.getRank() != null && e.getRank() == 1)
-                            .findFirst()
-                            .orElse(table.isEmpty() ? null : table.getFirst()));
-            if (leader != null) {
-                cupPlayerChampionId = leader.getPlayerId();
-                cupPlayerChampionAlias = leader.getAlias();
+            if (precomputedTable != null) {
+                return extractChampionsFromTable(cupChampionName, precomputedTable);
+            }
+            CupChampions computed = computeCupChampionsLightweight(season, cupChampionName);
+            if (Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus())
+                    && mongoTemplate != null
+                    && season.getId() != null) {
+                Season.CupChampionSummary summary = toChampionSummary(computed);
+                season.setCupChampionSummary(summary);
+                mongoTemplate.updateFirst(
+                        new Query(Criteria.where("_id").is(season.getId())),
+                        new Update().set("cupChampionSummary", summary),
+                        Season.class
+                );
+            }
+            return computed;
+        }
+        return new CupChampions(cupChampionName, null, null);
+    }
+
+    private CupChampions computeCupChampionsLightweight(Season season, String cupChampionName) {
+        if (!isPlayerTableEnabled(season) || season.getId() == null) {
+            return new CupChampions(cupChampionName, null, null);
+        }
+        List<Match> cupMatches = matchRepository.findBySeasonId(season.getId());
+        if (cupMatches.isEmpty()) {
+            return new CupChampions(cupChampionName, null, null);
+        }
+
+        String leagueId = season.getLeagueId() != null ? season.getLeagueId() : cupMatches.getFirst().getLeagueId();
+        Map<String, Player> playersMap = adminService != null && leagueId != null
+                ? adminService.getPlayersMapForLeague(leagueId)
+                : Map.of();
+        String sortBy = season.getCupConfig() != null ? season.getCupConfig().getPlayerTableSortBy() : null;
+        boolean seasonFinished = Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus());
+        int minMatchesRequired = resolveMinMatchesRequired(season);
+
+        Map<String, BigDecimal> participantEloMap = null;
+        if ((sortBy == null || Season.CupConfig.SORT_BY_ELO.equalsIgnoreCase(sortBy)) && leagueId != null) {
+            Set<String> participantIds = collectCupParticipantIds(cupMatches);
+            participantEloMap = fetchLatestParticipantElo(leagueId, season.getEffectiveMatchFormat().name(), participantIds);
+        }
+
+        List<SeasonTableEntryDTO> standings = computeRankedStandings(
+                cupMatches,
+                playersMap,
+                minMatchesRequired,
+                seasonFinished,
+                sortBy,
+                participantEloMap
+        );
+        return extractChampionsFromTable(cupChampionName, standings);
+    }
+
+    private CupChampions extractChampionsFromTable(String cupChampionName, List<SeasonTableEntryDTO> table) {
+        if (table == null || table.isEmpty()) {
+            return new CupChampions(cupChampionName, null, null);
+        }
+        SeasonTableEntryDTO leader = table.stream()
+                .filter(e -> e.isQualified() && e.getRank() != null && e.getRank() == 1)
+                .findFirst()
+                .orElse(table.stream()
+                        .filter(e -> e.getRank() != null && e.getRank() == 1)
+                        .findFirst()
+                        .orElse(table.getFirst()));
+        return new CupChampions(
+                cupChampionName,
+                leader != null ? leader.getPlayerId() : null,
+                leader != null ? leader.getAlias() : null
+        );
+    }
+
+    private Season.CupChampionSummary toChampionSummary(CupChampions champions) {
+        Season.CupChampionSummary summary = new Season.CupChampionSummary();
+        summary.setChampionName(champions.cupChampionName());
+        summary.setPlayerChampionId(champions.cupPlayerChampionId());
+        summary.setPlayerChampionAlias(champions.cupPlayerChampionAlias());
+        return summary;
+    }
+
+    private Set<String> collectCupParticipantIds(List<Match> cupMatches) {
+        Set<String> ids = new HashSet<>();
+        for (Match m : cupMatches) {
+            collectSidePlayerIds(m.getHomeSide(), ids);
+            collectSidePlayerIds(m.getAwaySide(), ids);
+        }
+        return ids;
+    }
+
+    private void collectSidePlayerIds(Match.MatchSide side, Set<String> out) {
+        if (side == null || side.getPlayers() == null) {
+            return;
+        }
+        for (Match.PlayerStats ps : side.getPlayers()) {
+            if (ps.getPlayerId() != null && !ps.getPlayerId().isBlank()) {
+                out.add(ps.getPlayerId());
             }
         }
-        return new CupChampions(cupChampionName, cupPlayerChampionId, cupPlayerChampionAlias);
     }
+
+    private Map<String, BigDecimal> fetchLatestParticipantElo(
+            String leagueId,
+            String matchFormat,
+            Set<String> participantIds
+    ) {
+        if (participantIds == null || participantIds.isEmpty()) {
+            return Map.of();
+        }
+        if (mongoTemplate != null) {
+            Criteria formatCriteria = LeagueMatchFormat.ONE_VS_ONE.name().equals(matchFormat)
+                    ? Criteria.where("matchFormat").is(matchFormat)
+                    : new Criteria().orOperator(
+                            Criteria.where("matchFormat").is(matchFormat),
+                            Criteria.where("matchFormat").is(null)
+                    );
+            Aggregation agg = Aggregation.newAggregation(
+                    Aggregation.match(Criteria.where("leagueId").is(leagueId)
+                            .and("playerId").in(participantIds)
+                            .andOperator(formatCriteria)),
+                    Aggregation.sort(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"),
+                    Aggregation.group("playerId").first("ratingAfter").as("ratingAfter")
+            );
+            Map<String, BigDecimal> result = new HashMap<>(participantIds.size() * 2);
+            for (LatestEloRow row : mongoTemplate.aggregate(agg, PlayerRatingHistory.class, LatestEloRow.class).getMappedResults()) {
+                if (row.id() != null && row.ratingAfter() != null) {
+                    result.put(row.id(), row.ratingAfter());
+                }
+            }
+            return result;
+        }
+        Map<String, BigDecimal> fallback = new HashMap<>(participantIds.size() * 2);
+        for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdAndPlayerIdInOrderByCreatedAtAsc(leagueId, participantIds)) {
+            if (matchFormat.equals(rh.getEffectiveMatchFormat()) && rh.getRatingAfter() != null) {
+                fallback.put(rh.getPlayerId(), rh.getRatingAfter());
+            }
+        }
+        return fallback;
+    }
+
+    private record SeasonLastMatchRow(String id, LocalDateTime lastMatchAt) {}
+
+    private record LatestEloRow(String id, BigDecimal ratingAfter) {}
 
     private String resolveFinalWinnerName(Season season) {
         Season.CupConfig cfg = season.getCupConfig();
@@ -500,6 +702,7 @@ public class SeasonService {
         return null;
     }
 
+    @Cacheable(value = "seasonTable", key = "#seasonId")
     public List<SeasonTableEntryDTO> getSeasonTable(String seasonId) {
         Season season = seasonRepository.findById(seasonId).orElse(null);
         if (season != null && !isPlayerTableEnabled(season)) {
@@ -525,11 +728,14 @@ public class SeasonService {
                 ? season.getEffectiveMatchFormat().name()
                 : LeagueMatchFormat.DEFAULT.name();
 
-        List<PlayerRatingHistory> eloHist = leagueId != null
-                ? ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
-                .filter(rh -> seasonFormat.equals(rh.getEffectiveMatchFormat()))
-                .toList()
-                : Collections.emptyList();
+        List<PlayerRatingHistory> eloHist;
+        if (leagueId == null) {
+            eloHist = Collections.emptyList();
+        } else if (LeagueMatchFormat.ONE_VS_ONE.name().equals(seasonFormat)) {
+            eloHist = ratingHistoryRepository.findByLeagueIdAndMatchFormatOrderByCreatedAtAsc(leagueId, seasonFormat);
+        } else {
+            eloHist = ratingHistoryRepository.findByLeagueIdAndFormatOrLegacyDefaultOrderByCreatedAtAsc(leagueId, seasonFormat);
+        }
 
         Map<String, Map<String, BigDecimal>> eloByMatch = new HashMap<>();
         Map<String, PlayerRatingHistory> latestRatingByPlayer = new HashMap<>();

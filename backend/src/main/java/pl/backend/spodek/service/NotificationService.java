@@ -1,5 +1,6 @@
 package pl.backend.spodek.service;
 
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -17,6 +18,9 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 @Service
@@ -24,14 +28,45 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class NotificationService {
 
     private static final long SSE_TIMEOUT_MS = 30 * 60 * 1000L;
+    private static final int MAX_EMITTERS_PER_USER = 10;
+    private static final int MAX_TOTAL_EMITTERS = 5000;
 
     private final AppNotificationRepository notificationRepository;
     private final WebPushService webPushService;
     private final Map<String, CopyOnWriteArrayList<SseEmitter>> emittersByUser = new ConcurrentHashMap<>();
+    private final AtomicInteger totalEmitters = new AtomicInteger(0);
+    private final ExecutorService pushExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @PreDestroy
+    void shutdown() {
+        pushExecutor.shutdown();
+    }
 
     public SseEmitter subscribe(String userId) {
+        if (totalEmitters.get() >= MAX_TOTAL_EMITTERS) {
+            throw new IllegalStateException("Osiągnięto globalny limit aktywnych połączeń powiadomień.");
+        }
+
+        CopyOnWriteArrayList<SseEmitter> userEmitters =
+                emittersByUser.computeIfAbsent(userId, k -> new CopyOnWriteArrayList<>());
+        while (userEmitters.size() >= MAX_EMITTERS_PER_USER) {
+            SseEmitter oldest;
+            try {
+                oldest = userEmitters.getFirst();
+            } catch (NoSuchElementException ex) {
+                break;
+            }
+            removeEmitter(userId, oldest);
+            try {
+                oldest.complete();
+            } catch (Exception ignored) {
+                // Już zamknięty
+            }
+        }
+
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
-        emittersByUser.computeIfAbsent(userId, k -> new CopyOnWriteArrayList<>()).add(emitter);
+        userEmitters.add(emitter);
+        totalEmitters.incrementAndGet();
 
         Runnable cleanup = () -> removeEmitter(userId, emitter);
         emitter.onCompletion(cleanup);
@@ -138,19 +173,23 @@ public class NotificationService {
         payload.put("createdAt", item.createdAt() != null ? item.createdAt().toString() : null);
 
         for (SseEmitter emitter : userEmitters) {
-            try {
-                emitter.send(SseEmitter.event().name("message").data(payload));
-            } catch (Exception ex) {
-                log.debug("Błąd wysyłki powiadomienia SSE do usera {}: {}", userId, ex.getMessage());
-                removeEmitter(userId, emitter);
-            }
+            pushExecutor.execute(() -> {
+                try {
+                    emitter.send(SseEmitter.event().name("message").data(payload));
+                } catch (Exception ex) {
+                    log.debug("Błąd wysyłki powiadomienia SSE do usera {}: {}", userId, ex.getMessage());
+                    removeEmitter(userId, emitter);
+                }
+            });
         }
     }
 
     private void removeEmitter(String userId, SseEmitter emitter) {
         CopyOnWriteArrayList<SseEmitter> list = emittersByUser.get(userId);
         if (list != null) {
-            list.remove(emitter);
+            if (list.remove(emitter)) {
+                totalEmitters.updateAndGet(c -> Math.max(0, c - 1));
+            }
             if (list.isEmpty()) {
                 emittersByUser.remove(userId, list);
             }

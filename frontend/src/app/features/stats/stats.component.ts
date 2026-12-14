@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   ElementRef,
   Input,
   OnChanges,
@@ -10,6 +11,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -92,6 +94,7 @@ export class StatsComponent implements OnChanges, OnDestroy {
     }
   }
 
+  private destroyRef = inject(DestroyRef);
   private statsService = inject(StatsService);
   private router = inject(Router);
   public commonService = inject(CommonService);
@@ -184,6 +187,7 @@ export class StatsComponent implements OnChanges, OnDestroy {
         this.seasonCode,
         this.competitionType(),
       )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
           this.statsData.set(data);

@@ -60,6 +60,14 @@ public class LiveStreamService {
         }
     }
 
+    public boolean hasActiveSubscribers(String seasonCode) {
+        if (seasonCode == null || seasonCode.isBlank()) {
+            return false;
+        }
+        List<SseEmitter> emitters = emittersMap.get(seasonCode);
+        return emitters != null && !emitters.isEmpty();
+    }
+
     public void broadcastUpdate(String seasonCode, LiveResponse liveResponse) {
         List<SseEmitter> emitters = emittersMap.get(seasonCode);
         if (emitters == null || emitters.isEmpty()) {

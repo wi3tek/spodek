@@ -1,5 +1,6 @@
 import {
   Component,
+  DestroyRef,
   HostListener,
   OnDestroy,
   OnInit,
@@ -8,6 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -90,6 +92,7 @@ import { CupChampionBannerComponent } from '../../shared/components/cup-champion
 })
 export class SeasonComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
   private matchService = inject(MatchService);
   private seasonService = inject(SeasonService);
   private leagueService = inject(LeagueService);
@@ -127,6 +130,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
   isReadOnly = signal<boolean>(false);
   liveError = signal<string | null>(null);
   statsRefreshTrigger = signal(0);
+  showAllAdvancedStats = signal(false);
+
+  teamsMap = computed(() => new Map<string, any>(this.allTeams().map((t) => [t.id, t])));
 
   showMatchForm = signal(false);
   editingMatch = signal<any | null>(null);
@@ -420,7 +426,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
         this.season.set(navSeason);
       }
       this.loadSeasonData(id);
-      this.adminService.getTeams().subscribe((t) => this.allTeams.set(t));
+      this.adminService.getTeams().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((t) => this.allTeams.set(t));
     }
   }
 
@@ -463,7 +469,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   getFullTeamDetails(teamId: string, fallbackName: string) {
     if (!teamId) return { name: fallbackName, alias: null };
-    const team = this.allTeams().find((t) => t.id === teamId);
+    const team = this.teamsMap().get(teamId);
     const leagueAlias = this.leagueTeamAliases()[teamId];
     return {
       name: this.i18n.resolveTeamName(team, null, fallbackName),
@@ -473,19 +479,27 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   private loadPublicData(code: string) {
     this.liveError.set(null);
-    this.liveService.getLiveResults(code).subscribe({
-      next: (res) => {
-        this.applyLiveUpdate(res);
-        this.liveSubscription = this.liveService.streamLiveResults(code).subscribe({
-          next: (streamRes) => this.applyLiveUpdate(streamRes),
-          error: (err) => console.error('Błąd strumienia read only:', err),
-        });
-      },
-      error: () => {
-        this.isSeasonLoading.set(false);
-        this.liveError.set('NOT_FOUND');
-      },
-    });
+    this.showAllAdvancedStats.set(false);
+    this.liveService
+      .getLiveResults(code)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.applyLiveUpdate(res);
+          this.liveSubscription?.unsubscribe();
+          this.liveSubscription = this.liveService
+            .streamLiveResults(code)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+              next: (streamRes) => this.applyLiveUpdate(streamRes),
+              error: (err) => console.error('Błąd strumienia read only:', err),
+            });
+        },
+        error: () => {
+          this.isSeasonLoading.set(false);
+          this.liveError.set('NOT_FOUND');
+        },
+      });
   }
 
   private applyLiveUpdate(res: any) {
@@ -532,42 +546,84 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.isSeasonLoading.set(true);
     this.hasAppliedInitialCupTab = false;
     this.cupTieModalDismissed = false;
-    this.seasonService.getPermissions(id).subscribe((p) => this.permissions.set(p));
+    this.showAllAdvancedStats.set(false);
+    this.seasonService
+      .getPermissions(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((p) => this.permissions.set(p));
+
+    let loadedLeagueMetaId: string | null = null;
+    const loadLeagueMeta = (leagueId?: string | null) => {
+      if (!leagueId || loadedLeagueMetaId === leagueId) return;
+      loadedLeagueMetaId = leagueId;
+      this.leagueService
+        .getLeagueById(leagueId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((l) => this.league.set(l));
+      this.adminService
+        .getPlayers(leagueId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((p) => this.allPlayers.set(p));
+      this.leagueService
+        .getLeagueTeamAliases(leagueId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((map) => this.leagueTeamAliases.set(map || {}));
+    };
+
+    const navSeason = this.season();
+    if (navSeason?.id === id && navSeason?.leagueId) {
+      loadLeagueMeta(navSeason.leagueId);
+    }
+
+    let seasonDone = Boolean(navSeason?.id === id);
+    let dataDone = false;
+    const tryFinishLoading = () => {
+      if (seasonDone && dataDone) {
+        this.isSeasonLoading.set(false);
+      }
+    };
+
+    this.seasonService
+      .getSeasonById(id)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((season) => {
+        if (season) {
+          this.season.set(season);
+          if (season.competitionType === 'CUP') {
+            if (season.cupConfig?.drawStatus === 'PENDING' || season.cupConfig?.drawStatus === 'IN_PROGRESS') {
+              this.hasAppliedInitialCupTab = true;
+              this.activeTab.set('draw');
+            }
+            this.refreshCupSchedule(id, true);
+            this.refreshCupBracket(id, false);
+          } else {
+            this.cupSchedule.set(null);
+            this.liveCupBracket.set(null);
+          }
+          loadLeagueMeta(season.leagueId);
+        }
+        seasonDone = true;
+        tryFinishLoading();
+      });
 
     forkJoin({
-      season: this.seasonService.getSeasonById(id).pipe(catchError(() => of(null))),
       matches: this.matchService.getMatchesBySeason(id).pipe(catchError(() => of([]))),
       table: this.seasonService.getSeasonTable(id).pipe(catchError(() => of([]))),
-    }).subscribe(({ season, matches, table }) => {
-      if (season) {
-        this.season.set(season);
-        if (season.competitionType === 'CUP') {
-          if (season.cupConfig?.drawStatus === 'PENDING' || season.cupConfig?.drawStatus === 'IN_PROGRESS') {
-            this.hasAppliedInitialCupTab = true;
-            this.activeTab.set('draw');
-          }
-          this.refreshCupSchedule(id, true);
-          this.refreshCupBracket(id, false);
-        } else {
-          this.cupSchedule.set(null);
-          this.liveCupBracket.set(null);
-        }
-        if (season.leagueId) {
-          this.leagueService.getLeagueById(season.leagueId).subscribe((l) => this.league.set(l));
-          this.adminService.getPlayers(season.leagueId).subscribe((p) => this.allPlayers.set(p));
-          this.leagueService.getLeagueTeamAliases(season.leagueId).subscribe((map) => {
-            this.leagueTeamAliases.set(map || {});
-          });
-        }
-      }
-      const sorted = (matches || []).sort(
-        (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-      this.matches.set(sorted);
-      if (sorted.length > 0) this.activeMatchweek.set(sorted[0].matchweek);
-      this.tableData.set(table || []);
-      this.isSeasonLoading.set(false);
-    });
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ matches, table }) => {
+        const sorted = (matches || []).sort(
+          (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+        this.matches.set(sorted);
+        if (sorted.length > 0) this.activeMatchweek.set(sorted[0].matchweek);
+        this.tableData.set(table || []);
+        dataDone = true;
+        tryFinishLoading();
+      });
   }
 
   private applyDefaultCupTab(schedule: CupScheduleResponse) {
@@ -588,17 +644,23 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (this.isReadOnly()) {
       const code = this.season()?.liveCode;
       if (!code) return;
-      this.liveService.getLiveCupSchedule(code).subscribe({
-        next: (sched) => {
-          this.cupSchedule.set(sched);
-          if (applyDefaultTab) this.applyDefaultCupTab(sched);
-        },
-        error: () => {},
-      });
+      this.liveService
+        .getLiveCupSchedule(code)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (sched) => {
+            this.cupSchedule.set(sched);
+            if (applyDefaultTab) this.applyDefaultCupTab(sched);
+          },
+          error: () => {},
+        });
       return;
     }
 
-    this.seasonService.getCupSchedule(seasonId, true).subscribe({
+    this.seasonService
+      .getCupSchedule(seasonId, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (sched) => {
         this.cupSchedule.set(sched);
         if (applyDefaultTab) {
@@ -657,27 +719,33 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   private refreshMatchesAndTableSilently(seasonId: string, scrollMatchId?: string | null) {
-    this.matchService.getMatchesBySeason(seasonId, true).subscribe((m) => {
-      const sorted = m.sort(
-        (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-      this.matches.set(sorted);
-      if (scrollMatchId !== undefined) {
-        const targetId = scrollMatchId || sorted[0]?.id;
-        if (targetId) {
-          setTimeout(() => {
-            const el = document.querySelector(`[data-match-id="${targetId}"]`);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-          }, 90);
+    this.matchService
+      .getMatchesBySeason(seasonId, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((m) => {
+        const sorted = m.sort(
+          (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+        this.matches.set(sorted);
+        if (scrollMatchId !== undefined) {
+          const targetId = scrollMatchId || sorted[0]?.id;
+          if (targetId) {
+            setTimeout(() => {
+              const el = document.querySelector(`[data-match-id="${targetId}"]`);
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+            }, 90);
+          }
         }
-      }
-    });
-    this.seasonService.getSeasonTable(seasonId, true).subscribe({
-      next: (table) => this.tableData.set(table),
-      error: (err) => console.error('Błąd cichego odświeżenia tabeli:', err),
-    });
+      });
+    this.seasonService
+      .getSeasonTable(seasonId, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (table) => this.tableData.set(table),
+        error: (err) => console.error('Błąd cichego odświeżenia tabeli:', err),
+      });
   }
 
   setActiveTab(tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones') {
@@ -697,7 +765,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.liveCupDraw.set(state);
     const sid = this.seasonId();
     if (sid) {
-      this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+      this.seasonService
+        .getSeasonById(sid)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((s) => this.season.set(s));
       if (state.drawStatus === 'COMPLETED') {
         this.refreshCupSchedule(sid);
         this.refreshCupBracket(sid, false);
@@ -719,7 +790,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
   onCupBracketChanged() {
     const sid = this.seasonId();
     if (sid) {
-      this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+      this.seasonService
+        .getSeasonById(sid)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((s) => this.season.set(s));
       this.refreshMatchesAndTableSilently(sid);
       if (this.season()?.competitionType === 'CUP') {
         this.refreshCupSchedule(sid);
@@ -1150,7 +1224,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
     if (target.kind === 'GROUP') {
       const wasWaitingForBracket = !this.hasCupBracket() && this.showCupGroupsTab();
-      this.seasonService.awardGroupFixtureWalkover(sid, target.fixture.fixtureId, payload).subscribe({
+      this.seasonService
+        .awardGroupFixtureWalkover(sid, target.fixture.fixtureId, payload)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
         next: (sched) => {
           this.pendingAutoSwitchToBracket = wasWaitingForBracket;
           this.cupSchedule.set(sched);
@@ -1168,7 +1245,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
         },
       });
     } else {
-      this.seasonService.awardCupWalkover(sid, target.fixture.slotId, payload).subscribe({
+      this.seasonService
+        .awardCupWalkover(sid, target.fixture.slotId, payload)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
         next: () => {
           this.submittingScheduleWalkover.set(false);
           this.closeScheduleWalkoverModal();
@@ -1200,7 +1280,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
 
-    this.seasonService.undoGroupFixtureWalkover(sid, gf.fixtureId).subscribe({
+    this.seasonService
+      .undoGroupFixtureWalkover(sid, gf.fixtureId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (sched) => {
         this.cupSchedule.set(sched);
         this.onCupBracketChanged();
@@ -1228,7 +1311,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
 
-    this.seasonService.undoCupWalkover(sid, bf.slotId).subscribe({
+    this.seasonService
+      .undoCupWalkover(sid, bf.slotId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: () => {
         this.onCupBracketChanged();
         this.toast.show(this.i18n.pick('Cofnięto walkower.', 'Walkover undone.'));
@@ -1311,21 +1397,30 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.refreshMatchesAndTableSilently(sid, savedMatchId ?? null);
       if (this.season()?.competitionType === 'CUP') {
         this.pendingAutoSwitchToBracket = !this.hasCupBracket() && this.showCupGroupsTab();
-        this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
+        this.seasonService
+          .getSeasonById(sid)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe((s) => this.season.set(s));
         this.refreshCupSchedule(sid);
         this.refreshCupBracket(sid, true);
       }
     }
     const leagueId = this.league()?.id;
     if (leagueId) {
-      this.leagueService.getLeagueById(leagueId).subscribe((l) => this.league.set(l));
+      this.leagueService
+        .getLeagueById(leagueId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((l) => this.league.set(l));
     }
     this.statsRefreshTrigger.update((v) => v + 1);
   }
 
   private refreshCupBracket(seasonId: string, triggerChampionOverlay: boolean) {
     if (this.isReadOnly()) return;
-    this.seasonService.getCupBracket(seasonId, true).subscribe({
+    this.seasonService
+      .getCupBracket(seasonId, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (bracket) => {
         this.liveCupBracket.set(bracket);
         if (this.pendingAutoSwitchToBracket && bracket?.hasBracket) {
@@ -1380,7 +1475,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (!ok) return;
 
     this.finishingCup.set(true);
-    this.seasonService.finishSeason(currentSeason).subscribe({
+    this.seasonService
+      .finishSeason(currentSeason)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (updated) => {
         this.finishingCup.set(false);
         this.season.set(updated);
@@ -1453,16 +1551,22 @@ export class SeasonComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
 
-    this.matchService.deleteMatch(matchId, true).subscribe({
-      next: () => {
-        const sid = this.seasonId();
-        if (sid) {
-          this.refreshMatchesAndTableSilently(sid);
-          if (this.season()?.competitionType === 'CUP') {
-            this.seasonService.getSeasonById(sid).subscribe((s) => this.season.set(s));
-            this.refreshCupSchedule(sid);
+    this.matchService
+      .deleteMatch(matchId, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          const sid = this.seasonId();
+          if (sid) {
+            this.refreshMatchesAndTableSilently(sid);
+            if (this.season()?.competitionType === 'CUP') {
+              this.seasonService
+                .getSeasonById(sid)
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe((s) => this.season.set(s));
+              this.refreshCupSchedule(sid);
+            }
           }
-        }
         if (this.editingMatch()?.id === matchId) this.closeForm();
         this.statsRefreshTrigger.update((v) => v + 1);
         this.toast.show(this.i18n.pick('Usunięto mecz', 'Match deleted'));
@@ -1480,7 +1584,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const text = this.modalCommentText().trim();
     if (!this.canComment() || !match?.id || !text) return;
 
-    this.matchService.addComment(match.id, text).subscribe({
+    this.matchService
+      .addComment(match.id, text)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (updated) => {
         const comments = updated.comments || [...(match.comments || []), text];
         this.viewingMatch.set({ ...match, comments });

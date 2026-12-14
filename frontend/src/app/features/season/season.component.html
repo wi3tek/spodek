@@ -47,9 +47,12 @@
         }
       </span>
       <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
-      <div class="masthead-pills">
+      <div class="masthead-pills" [class.masthead-pills--loading]="isSeasonLoading() && !season()">
         @if (!isSeasonLoading() && season()) {
         <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
+        } @else if (isSeasonLoading() && !season()) {
+        <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
+        <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
         }
         @if (season()?.startDate) {
         <span class="masthead-pill"><app-spoda-icon name="clock" [size]="14" /> Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
@@ -160,6 +163,7 @@
   </section>
   }
 
+  @defer (when showMatchForm() && seasonId()) {
   @if (showMatchForm() && seasonId()) {
   <app-season-match-form-modal
     [season]="season()"
@@ -185,6 +189,7 @@
     (teamsUpdatedOut)="allTeams.set($event)"
     (aliasesUpdatedOut)="onAliasesUpdated($event)">
   </app-season-match-form-modal>
+  }
   }
 
   <div>
@@ -251,6 +256,7 @@
     </section>
     }
 
+    @defer (when (activeTab() === 'draw' || (activeTab() === 'all' && isCupDrawLocked())) && showCupDrawTab() && seasonId()) {
     @if ((activeTab() === 'draw' || (activeTab() === 'all' && isCupDrawLocked())) && showCupDrawTab() && seasonId()) {
     <app-cup-live-draw-panel
       [seasonId]="seasonId()!"
@@ -265,6 +271,7 @@
       (goToGroupsOut)="setActiveTab('groups')"
       (goToBracketOut)="setActiveTab('bracket')"
     ></app-cup-live-draw-panel>
+    }
     }
 
     <div class="grid-layout">
@@ -315,6 +322,8 @@
     </section>
     }
 
+    @defer (when activeTab() === 'groups' && showCupGroupsTab() && seasonId()) {
+    @if (activeTab() === 'groups' && showCupGroupsTab() && seasonId()) {
     <app-cup-standings-panel
       [seasonId]="seasonId()!"
       [season]="season()"
@@ -327,6 +336,8 @@
       (seasonUpdatedOut)="onCupSeasonUpdated($event)"
       (tieResolvedOut)="onCupTieResolved($event)"
     ></app-cup-standings-panel>
+    }
+    }
 
     @if ((cupSchedule()?.groupFixtures?.length ?? 0) > 0) {
     <section class="card cup-schedule-card animate-in">
@@ -567,6 +578,7 @@
       </div>
     </section>
     } @else {
+    @defer (when activeTab() === 'bracket' && showCupBracketTab() && seasonId() && !(cupSchedule()?.projected && projectedBracketRounds().length > 0)) {
     <app-cup-bracket-panel
       [seasonId]="seasonId()!"
       [season]="season()"
@@ -587,7 +599,9 @@
     ></app-cup-bracket-panel>
     }
     }
+    }
 
+    @defer (when activeTab() === 'all' && !isCupDrawLocked() && hasCupBracket() && showCupBracketTab() && seasonId()) {
     @if (activeTab() === 'all' && !isCupDrawLocked() && hasCupBracket() && showCupBracketTab() && seasonId()) {
     <div style="margin-bottom: 20px;">
       <app-cup-bracket-panel
@@ -610,7 +624,9 @@
       ></app-cup-bracket-panel>
     </div>
     }
+    }
 
+    @defer (when activeTab() === 'all' && !isCupDrawLocked() && isReadOnly() && showCupGroupsTab() && !hasCupBracket() && seasonId()) {
     @if (activeTab() === 'all' && !isCupDrawLocked() && isReadOnly() && showCupGroupsTab() && !hasCupBracket() && seasonId()) {
     <div style="margin-bottom: 20px;">
       <app-cup-standings-panel
@@ -627,10 +643,11 @@
       ></app-cup-standings-panel>
     </div>
     }
+    }
 
-    @if (activeTab() === 'all' || activeTab() === 'stats') {
+    @if (activeTab() === 'stats' || (activeTab() === 'all' && showAllAdvancedStats())) {
     @if (season()?.leagueId) {
-    @defer (on idle) {
+    @defer (when activeTab() === 'stats' || showAllAdvancedStats()) {
     <app-stats
       [leagueId]="season()?.leagueId"
       [seasonId]="seasonId()"
@@ -654,8 +671,20 @@
       <p>{{ i18n.pick('Statystyki są niedostępne — nie załadowano jeszcze sezonu lub brak rozegranych spotkań.', 'Stats are unavailable — season is not loaded or no matches played yet.') }}</p>
     </div>
     }
+    } @else if (activeTab() === 'all' && season()?.leagueId) {
+    <div class="card" style="margin-top: 20px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <span style="font-size: 0.92rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 8px;">
+        <app-spoda-icon name="chart" [size]="16" />
+        {{ i18n.pick('Zaawansowane statystyki graczy i mapa drużyn są ładowane na żądanie.', 'Advanced player stats and team map are loaded on demand.') }}
+      </span>
+      <button type="button" class="btn btn--secondary btn--sm" (click)="showAllAdvancedStats.set(true)">
+        <app-spoda-icon name="chart" [size]="14" />
+        {{ i18n.pick('Pokaż zaawansowane statystyki', 'Show advanced stats') }}
+      </button>
+    </div>
     }
 
+    @defer (when activeTab() === 'milestones' && season()?.leagueId) {
     @if (activeTab() === 'milestones') {
     @if (season()?.leagueId) {
     <app-season-milestones-panel
@@ -672,6 +701,7 @@
       <span class="empty-icon"><app-spoda-icon name="trophy" [size]="28" /></span>
       <p>{{ i18n.pick('Jubileusze będą dostępne po załadowaniu sezonu.', 'Milestones will be available once the season loads.') }}</p>
     </div>
+    }
     }
     }
     }
@@ -873,6 +903,7 @@
 </div>
 }
 
+@defer (when showQrModal()) {
 @if (showQrModal()) {
 <div class="spoda-modal-overlay" (click)="showQrModal.set(false)">
   <div
@@ -919,7 +950,9 @@
   </div>
 </div>
 }
+}
 
+@defer (when selectedProfilePlayerId() && season()?.leagueId) {
 @if (selectedProfilePlayerId() && season()?.leagueId) {
 <app-player-profile-modal
   [leagueId]="season()!.leagueId"
@@ -927,14 +960,18 @@
   (closeOut)="selectedProfilePlayerId.set(null)">
 </app-player-profile-modal>
 }
+}
 
+@defer (when activeMilestones().length > 0) {
 @if (activeMilestones().length > 0) {
 <app-milestone-confetti-modal
   [events]="activeMilestones()"
   (closeOut)="closeMilestoneModal()">
 </app-milestone-confetti-modal>
 }
+}
 
+@defer (when showCupChampionOverlay() && season()?.competitionType === 'CUP' && (liveCupBracket()?.championEntryId || cupChampionDisplayName())) {
 @if (showCupChampionOverlay() && season()?.competitionType === 'CUP' && (liveCupBracket()?.championEntryId || cupChampionDisplayName())) {
 <app-cup-champion-banner
   [season]="season()"
@@ -945,7 +982,9 @@
   (cupFinished)="onCupFinishedFromOverlay($event)"
 ></app-cup-champion-banner>
 }
+}
 
+@defer (when showCupTieModal() && seasonId() && allGroupMatchesCompleted() && pendingTieBreakEntries().length > 0) {
 @if (showCupTieModal() && seasonId() && allGroupMatchesCompleted() && pendingTieBreakEntries().length > 0) {
 <app-cup-tie-resolution-modal
   [seasonId]="seasonId()!"
@@ -953,6 +992,7 @@
   (closeOut)="closeCupTieResolutionModal()"
   (resolvedOut)="onCupTieResolved($event)"
 ></app-cup-tie-resolution-modal>
+}
 }
 
 @if (scheduleWalkoverTarget(); as target) {

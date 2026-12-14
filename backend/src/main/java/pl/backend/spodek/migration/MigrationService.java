@@ -37,15 +37,22 @@ public class MigrationService {
     private final SeasonService seasonService;
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final int MAX_MATCH_CSV_LINES = 50_000;
 
     @Transactional
     public void runMigration(MultipartFile matchesFile, MultipartFile teamsFile, LeagueMigrationDto leagueDto) {
+        runMigration(matchesFile, teamsFile, leagueDto, false);
+    }
+
+    @Transactional
+    public void runMigration(MultipartFile matchesFile, MultipartFile teamsFile, LeagueMigrationDto leagueDto, boolean cleanupPrevious) {
         log.info("========================================================================");
         log.info("🚀 ROZPOCZYNAMY PROCES MIGRACJI RETRO LIGI");
         log.info("========================================================================");
 
-        // NOWE: Czyścimy bazę przed nową próbą!
-        cleanupPreviousFailedMigration();
+        if (cleanupPrevious) {
+            cleanupPreviousFailedMigration();
+        }
 
         // 1. Zapisanie/Aktualizacja nowej ligi z twardymi datami (Bypass auditingu)
         log.info("[KROK 1/5] Inicjalizacja kontenera ligi: '{}'...", leagueDto.getName());
@@ -172,6 +179,9 @@ public class MigrationService {
             boolean isHeader = true;
             while ((line = reader.readLine()) != null) {
                 lineCounter++;
+                if (lineCounter > MAX_MATCH_CSV_LINES) {
+                    throw new IllegalArgumentException("Plik CSV przekracza maksymalny limit " + MAX_MATCH_CSV_LINES + " wierszy.");
+                }
                 if (isHeader) { isHeader = false; continue; }
                 String[] parts = line.split(";", -1);
                 if (parts.length < 2) {
@@ -229,6 +239,9 @@ public class MigrationService {
             boolean isHeader = true;
             while ((line = reader.readLine()) != null) {
                 lineCounter++;
+                if (lineCounter > MAX_MATCH_CSV_LINES) {
+                    throw new IllegalArgumentException("Plik CSV przekracza maksymalny limit " + MAX_MATCH_CSV_LINES + " wierszy.");
+                }
                 if (isHeader) { isHeader = false; continue; }
 
                 // ZMIANA 1: Używamy split(";", -1), aby Java nie ucinała pustych kolumn na końcu wiersza!

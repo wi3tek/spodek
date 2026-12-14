@@ -565,6 +565,7 @@ export class SeasonMatchesPanelComponent {
   activeTooltip = signal<string | null>(null);
 
   totalPages = computed(() => Math.ceil(this.matches().length / this.pageSize));
+  teamsMap = computed(() => new Map<string, any>(this.teams().map((t) => [t.id, t])));
 
   paginatedMatches = computed(() => {
     const startIndex = (this.currentPage() - 1) * this.pageSize;
@@ -603,7 +604,7 @@ export class SeasonMatchesPanelComponent {
 
   getFullTeamDetails(teamId: string, fallbackName: string) {
     if (!teamId) return { name: fallbackName, alias: null };
-    const team = this.teams().find((t) => t.id === teamId);
+    const team = this.teamsMap().get(teamId);
     const leagueAlias = this.leagueTeamAliases()[teamId];
     return {
       name: this.i18n.resolveTeamName(team, null, fallbackName),

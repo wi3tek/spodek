@@ -13,11 +13,12 @@ import pl.backend.spodek.security.SsrfGuard;
 import tools.jackson.databind.ObjectMapper;
 
 import javax.imageio.ImageIO;
+import javax.net.ssl.HttpsURLConnection;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,6 +35,7 @@ import java.util.regex.Pattern;
 public class MigrationController {
 
     private static final Pattern SAFE_ASSET_ID = Pattern.compile("^[a-zA-Z0-9_-]{1,64}$");
+    private static final int MAX_FLAG_CSV_LINES = 5_000;
 
     private final MigrationService migrationService;
     private final ObjectMapper objectMapper;
@@ -45,10 +47,11 @@ public class MigrationController {
     public ResponseEntity<String> runMigration(
             @RequestParam("matches") MultipartFile matchesFile,
             @RequestParam("teams") MultipartFile teamsFile,
-            @RequestParam("league") String leagueJson) {
+            @RequestParam("league") String leagueJson,
+            @RequestParam(value = "cleanupPrevious", defaultValue = "false") boolean cleanupPrevious) {
         try {
             LeagueMigrationDto leagueDto = objectMapper.readValue(leagueJson, LeagueMigrationDto.class);
-            migrationService.runMigration(matchesFile, teamsFile, leagueDto);
+            migrationService.runMigration(matchesFile, teamsFile, leagueDto, cleanupPrevious);
             return ResponseEntity.ok("Migracja została zakończona sukcesem!");
         } catch (Exception e) {
             log.error("Błąd podczas migracji", e);
@@ -71,10 +74,15 @@ public class MigrationController {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 boolean isFirstLine = true;
+                int lineCounter = 0;
                 int successCount = 0;
                 int errorCount = 0;
 
                 while ((line = reader.readLine()) != null) {
+                    lineCounter++;
+                    if (lineCounter > MAX_FLAG_CSV_LINES) {
+                        return ResponseEntity.badRequest().body("Plik CSV przekracza limit " + MAX_FLAG_CSV_LINES + " wierszy.");
+                    }
                     if (isFirstLine) {
                         isFirstLine = false;
                         continue;
@@ -95,7 +103,7 @@ public class MigrationController {
 
                     try {
                         URI uri = SsrfGuard.validateExternalHttpsUri(flagUrl);
-                        SsrfGuard.resolveAndValidateAddresses(uri.getHost());
+                        InetAddress[] addresses = SsrfGuard.resolveAndValidateAddresses(uri.getHost());
 
                         Path currentImgPath = targetDir.resolve(assetId + ".png").normalize();
                         Path backupImgPath = targetDir.resolve(assetId + "_notFlag.png").normalize();
@@ -108,20 +116,23 @@ public class MigrationController {
                             Files.move(currentImgPath, backupImgPath, StandardCopyOption.REPLACE_EXISTING);
                         }
 
-                        HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
-                        connection.setInstanceFollowRedirects(false);
-                        connection.setConnectTimeout(5000);
-                        connection.setReadTimeout(5000);
-                        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
-
-                        try (InputStream in = connection.getInputStream()) {
-                            BufferedImage image = ImageIO.read(in);
-                            if (image != null) {
-                                ImageIO.write(image, "png", currentImgPath.toFile());
-                                log.info("Zapisano nową flagę dla: {} (Asset: {})", country, assetId);
-                                successCount++;
-                            } else {
-                                errorCount++;
+                        HttpsURLConnection connection = null;
+                        try {
+                            connection = SsrfGuard.openPinnedHttpsConnection(uri, addresses[0], 5000);
+                            connection.setRequestProperty("User-Agent", "SpodaFC-FlagUpdater/1.0");
+                            try (InputStream in = connection.getInputStream()) {
+                                BufferedImage image = ImageIO.read(in);
+                                if (image != null) {
+                                    ImageIO.write(image, "png", currentImgPath.toFile());
+                                    log.info("Zapisano nową flagę dla: {} (Asset: {})", country, assetId);
+                                    successCount++;
+                                } else {
+                                    errorCount++;
+                                }
+                            }
+                        } finally {
+                            if (connection != null) {
+                                connection.disconnect();
                             }
                         }
                     } catch (Exception e) {

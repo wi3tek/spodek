@@ -5,6 +5,7 @@ import org.springframework.data.mongodb.repository.Query;
 import pl.backend.spodek.model.Match;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +24,8 @@ public interface MatchRepository extends MongoRepository<Match, String> {
     Optional<Match> findFirstByLeagueIdOrderByUpdatedAtDescCreatedAtDesc(String leagueId);
 
     List<Match> findBySeasonIdAndFinished(String seasonId, boolean finished);
+
+    List<Match> findBySeasonIdInAndFinished(Collection<String> seasonIds, boolean finished);
 
     @Query(value = "{ '$or': [ { 'homeSide.players.playerId': ?0 }, { 'awaySide.players.playerId': ?0 } ] }", count = true)
     long countByPlayerInvolvement(String playerId);

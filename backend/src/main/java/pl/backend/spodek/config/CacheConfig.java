@@ -22,6 +22,7 @@ public class CacheConfig {
                 buildCache("leagueIdBySeason", 60, TimeUnit.MINUTES, 500),
                 buildCache("seasonById", 30, TimeUnit.MINUTES, 500),
                 buildCache("seasonByCode", 30, TimeUnit.MINUTES, 500),
+                buildCache("seasonTable", 30, TimeUnit.MINUTES, 500),
                 buildCache("liveResponse", 30, TimeUnit.MINUTES, 200),
                 buildCache("stats", 30, TimeUnit.MINUTES, 500),
                 buildCache("teamStats", 30, TimeUnit.MINUTES, 500),
@@ -29,6 +30,7 @@ public class CacheConfig {
                 buildCache("leaguePlayerAliases", 30, TimeUnit.MINUTES, 500),
                 buildCache("leagueGlobalTable", 30, TimeUnit.MINUTES, 500),
                 buildCache("playerProfileStats", 30, TimeUnit.MINUTES, 1000),
+                buildCache("playerCareerStats", 15, TimeUnit.MINUTES, 1000),
                 buildCache("userDetailsCache", 2, TimeUnit.MINUTES, 1000),
                 buildCache("appSettings", 10, TimeUnit.MINUTES, 10)
         ));

@@ -14,6 +14,8 @@ public interface LeagueRepository extends MongoRepository<League, String> {
 
     List<League> findByOwnerId(String ownerId);
 
+    List<League> findByVisibilityIgnoreCase(String visibility);
+
     Optional<League> findByShareCodeIgnoreCase(String shareCode);
 
     boolean existsByShareCodeIgnoreCase(String shareCode);

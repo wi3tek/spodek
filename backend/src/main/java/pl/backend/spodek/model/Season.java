@@ -59,8 +59,17 @@ public class Season extends BaseDocument {
     private String matchFormat = LeagueMatchFormat.DEFAULT.name(); // "ONE_VS_ONE" | "TWO_VS_TWO"
     private CupConfig cupConfig;
 
+    @Indexed
     private Set<String> editorUserIds = new HashSet<>();
     private MilestonesSnapshot milestonesSnapshot;
+    private CupChampionSummary cupChampionSummary;
+
+    @Data
+    public static class CupChampionSummary {
+        private String championName;
+        private String playerChampionId;
+        private String playerChampionAlias;
+    }
 
     @Data
     public static class MilestonesSnapshot {

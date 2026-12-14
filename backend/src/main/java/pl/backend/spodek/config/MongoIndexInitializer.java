@@ -40,8 +40,22 @@ public class MongoIndexInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         ensureIndex(Season.class, "liveCode", new Index().on("liveCode", Sort.Direction.ASC).unique().sparse());
+        ensureIndex(Season.class, "leagueId", new Index().on("leagueId", Sort.Direction.ASC));
+        ensureIndex(Season.class, "editorUserIds", new Index().on("editorUserIds", Sort.Direction.ASC));
+
         ensureIndex(League.class, "shareCode", new Index().on("shareCode", Sort.Direction.ASC).unique().sparse());
+        ensureIndex(League.class, "ownerId", new Index().on("ownerId", Sort.Direction.ASC));
+        ensureIndex(League.class, "rosterPlayerIds", new Index().on("rosterPlayerIds", Sort.Direction.ASC));
+
         ensureIndex(AppUser.class, "googleSub", new Index().on("googleSub", Sort.Direction.ASC).unique().sparse());
+        ensureIndex(AppUser.class, "email", new Index().on("email", Sort.Direction.ASC).unique());
+        ensureIndex(AppUser.class, "name", new Index().on("name", Sort.Direction.ASC).unique());
+
+        ensureIndex(PushSubscription.class, "userId", new Index().on("userId", Sort.Direction.ASC));
+        ensureIndex(PushSubscription.class, "endpoint", new Index().on("endpoint", Sort.Direction.ASC).unique());
+
+        ensureIndex(Team.class, "assetId", new Index().on("assetId", Sort.Direction.ASC).unique().sparse());
+
         ensureIndex(RefreshToken.class, "tokenHash", new Index().on("tokenHash", Sort.Direction.ASC).unique());
         ensureIndex(RefreshToken.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(RefreshToken.class, "expiresAt", new Index().on("expiresAt", Sort.Direction.ASC).expire(Duration.ZERO));
@@ -55,6 +69,88 @@ public class MongoIndexInitializer implements CommandLineRunner {
 
         ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
+        ensureIndex(SupportThread.class, "linkedPlayerId", new Index().on("linkedPlayerId", Sort.Direction.ASC));
+        ensureIndex(Player.class, "previousManagedByUserId", new Index().on("previousManagedByUserId", Sort.Direction.ASC));
+
+        ensureIndex(Match.class, "seasonId", new Index().on("seasonId", Sort.Direction.ASC));
+        ensureCompoundIndex(
+                Match.class,
+                "match_season_created_idx",
+                new Index()
+                        .named("match_season_created_idx")
+                        .on("seasonId", Sort.Direction.ASC)
+                        .on("finished", Sort.Direction.ASC)
+                        .on("createdAt", Sort.Direction.DESC)
+        );
+        ensureCompoundIndex(
+                Match.class,
+                "match_league_created_idx",
+                new Index()
+                        .named("match_league_created_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("finished", Sort.Direction.ASC)
+                        .on("createdAt", Sort.Direction.ASC)
+        );
+        ensureCompoundIndex(
+                Match.class,
+                "match_season_week_idx",
+                new Index()
+                        .named("match_season_week_idx")
+                        .on("seasonId", Sort.Direction.ASC)
+                        .on("matchweek", Sort.Direction.ASC)
+        );
+        ensureCompoundIndex(
+                Match.class,
+                "match_home_players_idx",
+                new Index()
+                        .named("match_home_players_idx")
+                        .on("homeSide.players.playerId", Sort.Direction.ASC)
+        );
+        ensureCompoundIndex(
+                Match.class,
+                "match_away_players_idx",
+                new Index()
+                        .named("match_away_players_idx")
+                        .on("awaySide.players.playerId", Sort.Direction.ASC)
+        );
+
+        ensureCompoundIndex(
+                PlayerRatingHistory.class,
+                "prh_league_player_created_idx",
+                new Index()
+                        .named("prh_league_player_created_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("playerId", Sort.Direction.ASC)
+                        .on("createdAt", Sort.Direction.DESC)
+        );
+        ensureCompoundIndex(
+                PlayerRatingHistory.class,
+                "prh_league_format_player_created_idx",
+                new Index()
+                        .named("prh_league_format_player_created_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("matchFormat", Sort.Direction.ASC)
+                        .on("playerId", Sort.Direction.ASC)
+                        .on("createdAt", Sort.Direction.DESC)
+        );
+        ensureCompoundIndex(
+                PlayerRatingHistory.class,
+                "prh_league_created_idx",
+                new Index()
+                        .named("prh_league_created_idx")
+                        .on("leagueId", Sort.Direction.ASC)
+                        .on("createdAt", Sort.Direction.ASC)
+        );
+
+        ensureCompoundIndex(
+                Matchweek.class,
+                "matchweek_season_week_uidx",
+                new Index()
+                        .named("matchweek_season_week_uidx")
+                        .on("seasonId", Sort.Direction.ASC)
+                        .on("matchweek", Sort.Direction.ASC)
+                        .unique()
+        );
         ensureIndex(Friendship.class, "pairKey", new Index().named("friendship_pair_key_idx").on("pairKey", Sort.Direction.ASC).unique());
         ensureIndex(Friendship.class, "requesterId", new Index().on("requesterId", Sort.Direction.ASC));
         ensureIndex(Friendship.class, "recipientId", new Index().on("recipientId", Sort.Direction.ASC));

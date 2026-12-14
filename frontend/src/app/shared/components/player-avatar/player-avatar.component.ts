@@ -44,14 +44,13 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
       }
 
       .avatar-placeholder {
-        width: 1.2em;
-        height: 1.2em;
+        width: 1.8em;
+        height: 1.8em;
         border-radius: 50%;
         background: #f1f5f9;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 1.2em; /* Zwiększamy nieco samą emotkę względem kółka */
         flex-shrink: 0;
         border: 1px solid #e2e8f0;
         color: #94a3b8;

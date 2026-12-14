@@ -1,7 +1,9 @@
 package pl.backend.spodek.web;
 
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import pl.backend.spodek.dto.RestDtos.MatchweekResponse;
 import pl.backend.spodek.mapper.RestEntityMapper;
@@ -13,6 +15,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/matchweeks")
+@Validated
 @RequiredArgsConstructor
 public class MatchweekController {
 
@@ -30,7 +33,7 @@ public class MatchweekController {
     public ResponseEntity<MatchweekResponse> updateAttendance(
             @PathVariable String seasonId,
             @PathVariable int matchweek,
-            @RequestBody List<String> presentPlayerIds) {
+            @RequestBody @Size(max = 100) List<String> presentPlayerIds) {
         accessService.assertCanEditSeasonMatches(seasonId);
         Matchweek updated = matchweekService.updateAttendance(seasonId, matchweek, presentPlayerIds);
         return ResponseEntity.ok(mapper.toMatchweekResponse(updated));

@@ -3,6 +3,7 @@ package pl.backend.spodek.model;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
@@ -29,6 +30,7 @@ public class Player extends BaseDocument {
 
     private String managedByUserId;          // opiekun gościa (zmienny); createdBy zostaje niezmienny
     private String previousUserId;           // dawny właściciel konta (po demotacji / odpięciu)
+    @Indexed
     private String previousManagedByUserId;  // dawny opiekun (okno cofnięcia transferu)
     private LocalDateTime claimedAt;
     private boolean inheritedGuest;          // gość odziedziczony po usunięciu konta — wyłączony z limitu FREE/PRO

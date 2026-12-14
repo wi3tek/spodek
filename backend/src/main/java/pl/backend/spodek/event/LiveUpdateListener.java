@@ -1,11 +1,10 @@
 package pl.backend.spodek.event;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import pl.backend.spodek.dto.LiveResponse;
+import pl.backend.spodek.service.CacheEvictionService;
 import pl.backend.spodek.service.LiveService;
 import pl.backend.spodek.service.LiveStreamService;
 
@@ -15,37 +14,20 @@ public class LiveUpdateListener {
 
     private final LiveService liveService;
     private final LiveStreamService liveStreamService;
-    private final CacheManager cacheManager;
+    private final CacheEvictionService cacheEvictionService;
 
     @EventListener
     public void onMatchUpdate(LiveMatchUpdatedEvent event) {
-        // 1. Najpierw synchronicznie unieważniamy powiązane cache'e (bez wyścigu z klientami SSE)
-        liveService.clearLiveCache(event.seasonCode());
-        evictStatsCaches(event.leagueId(), event.seasonId());
+        // 1. Najpierw synchronicznie i celowanie unieważniamy powiązane cache'e (bez wyścigu z klientami SSE)
+        cacheEvictionService.evictForLiveMatchUpdateEvent(event.seasonCode(), event.leagueId(), event.seasonId());
 
-        // 2. Pobieramy świeży LiveResponse (od razu trafia ponownie do cache liveResponse)
+        // 2. Leniwe odświeżanie: jeśli nikt nie słucha SSE dla tego sezonu, nie przeliczamy LiveResponse
+        if (!liveStreamService.hasActiveSubscribers(event.seasonCode())) {
+            return;
+        }
+
+        // 3. Pobieramy świeży LiveResponse (od razu trafia ponownie do cache liveResponse) i rozsyłamy po SSE
         LiveResponse freshData = liveService.getLiveResults(event.seasonCode());
-
-        // 3. Asynchronicznie rozsyłamy aktualizację do wszystkich podłączonych klientów SSE
         liveStreamService.broadcastUpdate(event.seasonCode(), freshData);
-    }
-
-    private void evictStatsCaches(String leagueId, String seasonId) {
-        if (leagueId == null) return;
-
-        Cache statsCache = cacheManager.getCache("stats");
-        if (statsCache != null) {
-            statsCache.clear();
-        }
-
-        Cache teamStatsCache = cacheManager.getCache("teamStats");
-        if (teamStatsCache != null) {
-            teamStatsCache.evict(leagueId);
-        }
-
-        Cache playerProfileCache = cacheManager.getCache("playerProfileStats");
-        if (playerProfileCache != null) {
-            playerProfileCache.clear();
-        }
     }
 }

@@ -318,12 +318,27 @@ app-header {
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
+    min-height: 27px;
     margin-top: 3px;
 
     @media (max-width: 600px) {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       width: 100%;
+      min-height: 26px;
+    }
+  }
+
+  .masthead-pill--skeleton {
+    width: 112px;
+    min-height: 27px;
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.16);
+    animation: spoda-pulse 1.4s ease-in-out infinite;
+
+    @media (max-width: 600px) {
+      width: 100%;
+      min-height: 26px;
     }
   }
 

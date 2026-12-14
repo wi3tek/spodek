@@ -1,3 +1,4 @@
+app-team-stats {
 .stats-container {
   padding: 20px;
   border-radius: var(--radius-lg);
@@ -51,7 +52,7 @@
   }
 }
 
-:host-context(body.theme-dark) .map-wrapper ::ng-deep .leaflet-tile-pane {
+body.theme-dark & .map-wrapper .leaflet-tile-pane {
   filter: brightness(0.84) contrast(1.06) saturate(0.9);
 }
 
@@ -179,4 +180,5 @@
   color: #94a3b8;
   padding: 20px;
   font-style: italic;
+}
 }

@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import pl.backend.spodek.dto.CupBracketDtos.CupBracketResponse;
 import pl.backend.spodek.dto.CupDrawDtos.CupDrawStateDto;
@@ -14,7 +15,7 @@ import pl.backend.spodek.dto.LiveResponse;
 import pl.backend.spodek.dto.StatsDto;
 import pl.backend.spodek.dto.TeamStatsDto;
 import pl.backend.spodek.model.Season;
-import pl.backend.spodek.repository.SeasonRepository;
+import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.service.CupBracketService;
 import pl.backend.spodek.service.CupDrawService;
 import pl.backend.spodek.service.CupScheduleService;
@@ -26,6 +27,7 @@ import pl.backend.spodek.service.TeamStatsService;
 import pl.backend.spodek.service.stats.StatsService;
 
 import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
 
 @RequestMapping("/api/public/live")
 @RestController
@@ -39,32 +41,32 @@ public class LiveController {
     private final CupBracketService cupBracketService;
     private final CupScheduleService cupScheduleService;
     private final CupDrawService cupDrawService;
-    private final SeasonRepository seasonRepository;
     private final TeamStatsService teamStatsService;
     private final StatsService statsService;
 
     @GetMapping(value = "/stream/{seasonCode}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> streamLiveResults(@PathVariable String seasonCode) {
-        if (seasonRepository.findByLiveCode(seasonCode).isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(liveStreamService.subscribe(seasonCode));
+        resolveSeasonOrNotFound(seasonCode);
+        return ResponseEntity.ok(liveStreamService.subscribe(seasonCode.trim()));
     }
 
     @GetMapping("/{seasonCode}")
     public ResponseEntity<LiveResponse> getSeasonsByLeague(@PathVariable String seasonCode) {
+        if (!InputSanitizer.isValidCodeFormat(seasonCode)) {
+            return ResponseEntity.notFound().build();
+        }
         try {
-            LiveResponse response = liveService.getLiveResults(seasonCode)
+            LiveResponse response = liveService.getLiveResults(seasonCode.trim())
                     .withFreshMilestonesOnly(LocalDateTime.now().minusMinutes(5));
             return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
         }
     }
 
     @GetMapping("/team-stats/code/{seasonCode}")
     public ResponseEntity<TeamStatsDto.Response> getTeamStatsByCode(@PathVariable String seasonCode) {
-        Season season = seasonService.getBySeasonCode(seasonCode);
+        Season season = resolveSeasonOrNotFound(seasonCode);
         return ResponseEntity.ok(teamStatsService.generateTeamStats(season.getLeagueId(), season.getId()));
     }
 
@@ -73,14 +75,14 @@ public class LiveController {
             @PathVariable String seasonCode,
             @RequestParam(defaultValue = "SEASON") String scope
     ) {
-        Season season = seasonService.getBySeasonCode(seasonCode);
+        Season season = resolveSeasonOrNotFound(seasonCode);
         String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
         return ResponseEntity.ok(statsService.generateFullStats(season.getLeagueId(), season.getId(), normalizedScope));
     }
 
     @GetMapping("/milestones/code/{seasonCode}")
     public ResponseEntity<StatsDto.LeagueMilestonesResponse> getMilestonesByCode(@PathVariable String seasonCode) {
-        Season season = seasonService.getBySeasonCode(seasonCode);
+        Season season = resolveSeasonOrNotFound(seasonCode);
         return ResponseEntity.ok(statsService.generateLeagueMilestones(season.getLeagueId(), season.getId()));
     }
 
@@ -90,25 +92,36 @@ public class LiveController {
             @RequestParam(required = false) String tieBreaker,
             @RequestParam(required = false) String crossGroupMethod
     ) {
-        Season season = seasonService.getBySeasonCode(seasonCode);
+        Season season = resolveSeasonOrNotFound(seasonCode);
         return ResponseEntity.ok(cupStandingsService.computeStandings(season, tieBreaker, crossGroupMethod));
     }
 
     @GetMapping("/cup-bracket/code/{seasonCode}")
     public ResponseEntity<CupBracketResponse> getCupBracketByCode(@PathVariable String seasonCode) {
-        Season season = seasonService.getBySeasonCode(seasonCode);
+        Season season = resolveSeasonOrNotFound(seasonCode);
         return ResponseEntity.ok(cupBracketService.getBracket(season));
     }
 
     @GetMapping("/cup-schedule/code/{seasonCode}")
     public ResponseEntity<CupScheduleResponse> getCupScheduleByCode(@PathVariable String seasonCode) {
-        Season season = seasonService.getBySeasonCode(seasonCode);
+        Season season = resolveSeasonOrNotFound(seasonCode);
         return ResponseEntity.ok(cupScheduleService.getSchedule(season));
     }
 
     @GetMapping("/cup-draw/code/{seasonCode}")
     public ResponseEntity<CupDrawStateDto> getCupDrawByCode(@PathVariable String seasonCode) {
-        Season season = seasonService.getBySeasonCode(seasonCode);
+        Season season = resolveSeasonOrNotFound(seasonCode);
         return ResponseEntity.ok(cupDrawService.buildDrawState(season));
+    }
+
+    private Season resolveSeasonOrNotFound(String seasonCode) {
+        if (!InputSanitizer.isValidCodeFormat(seasonCode)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono sezonu");
+        }
+        try {
+            return seasonService.getBySeasonCode(seasonCode.trim());
+        } catch (IllegalArgumentException | NoSuchElementException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono sezonu", ex);
+        }
     }
 }

@@ -60,9 +60,7 @@ public class StatsService {
 
         String normalizedCompetitionType = normalizeCompetitionType(competitionType);
 
-        List<Season> leagueSeasons = seasonRepository.findAll().stream()
-                .filter(s -> leagueId.equals(s.getLeagueId()))
-                .toList();
+        List<Season> leagueSeasons = seasonRepository.findByLeagueId(leagueId);
         Map<String, Season> seasonsById = leagueSeasons.stream()
                 .filter(s -> s.getId() != null)
                 .collect(Collectors.toMap(Season::getId, s -> s, (a, b) -> a));
@@ -1090,8 +1088,27 @@ public class StatsService {
         Set<String> memberLeagueIds = currentUser != null ? accessService.getMemberLeagueIds(currentUser.getId()) : Set.of();
         Set<String> editorLeagueIds = currentUser != null ? accessService.getEditorLeagueIds(currentUser.getId()) : Set.of();
 
+        Map<String, League> candidateLeagues = new LinkedHashMap<>();
+        for (League l : leagueRepository.findByVisibilityIgnoreCase(League.VISIBILITY_PUBLIC)) {
+            candidateLeagues.put(l.getId(), l);
+        }
+        if (currentUser != null) {
+            for (League l : leagueRepository.findByOwnerId(currentUser.getId())) {
+                candidateLeagues.put(l.getId(), l);
+            }
+            Set<String> candidateIds = new LinkedHashSet<>(memberLeagueIds);
+            candidateIds.addAll(editorLeagueIds);
+            candidateIds.addAll(currentUser.getWatchedLeagueIdsSafe());
+            candidateIds.removeAll(candidateLeagues.keySet());
+            if (!candidateIds.isEmpty()) {
+                for (League l : leagueRepository.findAllById(candidateIds)) {
+                    candidateLeagues.put(l.getId(), l);
+                }
+            }
+        }
+
         Map<String, League> visibleLeaguesMap = new LinkedHashMap<>();
-        for (League l : leagueRepository.findAll()) {
+        for (League l : candidateLeagues.values()) {
             boolean visible = currentUser != null
                     ? accessService.canViewLeague(currentUser, l, memberLeagueIds, editorLeagueIds)
                     : League.VISIBILITY_PUBLIC.equalsIgnoreCase(l.getEffectiveVisibility());
@@ -1129,6 +1146,7 @@ public class StatsService {
             StatsDto.StreakMetric braceStreak
     ) {}
 
+    @Cacheable(value = "playerCareerStats", key = "#playerId + '-' + (#currentUser != null ? #currentUser.id : 'anon')")
     public StatsDto.PlayerCareerStatsResponse generatePlayerCareerStats(String playerId, AppUser currentUser) {
         Map<String, Player> playersMap = adminService.getPlayersMap();
         Player player = playersMap.get(playerId);
@@ -1167,12 +1185,13 @@ public class StatsService {
         }
 
         Map<String, Team> teamsMap = adminService.getTeamsMap();
-        Map<String, Season> seasonsMap = seasonRepository.findAll().stream()
-                .collect(Collectors.toMap(Season::getId, s -> s, (a, b) -> a));
-
         Set<String> leagueIdsPlayed = finishedMatches.stream()
                 .map(Match::getLeagueId)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<String, Season> seasonsMap = leagueIdsPlayed.isEmpty()
+                ? Map.of()
+                : seasonRepository.findByLeagueIdIn(leagueIdsPlayed).stream()
+                        .collect(Collectors.toMap(Season::getId, s -> s, (a, b) -> a));
 
         Map<String, Map<String, PlayerRatingHistory>> ratingByLeagueAndMatch = new HashMap<>();
         Map<String, BigDecimal> currentEloByLeague = new HashMap<>();
@@ -1184,39 +1203,34 @@ public class StatsService {
         Map<String, Map<String, Map<String, BigDecimal>>> allPlayersEloByMatchByLeague = new HashMap<>();
         Map<String, Map<String, String>> aliasesByLeague = new HashMap<>();
 
+        Map<String, List<PlayerRatingHistory>> playerHistByLeague = leagueIdsPlayed.isEmpty()
+                ? Map.of()
+                : ratingHistoryRepository.findByLeagueIdInAndPlayerIdOrderByCreatedAtAsc(leagueIdsPlayed, playerId).stream()
+                        .filter(rh -> rh.getLeagueId() != null)
+                        .collect(Collectors.groupingBy(PlayerRatingHistory::getLeagueId));
+
         for (String lId : leagueIdsPlayed) {
-            List<PlayerRatingHistory> hist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(lId);
+            List<PlayerRatingHistory> hist = playerHistByLeague.getOrDefault(lId, List.of());
             Map<String, PlayerRatingHistory> byMatch = new HashMap<>();
-            Map<String, BigDecimal> latestByPlayer = new HashMap<>();
-            Map<String, Map<String, BigDecimal>> eloByMatchAll = new HashMap<>();
             BigDecimal lastElo2v2 = BigDecimal.valueOf(1000);
             BigDecimal lastElo1v1 = BigDecimal.valueOf(1000);
             int count2v2 = 0;
             int count1v1 = 0;
             for (PlayerRatingHistory rh : hist) {
-                if (rh.getPlayerId() != null && rh.getRatingAfter() != null) {
-                    latestByPlayer.put(rh.getPlayerId(), rh.getRatingAfter());
-                    if (rh.getMatchId() != null) {
-                        eloByMatchAll.computeIfAbsent(rh.getMatchId(), k -> new HashMap<>())
-                                .put(rh.getPlayerId(), rh.getRatingAfter());
-                    }
+                if (rh.getMatchId() != null) {
+                    byMatch.put(rh.getMatchId(), rh);
                 }
-                if (playerId.equals(rh.getPlayerId())) {
-                    if (rh.getMatchId() != null) {
-                        byMatch.put(rh.getMatchId(), rh);
-                    }
-                    boolean is1v1 = "ONE_VS_ONE".equals(rh.getEffectiveMatchFormat());
+                boolean is1v1 = "ONE_VS_ONE".equals(rh.getEffectiveMatchFormat());
+                if (is1v1) {
+                    count1v1++;
+                } else {
+                    count2v2++;
+                }
+                if (rh.getRatingAfter() != null) {
                     if (is1v1) {
-                        count1v1++;
+                        lastElo1v1 = rh.getRatingAfter();
                     } else {
-                        count2v2++;
-                    }
-                    if (rh.getRatingAfter() != null) {
-                        if (is1v1) {
-                            lastElo1v1 = rh.getRatingAfter();
-                        } else {
-                            lastElo2v2 = rh.getRatingAfter();
-                        }
+                        lastElo2v2 = rh.getRatingAfter();
                     }
                 }
             }
@@ -1226,8 +1240,6 @@ public class StatsService {
             matchesCount2v2ByLeague.put(lId, count2v2);
             matchesCount1v1ByLeague.put(lId, count1v1);
             currentEloByLeague.put(lId, lastElo2v2.max(lastElo1v1));
-            allPlayersLatestEloByLeague.put(lId, latestByPlayer);
-            allPlayersEloByMatchByLeague.put(lId, eloByMatchAll);
             aliasesByLeague.put(lId, leagueTeamAliasService.getAliasMap(lId));
         }
 
@@ -1289,6 +1301,64 @@ public class StatsService {
             }
         }
 
+        Set<String> standingsSeasonIds = new LinkedHashSet<>();
+        Set<String> eloCupSeasonIds = new LinkedHashSet<>();
+        for (Map.Entry<String, Map<String, CareerAccumulator>> lEntry : seasonTotals.entrySet()) {
+            for (String sId : lEntry.getValue().keySet()) {
+                if ("unknown".equals(sId)) {
+                    continue;
+                }
+                Season s = seasonsMap.get(sId);
+                boolean isCup = s != null && Season.COMPETITION_TYPE_CUP.equals(s.getEffectiveCompetitionType());
+                if (!isCup) {
+                    standingsSeasonIds.add(sId);
+                } else if (!(s.getCupConfig() != null
+                        && Season.CupConfig.BRACKET_MODE_PARTICIPANTS.equalsIgnoreCase(s.getCupConfig().getBracketMode()))
+                        && SeasonService.isPlayerTableEnabled(s)) {
+                    standingsSeasonIds.add(sId);
+                    String sortBy = s.getCupConfig().getPlayerTableSortBy();
+                    if (sortBy == null || Season.CupConfig.SORT_BY_ELO.equalsIgnoreCase(sortBy)) {
+                        eloCupSeasonIds.add(sId);
+                    }
+                }
+            }
+        }
+        Map<String, List<Match>> finishedMatchesBySeason = standingsSeasonIds.isEmpty()
+                ? Map.of()
+                : matchRepository.findBySeasonIdInAndFinished(standingsSeasonIds, true).stream()
+                        .filter(m -> m.getSeasonId() != null)
+                        .collect(Collectors.groupingBy(Match::getSeasonId));
+
+        if (!eloCupSeasonIds.isEmpty()) {
+            Map<String, Set<String>> cupPlayersByLeague = new HashMap<>();
+            for (String cupSeasonId : eloCupSeasonIds) {
+                for (Match cm : finishedMatchesBySeason.getOrDefault(cupSeasonId, List.of())) {
+                    if (cm.getLeagueId() == null) continue;
+                    Set<String> ids = cupPlayersByLeague.computeIfAbsent(cm.getLeagueId(), k -> new HashSet<>());
+                    collectPlayerIdsFromSide(cm.getHomeSide(), ids);
+                    collectPlayerIdsFromSide(cm.getAwaySide(), ids);
+                }
+            }
+            for (Map.Entry<String, Set<String>> cpEntry : cupPlayersByLeague.entrySet()) {
+                String lId = cpEntry.getKey();
+                Set<String> cupPlayerIds = cpEntry.getValue();
+                if (cupPlayerIds.isEmpty()) continue;
+                Map<String, BigDecimal> latestByPlayer = new HashMap<>();
+                Map<String, Map<String, BigDecimal>> eloByMatchAll = new HashMap<>();
+                for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdAndPlayerIdInOrderByCreatedAtAsc(lId, cupPlayerIds)) {
+                    if (rh.getPlayerId() != null && rh.getRatingAfter() != null) {
+                        latestByPlayer.put(rh.getPlayerId(), rh.getRatingAfter());
+                        if (rh.getMatchId() != null) {
+                            eloByMatchAll.computeIfAbsent(rh.getMatchId(), k -> new HashMap<>())
+                                    .put(rh.getPlayerId(), rh.getRatingAfter());
+                        }
+                    }
+                }
+                allPlayersLatestEloByLeague.put(lId, latestByPlayer);
+                allPlayersEloByMatchByLeague.put(lId, eloByMatchAll);
+            }
+        }
+
         List<StatsDto.PlayerLeagueCareerStats> leaguesList = new ArrayList<>();
         Map<String, List<SeasonTableEntryDTO>> seasonStandingsCache = new HashMap<>();
         int totalSeasonsCount = 0;
@@ -1324,7 +1394,7 @@ public class StatsService {
                     if (!isCup) {
                         List<SeasonTableEntryDTO> standings = seasonStandingsCache.computeIfAbsent(sId, id ->
                                 SeasonService.computeRankedStandings(
-                                        matchRepository.findBySeasonIdAndFinished(id, true),
+                                        finishedMatchesBySeason.getOrDefault(id, List.of()),
                                         leaguePlayersMap,
                                         minMatchesRequired,
                                         seasonFinished
@@ -1351,7 +1421,7 @@ public class StatsService {
                     } else if (SeasonService.isPlayerTableEnabled(season)) {
                         String sortBy = season.getCupConfig().getPlayerTableSortBy();
                         List<SeasonTableEntryDTO> standings = seasonStandingsCache.computeIfAbsent(sId, id -> {
-                            List<Match> cupMatches = matchRepository.findBySeasonIdAndFinished(id, true).stream()
+                            List<Match> cupMatches = finishedMatchesBySeason.getOrDefault(id, List.of()).stream()
                                     .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                                     .toList();
                             Map<String, BigDecimal> cupEloMap = new HashMap<>(

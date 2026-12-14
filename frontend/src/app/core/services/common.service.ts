@@ -23,7 +23,7 @@ export class CommonService {
     if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
       return true;
     }
-    return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
+    return /^https:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed);
   }
 
   getLogoUrl(url: string | null | undefined): string {

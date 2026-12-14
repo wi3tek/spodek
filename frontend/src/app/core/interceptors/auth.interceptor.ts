@@ -1,6 +1,5 @@
 import { HttpErrorResponse, HttpEvent, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { Observable, catchError, finalize, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
@@ -29,7 +28,6 @@ function buildMutationKey(method: string, urlWithParams: string, body: unknown):
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
-  const router = inject(Router);
   const isPublicRequest = req.url.includes('/api/public/');
   const isAnyAuthRequest = req.url.includes('/api/auth/');
   const isPublicAuthRequest = PUBLIC_AUTH_PATHS.some((path) => req.url.includes(path));
@@ -118,12 +116,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           );
         }
 
-        if (error.status === 403 && !isPublicRequest) {
-          if (!authService.isTokenValid()) {
-            authService.logout('Sesja wygasła. Zaloguj się ponownie.');
-          } else {
-            router.navigate(['/dashboard']);
-          }
+        if (error.status === 403 && !isPublicRequest && !authService.isTokenValid()) {
+          authService.logout('Sesja wygasła. Zaloguj się ponownie.');
         }
 
         return throwError(() => error);
