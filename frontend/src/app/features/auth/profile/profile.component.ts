@@ -13,18 +13,19 @@ import { MyPlayer, MyPlayersOverview } from '../../../core/models/player.model';
 import { PlayerCareerStatsResponse, StatsService } from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
+import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { GuestManagementComponent } from './guest-management.component';
 import { ClaimsPanelComponent } from './claims-panel.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink, PlayerAvatarComponent, GuestManagementComponent, ClaimsPanelComponent],
+  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink, PlayerAvatarComponent, SpodaIconComponent, GuestManagementComponent, ClaimsPanelComponent],
   template: `
     <div class="dashboard-container profile-page">
       <div class="profile-grid">
         <section class="card profile-card">
-          <h2>👤 {{ i18n.t('nav.profile') }}</h2>
+          <h2><app-spoda-icon name="user" [size]="20" /> {{ i18n.t('nav.profile') }}</h2>
 
           <div class="avatar-preview-row">
             <div class="avatar-circle">
@@ -56,58 +57,75 @@ import { ClaimsPanelComponent } from './claims-panel.component';
             }
           }
 
-          <div class="form-col">
-            <label for="profileName">{{ i18n.pick('Wyświetlana nazwa', 'Display name') }}</label>
-            <input
-              id="profileName"
-              type="text"
-              [ngModel]="name()"
-              (ngModelChange)="name.set($event)"
-              [placeholder]="i18n.pick('Twoja nazwa', 'Your name')"
-            />
+          <div class="spoda-form-grid">
+            <div class="spoda-field spoda-field--full">
+              <label class="spoda-label" for="profileName">{{ i18n.pick('Wyświetlana nazwa *', 'Display name *') }}</label>
+              <input
+                id="profileName"
+                type="text"
+                class="spoda-control"
+                [class.spoda-control--error]="profileNameError()"
+                [ngModel]="name()"
+                (ngModelChange)="onProfileNameChange($event)"
+                [placeholder]="i18n.pick('Twoja nazwa', 'Your name')"
+              />
+              @if (profileNameError()) {
+                <span class="spoda-field-error">{{ profileNameError() }}</span>
+              }
+            </div>
 
-            <label for="profileAvatar">{{ i18n.pick('URL avatara / logo (opcjonalnie)', 'Avatar / logo URL (optional)') }}</label>
-            <input
-              id="profileAvatar"
-              type="url"
-              [ngModel]="avatarUrl()"
-              (ngModelChange)="avatarUrl.set($event)"
-              placeholder="https://..."
-            />
+            <div class="spoda-field spoda-field--full">
+              <label class="spoda-label" for="profileAvatar">{{ i18n.pick('URL avatara / logo (opcjonalnie)', 'Avatar / logo URL (optional)') }}</label>
+              <input
+                id="profileAvatar"
+                type="url"
+                class="spoda-control"
+                [ngModel]="avatarUrl()"
+                (ngModelChange)="avatarUrl.set($event)"
+                placeholder="https://..."
+              />
+            </div>
 
             @if (playerAvatars().length > 0) {
-              <div class="avatar-picker-block">
-                <small class="picker-label">{{ i18n.pick('Lub wybierz avatar od przypisanego gracza:', 'Or pick an avatar from a linked player:') }}</small>
-                <div class="avatar-chips-row">
-                  @for (p of playerAvatars(); track p.id) {
-                    <button
-                      type="button"
-                      class="avatar-chip"
-                      [class.active]="avatarUrl().trim() === (p.imageUrl || '').trim()"
-                      (click)="selectPlayerAvatar(p)"
-                    >
-                      <img [src]="p.imageUrl!" [alt]="p.alias" />
-                      <span>{{ p.alias }}</span>
-                    </button>
-                  }
+              <div class="spoda-field spoda-field--full">
+                <div class="avatar-picker-block">
+                  <small class="picker-label">{{ i18n.pick('Lub wybierz avatar od przypisanego gracza:', 'Or pick an avatar from a linked player:') }}</small>
+                  <div class="avatar-chips-row">
+                    @for (p of playerAvatars(); track p.id) {
+                      <button
+                        type="button"
+                        class="avatar-chip"
+                        [class.active]="avatarUrl().trim() === (p.imageUrl || '').trim()"
+                        (click)="selectPlayerAvatar(p)"
+                      >
+                        <img [src]="p.imageUrl!" [alt]="p.alias" />
+                        <span>{{ p.alias }}</span>
+                      </button>
+                    }
+                  </div>
                 </div>
               </div>
             }
 
             @if (profileError()) {
-              <div class="err-box">{{ profileError() }}</div>
+              <div class="spoda-field spoda-field--full">
+                <div class="err-box">{{ profileError() }}</div>
+              </div>
             }
 
-            <button
-              class="btn btn--primary"
-              [disabled]="saving() || name().trim().length < 2"
-              (click)="saveProfile()"
-            >
-              @if (!saving()) {
-                <span aria-hidden="true">💾</span>
-              }
-              {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zapisz profil', 'Save profile') }}
-            </button>
+            <div class="spoda-field spoda-field--full">
+              <button
+                type="button"
+                class="btn btn--primary"
+                [disabled]="saving()"
+                (click)="saveProfile()"
+              >
+                @if (!saving()) {
+                  <app-spoda-icon name="check" [size]="15" />
+                }
+                {{ saving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zapisz profil', 'Save profile') }}
+              </button>
+            </div>
           </div>
         </section>
 
@@ -120,7 +138,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           <section class="card my-players-card">
           <div class="players-card-head">
             <div>
-              <h2>🎮 {{ i18n.pick('Mój profil gracza', 'My player profile') }}</h2>
+              <h2><app-spoda-icon name="users" [size]="20" /> {{ i18n.pick('Mój profil gracza', 'My player profile') }}</h2>
               @if (myPlayersOverview(); as overview) {
                 <p class="players-status-line">
                   @if (overview.players.length > 0) {
@@ -150,7 +168,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                 </p>
                 @if (overview.canCreateMore) {
                   <button type="button" class="btn btn--secondary btn--sm" (click)="openPlayerModal(null)">
-                    <span aria-hidden="true">✨</span> {{ i18n.pick('Utwórz mój profil gracza', 'Create my player profile') }}
+                    <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Utwórz profil gracza', 'Create player profile') }}
                   </button>
                 }
               </div>
@@ -190,20 +208,20 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                         class="btn btn--secondary btn--sm"
                         (click)="openHistoryModal(p)"
                       >
-                        📜 {{ i18n.pick('Krótka historia', 'Short history') }}
+                        <app-spoda-icon name="clock" [size]="14" /> {{ i18n.pick('Krótka historia', 'Short history') }}
                       </button>
                       <a
                         class="btn btn--secondary btn--sm"
                         [routerLink]="['/players', p.id]"
                       >
-                        <span aria-hidden="true">📊</span> {{ i18n.pick('Pełne statystyki', 'Full stats') }}
+                        <app-spoda-icon name="chart" [size]="14" /> {{ i18n.pick('Pełne statystyki', 'Full stats') }}
                       </a>
                       <button
                         type="button"
                         class="btn btn--secondary btn--sm"
                         (click)="openPlayerModal(p)"
                       >
-                        <span aria-hidden="true">✏️</span> {{ i18n.t('common.edit') }}
+                        <app-spoda-icon name="edit" [size]="14" /> {{ i18n.t('common.edit') }}
                       </button>
                       @if (p.imageUrl) {
                         <button
@@ -211,7 +229,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                           class="btn btn--secondary btn--sm"
                           (click)="applyPlayerAvatarAndSave(p)"
                         >
-                          <span aria-hidden="true">🖼️</span> {{ i18n.pick('Użyj avatara', 'Use avatar') }}
+                          <app-spoda-icon name="upload" [size]="14" /> {{ i18n.pick('Użyj avatara', 'Use avatar') }}
                         </button>
                       }
                     </div>
@@ -224,7 +242,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         }
 
         <section class="card danger-card">
-          <h2><span aria-hidden="true">⚠️</span> {{ i18n.pick('Strefa bezpieczeństwa', 'Danger zone') }}</h2>
+          <h2><app-spoda-icon name="alert" [size]="20" /> {{ i18n.pick('Strefa bezpieczeństwa', 'Danger zone') }}</h2>
           <p class="danger-desc">
             @if (i18n.lang() === 'en') {
               Deleting your account is irreversible. Your linked <strong>Player</strong> profiles will be unlinked and preserved in history without an account (matches and ELO will not be deleted).
@@ -234,7 +252,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           </p>
 
           <button class="btn btn--danger" (click)="openDeleteModal()">
-            <span aria-hidden="true">🗑️</span> {{ i18n.pick('Usuń moje konto', 'Delete my account') }}
+            <app-spoda-icon name="trash" [size]="15" /> {{ i18n.pick('Usuń moje konto', 'Delete my account') }}
           </button>
         </section>
       </div>
@@ -252,12 +270,14 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           <div class="spoda-modal-header">
             <h3>
               @if (editingOwnPlayer()) {
-                <span aria-hidden="true">✏️</span> {{ i18n.pick('Edytuj mojego gracza', 'Edit my player') }}
+                <app-spoda-icon name="edit" [size]="18" /> {{ i18n.pick('Edytuj profil gracza', 'Edit player profile') }}
               } @else {
-                <span aria-hidden="true">✨</span> {{ i18n.pick('Utwórz mojego gracza', 'Create my player') }}
+                <app-spoda-icon name="user-plus" [size]="18" /> {{ i18n.pick('Utwórz profil gracza', 'Create player profile') }}
               }
             </h3>
-            <button type="button" class="btn btn--icon" (click)="closePlayerModal()" [attr.aria-label]="i18n.t('common.close')">✕</button>
+            <button type="button" class="btn btn--icon" (click)="closePlayerModal()" [attr.aria-label]="i18n.t('common.close')">
+              <app-spoda-icon name="x" [size]="16" />
+            </button>
           </div>
 
           <form (ngSubmit)="saveOwnPlayer()">
@@ -266,21 +286,38 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                 <div class="err-box">{{ playerModalError() }}</div>
               }
 
+              <div class="pm-avatar-preview">
+                <div class="pm-avatar-circle">
+                  @if (playerFormImageUrl().trim() && failedPlayerModalAvatarUrl() !== playerFormImageUrl().trim()) {
+                    <img [src]="playerFormImageUrl().trim()" alt="Avatar" (error)="onPlayerModalAvatarError()" />
+                  } @else {
+                    <app-spoda-icon name="user" [size]="26" />
+                  }
+                </div>
+                <div style="min-width: 0;">
+                  <strong style="display: block; font-size: 0.96rem; color: var(--heading-color);">{{ playerFormAlias().trim() || i18n.pick('Nowy zawodnik', 'New player') }}</strong>
+                  <span class="spoda-hint">{{ i18n.pick('Nazwa widoczna w tabelach i meczach', 'Name shown in tables and matches') }}</span>
+                </div>
+              </div>
+
               <div class="spoda-form-grid">
                 <div class="spoda-field spoda-field--full">
-                  <label class="spoda-label" for="ownPlayerAlias">{{ i18n.pick('Unikalna ksywka *', 'Unique nickname *') }}</label>
+                  <label class="spoda-label" for="ownPlayerAlias">{{ i18n.pick('Nazwa mojego gracza *', 'My player name *') }}</label>
                   <input
                     id="ownPlayerAlias"
                     type="text"
                     class="spoda-control"
+                    [class.spoda-control--error]="playerAliasError()"
                     name="ownPlayerAlias"
                     [ngModel]="playerFormAlias()"
-                    (ngModelChange)="playerFormAlias.set($event)"
+                    (ngModelChange)="onPlayerFormAliasChange($event)"
                     [placeholder]="i18n.pick('np. Maciek', 'e.g. Mike')"
                     maxlength="40"
-                    required
                     autofocus
                   />
+                  @if (playerAliasError()) {
+                    <span class="spoda-field-error">{{ playerAliasError() }}</span>
+                  }
                 </div>
 
                 <div class="spoda-field spoda-field--full">
@@ -291,7 +328,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                     class="spoda-control"
                     name="ownPlayerAvatar"
                     [ngModel]="playerFormImageUrl()"
-                    (ngModelChange)="playerFormImageUrl.set($event)"
+                    (ngModelChange)="onPlayerFormImageUrlChange($event)"
                     placeholder="https://..."
                     maxlength="1024"
                   />
@@ -304,10 +341,10 @@ import { ClaimsPanelComponent } from './claims-panel.component';
               <button
                 type="submit"
                 class="btn btn--primary btn--sm"
-                [disabled]="savingOwnPlayer() || !playerFormAlias().trim()"
+                [disabled]="savingOwnPlayer()"
               >
                 @if (!savingOwnPlayer()) {
-                  <span aria-hidden="true">💾</span>
+                  <app-spoda-icon name="check" [size]="14" />
                 }
                 {{ savingOwnPlayer() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.pick('Zapisz gracza', 'Save player') }}
               </button>
@@ -594,17 +631,32 @@ import { ClaimsPanelComponent } from './claims-panel.component';
       .email-hint {
         color: var(--text-muted, #64748b);
       }
-      .form-col {
+      .pm-avatar-preview {
         display: flex;
-        flex-direction: column;
-        gap: 10px;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
       }
-      .form-col label {
-        font-size: 0.85rem;
-        font-weight: 700;
-        color: var(--text-dark, #334155);
+      .pm-avatar-circle {
+        width: 60px;
+        height: 60px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        overflow: hidden;
+        border: 2px solid var(--beer-gold);
+        background: var(--card-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
       }
-      .form-col input,
       .confirm-box input,
       .transfer-row select {
         width: 100%;
@@ -988,6 +1040,7 @@ export class ProfileComponent implements OnInit {
   avatarUrl = signal('');
   saving = signal(false);
   profileError = signal<string | null>(null);
+  profileNameError = signal<string | null>(null);
 
   loadingPlayers = signal(true);
   myPlayersOverview = signal<MyPlayersOverview | null>(null);
@@ -996,8 +1049,10 @@ export class ProfileComponent implements OnInit {
   editingOwnPlayer = signal<MyPlayer | null>(null);
   playerFormAlias = signal('');
   playerFormImageUrl = signal('');
+  failedPlayerModalAvatarUrl = signal<string | null>(null);
   savingOwnPlayer = signal(false);
   playerModalError = signal<string | null>(null);
+  playerAliasError = signal<string | null>(null);
 
   historyModalPlayer = signal<MyPlayer | null>(null);
   loadingHistory = signal(false);
@@ -1075,12 +1130,27 @@ export class ProfileComponent implements OnInit {
     this.saveProfile();
   }
 
+  onProfileNameChange(value: string) {
+    this.name.set(value ?? '');
+    if (this.profileNameError() && (value ?? '').trim().length >= 2) {
+      this.profileNameError.set(null);
+    }
+  }
+
   saveProfile() {
     this.profileError.set(null);
+    this.profileNameError.set(null);
+    const trimmedName = this.name().trim();
+    if (trimmedName.length < 2) {
+      this.profileNameError.set(
+        this.i18n.pick('Wyświetlana nazwa musi mieć co najmniej 2 znaki.', 'Display name must be at least 2 characters.'),
+      );
+      return;
+    }
     this.saving.set(true);
     this.authService
       .updateMyProfile({
-        name: this.name().trim(),
+        name: trimmedName,
         avatarUrl: this.avatarUrl().trim() || null,
       })
       .subscribe({
@@ -1098,6 +1168,8 @@ export class ProfileComponent implements OnInit {
   openPlayerModal(player: MyPlayer | null) {
     this.editingOwnPlayer.set(player);
     this.playerModalError.set(null);
+    this.playerAliasError.set(null);
+    this.failedPlayerModalAvatarUrl.set(null);
     if (player) {
       this.playerFormAlias.set(player.alias);
       this.playerFormImageUrl.set(player.imageUrl || '');
@@ -1108,6 +1180,25 @@ export class ProfileComponent implements OnInit {
     this.showPlayerModal.set(true);
   }
 
+  onPlayerFormAliasChange(value: string) {
+    this.playerFormAlias.set(value ?? '');
+    if (this.playerAliasError() && (value ?? '').trim()) {
+      this.playerAliasError.set(null);
+    }
+  }
+
+  onPlayerFormImageUrlChange(value: string) {
+    const nextUrl = value ?? '';
+    if (nextUrl.trim() !== this.playerFormImageUrl().trim()) {
+      this.failedPlayerModalAvatarUrl.set(null);
+    }
+    this.playerFormImageUrl.set(nextUrl);
+  }
+
+  onPlayerModalAvatarError() {
+    this.failedPlayerModalAvatarUrl.set(this.playerFormImageUrl().trim() || null);
+  }
+
   closePlayerModal() {
     this.showPlayerModal.set(false);
     this.editingOwnPlayer.set(null);
@@ -1116,8 +1207,10 @@ export class ProfileComponent implements OnInit {
   saveOwnPlayer() {
     const alias = this.playerFormAlias().trim();
     const imageUrl = this.playerFormImageUrl().trim() || null;
+    this.playerModalError.set(null);
+    this.playerAliasError.set(null);
     if (!alias) {
-      this.playerModalError.set(this.i18n.pick('Wypełnij ksywkę gracza.', 'Fill in player nickname.'));
+      this.playerAliasError.set(this.i18n.pick('Podaj nazwę swojego gracza.', 'Enter your player name.'));
       return;
     }
 

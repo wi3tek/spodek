@@ -17,6 +17,7 @@ import {
   styleUrl: './info-tooltip.component.scss',
 })
 export class InfoTooltipComponent {
+  private static activeInstance: InfoTooltipComponent | null = null;
   private readonly hostRef = inject(ElementRef<HTMLElement>);
 
   readonly text = input.required<string>();
@@ -73,12 +74,26 @@ export class InfoTooltipComponent {
     }
   }
 
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    if (this.isOpen()) {
+      this.close();
+    }
+  }
+
   private open(): void {
+    if (InfoTooltipComponent.activeInstance && InfoTooltipComponent.activeInstance !== this) {
+      InfoTooltipComponent.activeInstance.close();
+    }
+    InfoTooltipComponent.activeInstance = this;
     this.isOpen.set(true);
     this.updatePosition();
   }
 
   private close(): void {
+    if (InfoTooltipComponent.activeInstance === this) {
+      InfoTooltipComponent.activeInstance = null;
+    }
     this.isOpen.set(false);
     this.popoverPos.set(null);
   }

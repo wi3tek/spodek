@@ -24,9 +24,21 @@ public final class TeamCountryCatalog {
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
     private static final Pattern MULTI_SPACE = Pattern.compile("\\s+");
     private static final Pattern NATIONAL_SUFFIX = Pattern.compile(
-            "(?i)(?:\\s+(?:women's|women|ladies|kobiet|k\\.|k|w)|\\s*\\((?:w|k|women)\\)|\\s+u-?(?:17|19|20|21|23))$"
+            "(?i)(?:\\s+(?:women's|women|ladies|kobiet|k\\.|k|w|x)|\\s*[\\(\\[]?(?:w|k|women)[\\)\\]]|\\s+u-?(?:17|19|20|21|23))$"
+    );
+    private static final Pattern WOMEN_NATIONAL_SUFFIX = Pattern.compile(
+            "(?i)(?:\\s+(?:women's|women|ladies|kobiet|frauen|femenino|féminines|femminile|femení|vrouwen|damer|kvinner|k\\.|k|w|x)|\\s*[\\(\\[](?:w|k|women)[\\)\\]])$"
+    );
+    private static final Pattern WOMEN_CLUB_MARKER = Pattern.compile(
+            "(?i)(?:\\b(?:women's|women|ladies|kobiet|frauen|femenino|féminines|femminile|femení|vrouwen|damer|kvinner)\\b|[\\(\\[](?:k|w|women)[\\)\\]]|\\s+(?:k\\.|k|w|x)$)"
     );
     private static final Pattern NATIONAL_PREFIX = Pattern.compile("(?i)^(?:reprezentacja|national team)\\s+");
+    private static final Pattern CLUB_PREFIX_STRIP = Pattern.compile(
+            "(?i)^(?:fc|cf|sc|sk|fk|bk|ac|as|us|ss|uc|ud|cd|sd|rcd|rc|ca|cd|afc|rfc|rsc|krc|kaa|kv|kas|sv|vfl|vfb|tsg|tsv|spvgg|ogc|losc|sl|ssc|acf|ks|mks|gks|lks|wks|rks|zks|kks|ts|eto)\\s+"
+    );
+    private static final Pattern CLUB_SUFFIX_STRIP = Pattern.compile(
+            "(?i)\\s+(?:fc|cf|sc|sk|fk|bk|if|ik|ac|as|us|afc|kulubu|kulübü|1900|1902|1905|1907|1896|1899|1846|1860|04|05|07|08|96|98|29)$"
+    );
 
     private static final Map<String, CountryPair> LOOKUP = new HashMap<>();
     private static final Map<String, String> CLUB_TO_COUNTRY_EN = new HashMap<>();
@@ -324,6 +336,53 @@ public final class TeamCountryCatalog {
     }
 
     /**
+     * Deterministyczna klasyfikacja kategorii drużyny (0=CLUB, 1=NATIONAL_TEAM, 2=WOMEN_CLUB, 3=WOMEN_NATIONAL_TEAM)
+     * na podstawie nazwy państwa oraz znaczników drużyn kobiecych.
+     * Chroni istniejące niezerowe typy (1, 2, 3), jeśli nazwa nie wskazuje inaczej.
+     */
+    public static TeamType classifyTeamType(Team team) {
+        if (team == null) {
+            return TeamType.CLUB;
+        }
+        boolean hasWomenMarker = false;
+        for (String candidate : List.of(
+                team.getNameEn() != null ? team.getNameEn() : "",
+                team.getNamePl() != null ? team.getNamePl() : "",
+                team.getName() != null ? team.getName() : ""
+        )) {
+            String trimmed = candidate.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String withoutPrefix = NATIONAL_PREFIX.matcher(trimmed).replaceAll("").trim();
+            boolean isWomenSuffix = WOMEN_NATIONAL_SUFFIX.matcher(withoutPrefix).find();
+            if (isWomenSuffix) {
+                String strippedCountry = WOMEN_NATIONAL_SUFFIX.matcher(withoutPrefix).replaceAll("").trim();
+                if (!strippedCountry.isEmpty() && find(strippedCountry).isPresent()) {
+                    return TeamType.WOMEN_NATIONAL_TEAM;
+                }
+            }
+            if (find(withoutPrefix).isPresent()) {
+                return TeamType.NATIONAL_TEAM;
+            }
+            String withoutYouthOrWomen = NATIONAL_SUFFIX.matcher(withoutPrefix).replaceAll("").trim();
+            if (!withoutYouthOrWomen.isEmpty() && find(withoutYouthOrWomen).isPresent()) {
+                return isWomenSuffix ? TeamType.WOMEN_NATIONAL_TEAM : TeamType.NATIONAL_TEAM;
+            }
+            if (WOMEN_CLUB_MARKER.matcher(trimmed).find()) {
+                hasWomenMarker = true;
+            }
+        }
+        if (hasWomenMarker) {
+            return TeamType.WOMEN_CLUB;
+        }
+        if (team.getType() != null && team.getType() != 0) {
+            return TeamType.fromCode(team.getType());
+        }
+        return TeamType.CLUB;
+    }
+
+    /**
      * Deterministyczne dopasowanie kraju dla klubów bez przypisanego kraju (type = 0 / 2).
      */
     public static Optional<CountryPair> guessClubCountry(Team team) {
@@ -342,9 +401,9 @@ public final class TeamCountryCatalog {
             String normalized = foldAscii(normalizeKey(candidate));
             String strippedWomen = foldAscii(normalizeKey(NATIONAL_SUFFIX.matcher(candidate).replaceAll("")));
 
-            String exactEn = CLUB_TO_COUNTRY_EN.get(normalized);
+            String exactEn = lookupClubCountry(normalized);
             if (exactEn == null) {
-                exactEn = CLUB_TO_COUNTRY_EN.get(strippedWomen);
+                exactEn = lookupClubCountry(strippedWomen);
             }
             if (exactEn != null) {
                 return find(exactEn);
@@ -368,6 +427,35 @@ public final class TeamCountryCatalog {
             }
         }
         return Optional.empty();
+    }
+
+    private static String lookupClubCountry(String normalized) {
+        if (normalized == null || normalized.isEmpty()) {
+            return null;
+        }
+        String direct = CLUB_TO_COUNTRY_EN.get(normalized);
+        if (direct != null) {
+            return direct;
+        }
+        String noSuffix = CLUB_SUFFIX_STRIP.matcher(normalized).replaceAll("").trim();
+        if (!noSuffix.equals(normalized)) {
+            String found = CLUB_TO_COUNTRY_EN.get(noSuffix);
+            if (found != null) {
+                return found;
+            }
+        }
+        String noPrefix = CLUB_PREFIX_STRIP.matcher(normalized).replaceAll("").trim();
+        if (!noPrefix.equals(normalized)) {
+            String found = CLUB_TO_COUNTRY_EN.get(noPrefix);
+            if (found != null) {
+                return found;
+            }
+            String noBoth = CLUB_SUFFIX_STRIP.matcher(noPrefix).replaceAll("").trim();
+            if (!noBoth.equals(noPrefix)) {
+                return CLUB_TO_COUNTRY_EN.get(noBoth);
+            }
+        }
+        return null;
     }
 
     private static boolean containsWord(String text, String token) {
@@ -433,7 +521,11 @@ public final class TeamCountryCatalog {
                 "Polonia Warszawa", "Polonia Bytom", "Podbeskidzie Bielsko-Biała", "Odra Opole",
                 "Chrobry Głogów", "Znicz Pruszków", "GKS Tychy", "Stal Rzeszów", "Resovia Rzeszów",
                 "Górnik Łęczna", "Sandecja Nowy Sącz", "Zagłębie Sosnowiec", "Kotwica Kołobrzeg",
-                "Pogoń Siedlce", "Chojniczanka Chojnice", "Olimpia Grudziądz", "Zawisza Bydgoszcz"
+                "Pogoń Siedlce", "Chojniczanka Chojnice", "Olimpia Grudziądz", "Zawisza Bydgoszcz",
+                "Stal Stalowa Wola", "Rekord Bielsko-Biała", "Świt Szczecin", "Wieczysta Kraków",
+                "Hutnik Kraków", "KKS Kalisz", "Olimpia Elbląg", "Skra Częstochowa",
+                "Wisła Puławy", "Siarka Tarnobrzeg", "Garbarnia Kraków", "GKS Bełchatów",
+                "GKS Jastrzębie", "Stomil Olsztyn", "Wigry Suwałki", "Elana Toruń", "Górnik Polkowice"
         );
         addClubs("England",
                 "Arsenal", "Arsenal FC", "Aston Villa", "AFC Bournemouth", "Bournemouth", "Brentford",
@@ -455,7 +547,17 @@ public final class TeamCountryCatalog {
                 "Doncaster Rovers", "Notts County", "Port Vale", "Salford City", "Tranmere Rovers",
                 "Crewe Alexandra", "Chesterfield", "Colchester United", "Gillingham", "Grimsby Town",
                 "Harrogate Town", "Morecambe", "Fleetwood Town", "Carlisle United", "Accrington Stanley",
-                "Cheltenham Town", "Bromley", "Barrow", "Walsall", "Swindon Town"
+                "Cheltenham Town", "Bromley", "Barrow", "Walsall", "Swindon Town",
+                "Woking", "Hereford", "Hereford FC", "Solihull Moors", "Barnet", "York City",
+                "Hartlepool United", "Gateshead", "Oldham Athletic", "Rochdale", "Southend United",
+                "Scunthorpe United", "Forest Green Rovers", "Yeovil Town", "Torquay United",
+                "Aldershot Town", "Dagenham & Redbridge", "Boreham Wood", "Eastleigh", "FC Halifax Town",
+                "Maidenhead United", "Sutton United", "Wealdstone", "Altrincham", "Boston United",
+                "Braintree Town", "Ebbsfleet United", "AFC Fylde", "Tamworth", "Kidderminster Harriers",
+                "Dorking Wanderers", "Bath City", "Chelmsford City", "Maidstone United", "Worthing",
+                "Chester", "Chorley", "Darlington", "King's Lynn Town", "South Shields",
+                "Southport", "Spennymoor Town", "Macclesfield", "Oxford City", "Truro City",
+                "Tonbridge Angels", "Weymouth", "Havant & Waterlooville", "Farnborough", "Slough Town"
         );
         addClubs("Wales",
                 "Cardiff City", "Swansea City", "Wrexham", "Wrexham AFC", "Newport County"
@@ -472,7 +574,12 @@ public final class TeamCountryCatalog {
                 "Real Oviedo", "Sporting Gijón", "Elche CF", "SD Eibar", "CD Tenerife",
                 "Racing Santander", "Burgos CF", "SD Huesca", "CD Mirandés", "Albacete",
                 "Deportivo La Coruña", "Málaga CF", "FC Cartagena", "CD Eldense", "Córdoba CF", "CD Castellón",
-                "Racing de Ferrol", "FC Barcelona Femení", "Real Madrid Femenino"
+                "Racing de Ferrol", "FC Barcelona Femení", "Real Madrid Femenino",
+                "Gimnàstic de Tarragona", "Ponferradina", "Cultural Leonesa", "Real Murcia", "Hércules",
+                "Recreativo de Huelva", "CD Lugo", "CE Sabadell", "UD Ibiza", "CD Alcoyano",
+                "Algeciras CF", "Antequera CF", "Atlético Baleares", "Barakaldo CF", "AD Ceuta",
+                "CF Fuenlabrada", "Marbella FC", "Mérida AD", "Ourense CF", "Real Unión",
+                "Sestao River", "Unionistas de Salamanca", "Zamora CF", "FC Andorra"
         );
         addClubs("Germany",
                 "FC Bayern München", "Bayern München", "Bayern Munich", "FC Bayern Munich",
@@ -528,18 +635,32 @@ public final class TeamCountryCatalog {
                 "Club Brugge", "RSC Anderlecht", "Anderlecht", "KRC Genk", "Genk",
                 "Royale Union Saint-Gilloise", "Union SG", "Royal Antwerp", "Antwerp", "KAA Gent", "Gent",
                 "Standard de Liège", "Standard Liège", "Cercle Brugge", "KV Mechelen", "Mechelen",
-                "KVC Westerlo", "Sint-Truiden", "STVV", "Charleroi", "OH Leuven", "KV Kortrijk", "Dender", "Beerschot"
+                "KVC Westerlo", "Sint-Truiden", "STVV", "Charleroi", "OH Leuven", "KV Kortrijk", "Dender", "Beerschot",
+                "Lommel", "Lommel SK", "SV Zulte Waregem", "Zulte Waregem", "SK Beveren", "Waasland-Beveren",
+                "KAS Eupen", "RWDM Brussels", "RFC Seraing", "RAAL La Louvière", "RFC Liège",
+                "Royal Francs Borains", "Lierse Kempenzonen", "K Patro Eisden Maasmechelen", "Patro Eisden",
+                "KV Oostende", "KSC Lokeren", "KMSK Deinze", "Royal Standard de Liège"
         );
         addClubs("Scotland",
                 "Celtic", "Celtic FC", "Rangers", "Rangers FC", "Heart of Midlothian", "Hearts",
                 "Hibernian", "Aberdeen", "Dundee", "Dundee United", "Kilmarnock", "Motherwell",
-                "St Mirren", "St Johnstone", "Ross County", "Livingston"
+                "St Mirren", "St Johnstone", "Ross County", "Livingston",
+                "Falkirk", "Raith Rovers", "Airdrieonians", "Dunfermline Athletic", "Hamilton Academical",
+                "Alloa Athletic", "Arbroath", "Clyde", "East Fife", "Forfar Athletic",
+                "Inverness Caledonian Thistle", "Queen of the South", "Dumbarton", "Stenhousemuir",
+                "Greenock Morton", "Partick Thistle", "Ayr United", "Stirling Albion", "Stranraer",
+                "Elgin City", "Peterhead", "Queen's Park", "Montrose", "Cove Rangers",
+                "Edinburgh City", "Annan Athletic", "Kelty Hearts", "The Spartans", "Bonnyrigg Rose"
         );
         addClubs("Turkey",
                 "Galatasaray", "Fenerbahçe", "Fenerbahce", "Beşiktaş", "Besiktas", "Trabzonspor",
                 "Başakşehir", "İstanbul Başakşehir", "Adana Demirspor", "Kasımpaşa", "Sivasspor",
                 "Antalyaspor", "Alanyaspor", "Konyaspor", "Rizespor", "Gaziantep FK", "Samsunspor",
-                "Kayserispor", "Hatayspor", "Göztepe", "Eyüpspor", "Bodrum FK", "Ankaragücü"
+                "Kayserispor", "Hatayspor", "Göztepe", "Eyüpspor", "Bodrum FK", "Ankaragücü",
+                "Fatih Karagümrük", "Sarıyer", "Ümraniyespor", "Pendikspor", "Kocaelispor",
+                "Sakaryaspor", "Gençlerbirliği", "Bandırmaspor", "Boluspor", "Çorum FK",
+                "Erzurumspor FK", "Manisa FK", "Şanlıurfaspor", "Yeni Malatyaspor", "Adanaspor",
+                "Altay", "Bursaspor", "Denizlispor", "Eskişehirspor", "Giresunspor", "Amed SK"
         );
         addClubs("Greece",
                 "Olympiacos", "Olympiacos FC", "PAOK", "AEK Athens", "Panathinaikos", "Aris Thessaloniki", "OFI Crete"
@@ -553,7 +674,10 @@ public final class TeamCountryCatalog {
                 "BSC Young Boys", "Young Boys", "FC Basel", "Basel", "FC Zürich", "Zürich",
                 "Servette FC", "Servette", "FC Lugano", "Lugano", "FC St. Gallen", "St. Gallen",
                 "FC Luzern", "Luzern", "Grasshopper Club Zürich", "Grasshoppers", "FC Lausanne-Sport",
-                "FC Winterthur", "FC Sion", "Yverdon-Sport"
+                "FC Winterthur", "FC Sion", "Yverdon-Sport",
+                "FC Aarau", "Aarau", "FC Thun", "Thun", "Neuchâtel Xamax FCS", "Neuchâtel Xamax",
+                "FC Wil 1900", "AC Bellinzona", "Étoile Carouge", "FC Stade Lausanne Ouchy",
+                "FC Rapperswil-Jona", "FC Stade Nyonnais", "FC Schaffhausen", "FC Biel-Bienne", "SC Kriens"
         );
         addClubs("Denmark",
                 "F.C. København", "FC Copenhagen", "Copenhagen", "FC Midtjylland", "Midtjylland",
@@ -568,7 +692,10 @@ public final class TeamCountryCatalog {
         addClubs("Norway",
                 "FK Bodø/Glimt", "Bodø/Glimt", "Molde FK", "Molde", "Rosenborg BK", "Rosenborg",
                 "SK Brann", "Brann", "Viking FK", "Viking", "Lillestrøm SK", "Vålerenga",
-                "Fredrikstad FK", "Tromsø IL", "Strømsgodset", "Sarpsborg 08", "Odds BK", "FK Haugesund", "HamKam", "Kristiansund", "Sandefjord", "KFUM Oslo"
+                "Fredrikstad FK", "Tromsø IL", "Strømsgodset", "Sarpsborg 08", "Odds BK", "FK Haugesund", "HamKam", "Kristiansund", "Sandefjord", "KFUM Oslo",
+                "Kongsvinger IL", "Kongsvinger", "Kjelsås", "Lyn 1896 FK", "Bryne FK", "Aalesunds FK",
+                "Hønefoss BK", "Moss FK", "Follo FK", "Stabæk", "IK Start", "Sogndal", "Ranheim",
+                "Raufoss", "Mjøndalen", "Åsane", "Skeid", "Levanger", "Egersund", "Sandnes Ulf", "Hødd"
         );
         addClubs("Czechia",
                 "SK Slavia Praha", "Slavia Praha", "Slavia Prague", "AC Sparta Praha", "Sparta Praha", "Sparta Prague",
@@ -588,7 +715,11 @@ public final class TeamCountryCatalog {
                 "FCSB", "Steaua București", "CFR Cluj", "Universitatea Craiova", "Rapid București", "Farul Constanța", "Sepsi OSK", "Dinamo București"
         );
         addClubs("Hungary",
-                "Ferencvárosi TC", "Ferencváros", "Puskás Akadémia", "Fehérvár FC", "Debrecen", "Paks"
+                "Ferencvárosi TC", "Ferencváros", "Puskás Akadémia", "Fehérvár FC", "Debrecen", "Paks",
+                "ETO FC Győr", "Győri ETO", "MTK Budapest", "Újpest FC", "Budapest Honvéd",
+                "Diósgyőri VTK", "Diósgyőri", "Nyíregyháza Spartacus", "Vasas SC",
+                "Zalaegerszegi TE", "Zalaegerszegi", "Szeged-Csanád GA", "Kecskeméti TE", "Kisvárda FC",
+                "Mezőkövesd", "Gyirmót", "Budafoki", "Soroksár"
         );
         addClubs("Slovakia",
                 "ŠK Slovan Bratislava", "Slovan Bratislava", "FC Spartak Trnava", "MŠK Žilina", "DAC Dunajská Streda"
@@ -638,14 +769,23 @@ public final class TeamCountryCatalog {
         // Bezpieczne dopasowanie po jednoznacznym mieście w nazwie klubu
         addTokens("Poland", "warszawa", "krakow", "poznan", "wroclaw", "gdansk", "szczecin", "bialystok",
                 "czestochowa", "katowice", "lodz", "zabrze", "lublin", "kielce", "gliwice", "radom",
-                "mielec", "chorzow", "gdynia", "bielsko-biala", "rzeszow", "sosnowiec", "pruszkow");
+                "mielec", "chorzow", "gdynia", "bielsko-biala", "rzeszow", "sosnowiec", "pruszkow",
+                "opole", "glogow", "leczna", "tychy", "niepolomice", "legnica", "bytom", "kolobrzeg",
+                "siedlce", "chojnice", "grudziadz", "bydgoszcz", "olsztyn", "elblag", "kalisz",
+                "pulawy", "belchatow", "jastrzebie", "tarnobrzeg", "suwalki", "torun", "polkowice");
         addTokens("England", "manchester", "liverpool", "london", "birmingham", "newcastle", "sheffield",
                 "leicester", "nottingham", "southampton", "wolverhampton", "brighton", "bournemouth",
                 "brentford", "middlesbrough", "coventry", "ipswich", "norwich", "portsmouth", "plymouth",
-                "blackburn", "preston", "sunderland", "watford", "huddersfield", "barnsley", "blackpool");
+                "blackburn", "preston", "sunderland", "watford", "huddersfield", "barnsley", "blackpool",
+                "woking", "hereford", "hartlepool", "gateshead", "rochdale", "southend", "scunthorpe",
+                "yeovil", "torquay", "aldershot", "eastleigh", "maidenhead", "altrincham", "macclesfield",
+                "stevenage", "gillingham", "grimsby", "morecambe", "fleetwood", "carlisle", "accrington",
+                "cheltenham", "walsall", "swindon", "chesterfield", "colchester", "peterborough", "shrewsbury",
+                "northampton", "rotherham", "wycombe", "stockport", "mansfield", "exeter", "crawley", "salford");
         addTokens("Wales", "cardiff", "swansea", "wrexham");
         addTokens("Spain", "madrid", "barcelona", "sevilla", "valencia", "bilbao", "villarreal", "mallorca",
-                "girona", "zaragoza", "malaga", "granada", "getafe", "almeria", "valladolid", "leganes", "osasuna");
+                "girona", "zaragoza", "malaga", "granada", "getafe", "almeria", "valladolid", "leganes", "osasuna",
+                "las palmas", "tarragona", "ponferradina", "murcia", "huelva", "sabadell", "algeciras", "barakaldo", "fuenlabrada");
         addTokens("Germany", "munchen", "munich", "dortmund", "leipzig", "leverkusen", "frankfurt", "stuttgart",
                 "wolfsburg", "freiburg", "hoffenheim", "koln", "cologne", "bremen", "monchengladbach",
                 "augsburg", "bochum", "heidenheim", "dusseldorf", "hannover", "nurnberg", "kaiserslautern",
@@ -656,11 +796,23 @@ public final class TeamCountryCatalog {
                 "reims", "montpellier", "auxerre", "saint-etienne", "bordeaux");
         addTokens("Portugal", "lisboa", "benfica", "porto", "braga", "guimaraes");
         addTokens("Netherlands", "amsterdam", "eindhoven", "rotterdam", "alkmaar", "utrecht", "groningen", "heerenveen");
-        addTokens("Belgium", "brugge", "bruges", "anderlecht", "antwerp", "liege", "charleroi");
-        addTokens("Scotland", "glasgow", "edinburgh", "aberdeen", "dundee");
-        addTokens("Turkey", "istanbul", "ankara", "trabzon", "antalya", "izmir");
+        addTokens("Belgium", "brugge", "bruges", "anderlecht", "antwerp", "liege", "charleroi",
+                "mechelen", "gent", "genk", "leuven", "kortrijk", "oostende", "lokeren", "eupen",
+                "seraing", "waregem", "beveren", "lommel", "la louviere", "maasmechelen");
+        addTokens("Scotland", "glasgow", "edinburgh", "aberdeen", "dundee",
+                "falkirk", "dunfermline", "airdrie", "arbroath", "east fife", "forfar", "inverness",
+                "dumbarton", "stenhousemuir", "stranraer", "peterhead", "montrose", "annan");
+        addTokens("Turkey", "istanbul", "ankara", "trabzon", "antalya", "izmir",
+                "gaziantep", "kayseri", "konya", "sivas", "alanya", "hatay", "rize", "bodrum",
+                "samsun", "karagumruk", "kocaeli", "sakarya", "erzurum", "malatya", "eskisehir", "bursa", "denizli");
         addTokens("Czechia", "praha", "prague", "plzen", "ostrava");
         addTokens("Austria", "wien", "salzburg", "graz", "innsbruck");
-        addTokens("Switzerland", "zurich", "basel", "lausanne");
+        addTokens("Switzerland", "zurich", "basel", "lausanne",
+                "aarau", "neuchatel", "bellinzona", "schaffhausen", "rapperswil", "yverdon", "winterthur",
+                "st. gallen", "lugano", "luzern", "servette");
+        addTokens("Hungary", "budapest", "gyor", "debrecen", "szeged", "nyiregyhaza", "zalaegerszeg",
+                "diosgyor", "kecskemet", "kisvarda", "fehervar");
+        addTokens("Norway", "oslo", "bergen", "trondheim", "stavanger", "tromso", "drammen",
+                "fredrikstad", "aalesund", "kongsvinger", "kristiansund", "sandefjord", "lillestrom", "haugesund", "bodo");
     }
 }

@@ -68,15 +68,15 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
       );
     } else if (target / 2 >= plannedCount) {
       errorsPl.push(
-        `Dla ${plannedCount} uczestników właściwa wielkość drabinki to ${target / 2} (nie ${target} — powstałyby puste pary BYE vs BYE).`,
+        `Dla ${plannedCount} uczestników właściwa wielkość drabinki to ${target / 2} (nie ${target} — powstałyby puste pary bez gry).`,
       );
       errorsEn.push(
-        `For ${plannedCount} participants the valid bracket size is ${target / 2} (not ${target} — it would create empty BYE vs BYE matches).`,
+        `For ${plannedCount} participants the valid bracket size is ${target / 2} (not ${target} — it would create empty bye pairs).`,
       );
     }
     const byeCount = plannedCount >= 2 && errorsPl.length === 0 ? Math.max(0, target - plannedCount) : 0;
-    const byePl = byeCount > 0 ? ` (${byeCount} wolnych losów BYE)` : '';
-    const byeEn = byeCount > 0 ? ` (${byeCount} BYE slots)` : '';
+    const byePl = byeCount > 0 ? ` (${byeCount} wolnych losów bez gry)` : '';
+    const byeEn = byeCount > 0 ? ` (${byeCount} bye auto-advances)` : '';
     return {
       valid: errorsPl.length === 0,
       totalParticipants: plannedCount,
@@ -143,8 +143,8 @@ export function computeCupQualificationPlan(input: CupQualificationInput): CupQu
     errorsEn.push('Add at least one group.');
   } else {
     if (sizes.some((s) => s < 3)) {
-      errorsPl.push('Każda grupa musi liczyć co najmniej 3 uczestników (dla 2 drużyn wybierz czystą drabinkę).');
-      errorsEn.push('Each group must have at least 3 participants (use Bracket Only for 2 teams).');
+      errorsPl.push('Każda grupa musi liczyć co najmniej 3 uczestników (dla 2 drużyn wybierz Fazę pucharową).');
+      errorsEn.push('Each group must have at least 3 participants (use Knockout only for 2 teams).');
     }
     if (target > totalParticipants) {
       errorsPl.push(

@@ -8,12 +8,14 @@
     <div class="spoda-modal-header">
       <h3>
         @if (isEditMode) {
-          <span aria-hidden="true">✏️</span> {{ i18n.pick('Edytuj gracza', 'Edit player') }}
+          <app-spoda-icon name="edit" [size]="18" /> {{ i18n.pick('Edytuj gracza', 'Edit player') }}
         } @else {
-          <span aria-hidden="true">✨</span> {{ i18n.pick('Dodaj nowego gracza', 'Add new player') }}
+          <app-spoda-icon name="user-plus" [size]="18" /> {{ i18n.pick('Dodaj nowego gracza', 'Add new player') }}
         }
       </h3>
-      <button type="button" class="btn btn--icon" (click)="close()" [attr.aria-label]="i18n.t('common.close')">✕</button>
+      <button type="button" class="btn btn--icon" (click)="close()" [attr.aria-label]="i18n.t('common.close')">
+        <app-spoda-icon name="x" [size]="16" />
+      </button>
     </div>
 
     <div class="spoda-modal-body">
@@ -26,24 +28,41 @@
           @if (formData.imageUrl?.trim() && failedAvatarUrl() !== formData.imageUrl?.trim()) {
             <img [src]="formData.imageUrl!.trim()" style="width: 100%; height: 100%; object-fit: cover;" alt="Avatar" (error)="onAvatarError()">
           } @else {
-            <span style="font-size: 26px;">👤</span>
+            <app-spoda-icon name="user" [size]="26" />
           }
         </div>
         <div style="min-width: 0;">
           <strong style="display: block; font-size: 0.96rem; color: var(--heading-color);">{{ formData.alias || i18n.pick('Nowy zawodnik', 'New player') }}</strong>
-          <span class="spoda-hint">{{ i18n.pick('Alias widoczny w tabelach i meczach', 'Nickname shown in tables and matches') }}</span>
+          <span class="spoda-hint">{{ i18n.pick('Nazwa widoczna w tabelach i meczach', 'Name shown in tables and matches') }}</span>
         </div>
       </div>
 
       <div class="spoda-form-grid">
         <div class="spoda-field spoda-field--full">
-          <label class="spoda-label" for="playerAliasInput">{{ i18n.pick('Ksywka na boisku (alias) *', 'Pitch nickname (alias) *') }}</label>
-          <input id="playerAliasInput" [ngModel]="formData.alias" (ngModelChange)="onAliasChange($event)" class="spoda-control" [placeholder]="i18n.pick('np. Kowal', 'e.g. Smithy')" maxlength="40">
+          <label class="spoda-label" for="playerAliasInput">
+            {{ i18n.pick('Nazwa gracza *', 'Player name *') }}
+            <app-info-tooltip
+              [text]="i18n.pick('Zmiana nazwy dotyczy profilu głównego (chyba że w lidze ustawiono lokalną nazwę).', 'Changing the name updates the main profile (unless a local league name is set).')"
+              [ariaLabel]="i18n.pick('Informacja o nazwie gracza', 'Player name info')"
+            />
+          </label>
+          <input
+            id="playerAliasInput"
+            [ngModel]="formData.alias"
+            (ngModelChange)="onAliasChange($event)"
+            class="spoda-control"
+            [class.spoda-control--error]="aliasError()"
+            [placeholder]="i18n.pick('np. Kowal', 'e.g. Smithy')"
+            maxlength="40"
+          />
+          @if (aliasError()) {
+            <span class="spoda-field-error">{{ aliasError() }}</span>
+          }
           @if (!isEditMode && duplicateMatches().length > 0) {
-            <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); font-size: 0.8rem; color: #fde68a;">
+            <div class="pm-duplicate-banner">
               @for (match of duplicateMatches(); track duplicateMatchKey(match)) {
                 @let key = duplicateMatchKey(match);
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <div class="pm-duplicate-row">
                   <span>{{ duplicateWarningLabel(match) }}</span>
                   @if (!match.alreadyInLeague) {
                     <button
@@ -72,7 +91,9 @@
 
     <div class="spoda-modal-footer">
       <button type="button" class="btn btn--secondary btn--sm" (click)="close()">{{ i18n.t('common.cancel') }}</button>
-      <button type="button" class="btn btn--primary btn--sm" (click)="save()">💾 {{ i18n.pick('Zapisz gracza', 'Save player') }}</button>
+      <button type="button" class="btn btn--primary btn--sm" (click)="save()">
+        <app-spoda-icon name="check" [size]="14" /> {{ i18n.pick('Zapisz gracza', 'Save player') }}
+      </button>
     </div>
   </div>
 </div>

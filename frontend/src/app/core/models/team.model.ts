@@ -301,6 +301,122 @@ export function getTeamCountryKey(team: Partial<Team> | null | undefined): strin
   return canonical.toLowerCase();
 }
 
+export const NATIONAL_FLAG_ASSET_ID_BY_COUNTRY_EN: Record<string, number> = {
+  albania: 1319,
+  andorra: 1320,
+  argentina: 1369,
+  armenia: 1321,
+  australia: 1415,
+  austria: 1322,
+  azerbaijan: 1323,
+  belarus: 1324,
+  belgium: 1325,
+  brazil: 1370,
+  bulgaria: 1327,
+  cameroon: 1395,
+  canada: 111455,
+  chile: 111459,
+  'china pr': 1413,
+  colombia: 111109,
+  'costa rica': 1383,
+  croatia: 1328,
+  cyprus: 1329,
+  czechia: 1330,
+  denmark: 1331,
+  ecuador: 111465,
+  egypt: 111130,
+  england: 1318,
+  estonia: 1332,
+  'faroe islands': 1333,
+  finland: 1334,
+  france: 1335,
+  georgia: 1336,
+  germany: 1337,
+  ghana: 111462,
+  greece: 1338,
+  hungary: 1886,
+  iceland: 1341,
+  india: 111466,
+  iran: 111115,
+  iraq: 9999991,
+  israel: 1342,
+  italy: 1343,
+  jamaica: 111481,
+  japan: 1411,
+  latvia: 1344,
+  liechtenstein: 1345,
+  lithuania: 1346,
+  luxembourg: 111110,
+  malta: 1349,
+  mexico: 1386,
+  moldova: 1350,
+  morocco: 111111,
+  netherlands: 105035,
+  'new zealand': 111473,
+  nigeria: 1393,
+  'northern ireland': 110081,
+  norway: 1352,
+  paraguay: 1375,
+  peru: 111108,
+  poland: 1353,
+  portugal: 1354,
+  qatar: 111527,
+  'republic of ireland': 1355,
+  romania: 1356,
+  russia: 1357,
+  'saudi arabia': 111114,
+  scotland: 1359,
+  senegal: 1667,
+  serbia: 110082,
+  slovakia: 1360,
+  slovenia: 1361,
+  spain: 1362,
+  sweden: 1363,
+  switzerland: 1364,
+  tunisia: 1391,
+  turkey: 1365,
+  ukraine: 1366,
+  'united states': 1387,
+  uruguay: 1377,
+  wales: 1367,
+};
+
+export function getNationalTeamFlagAssetId(
+  team: (Partial<Team> & { teamName?: string }) | null | undefined,
+): number | null {
+  if (!team) return null;
+  const type = team.type ?? 0;
+  if (type !== 1 && type !== 3) {
+    return null;
+  }
+  const directCandidates = [team.countryEn, team.country, team.countryPl];
+  for (const raw of directCandidates) {
+    if (!raw) continue;
+    const direct = NATIONAL_FLAG_ASSET_ID_BY_COUNTRY_EN[normalizeCountryLookup(raw)];
+    if (direct) return direct;
+    const pair = findTeamCountryPair(raw);
+    if (pair) {
+      const mapped = NATIONAL_FLAG_ASSET_ID_BY_COUNTRY_EN[normalizeCountryLookup(pair.en)];
+      if (mapped) return mapped;
+    }
+  }
+  const nameCandidates = [team.nameEn, team.namePl, team.name, team.teamName];
+  for (const rawName of nameCandidates) {
+    if (!rawName) continue;
+    const cleaned = rawName
+      .trim()
+      .replace(/^(?:reprezentacja|national team)\s+/i, '')
+      .replace(/(?:\s+(?:women's|women|ladies|kobiet|k\.|k|w|x)|\s*[\(\[](?:w|k|women)[\)\]])$/i, '')
+      .trim();
+    const pair = findTeamCountryPair(cleaned);
+    if (pair) {
+      const mapped = NATIONAL_FLAG_ASSET_ID_BY_COUNTRY_EN[normalizeCountryLookup(pair.en)];
+      if (mapped) return mapped;
+    }
+  }
+  return null;
+}
+
 export function getTeamCategoryFilterOptions(
   lang: 'pl' | 'en',
 ): { value: TeamCategoryFilter; label: string }[] {

@@ -83,6 +83,16 @@
         </button>
         @if (showSeasonActionsMenu()) {
         <div class="spoda-gear-dropdown animate-in" role="menu">
+          @if (canManage()) {
+          <button
+            type="button"
+            class="spoda-gear-item"
+            role="menuitem"
+            (click)="showSeasonActionsMenu.set(false); openEditCompetition()"
+          >
+            <app-spoda-icon name="edit" [size]="15" /> {{ isCup() ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season') }}
+          </button>
+          }
           @if (!isReadOnly() && season()?.liveCode) {
           <button
             type="button"
@@ -424,12 +434,14 @@
             <button
               type="button"
               class="btn btn--xs"
-              [class.btn--primary]="isNext || !!liveMatch"
-              [class.btn--secondary]="!isNext && !liveMatch"
+              [class.btn--live]="!!liveMatch"
+              [class.btn--primary]="!liveMatch && isNext"
+              [class.btn--secondary]="!liveMatch && !isNext"
               [disabled]="isClubTeamsCup() && !isNext && !liveMatch"
               [title]="isClubTeamsCup() && !isNext && !liveMatch ? i18n.pick('W Turnieju drużynowym mecze rozgrywane są ściśle wg kolejności', 'In Team Tournament matches must be played in order') : ''"
               (click)="playScheduleGroupFixture(gf)"
             >
+              <app-spoda-icon [name]="liveMatch ? 'edit' : 'football'" [size]="12" />
               {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj', 'Play') }}
             </button>
             @if (!liveMatch) {
@@ -1085,4 +1097,34 @@
     </div>
   </div>
 </div>
+}
+
+@defer (when canManage() && showCupEditModal() && season()?.leagueId) {
+@if (canManage() && showCupEditModal() && season()?.leagueId) {
+<app-cup-form-modal
+  [leagueId]="season()!.leagueId"
+  [league]="league()"
+  [cup]="season()"
+  [editorCandidates]="editorCandidates()"
+  [deleting]="deletingSeason()"
+  (closeOut)="closeEditSeasonModal()"
+  (savedOut)="onCupEdited($event)"
+  (deleteOut)="deleteCurrentSeason()"
+/>
+}
+}
+
+@defer (when canManage() && showSeasonEditModal() && season()?.leagueId) {
+@if (canManage() && showSeasonEditModal() && season()?.leagueId) {
+<app-season-form-modal
+  [leagueId]="season()!.leagueId"
+  [league]="league()"
+  [season]="season()"
+  [editorCandidates]="editorCandidates()"
+  [deleting]="deletingSeason()"
+  (closeOut)="closeEditSeasonModal()"
+  (savedOut)="onSeasonEdited($event)"
+  (deleteOut)="deleteCurrentSeason()"
+/>
+}
 }

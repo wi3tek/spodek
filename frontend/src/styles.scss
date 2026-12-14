@@ -620,6 +620,11 @@ select {
     cursor: not-allowed;
     background-color: var(--surface-bg);
   }
+
+  @media (max-width: 600px) {
+    min-height: 42px;
+    font-size: 1rem;
+  }
 }
 
 body.theme-dark select {
@@ -1244,6 +1249,11 @@ body.theme-dark .spoda-badge {
     cursor: not-allowed;
     background-color: var(--surface-bg);
   }
+
+  @media (max-width: 600px) {
+    min-height: 42px;
+    font-size: 1rem;
+  }
 }
 
 select.spoda-control {
@@ -1337,6 +1347,7 @@ select.spoda-control {
   @media (max-width: 600px) {
     max-width: 100%;
     max-height: 92dvh;
+    overflow-x: hidden;
     border-radius: 18px 18px 0 0;
 
     &.spoda-modal-card--full {
@@ -1398,7 +1409,28 @@ select.spoda-control {
   border-top: 1px solid var(--border-color);
 
   @media (max-width: 600px) {
-    padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    padding: 12px 14px max(14px, env(safe-area-inset-bottom, 0px));
+
+    > button,
+    > .btn,
+    > .btn-primary,
+    > .btn-secondary {
+      flex: 1 1 0;
+      min-height: 40px;
+      justify-content: center;
+    }
+
+    > .btn-primary {
+      flex: 1 1 120px;
+    }
+
+    > .btn-danger,
+    > .btn-delete,
+    > .btn-outline-danger,
+    > [class*='danger'],
+    > [class*='delete'] {
+      flex: 0 0 auto;
+    }
   }
 }
 

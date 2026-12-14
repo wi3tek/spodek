@@ -12,13 +12,12 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
   standalone: true,
   imports: [CommonModule, FormsModule, SpodaIconComponent],
   template: `
-    <div class="spoda-modal-overlay" (click)="closeOut.emit()">
+    <div class="spoda-modal-overlay">
       <section
         class="spoda-modal-card spoda-modal-card--sm animate-in"
         role="dialog"
         aria-modal="true"
         aria-labelledby="leagueFormModalTitle"
-        (click)="$event.stopPropagation()"
       >
         <div class="spoda-modal-header">
           <div>
@@ -44,7 +43,7 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
           </button>
         </div>
 
-        <form (ngSubmit)="submit()">
+        <form (ngSubmit)="submit()" novalidate>
           <div class="spoda-modal-body">
             @if (error()) {
               <div class="league-modal-error">{{ error() }}</div>
@@ -60,15 +59,17 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
                   autocorrect="off"
                   spellcheck="false"
                   class="spoda-control"
+                  [class.spoda-control--error]="fieldErrors().name"
                   name="leagueName"
                   [ngModel]="name()"
-                  (ngModelChange)="name.set($event)"
+                  (ngModelChange)="name.set($event); fieldErrors.update(e => ({ ...e, name: undefined }))"
                   [placeholder]="i18n.pick('np. Fifowa Śpoda', 'e.g. Friday League')"
-                  minlength="3"
                   maxlength="80"
-                  required
                   autofocus
                 />
+                @if (fieldErrors().name) {
+                  <span class="spoda-field-error">{{ fieldErrors().name }}</span>
+                }
               </div>
 
               <div class="spoda-field spoda-field--full">
@@ -77,16 +78,15 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
                   id="leagueLogoUrlInput"
                   type="url"
                   class="spoda-control"
+                  [class.spoda-control--error]="fieldErrors().logoUrl"
                   name="leagueLogoUrl"
                   [ngModel]="logoUrl()"
-                  (ngModelChange)="logoUrl.set($event)"
+                  (ngModelChange)="logoUrl.set($event); fieldErrors.update(e => ({ ...e, logoUrl: undefined }))"
                   [placeholder]="i18n.pick('https://... (opcjonalnie)', 'https://... (optional)')"
                   maxlength="1024"
                 />
-                @if (logoUrl().trim() && !isValidHttpLogoUrl()) {
-                  <span class="league-modal-field-error">
-                    {{ i18n.pick('Podaj prawidłowy adres URL zaczynający się od https:// lub http://', 'Enter a valid URL starting with https:// or http://') }}
-                  </span>
+                @if (fieldErrors().logoUrl) {
+                  <span class="spoda-field-error">{{ fieldErrors().logoUrl }}</span>
                 }
               </div>
 
@@ -116,17 +116,34 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
               </div>
 
               <div class="spoda-field spoda-field--full">
-                <label class="spoda-label" for="leagueVisibilitySelect">{{ i18n.pick('Widoczność', 'Visibility') }}</label>
-                <select
-                  id="leagueVisibilitySelect"
-                  class="spoda-control"
-                  name="leagueVisibility"
-                  [ngModel]="visibility()"
-                  (ngModelChange)="visibility.set($event)"
-                >
-                  <option value="PRIVATE">{{ i18n.pick('Prywatna (zaproszenie / kod)', 'Private (invite / code)') }}</option>
-                  <option value="PUBLIC">{{ i18n.pick('Publiczna (dla wszystkich)', 'Public (everyone)') }}</option>
-                </select>
+                <span class="spoda-label">{{ i18n.pick('Widoczność', 'Visibility') }}</span>
+                <div class="league-choice-cards">
+                  <button
+                    type="button"
+                    class="league-choice-card"
+                    [class.active]="visibility() === 'PRIVATE'"
+                    (click)="visibility.set('PRIVATE')"
+                  >
+                    <div class="league-choice-card-head">
+                      <app-spoda-icon name="lock" [size]="15" />
+                      <strong>{{ i18n.pick('Prywatna', 'Private') }}</strong>
+                    </div>
+                    <span>{{ i18n.pick('Dostęp przez kod lub zaproszenie', 'Access via code or invite') }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="league-choice-card"
+                    [class.active]="visibility() === 'PUBLIC'"
+                    (click)="visibility.set('PUBLIC')"
+                  >
+                    <div class="league-choice-card-head">
+                      <app-spoda-icon name="globe" [size]="15" />
+                      <strong>{{ i18n.pick('Publiczna', 'Public') }}</strong>
+                    </div>
+                    <span>{{ i18n.pick('Widoczna dla wszystkich', 'Visible to everyone') }}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -138,7 +155,7 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
             <button
               type="submit"
               class="btn btn--primary btn--sm"
-              [disabled]="saving() || !isStep1Valid()"
+              [disabled]="saving()"
             >
               <app-spoda-icon [name]="isEdit() ? 'check' : 'plus'" [size]="14" />
               {{
@@ -163,12 +180,63 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
       font-weight: 600;
     }
 
-    .league-modal-field-error {
-      display: block;
-      margin-top: 4px;
-      color: #dc2626;
-      font-size: 0.78rem;
-      font-weight: 600;
+    .league-choice-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .league-choice-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-start;
+      gap: 4px;
+      min-width: 0;
+      padding: 9px 11px;
+      border-radius: 11px;
+      border: 1px solid var(--border-color);
+      background: var(--surface-bg);
+      color: var(--text-dark);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+
+      span {
+        font-size: 0.73rem;
+        line-height: 1.32;
+        color: var(--text-muted);
+      }
+
+      &:hover {
+        border-color: color-mix(in srgb, var(--beer-gold) 55%, var(--border-color));
+      }
+
+      &.active {
+        background: color-mix(in srgb, var(--beer-gold) 13%, var(--card-bg));
+        border-color: var(--beer-gold);
+        box-shadow: 0 0 0 1px var(--beer-gold);
+      }
+
+      @media (max-width: 420px) {
+        padding: 8px 9px;
+
+        span {
+          font-size: 0.69rem;
+        }
+      }
+    }
+
+    .league-choice-card-head {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--heading-color);
+
+      strong {
+        font-size: 0.85rem;
+        line-height: 1.25;
+      }
     }
 
     .league-logo-preview {
@@ -215,17 +283,12 @@ export class LeagueFormModalComponent implements OnInit {
   visibility = signal<'PRIVATE' | 'PUBLIC'>('PRIVATE');
   saving = signal(false);
   error = signal<string | null>(null);
+  fieldErrors = signal<{ name?: string; logoUrl?: string }>({});
 
   isValidHttpLogoUrl = computed(() => {
     const trimmed = this.logoUrl().trim();
     if (!trimmed) return false;
     return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmed) && this.commonService.isSafeImageUrl(trimmed);
-  });
-
-  isStep1Valid = computed(() => {
-    const trimmedName = this.name().trim();
-    const trimmedLogo = this.logoUrl().trim();
-    return trimmedName.length >= 3 && (!trimmedLogo || this.isValidHttpLogoUrl());
   });
 
   ngOnInit(): void {
@@ -244,15 +307,34 @@ export class LeagueFormModalComponent implements OnInit {
   }
 
   submit(): void {
+    if (this.saving()) return;
+
     const trimmedName = this.name().trim();
+    const trimmedLogo = this.logoUrl().trim();
+    const errors: { name?: string; logoUrl?: string } = {};
+
     if (trimmedName.length < 3) {
-      this.error.set(this.i18n.pick('Nazwa ligi musi mieć co najmniej 3 znaki.', 'League name must be at least 3 characters.'));
-      return;
+      errors.name = this.i18n.pick(
+        'Nazwa ligi musi mieć co najmniej 3 znaki.',
+        'League name must be at least 3 characters.',
+      );
+    }
+    if (trimmedLogo && !this.isValidHttpLogoUrl()) {
+      errors.logoUrl = this.i18n.pick(
+        'Podaj prawidłowy adres URL zaczynający się od https:// lub http://',
+        'Enter a valid URL starting with https:// or http://',
+      );
     }
 
-    const trimmedLogo = this.logoUrl().trim();
-    if (trimmedLogo && !this.isValidHttpLogoUrl()) {
-      this.error.set(this.i18n.pick('Nieprawidłowy adres URL loga ligi.', 'Invalid league logo URL.'));
+    this.fieldErrors.set(errors);
+    if (Object.keys(errors).length > 0) {
+      this.error.set(null);
+      setTimeout(() => {
+        document.querySelector('.spoda-modal-body .spoda-control--error')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 20);
       return;
     }
 

@@ -6,22 +6,18 @@
       <h1 class="masthead-title">{{ league()?.name || i18n.pick('Wczytywanie ligi...', 'Loading league...') }}</h1>
       <div class="masthead-pills" [class.masthead-pills--loading]="!league()">
         @if (league()) {
-        <span class="masthead-pill">
+        <span class="masthead-pill masthead-pill--visibility">
           <app-spoda-icon [name]="league()?.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="14" />
-          {{ league()?.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league') }}
+          <app-info-tooltip
+            [text]="league()?.visibility === 'PUBLIC'
+              ? i18n.pick('Liga publiczna — widoczna w katalogu publicznym i dostępna przez link.', 'Public league — visible in the public directory and accessible via link.')
+              : i18n.pick('Liga prywatna — dostępna wyłącznie dla członków i przez link zaproszenia.', 'Private league — accessible only to members and via invite link.')"
+            [ariaLabel]="league()?.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league')"
+            [size]="16"
+          />
         </span>
         <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Sezony:', 'Seasons:') }} {{ league()?.activeSeasonsCount ?? seasons().length }} / {{ league()?.totalSeasonsCount ?? seasons().length }}</span>
         <span class="masthead-pill"><app-spoda-icon name="users" [size]="14" /> {{ i18n.pick('Gracze:', 'Players:') }} {{ playersTotalElements() }}</span>
-        @if (league()?.shareCode) {
-        <button
-          type="button"
-          class="masthead-pill masthead-pill--code"
-          (click)="copyShareCode()"
-          [title]="i18n.pick('Kliknij, aby skopiować kod ligi', 'Click to copy league code')"
-        >
-          <app-spoda-icon name="key" [size]="13" /> {{ league()!.shareCode }} <app-spoda-icon [name]="codeCopied() ? 'check' : 'copy'" [size]="13" />
-        </button>
-        }
         } @else {
         <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
         <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
@@ -59,9 +55,9 @@
             type="button"
             class="spoda-gear-item"
             role="menuitem"
-            (click)="showLeagueActionsMenu.set(false); shareLeague()"
+            (click)="showLeagueActionsMenu.set(false); showShareLeagueModal.set(true)"
           >
-            <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="15" /> {{ linkCopied() ? i18n.pick('Skopiowano link', 'Link copied') : i18n.pick('Udostępnij', 'Share') }}
+            <app-spoda-icon name="share" [size]="15" /> {{ i18n.pick('Udostępnij', 'Share') }}
           </button>
           }
           <button
@@ -327,18 +323,6 @@
             <div class="season-row-content">
               <div class="season-card-head">
                 <strong class="season-card-title" [title]="season.name">{{ season.name }}</strong>
-
-                @if (canManageLeague()) {
-                <button
-                  type="button"
-                  class="btn btn--icon season-edit-btn"
-                  (click)="$event.stopPropagation(); startEditing(season)"
-                  [title]="seasonIsCup ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
-                  [attr.aria-label]="seasonIsCup ? i18n.pick('Edytuj puchar', 'Edit cup') : i18n.pick('Edytuj sezon', 'Edit season')"
-                >
-                  <app-spoda-icon name="edit" [size]="15" />
-                </button>
-                }
               </div>
 
               <div class="season-details">
@@ -348,9 +332,8 @@
                   </span>
                 <span class="spoda-badge spoda-badge--format">{{ seasonFmtLabel }}</span>
                 <span
-                  class="spoda-badge season-status-badge"
+                  class="spoda-badge"
                   [class.spoda-badge--active]="season.status === 'ACTIVE'"
-                  (click)="$event.stopPropagation(); toggleStatus(season)"
                 >
                     {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
                   </span>
@@ -430,12 +413,9 @@
             </button>
           </div>
           @if (canManageLeague() || league()?.editor) {
-          <button type="button" class="btn btn--secondary btn--sm" (click)="openAddPlayerModal()">
-            <app-spoda-icon name="user-plus" [size]="14" /> {{ i18n.pick('Dodaj gracza', 'Add player') }}
+          <button type="button" class="btn btn--primary btn--sm" (click)="openAddPlayerModal()">
+            <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj gracza', 'Add player') }}
           </button>
-          }
-          @if (canManageLeague()) {
-          <button class="btn btn--primary btn--sm" (click)="openPlayerModal(null)"><app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj gościa', 'Add guest') }}</button>
           }
         </div>
       </div>
@@ -471,9 +451,10 @@
               <div class="player-row-stats">
                 @if (aliasEditId() === p.id) {
                 <form class="alias-edit-form" (ngSubmit)="saveLeagueAlias(p)">
-                  <input class="input input--sm" maxlength="40" [ngModel]="aliasDraft()"
+                  <input class="spoda-control spoda-control--sm" maxlength="40" [ngModel]="aliasDraft()"
                          (ngModelChange)="aliasDraft.set($event)" name="leagueAlias"
-                         [attr.aria-label]="i18n.pick('Alias w lidze', 'League nickname')" />
+                         [placeholder]="i18n.pick('Nazwa tylko w tej lidze', 'Name only in this league')"
+                         [attr.aria-label]="i18n.pick('Nazwa tylko w tej lidze', 'Name only in this league')" />
                   <button type="submit" class="btn btn--primary btn--sm" [disabled]="aliasSaving() || !aliasDraft().trim()">{{ i18n.t('common.save') }}</button>
                   <button type="button" class="btn btn--secondary btn--sm" (click)="cancelAliasEdit()">{{ i18n.t('common.cancel') }}</button>
                 </form>
@@ -640,231 +621,19 @@
   }
 </div>
 
-@if (canManageLeague() && showAddForm()) {
-<div class="spoda-modal-overlay">
-  <div
-    class="spoda-modal-card animate-in"
-    role="dialog"
-    aria-modal="true"
-    [attr.aria-label]="i18n.pick('Nowy sezon', 'New season')"
-  >
-    <div class="spoda-modal-header">
-      <h3><app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Nowy sezon', 'New season') }}</h3>
-      <button type="button" class="btn btn--icon" (click)="showAddForm.set(false)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
-    </div>
-
-    <div class="spoda-modal-body">
-      <div class="spoda-form-grid">
-        <div class="spoda-field">
-          <label class="spoda-label" for="newSeasonName">{{ i18n.pick('Nazwa sezonu *', 'Season name *') }}</label>
-          <input id="newSeasonName" type="text" autocomplete="off" autocorrect="off" spellcheck="false" class="spoda-control"
-                 [class.spoda-control--error]="newSeasonErrors().name"
-                 maxlength="50"
-                 [ngModel]="newSeasonName()"
-                 (ngModelChange)="newSeasonName.set($event); newSeasonErrors.update(e => ({ ...e, name: undefined }))"
-                 [placeholder]="i18n.pick('np. Wiosna 2027...', 'e.g. Spring 2027...')">
-          @if (newSeasonErrors().name) {
-          <span class="spoda-field-error">{{ newSeasonErrors().name }}</span>
-          }
-        </div>
-
-        <div class="spoda-field">
-          <label class="spoda-label" for="newSeasonFormat">{{ i18n.pick('Format rozgrywek *', 'Match format *') }}</label>
-          <select id="newSeasonFormat" class="spoda-control"
-                  [ngModel]="newSeasonMatchFormat()"
-                  (ngModelChange)="newSeasonMatchFormat.set($event)">
-            <option value="TWO_VS_TWO">2v2</option>
-            <option value="ONE_VS_ONE">1v1</option>
-          </select>
-        </div>
-
-        <div class="spoda-field">
-          <label class="spoda-label" for="newSeasonMinMatches">{{ i18n.pick('Min. meczów (do klasyfikacji)', 'Min. matches (standings)') }}</label>
-          <input id="newSeasonMinMatches" type="number" min="0" max="200" class="spoda-control"
-                 [class.spoda-control--error]="newSeasonErrors().minMatches"
-                 [ngModel]="newSeasonMinMatches()"
-                 (ngModelChange)="newSeasonMinMatches.set($event); newSeasonErrors.update(e => ({ ...e, minMatches: undefined }))"
-                 [placeholder]="i18n.pick('np. 10', 'e.g. 10')">
-          @if (newSeasonErrors().minMatches) {
-          <span class="spoda-field-error">{{ newSeasonErrors().minMatches }}</span>
-          }
-        </div>
-
-        <div class="spoda-field">
-          <label class="spoda-label" for="newSeasonLogo">{{ i18n.pick('Logo sezonu (URL)', 'Season logo (URL)') }}</label>
-          <input id="newSeasonLogo" type="url" class="spoda-control"
-                 [class.spoda-control--error]="newSeasonErrors().logoUrl"
-                 [ngModel]="newSeasonLogoUrl()"
-                 (ngModelChange)="newSeasonLogoUrl.set($event); newSeasonErrors.update(e => ({ ...e, logoUrl: undefined }))"
-                 [placeholder]="i18n.pick('https://...', 'https://...')">
-          @if (newSeasonErrors().logoUrl) {
-          <span class="spoda-field-error">{{ newSeasonErrors().logoUrl }}</span>
-          }
-        </div>
-
-        <div class="spoda-field spoda-field--full">
-          <label class="custom-toggle">
-            <input type="checkbox"
-                   [ngModel]="newSeasonUniqueTeams()"
-                   (ngModelChange)="newSeasonUniqueTeams.set($event)">
-            <span class="slider"></span>
-            <span class="label-text">{{ i18n.pick('Unikalne drużyny (blokuj powtórki klubów w sezonie)', 'Unique teams (prevent repeating clubs in season)') }}</span>
-          </label>
-        </div>
-      </div>
-
-      @if (commonService.isSafeImageUrl(newSeasonLogoUrl())) {
-      <div class="preview-logo-wrapper">
-        <span class="preview-label">{{ i18n.pick('Podgląd loga:', 'Logo preview:') }}</span>
-        <div class="logo-preview-box">
-          <img [src]="newSeasonLogoUrl()" (error)="commonService.onImageError($event)" alt="Preview">
-        </div>
-      </div>
-      }
-    </div>
-
-    <div class="spoda-modal-footer">
-      <button type="button" class="btn btn--secondary btn--sm" (click)="showAddForm.set(false)">{{ i18n.t('common.cancel') }}</button>
-      <button type="button" class="btn btn--primary btn--sm" [disabled]="creatingSeason()" (click)="saveSeason()">{{ creatingSeason() ? i18n.pick('Tworzenie...', 'Creating...') : i18n.pick('Stwórz sezon', 'Create season') }}</button>
-    </div>
-  </div>
-</div>
+@defer (when canManageLeague() && showSeasonModal() && leagueId()) {
+@if (canManageLeague() && showSeasonModal() && leagueId()) {
+<app-season-form-modal
+  [leagueId]="leagueId()!"
+  [league]="league()"
+  [season]="editingSeason()"
+  [editorCandidates]="editorCandidates()"
+  [deleting]="deletingSeasonId() !== null && deletingSeasonId() === editingSeason()?.id"
+  (closeOut)="closeSeasonModal()"
+  (savedOut)="onSeasonSaved($event)"
+  (deleteOut)="deleteSeason($event)"
+/>
 }
-
-@if (editingSeason(); as editSeason) {
-<div class="spoda-modal-overlay">
-  <div
-    class="spoda-modal-card animate-in"
-    role="dialog"
-    aria-modal="true"
-    [attr.aria-label]="i18n.pick('Edycja sezonu', 'Edit season')"
-  >
-    <div class="spoda-modal-header">
-      <h3><app-spoda-icon name="settings" [size]="18" /> {{ i18n.pick('Edytuj sezon:', 'Edit season:') }} {{ editSeason.name }}</h3>
-      <button type="button" class="btn btn--icon" (click)="cancelEdit()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
-    </div>
-
-    <div class="spoda-modal-body">
-      <div class="readonly-dates" style="margin-bottom: 0;">
-        <span class="readonly-badge"><app-spoda-icon name="calendar" [size]="13" /> Start: {{ editSeason.startDate | date:'dd.MM.yyyy' }}</span>
-        @if (editSeason.endDate) {
-        <span class="readonly-badge end"><app-spoda-icon name="clock" [size]="13" /> {{ i18n.pick('Koniec:', 'End:') }} {{ editSeason.endDate | date:'dd.MM.yyyy' }}</span>
-        }
-      </div>
-
-      <div class="spoda-form-grid">
-        <div class="spoda-field">
-          <label class="spoda-label" for="editSeasonName">{{ i18n.pick('Nazwa sezonu *', 'Season name *') }}</label>
-          <input id="editSeasonName" type="text" autocomplete="off" autocorrect="off" spellcheck="false" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().name" maxlength="50" [(ngModel)]="editSeason.name" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, name: undefined }))" [disabled]="editSeason.status === 'FINISHED'">
-          @if (editSeasonErrors().name) {
-          <span class="spoda-field-error">{{ editSeasonErrors().name }}</span>
-          }
-        </div>
-
-        <div class="spoda-field">
-          <label class="spoda-label" for="editSeasonFormat">{{ i18n.pick('Format rozgrywek', 'Match format') }}</label>
-          <select id="editSeasonFormat" class="spoda-control"
-                  [(ngModel)]="editSeason.matchFormat"
-                  [disabled]="editSeason.status === 'FINISHED'">
-            <option value="TWO_VS_TWO">2v2</option>
-            <option value="ONE_VS_ONE">1v1</option>
-          </select>
-        </div>
-
-        <div class="spoda-field">
-          <label class="spoda-label" for="editSeasonMinMatches">{{ i18n.pick('Min. meczów (do tabeli)', 'Min. matches (standings)') }}</label>
-          <input id="editSeasonMinMatches" type="number" min="0" max="200" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().minMatches" [(ngModel)]="editSeason.minPlayerMatchAmount" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, minMatches: undefined }))" [disabled]="editSeason.status === 'FINISHED'">
-          @if (editSeasonErrors().minMatches) {
-          <span class="spoda-field-error">{{ editSeasonErrors().minMatches }}</span>
-          }
-        </div>
-
-        @if (editSeason.status === 'FINISHED') {
-        <div class="spoda-field">
-          <label class="spoda-label" for="editSeasonEndDate">{{ i18n.pick('Data zakończenia', 'End date') }}</label>
-          <input id="editSeasonEndDate" type="date" class="spoda-control" [ngModel]="editSeason.endDate | date:'yyyy-MM-dd'" (ngModelChange)="updateEndDate(editSeason, $event)">
-        </div>
-        }
-
-        <div class="spoda-field spoda-field--full">
-          <label class="spoda-label" for="editSeasonLogo">{{ i18n.pick('Logo sezonu (URL)', 'Season logo (URL)') }}</label>
-          <input id="editSeasonLogo" type="url" class="spoda-control" [class.spoda-control--error]="editSeasonErrors().logoUrl" [(ngModel)]="editSeason.logoUrl" (ngModelChange)="editSeasonErrors.update(e => ({ ...e, logoUrl: undefined }))" [placeholder]="i18n.pick('Podaj URL loga i tła sezonu (https://...)', 'Enter season logo & background URL (https://...)')" [disabled]="editSeason.status === 'FINISHED'">
-          @if (editSeasonErrors().logoUrl) {
-          <span class="spoda-field-error">{{ editSeasonErrors().logoUrl }}</span>
-          }
-        </div>
-
-        <div class="spoda-field spoda-field--full">
-          <label class="custom-toggle" [class.disabled]="editSeason.status === 'FINISHED'">
-            <input type="checkbox" [(ngModel)]="editSeason.uniqueTeams" [disabled]="editSeason.status === 'FINISHED'">
-            <span class="slider"></span>
-            <span class="label-text">{{ i18n.pick('Unikalne drużyny w sezonie', 'Unique teams in season') }}</span>
-          </label>
-        </div>
-      </div>
-
-      @if (commonService.isSafeImageUrl(editSeason.logoUrl || editSeason.image)) {
-      <div class="preview-logo-wrapper">
-        <span class="preview-label">{{ i18n.pick('Podgląd loga:', 'Logo preview:') }}</span>
-        <div class="logo-preview-box">
-          <img [src]="editSeason.logoUrl || editSeason.image" (error)="commonService.onImageError($event)" alt="Preview">
-        </div>
-      </div>
-      }
-
-      @if (editorCandidates().length > 0) {
-      <div class="spoda-field">
-            <span class="spoda-label">
-              <app-spoda-icon name="edit" [size]="13" /> {{ i18n.pick('Edytorzy sezonu (mogą dodawać i edytować mecze)', 'Season editors (can add & edit matches)') }}
-              @if (league()?.maxEditorsPerSeason; as maxEditors) {
-                <span class="spoda-badge" style="margin-left: 6px;">{{ (editSeason.editorUserIds || []).length }}/{{ maxEditors }}</span>
-              }
-            </span>
-        <div class="spoda-editor-chips">
-          @for (u of editorCandidates(); track u.id) {
-          <label class="spoda-editor-chip">
-            <input
-              type="checkbox"
-              [ngModel]="isEditorSelected(editSeason, u.id)"
-              [disabled]="!isEditorSelected(editSeason, u.id) && isEditorLimitReached(editSeason)"
-              (ngModelChange)="toggleEditor(editSeason, u.id, $event)"
-            />
-            <span>{{ u.name }}</span>
-          </label>
-          }
-        </div>
-      </div>
-      }
-    </div>
-
-    <div class="spoda-modal-footer" style="justify-content: space-between;">
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        @if (editSeason.status === 'ACTIVE') {
-        <button type="button" class="btn btn--secondary btn--sm" (click)="finishSeason(editSeason)" [title]="i18n.pick('Oznacz sezon jako zakończony', 'Mark season as finished')"><app-spoda-icon name="check" [size]="14" /> {{ i18n.pick('Zakończ', 'Finish') }}</button>
-        } @else {
-        <button type="button" class="btn btn--secondary btn--sm" (click)="restoreSeason(editSeason)" [title]="i18n.pick('Przywróć sezon do aktywnych', 'Restore season to active')"><app-spoda-icon name="refresh" [size]="14" /> {{ i18n.pick('Przywróć', 'Restore') }}</button>
-        }
-        @if (league()?.canManage) {
-        <button
-          type="button"
-          class="btn btn--danger btn--sm"
-          (click)="deleteSeason(editSeason)"
-          [title]="editSeason.competitionType === 'CUP'
-                ? i18n.pick('Usuń puchar', 'Delete cup')
-                : i18n.pick('Usuń pusty sezon (bez meczów)', 'Delete empty season (no matches)')"
-        >
-          <app-spoda-icon name="trash" [size]="14" />
-          {{ editSeason.competitionType === 'CUP' ? i18n.pick('Usuń puchar', 'Delete cup') : i18n.t('common.delete') }}
-        </button>
-        }
-      </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <button type="button" class="btn btn--secondary btn--sm" (click)="cancelEdit()">{{ i18n.t('common.cancel') }}</button>
-        <button type="button" class="btn btn--primary btn--sm" [disabled]="!hasChanges(editSeason) || savingEditSeason()" (click)="saveEdit(editSeason)"><app-spoda-icon name="check" [size]="14" /> {{ savingEditSeason() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.t('common.save') }}</button>
-      </div>
-    </div>
-  </div>
-</div>
 }
 
 @defer (when showPlayerModal()) {
@@ -882,6 +651,7 @@
 @if (showAddPlayerModal() && leagueId()) {
 <app-add-player-modal
   [leagueId]="leagueId()!"
+  [canCreateGuest]="canManageLeague()"
   (added)="onAddPlayerModalAdded($event)"
   (closed)="closeAddPlayerModal()"
 />
@@ -896,7 +666,7 @@
   [cup]="editingCup()"
   [editorCandidates]="editorCandidates()"
   (closeOut)="closeCupModal()"
-  (savedOut)="onCupSaved()"
+  (savedOut)="onCupSaved($event)"
   (deleteOut)="deleteSeason($event)"
 />
 }
@@ -942,5 +712,54 @@
   [playerId]="selectedProfilePlayerId()!"
   (closeOut)="selectedProfilePlayerId.set(null)"
 />
+}
+}
+
+@defer (when showShareLeagueModal() && league()?.shareCode) {
+@if (showShareLeagueModal() && league()?.shareCode) {
+<div class="spoda-modal-overlay" (click)="showShareLeagueModal.set(false)">
+  <div
+    class="spoda-modal-card spoda-modal-card--sm animate-in"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="i18n.pick('Udostępnij ligę', 'Share league')"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="spoda-modal-header">
+      <h3><app-spoda-icon name="share" [size]="18" /> {{ i18n.pick('Udostępnij ligę', 'Share league') }}</h3>
+      <button type="button" class="btn btn--icon" (click)="showShareLeagueModal.set(false)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
+    </div>
+    <div class="spoda-modal-body" style="align-items: center; text-align: center;">
+      <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+        {{ i18n.pick('Zeskanuj kod QR albo kliknij w niego, aby skopiować kod ligi:', 'Scan the QR code or click it to copy the league code:') }}
+      </p>
+      <div
+        class="qr-container"
+        role="button"
+        tabindex="0"
+        (click)="copyShareCode()"
+        (keydown.enter)="copyShareCode()"
+        [title]="i18n.pick('Kliknij kod QR, aby skopiować kod ligi', 'Click QR code to copy league code')"
+      >
+        <qrcode
+          [qrdata]="leagueShareUrl()"
+          [width]="180"
+          [errorCorrectionLevel]="'M'"
+          colorDark="#4a3427"
+          colorLight="#ffffff">
+        </qrcode>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="copyShareCode()">
+          <app-spoda-icon name="key" [size]="14" /> {{ i18n.pick('Kod:', 'Code:') }} {{ league()?.shareCode }} <app-spoda-icon [name]="codeCopied() ? 'check' : 'copy'" [size]="14" />
+        </button>
+        <button type="button" class="btn btn--primary btn--sm" (click)="copyShareLink()">
+          <app-spoda-icon [name]="linkCopied() ? 'check' : 'link'" [size]="14" />
+          {{ linkCopied() ? i18n.pick('Skopiowano link', 'Link copied') : i18n.pick('Kopiuj link', 'Copy link') }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 }
 }

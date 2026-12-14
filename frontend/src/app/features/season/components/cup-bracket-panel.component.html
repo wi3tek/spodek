@@ -60,9 +60,6 @@
           @if (br.thirdPlaceMatch) {
           <span class="cup-chip">{{ i18n.pick('Mecz o 3. miejsce', '3rd place match') }}</span>
           }
-          @if (!br.eloEnabled) {
-          <span class="cup-chip">{{ i18n.pick('Bez ELO', 'ELO off') }}</span>
-          }
         </div>
       </div>
 
@@ -496,11 +493,12 @@
         <button
           type="button"
           class="btn btn--xs slot-play-btn"
-          [class.btn--primary]="isPrimarySlotAction(slot)"
-          [class.btn--secondary]="!isPrimarySlotAction(slot)"
+          [class.btn--live]="!!slotLiveMatch(slot)"
+          [class.btn--primary]="!slotLiveMatch(slot) && isPrimarySlotAction(slot)"
+          [class.btn--secondary]="!slotLiveMatch(slot) && !isPrimarySlotAction(slot)"
           (click)="onPlaySlot(slot)"
         >
-          <app-spoda-icon name="football" [size]="12" />
+          <app-spoda-icon [name]="slotLiveMatch(slot) ? 'edit' : 'football'" [size]="12" />
           {{ playButtonLabel(slot) }}
         </button>
       </div>

@@ -13,6 +13,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { LeagueService } from '../../../core/services/league.service';
+import { AdminService } from '../../../core/services/admin.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { LeagueAddablePlayer } from '../../../core/models/league.model';
@@ -28,11 +29,13 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
 })
 export class AddPlayerModalComponent implements OnInit {
   private readonly leagueService = inject(LeagueService);
+  private readonly adminService = inject(AdminService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   public readonly i18n = inject(I18nService);
 
   leagueId = input.required<string>();
+  canCreateGuest = input<boolean>(true);
   title = input<string | null>(null);
 
   added = output<Player>();
@@ -40,9 +43,11 @@ export class AddPlayerModalComponent implements OnInit {
 
   searchQuery = signal('');
   leagueAlias = signal('');
+  selectedItem = signal<LeagueAddablePlayer | null>(null);
   results = signal<LeagueAddablePlayer[]>([]);
   isLoading = signal(false);
   addingKey = signal<string | null>(null);
+  creatingGuest = signal(false);
 
   private readonly search$ = new Subject<string>();
 
@@ -64,7 +69,59 @@ export class AddPlayerModalComponent implements OnInit {
 
   onSearchInput(value: string): void {
     this.searchQuery.set(value);
+    if (this.selectedItem()) {
+      this.selectedItem.set(null);
+      this.leagueAlias.set('');
+    }
     this.search$.next(value.trim());
+  }
+
+  selectItem(item: LeagueAddablePlayer): void {
+    if (item.alreadyInLeague || this.addingKey() || this.creatingGuest()) return;
+    this.selectedItem.set(item);
+    this.leagueAlias.set('');
+  }
+
+  clearSelection(): void {
+    this.selectedItem.set(null);
+    this.leagueAlias.set('');
+  }
+
+  confirmAddSelected(): void {
+    const item = this.selectedItem();
+    if (!item) return;
+    this.addItem(item);
+  }
+
+  createNewGuest(): void {
+    const lid = this.leagueId();
+    const name = this.searchQuery().trim();
+    if (!lid || !name || !this.canCreateGuest() || this.creatingGuest() || this.addingKey()) {
+      return;
+    }
+
+    this.creatingGuest.set(true);
+    this.adminService.addPlayer({ alias: name, imageUrl: '', leagueId: lid }).subscribe({
+      next: (player) => {
+        this.creatingGuest.set(false);
+        this.searchQuery.set('');
+        this.selectedItem.set(null);
+        this.leagueAlias.set('');
+        this.toast.show(
+          `${this.i18n.pick('Utworzono gościa i dodano do ligi:', 'Created guest and added to league:')} ${player.alias}`,
+        );
+        this.added.emit(player);
+        this.fetchPlayers('');
+      },
+      error: (err) => {
+        this.creatingGuest.set(false);
+        this.toast.show(
+          err?.error?.message ||
+            this.i18n.pick('Nie udało się utworzyć gościa.', 'Failed to create guest.'),
+          'error',
+        );
+      },
+    });
   }
 
   itemKey(item: LeagueAddablePlayer): string {
@@ -91,6 +148,7 @@ export class AddPlayerModalComponent implements OnInit {
     request$.subscribe({
       next: (player) => {
         this.addingKey.set(null);
+        this.selectedItem.set(null);
         this.leagueAlias.set('');
         this.results.update((list) =>
           list.map((entry) =>

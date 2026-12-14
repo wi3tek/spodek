@@ -825,19 +825,6 @@
     text-overflow: ellipsis;
   }
 
-  .season-status-badge {
-    cursor: pointer;
-  }
-
-  .season-edit-btn {
-    flex-shrink: 0;
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    min-height: 36px !important;
-    font-size: 0.92rem;
-  }
-
   .sm-input {
     padding: 8px 12px;
     background-color: var(--app-bg);
@@ -1141,4 +1128,20 @@ body.theme-dark {
       padding-right: 8px;
     }
   }
+}
+
+.masthead-pill--visibility {
+  gap: 6px;
+  padding-right: 6px;
+}
+
+.qr-container {
+  background: #ffffff;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-color);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

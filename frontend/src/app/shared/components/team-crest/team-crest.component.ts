@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CommonService } from '../../../core/services/common.service';
-import { TeamShieldStyle } from '../../../core/models/team.model';
+import { getNationalTeamFlagAssetId, TeamShieldStyle } from '../../../core/models/team.model';
 import { TeamShieldComponent } from '../team-shield/team-shield.component';
 import { extractTeamShield } from '../team-shield/team-shield-svg.util';
 
@@ -32,8 +32,8 @@ import { extractTeamShield } from '../team-shield/team-shield-svg.util';
       />
     } @else {
       <img
-        [src]="commonService.getTeamCrestUrl(resolvedAssetId(), resolvedLogoUrl())"
-        (error)="commonService.onImageError($event)"
+        [src]="primaryCrestUrl()"
+        (error)="onImageError($event)"
         [alt]="resolvedAlt()"
         [style.width.px]="size()"
         [style.height.px]="size()"
@@ -87,6 +87,36 @@ export class TeamCrestComponent {
   resolvedAssetId = computed(() => this.assetId() ?? this.team()?.assetId ?? null);
 
   resolvedLogoUrl = computed(() => this.logoUrl() ?? this.team()?.logoUrl ?? null);
+
+  nationalFlagFallbackUrl = computed<string | null>(() => {
+    const t = this.team();
+    if (!t || (t.type !== 1 && t.type !== 3)) return null;
+    const flagAssetId = getNationalTeamFlagAssetId(t);
+    if (!flagAssetId) return null;
+    return `/logos/light/${flagAssetId}.png`;
+  });
+
+  primaryCrestUrl = computed<string>(() => {
+    const logo = this.resolvedLogoUrl();
+    const asset = this.resolvedAssetId();
+    if (!logo && (asset === null || asset === undefined || String(asset).trim() === '')) {
+      const flagFallback = this.nationalFlagFallbackUrl();
+      if (flagFallback) return flagFallback;
+    }
+    return this.commonService.getTeamCrestUrl(asset, logo);
+  });
+
+  onImageError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    const fallbackUrl = this.nationalFlagFallbackUrl();
+    const primary = this.primaryCrestUrl();
+    if (img && fallbackUrl && img.dataset['flagFallbackFor'] !== primary && !primary.endsWith(fallbackUrl)) {
+      img.dataset['flagFallbackFor'] = primary;
+      img.src = fallbackUrl;
+      return;
+    }
+    this.commonService.onImageError(event);
+  }
 
   resolvedAlt = computed(() => {
     const t = this.team();

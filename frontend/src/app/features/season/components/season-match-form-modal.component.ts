@@ -49,6 +49,7 @@ import { QuickTeamModalComponent } from '../../../shared/components/quick-team-m
 import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
 import { PlayerPickerPanelComponent } from '../../../shared/components/player-picker-panel/player-picker-panel.component';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
 import { extractTeamShield } from '../../../shared/components/team-shield/team-shield-svg.util';
 
 @Component({
@@ -63,6 +64,7 @@ import { extractTeamShield } from '../../../shared/components/team-shield/team-s
     QuickTeamModalComponent,
     SpodaIconComponent,
     TeamCrestComponent,
+    InfoTooltipComponent,
     PlayerPickerPanelComponent,
   ],
   templateUrl: './season-match-form-modal.component.html',
@@ -181,10 +183,12 @@ export class SeasonMatchFormModalComponent implements OnInit {
     typeof localStorage !== 'undefined' ? localStorage.getItem('spoda_matchmaking_mode') : null,
   );
 
+  private readonly TEAM_BROWSER_PAGE_SIZE = 60;
   teamBrowserSide = signal<'home' | 'away' | null>(null);
   teamBrowserQuery = signal<string>('');
   teamBrowserCategory = signal<TeamCategoryFilter>('ALL');
   teamBrowserCountry = signal<string>('ALL');
+  teamBrowserLimit = signal<number>(60);
   readonly noCountryFilterValue = TEAM_NO_COUNTRY_FILTER;
 
   quickTeamTargetSide = signal<'home' | 'away' | null>(null);
@@ -436,12 +440,8 @@ export class SeasonMatchFormModalComponent implements OnInit {
     );
   }
 
-  isExtraStatsExpanded(player: any): boolean {
-    return (
-      Boolean(this.editingMatch()) ||
-      this.hasExtraPlayerStats(player) ||
-      this.expandedExtraStatsPlayerIds().includes(player?.playerId)
-    );
+  isExtraStatsExpanded(_player: any): boolean {
+    return true;
   }
 
   toggleExtraStats(playerId: string) {
@@ -588,44 +588,104 @@ export class SeasonMatchFormModalComponent implements OnInit {
       .slice(0, 10);
   }
 
+  preSortedTeams = computed(() => {
+    const lang = this.i18n.lang();
+    const aliases = this.leagueTeamAliases();
+    const collator = new Intl.Collator(lang, { sensitivity: 'base' });
+    return [...this.allTeams()].sort((a, b) =>
+      collator.compare(
+        this.i18n.resolveTeamName(a, aliases[a.id]),
+        this.i18n.resolveTeamName(b, aliases[b.id]),
+      ),
+    );
+  });
+
+  usedTeamIdsSet = computed<Set<string>>(() => {
+    if (!this.season()?.uniqueTeams) return new Set<string>();
+    const week = this.activeMatchweek();
+    const editingId = this.editingMatch()?.id;
+    const used = new Set<string>();
+    for (const m of this.matches()) {
+      if (m.matchweek === week && m.id !== editingId) {
+        const homeId = m.homeSide?.teamId || m.homeSide?.assetId;
+        const awayId = m.awaySide?.teamId || m.awaySide?.assetId;
+        if (homeId) used.add(homeId);
+        if (awayId) used.add(awayId);
+      }
+    }
+    return used;
+  });
+
   homeTeamSuggestions = computed(() => {
     const query = this.searchHomeTeam().trim().toLowerCase();
     this.matchStateTrigger();
     if (query.length < 2) return [];
-    return this.filterTeamsForPicker(query, this.newMatch.awaySide.teamId, this.getUsedTeamIdsInMatchweek());
+    return this.filterTeamsForPicker(query, this.newMatch.awaySide.teamId, this.usedTeamIdsSet());
   });
 
   awayTeamSuggestions = computed(() => {
     const query = this.searchAwayTeam().trim().toLowerCase();
     this.matchStateTrigger();
     if (query.length < 2) return [];
-    return this.filterTeamsForPicker(query, this.newMatch.homeSide.teamId, this.getUsedTeamIdsInMatchweek());
+    return this.filterTeamsForPicker(query, this.newMatch.homeSide.teamId, this.usedTeamIdsSet());
   });
 
-  teamBrowserCategoryOptions = computed(() => getTeamCategoryFilterOptions(this.i18n.lang()));
+  teamBrowserEligibleTeams = computed(() => {
+    const side = this.teamBrowserSide();
+    if (!side) return [];
+    this.matchStateTrigger();
+    const excludedTeamId = side === 'home' ? this.newMatch.awaySide.teamId : this.newMatch.homeSide.teamId;
+    const usedInWeek = this.usedTeamIdsSet();
+    return this.preSortedTeams().filter((t) => t.id !== excludedTeamId && !usedInWeek.has(t.id));
+  });
+
+  teamBrowserCategoryCounts = computed<Record<TeamCategoryFilter, number>>(() => {
+    const counts: Record<TeamCategoryFilter, number> = {
+      ALL: 0,
+      '0': 0,
+      '1': 0,
+      '2': 0,
+      '3': 0,
+    };
+    for (const t of this.teamBrowserEligibleTeams()) {
+      counts.ALL++;
+      const typeKey = String(t?.type ?? 0) as TeamCategoryFilter;
+      if (typeKey in counts) {
+        counts[typeKey]++;
+      }
+    }
+    return counts;
+  });
+
+  teamBrowserCategoryOptions = computed(() => {
+    const counts = this.teamBrowserCategoryCounts();
+    return getTeamCategoryFilterOptions(this.i18n.lang()).map((opt) => ({
+      ...opt,
+      count: counts[opt.value] ?? 0,
+    }));
+  });
 
   teamBrowserCountryOptions = computed(() => {
-    const side = this.teamBrowserSide();
-    if (!side) return { countries: [], noCountryCount: 0 };
-    const excludedTeamId = side === 'home' ? this.newMatch.awaySide.teamId : this.newMatch.homeSide.teamId;
-    const usedInWeek = this.getUsedTeamIdsInMatchweek();
-    const eligible = this.allTeams().filter((t) => t.id !== excludedTeamId && !usedInWeek.includes(t.id));
+    const eligible = this.teamBrowserEligibleTeams();
+    if (eligible.length === 0) return { countries: [], noCountryCount: 0 };
     return extractTeamCountryFilterOptions(eligible, this.i18n.lang(), this.teamBrowserCategory());
   });
 
   browsableTeams = computed(() => {
-    const side = this.teamBrowserSide();
-    if (!side) return [];
+    const eligible = this.teamBrowserEligibleTeams();
+    if (eligible.length === 0) return [];
     const query = this.teamBrowserQuery().trim().toLowerCase();
     const category = this.teamBrowserCategory();
     const country = this.teamBrowserCountry();
-    const excludedTeamId = side === 'home' ? this.newMatch.awaySide.teamId : this.newMatch.homeSide.teamId;
-    return this.filterTeamsForPicker(query, excludedTeamId, this.getUsedTeamIdsInMatchweek())
-      .filter((t) => matchesTeamFilters(t, category, country))
-      .sort((a, b) =>
-        this.getTeamDisplayName(a).localeCompare(this.getTeamDisplayName(b), this.i18n.lang()),
-      );
+    const aliases = this.leagueTeamAliases();
+    return eligible.filter(
+      (t) => matchesTeamFilters(t, category, country) && matchesTeamSearch(t, query, aliases[t.id]),
+    );
   });
+
+  visibleBrowsableTeams = computed(() => this.browsableTeams().slice(0, this.teamBrowserLimit()));
+  hasMoreBrowsableTeams = computed(() => this.browsableTeams().length > this.teamBrowserLimit());
+  remainingBrowsableTeamsCount = computed(() => Math.max(0, this.browsableTeams().length - this.teamBrowserLimit()));
 
   minAllowedMatchweek = computed(() => {
     const m = this.matches();
@@ -666,11 +726,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.teamBrowserQuery.set('');
     this.teamBrowserCategory.set('ALL');
     this.teamBrowserCountry.set('ALL');
+    this.teamBrowserLimit.set(this.TEAM_BROWSER_PAGE_SIZE);
     this.teamBrowserSide.set(side);
   }
 
   setTeamBrowserCategory(category: TeamCategoryFilter) {
     this.teamBrowserCategory.set(category);
+    this.teamBrowserLimit.set(this.TEAM_BROWSER_PAGE_SIZE);
     const currentCountry = this.teamBrowserCountry();
     if (currentCountry === 'ALL') return;
     const opts = this.teamBrowserCountryOptions();
@@ -679,6 +741,20 @@ export class SeasonMatchFormModalComponent implements OnInit {
     } else if (!opts.countries.some((c) => c.key === currentCountry)) {
       this.teamBrowserCountry.set('ALL');
     }
+  }
+
+  setTeamBrowserQuery(query: string) {
+    this.teamBrowserQuery.set(query);
+    this.teamBrowserLimit.set(this.TEAM_BROWSER_PAGE_SIZE);
+  }
+
+  setTeamBrowserCountry(country: string) {
+    this.teamBrowserCountry.set(country);
+    this.teamBrowserLimit.set(this.TEAM_BROWSER_PAGE_SIZE);
+  }
+
+  showMoreBrowsableTeams() {
+    this.teamBrowserLimit.update((limit) => limit + this.TEAM_BROWSER_PAGE_SIZE);
   }
 
   getTeamCountryDisplay(team: any): string {
@@ -692,10 +768,10 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.teamBrowserSide.set(null);
   }
 
-  private filterTeamsForPicker(query: string, excludedTeamId: string, usedInWeek: string[]) {
+  private filterTeamsForPicker(query: string, excludedTeamId: string, usedInWeek: Set<string>) {
     const aliases = this.leagueTeamAliases();
-    return this.allTeams().filter((t) => {
-      if (t.id === excludedTeamId || usedInWeek.includes(t.id)) return false;
+    return this.preSortedTeams().filter((t) => {
+      if (t.id === excludedTeamId || usedInWeek.has(t.id)) return false;
       return matchesTeamSearch(t, query, aliases[t.id]);
     });
   }
@@ -1071,13 +1147,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     ];
   }
 
-  getUsedTeamIdsInMatchweek(): string[] {
-    if (!this.season()?.uniqueTeams) return [];
-    return this.matches()
-      .filter((m) => m.matchweek === this.newMatch.matchweek && m.id !== this.editingMatch()?.id)
-      .flatMap((m) => [m.homeSide.teamId || m.homeSide.assetId, m.awaySide.teamId || m.awaySide.assetId]);
-  }
-
   isFormValid(): boolean {
     const m = this.newMatch;
     const min = this.minPlayersPerSide();
@@ -1177,8 +1246,64 @@ export class SeasonMatchFormModalComponent implements OnInit {
     }
   }
 
+  private getIncompleteMatchMessage(): string | null {
+    const m = this.newMatch;
+    const min = this.minPlayersPerSide();
+    const max = this.maxPlayersPerSide();
+    const homeCount = m.homeSide?.players?.length ?? 0;
+    const awayCount = m.awaySide?.players?.length ?? 0;
+    const missing: string[] = [];
+
+    if (!m.homeSide?.teamId) {
+      missing.push(this.i18n.pick('drużyny Gospodarzy', 'Home team'));
+    }
+    if (!m.awaySide?.teamId) {
+      missing.push(this.i18n.pick('drużyny Gości', 'Away team'));
+    }
+    if (homeCount < min) {
+      missing.push(
+        this.i18n.pick(
+          `min. ${min} graczy Gospodarzy (obecnie ${homeCount})`,
+          `at least ${min} Home player(s) (currently ${homeCount})`,
+        ),
+      );
+    } else if (homeCount > max) {
+      missing.push(
+        this.i18n.pick(
+          `maks. ${max} graczy Gospodarzy (obecnie ${homeCount})`,
+          `at most ${max} Home player(s) (currently ${homeCount})`,
+        ),
+      );
+    }
+    if (awayCount < min) {
+      missing.push(
+        this.i18n.pick(
+          `min. ${min} graczy Gości (obecnie ${awayCount})`,
+          `at least ${min} Away player(s) (currently ${awayCount})`,
+        ),
+      );
+    } else if (awayCount > max) {
+      missing.push(
+        this.i18n.pick(
+          `maks. ${max} graczy Gości (obecnie ${awayCount})`,
+          `at most ${max} Away player(s) (currently ${awayCount})`,
+        ),
+      );
+    }
+
+    if (missing.length === 0) return null;
+    return this.i18n.pick(
+      `Uzupełnij przed zapisem: ${missing.join(', ')}.`,
+      `Missing before saving: ${missing.join(', ')}.`,
+    );
+  }
+
   private buildValidatedMatchPayload(): any | null {
-    if (!this.isFormValid()) return null;
+    const incompleteMsg = this.getIncompleteMatchMessage();
+    if (incompleteMsg) {
+      this.matchFormError.set(incompleteMsg);
+      return null;
+    }
     this.matchFormError.set(null);
     if (this.homeAssists > this.homeOwnScoredGoals) {
       this.matchFormError.set(

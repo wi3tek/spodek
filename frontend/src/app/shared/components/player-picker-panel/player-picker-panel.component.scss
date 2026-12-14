@@ -216,6 +216,17 @@
   font-weight: 600;
 }
 
+@media (max-width: 600px) {
+  .ppp-page-btn {
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+  }
+}
+
 .ppp-page-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;

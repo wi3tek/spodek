@@ -1,7 +1,7 @@
 import {Component, DestroyRef, OnInit, computed, inject, signal, HostListener} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {distinctUntilChanged, map} from 'rxjs';
-import {ActivatedRoute, RouterLink} from '@angular/router';
+import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {LeagueService} from '../../core/services/league.service';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
@@ -23,9 +23,12 @@ import {PermissionsMatrixComponent} from '../../shared/components/permissions-ma
 import {SpodaIconComponent} from '../../shared/components/spoda-icon/spoda-icon.component';
 import {LeagueFormModalComponent} from '../../shared/components/league-form-modal/league-form-modal.component';
 import {CupFormModalComponent} from './components/cup-form-modal.component';
+import {SeasonFormModalComponent} from '../../shared/components/season-form-modal/season-form-modal.component';
 import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/add-player-modal.component';
 import {PlayerProfileModalComponent} from '../../shared/components/player-profile-modal/player-profile-modal.component';
 import {LeagueGlobalTablePanelComponent} from './components/league-global-table-panel/league-global-table-panel';
+import {QRCodeComponent} from 'angularx-qrcode';
+import {InfoTooltipComponent} from '../../shared/components/info-tooltip/info-tooltip.component';
 
 @Component({
   selector: 'app-league-seasons',
@@ -39,15 +42,19 @@ import {LeagueGlobalTablePanelComponent} from './components/league-global-table-
     SpodaIconComponent,
     LeagueFormModalComponent,
     CupFormModalComponent,
+    SeasonFormModalComponent,
     AddPlayerModalComponent,
     LeagueGlobalTablePanelComponent,
     PlayerProfileModalComponent,
+    QRCodeComponent,
+    InfoTooltipComponent,
   ],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
 })
 export class LeagueSeasonsComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private seasonService = inject(SeasonService);
   private leagueService = inject(LeagueService);
@@ -137,38 +144,21 @@ export class LeagueSeasonsComponent implements OnInit {
   showRulesTooltip = signal(false);
   showPermissionsModal = signal(false);
   showLeagueEditModal = signal(false);
+  showShareLeagueModal = signal(false);
   showLeagueActionsMenu = signal(false);
   isLoadingSeasons = signal(true);
   isLoadingPlayers = signal(true);
 
-  creatingSeason = signal(false);
-  savingEditSeason = signal(false);
   deletingSeasonId = signal<string | null>(null);
   mutatingPlayerId = signal<string | null>(null);
   private inFlightPlayersKey: string | null = null;
-  newSeasonErrors = signal<{ name?: string; minMatches?: string; logoUrl?: string }>({});
-  editSeasonErrors = signal<{ name?: string; minMatches?: string; logoUrl?: string }>({});
 
-  showAddForm = signal(false);
+  showSeasonModal = signal(false);
+  editingSeason = signal<Season | null>(null);
   showCupModal = signal(false);
   editingCup = signal<Season | null>(null);
 
-  // Zmienne/Sygnały dla nowego sezonu
-  newSeasonName = signal<string>('');
-  newSeasonImage = signal<string>('');
-  newSeasonMinMatches = signal<number>(10);
-  newSeasonUniqueTeams = signal<boolean>(true);
-  newSeasonMatchFormat = signal<LeagueMatchFormat>('TWO_VS_TWO');
   openPlayerMenuId = signal<string | null>(null);
-
-  editingSeasonId = signal<string | null>(null);
-  editingSeason = computed(
-    () => this.seasons().find((s) => s.id === this.editingSeasonId()) ?? null,
-  );
-
-  // Sygnał do przechowywania oryginalnego stanu sezonu (przed edycją)
-  originalSeason = signal<Season | null>(null);
-  newSeasonLogoUrl = signal<string>('');
 
   togglePlayerMenu(playerId: string, event: Event) {
     event.stopPropagation();
@@ -199,17 +189,14 @@ export class LeagueSeasonsComponent implements OnInit {
     if (this.showLeagueActionsMenu()) {
       this.showLeagueActionsMenu.set(false);
     }
-    if (this.editingSeasonId()) {
-      this.cancelEdit();
-    }
-    if (this.showAddForm()) {
-      this.showAddForm.set(false);
-    }
     if (this.showCupModal()) {
       this.closeCupModal();
     }
     if (this.showPermissionsModal()) {
       this.showPermissionsModal.set(false);
+    }
+    if (this.showShareLeagueModal()) {
+      this.showShareLeagueModal.set(false);
     }
     if (this.showAddPlayerModal()) {
       this.showAddPlayerModal.set(false);
@@ -415,10 +402,21 @@ export class LeagueSeasonsComponent implements OnInit {
   codeCopied = signal(false);
   linkCopied = signal(false);
 
+  leagueShareUrl = computed(() => {
+    const code = this.league()?.shareCode;
+    return code ? `${window.location.origin}/league/share/${code}` : '';
+  });
+
   copyShareCode() {
     const code = this.league()?.shareCode;
     if (!code) return;
     this.copyTextSafely(code, `${this.i18n.pick('Skopiowano kod ligi:', 'Copied league code:')} ${code}`, 'code');
+  }
+
+  copyShareLink() {
+    const shareUrl = this.leagueShareUrl();
+    if (!shareUrl) return;
+    this.copyTextSafely(shareUrl, this.i18n.pick('Skopiowano link do udostępnienia ligi', 'League share link copied'), 'link');
   }
 
   async shareLeague() {
@@ -481,9 +479,31 @@ export class LeagueSeasonsComponent implements OnInit {
       );
       return;
     }
-    this.newSeasonMatchFormat.set('TWO_VS_TWO');
-    this.newSeasonErrors.set({});
-    this.showAddForm.set(true);
+    this.editingSeason.set(null);
+    this.showSeasonModal.set(true);
+  }
+
+  closeSeasonModal() {
+    this.showSeasonModal.set(false);
+    this.editingSeason.set(null);
+  }
+
+  onSeasonSaved(savedSeason?: Season) {
+    const wasEdit = Boolean(this.editingSeason()?.id);
+    this.closeSeasonModal();
+    this.toast.show(
+      wasEdit
+        ? this.i18n.pick('Zapisano ustawienia sezonu', 'Season settings saved')
+        : this.i18n.pick('Utworzono nowy sezon', 'New season created'),
+    );
+    if (!wasEdit && savedSeason?.id) {
+      this.router.navigate(['/season', savedSeason.id]);
+      return;
+    }
+    if (this.leagueId()) {
+      this.loadData(this.leagueId()!);
+      this.invalidateGlobalTable();
+    }
   }
 
   openNewCupModal() {
@@ -522,7 +542,7 @@ export class LeagueSeasonsComponent implements OnInit {
     this.editingCup.set(null);
   }
 
-  onCupSaved() {
+  onCupSaved(savedSeason?: Season) {
     const wasEdit = Boolean(this.editingCup()?.id);
     this.closeCupModal();
     this.toast.show(
@@ -530,6 +550,10 @@ export class LeagueSeasonsComponent implements OnInit {
         ? this.i18n.pick('Zapisano ustawienia pucharu', 'Cup settings saved')
         : this.i18n.pick('Utworzono nowy puchar', 'New cup created'),
     );
+    if (!wasEdit && savedSeason?.id) {
+      this.router.navigate(['/season', savedSeason.id]);
+      return;
+    }
     if (this.leagueId()) {
       this.loadData(this.leagueId()!);
       this.invalidateGlobalTable();
@@ -540,162 +564,13 @@ export class LeagueSeasonsComponent implements OnInit {
     return season.competitionType === 'CUP';
   }
 
-  saveSeason() {
-    const id = this.leagueId();
-    if (!id || this.creatingSeason()) return;
-    const name = this.newSeasonName().trim();
-    const minMatches = Number(this.newSeasonMinMatches());
-    const unifiedLogo = this.newSeasonLogoUrl().trim();
-
-    const errors: { name?: string; minMatches?: string; logoUrl?: string } = {};
-    if (!name) {
-      errors.name = this.i18n.pick('Podaj nazwę sezonu.', 'Enter season name.');
-    }
-    if (Number.isNaN(minMatches) || minMatches < 0 || minMatches > 200) {
-      errors.minMatches = this.i18n.pick('Podaj wartość od 0 do 200.', 'Enter a value between 0 and 200.');
-    }
-    if (unifiedLogo && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(unifiedLogo)) {
-      errors.logoUrl = this.i18n.pick('Podaj poprawny adres URL (http:// lub https://).', 'Enter a valid URL (http:// or https://).');
-    }
-
-    this.newSeasonErrors.set(errors);
-    if (Object.keys(errors).length > 0) {
-      setTimeout(() => {
-        document.querySelector('.spoda-modal-body .spoda-control--error')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
-        });
-      }, 20);
-      return;
-    }
-
-    this.creatingSeason.set(true);
-    const newSeason: Partial<Season> = {
-      name: name,
-      leagueId: id,
-      image: unifiedLogo,
-      logoUrl: unifiedLogo,
-      minPlayerMatchAmount: minMatches,
-      uniqueTeams: this.newSeasonUniqueTeams(),
-      matchFormat: this.newSeasonMatchFormat(),
-      matchmakingMode: 'FAIR_MIX',
-      status: 'ACTIVE',
-    };
-
-    this.seasonService.createSeason(newSeason).subscribe({
-      next: () => {
-        this.creatingSeason.set(false);
-        this.newSeasonName.set('');
-        this.newSeasonImage.set('');
-        this.newSeasonMinMatches.set(10);
-        this.newSeasonUniqueTeams.set(true);
-        this.newSeasonMatchFormat.set('TWO_VS_TWO');
-        this.newSeasonLogoUrl.set('');
-        this.newSeasonErrors.set({});
-        this.showAddForm.set(false);
-        this.toast.show(this.i18n.pick('Utworzono nowy sezon', 'New season created'));
-        this.loadData(id);
-        this.invalidateGlobalTable();
-      },
-      error: (err) => {
-        this.creatingSeason.set(false);
-        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się utworzyć sezonu.', 'Failed to create season.'), 'error');
-      },
-    });
-  }
-
   startEditing(season: Season) {
     if (this.isCup(season)) {
       this.openEditCupModal(season);
       return;
     }
-    this.editSeasonErrors.set({});
-    const unifiedLogo = (season.logoUrl || season.image || '').trim();
-    const resolvedFormat = this.resolveSeasonFormat(season);
-    season.logoUrl = unifiedLogo;
-    season.image = unifiedLogo;
-    season.matchFormat = resolvedFormat;
-    this.editingSeasonId.set(season.id!);
-    this.originalSeason.set({
-      ...season,
-      logoUrl: unifiedLogo,
-      image: unifiedLogo,
-      matchFormat: resolvedFormat,
-      editorUserIds: [...(season.editorUserIds || [])],
-    });
-    if (!season.editorUserIds) {
-      season.editorUserIds = [];
-    }
-  }
-
-  cancelEdit() {
-    if (this.editingSeasonId() && this.originalSeason()) {
-      const original = this.originalSeason()!;
-      this.seasons.update((currentSeasons) =>
-        currentSeasons.map((s) => (s.id === original.id ? {...original} : s)),
-      );
-    }
-    this.editingSeasonId.set(null);
-    this.originalSeason.set(null);
-  }
-
-  updateEndDate(season: any, dateString: string) {
-    if (dateString) {
-      season.endDate = new Date(dateString).toISOString();
-    } else {
-      season.endDate = null;
-    }
-  }
-
-  hasChanges(season: Season): boolean {
-    const original = this.originalSeason();
-    if (!original) return false;
-
-    const currEditors = [...(season.editorUserIds || [])].sort().join(',');
-    const origEditors = [...(original.editorUserIds || [])].sort().join(',');
-
-    return (
-      season.name !== original.name ||
-      season.image !== original.image ||
-      season.minPlayerMatchAmount !== original.minPlayerMatchAmount ||
-      season.uniqueTeams !== original.uniqueTeams ||
-      season.matchFormat !== original.matchFormat ||
-      season.status !== original.status ||
-      season.endDate !== original.endDate ||
-      season.logoUrl !== original?.logoUrl ||
-      currEditors !== origEditors
-    );
-  }
-
-  isEditorSelected(season: Season, userId: string): boolean {
-    return (season.editorUserIds || []).includes(userId);
-  }
-
-  isEditorLimitReached(season: Season): boolean {
-    const maxEditors = this.league()?.maxEditorsPerSeason;
-    if (!maxEditors) return false;
-    return (season.editorUserIds || []).length >= maxEditors;
-  }
-
-  toggleEditor(season: Season, userId: string, checked: boolean) {
-    const set = new Set(season.editorUserIds || []);
-    const maxEditors = this.league()?.maxEditorsPerSeason;
-    if (checked && maxEditors && !set.has(userId) && set.size >= maxEditors) {
-      this.toast.show(
-        this.i18n.pick(
-          `Osiągnięto limit ${maxEditors} edytorów na sezon.`,
-          `Reached limit of ${maxEditors} editors per season.`,
-        ),
-        'error',
-      );
-      return;
-    }
-    if (checked) {
-      set.add(userId);
-    } else {
-      set.delete(userId);
-    }
-    season.editorUserIds = Array.from(set);
+    this.editingSeason.set(season);
+    this.showSeasonModal.set(true);
   }
 
   async deleteSeason(season: Season) {
@@ -738,10 +613,10 @@ export class LeagueSeasonsComponent implements OnInit {
       .subscribe({
         next: () => {
           this.deletingSeasonId.set(null);
-          this.editingSeasonId.set(null);
-          this.originalSeason.set(null);
           if (isCup) {
             this.closeCupModal();
+          } else {
+            this.closeSeasonModal();
           }
           this.toast.show(
             isCup
@@ -972,84 +847,6 @@ export class LeagueSeasonsComponent implements OnInit {
       },
       error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zaakceptować zaproszenia.', 'Failed to accept invite.'), 'error'),
     });
-  }
-
-  saveEdit(season: Season) {
-    if (!season.id || this.savingEditSeason()) return;
-    const trimmedName = (season.name || '').trim();
-    const minMatches = Number(season.minPlayerMatchAmount ?? 0);
-    const unifiedLogo = (season.logoUrl || season.image || '').trim();
-
-    const errors: { name?: string; minMatches?: string; logoUrl?: string } = {};
-    if (!trimmedName) {
-      errors.name = this.i18n.pick('Podaj nazwę sezonu.', 'Enter season name.');
-    }
-    if (Number.isNaN(minMatches) || minMatches < 0 || minMatches > 200) {
-      errors.minMatches = this.i18n.pick('Podaj wartość od 0 do 200.', 'Enter a value between 0 and 200.');
-    }
-    if (unifiedLogo && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(unifiedLogo)) {
-      errors.logoUrl = this.i18n.pick('Podaj poprawny adres URL (http:// lub https://).', 'Enter a valid URL (http:// or https://).');
-    }
-
-    this.editSeasonErrors.set(errors);
-    if (Object.keys(errors).length > 0) {
-      setTimeout(() => {
-        document.querySelector('.spoda-modal-body .spoda-control--error')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
-        });
-      }, 20);
-      return;
-    }
-
-    this.savingEditSeason.set(true);
-    const payload: Season = {
-      ...season,
-      name: trimmedName,
-      minPlayerMatchAmount: minMatches,
-      logoUrl: unifiedLogo,
-      image: unifiedLogo,
-      uniqueTeams: season.uniqueTeams,
-      matchFormat: this.resolveSeasonFormat(season),
-    };
-
-    this.seasonService.updateSeason(season.id, payload).subscribe({
-      next: () => {
-        this.savingEditSeason.set(false);
-        this.editSeasonErrors.set({});
-        this.editingSeasonId.set(null);
-        this.originalSeason.set(null);
-        this.toast.show(this.i18n.pick('Zapisano ustawienia sezonu', 'Season settings saved'));
-
-        if (this.leagueId()) {
-          this.loadData(this.leagueId()!);
-          this.invalidateGlobalTable();
-        }
-      },
-      error: (err) => {
-        this.savingEditSeason.set(false);
-        this.toast.show(err?.error?.message || this.i18n.pick('Nie udało się zapisać zmian sezonu.', 'Failed to save season changes.'), 'error');
-      },
-    });
-  }
-
-  toggleStatus(season: Season) {
-    if (!this.canManageLeague() || this.savingEditSeason()) return;
-    season.status = season.status === 'ACTIVE' ? 'FINISHED' : 'ACTIVE';
-    if (season.status === 'ACTIVE') {
-      (season as { endDate: string | null }).endDate = null;
-    }
-    this.saveEdit(season);
-  }
-
-  finishSeason(season: any) {
-    season.status = 'FINISHED';
-    season.endDate = null;
-  }
-
-  restoreSeason(season: any) {
-    season.status = 'ACTIVE';
-    season.endDate = null;
   }
 
   onLeagueSaved(updated: League) {

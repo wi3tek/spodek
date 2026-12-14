@@ -10,13 +10,13 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription, catchError, forkJoin, of } from 'rxjs';
 import { QRCodeComponent } from 'angularx-qrcode';
 
-import { SeasonPermissions, SeasonService } from '../../core/services/season.service';
+import { EditorCandidate, SeasonPermissions, SeasonService } from '../../core/services/season.service';
 import { MatchService } from '../../core/services/match.service';
 import { AdminService } from '../../core/services/admin.service';
 import { LiveService } from '../../core/services/live.service';
@@ -61,6 +61,8 @@ import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-ico
 import { TeamCrestComponent } from '../../shared/components/team-crest/team-crest.component';
 import { MilestoneConfettiModalComponent } from '../../shared/components/milestone-confetti-modal/milestone-confetti-modal.component';
 import { CupChampionBannerComponent } from '../../shared/components/cup-champion-banner/cup-champion-banner.component';
+import { CupFormModalComponent } from '../league-seasons/components/cup-form-modal.component';
+import { SeasonFormModalComponent } from '../../shared/components/season-form-modal/season-form-modal.component';
 
 @Component({
   selector: 'app-season',
@@ -86,12 +88,15 @@ import { CupChampionBannerComponent } from '../../shared/components/cup-champion
     TeamCrestComponent,
     MilestoneConfettiModalComponent,
     CupChampionBannerComponent,
+    CupFormModalComponent,
+    SeasonFormModalComponent,
   ],
   templateUrl: './season.component.html',
   styleUrls: ['./season.component.scss'],
 })
 export class SeasonComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private matchService = inject(MatchService);
   private seasonService = inject(SeasonService);
@@ -147,6 +152,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
   showRulesPopover = signal(false);
   showSeasonDetailsModal = signal(false);
   showSeasonActionsMenu = signal(false);
+  editorCandidates = signal<EditorCandidate[]>([]);
+  showCupEditModal = signal(false);
+  showSeasonEditModal = signal(false);
+  deletingSeason = signal(false);
   isSeasonLoading = signal(true);
   selectedProfilePlayerId = signal<string | null>(null);
   viewingMatch = signal<any | null>(null);
@@ -465,6 +474,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.showRulesPopover.set(false);
     } else if (this.showQrModal()) {
       this.showQrModal.set(false);
+    } else if (this.showCupEditModal()) {
+      this.showCupEditModal.set(false);
     } else if (this.showSeasonDetailsModal()) {
       this.showSeasonDetailsModal.set(false);
     } else if (this.viewingMatch()) {
@@ -564,7 +575,17 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.leagueService
         .getLeagueById(leagueId)
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((l) => this.league.set(l));
+        .subscribe((l) => {
+          this.league.set(l);
+          if (l.canManage) {
+            this.seasonService
+              .getEditorCandidates(leagueId)
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe((list) => {
+                this.editorCandidates.set(list.filter((u) => u.id !== l.ownerId));
+              });
+          }
+        });
       this.adminService
         .getPlayers(leagueId)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1415,7 +1436,17 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.leagueService
         .getLeagueById(leagueId)
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((l) => this.league.set(l));
+        .subscribe((l) => {
+          this.league.set(l);
+          if (l.canManage) {
+            this.seasonService
+              .getEditorCandidates(leagueId)
+              .pipe(takeUntilDestroyed(this.destroyRef))
+              .subscribe((list) => {
+                this.editorCandidates.set(list.filter((u) => u.id !== l.ownerId));
+              });
+          }
+        });
     }
     this.statsRefreshTrigger.update((v) => v + 1);
   }
@@ -1631,5 +1662,102 @@ export class SeasonComponent implements OnInit, OnDestroy {
       return side.players.map((p: any) => p.alias).join(' / ');
     }
     return side.teamName || '';
+  }
+
+  openEditCompetition() {
+    const current = this.season() as Season | null;
+    if (!current || !this.canManage()) return;
+    if (this.isCup()) {
+      this.showCupEditModal.set(true);
+      return;
+    }
+    this.showSeasonEditModal.set(true);
+  }
+
+  closeEditSeasonModal() {
+    this.showCupEditModal.set(false);
+    this.showSeasonEditModal.set(false);
+  }
+
+  onSeasonEdited(saved: Season) {
+    this.showSeasonEditModal.set(false);
+    this.season.set(saved);
+    this.toast.show(this.i18n.pick('Zapisano ustawienia sezonu', 'Season settings saved'));
+  }
+
+  onCupEdited(saved: Season) {
+    this.showCupEditModal.set(false);
+    this.season.set(saved);
+    this.toast.show(this.i18n.pick('Zapisano ustawienia pucharu', 'Cup settings saved'));
+    if (saved.id) {
+      this.loadSeasonData(saved.id);
+    }
+  }
+
+  async deleteCurrentSeason() {
+    const s = this.season() as Season | null;
+    if (!s?.id || !this.canManage() || this.deletingSeason()) return;
+    const isCup = s.competitionType === 'CUP';
+    const hasCupActivity = isCup && (
+      Boolean(s.hasPlayedMatches) ||
+      (s.cupConfig?.cupBracketSlots ?? []).some(
+        (slot) => Boolean(slot.winnerEntryId) && !slot.homeBye && !slot.awayBye,
+      )
+    );
+    const ok = await this.confirmDialog.confirm({
+      title: isCup
+        ? this.i18n.pick('Usuwanie pucharu', 'Delete cup')
+        : this.i18n.pick('Usuwanie sezonu', 'Delete season'),
+      message: isCup
+        ? hasCupActivity
+          ? this.i18n.pick(
+              `Czy na pewno chcesz usunąć puchar "${s.name}"? Puchar zostanie usunięty wraz ze wszystkimi rozegranymi meczami i statystykami tego turnieju.`,
+              `Are you sure you want to delete cup "${s.name}"? The cup will be deleted along with all played matches and tournament stats.`,
+            )
+          : this.i18n.pick(
+              `Czy na pewno chcesz usunąć puchar "${s.name}"?`,
+              `Are you sure you want to delete cup "${s.name}"?`,
+            )
+        : this.i18n.pick(
+            `Czy na pewno chcesz usunąć sezon "${s.name}"? (Dozwolone tylko bez rozegranych meczów).`,
+            `Are you sure you want to delete season "${s.name}"? (Only allowed when no matches were played).`,
+          ),
+      confirmText: isCup
+        ? this.i18n.pick('Usuń puchar', 'Delete cup')
+        : this.i18n.pick('Usuń sezon', 'Delete season'),
+      variant: 'danger',
+    });
+    if (!ok || this.deletingSeason()) return;
+
+    this.deletingSeason.set(true);
+    this.seasonService
+      .deleteSeason(s.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.deletingSeason.set(false);
+          this.closeEditSeasonModal();
+          this.toast.show(
+            isCup
+              ? this.i18n.pick('Usunięto puchar', 'Cup deleted')
+              : this.i18n.pick('Usunięto sezon', 'Season deleted'),
+          );
+          if (s.leagueId) {
+            this.router.navigate(['/league', s.leagueId]);
+          } else {
+            this.router.navigate(['/dashboard']);
+          }
+        },
+        error: (err) => {
+          this.deletingSeason.set(false);
+          this.toast.show(
+            err?.error?.message ||
+              (isCup
+                ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
+                : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
+            'error',
+          );
+        },
+      });
   }
 }

@@ -9,12 +9,35 @@ import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { Player } from '../../../core/models/player.model';
 import { LeagueAddablePlayer } from '../../../core/models/league.model';
+import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
 
 @Component({
   selector: 'app-player-modal',
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SpodaIconComponent, InfoTooltipComponent],
   templateUrl: './player-modal.component.html',
   styleUrls: ['./../admin.component.scss'],
+  styles: [`
+    .pm-duplicate-banner {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--beer-gold-soft, rgba(245, 158, 11, 0.12));
+      border: 1px solid var(--beer-gold);
+      font-size: 0.8rem;
+      color: var(--heading-color);
+    }
+    .pm-duplicate-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  `],
 })
 export class PlayerModalComponent implements OnInit {
   private readonly adminService = inject(AdminService);
@@ -32,6 +55,7 @@ export class PlayerModalComponent implements OnInit {
 
   isEditMode = false;
   errorMsg = signal<string | null>(null);
+  aliasError = signal<string | null>(null);
   failedAvatarUrl = signal<string | null>(null);
   duplicateMatches = signal<LeagueAddablePlayer[]>([]);
   addingExistingKey = signal<string | null>(null);
@@ -63,6 +87,9 @@ export class PlayerModalComponent implements OnInit {
 
   onAliasChange(value: string) {
     this.formData.alias = value ?? '';
+    if (this.aliasError() && this.formData.alias.trim()) {
+      this.aliasError.set(null);
+    }
     if (this.isEditMode || !this.defaultLeagueId()) {
       return;
     }
@@ -156,8 +183,9 @@ export class PlayerModalComponent implements OnInit {
 
   save() {
     this.errorMsg.set(null);
+    this.aliasError.set(null);
     if (!this.formData.alias?.trim()) {
-      this.errorMsg.set('Wypełnij ksywkę (alias) gracza!');
+      this.aliasError.set(this.i18n.pick('Podaj nazwę gracza.', 'Enter player name.'));
       return;
     }
 

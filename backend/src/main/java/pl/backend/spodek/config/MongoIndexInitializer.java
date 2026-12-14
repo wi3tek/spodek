@@ -69,6 +69,7 @@ public class MongoIndexInitializer implements CommandLineRunner {
         boolean recalculatedByFormatMigration = backfillRatingHistoryMatchFormats();
         migrateToEloV2IfNeeded(recalculatedByFormatMigration);
         backfillTeamCountriesIfNeeded();
+        migrateTeamClassificationAndCountriesV2IfNeeded();
 
         ensureIndex(SupportThread.class, "userId", new Index().on("userId", Sort.Direction.ASC));
         ensureIndex(SupportThread.class, "status", new Index().on("status", Sort.Direction.ASC));
@@ -473,6 +474,78 @@ public class MongoIndexInitializer implements CommandLineRunner {
         if (updatedCount > 0) {
             bulkOps.execute();
             log.info(">>> Backfilled countryEn/countryPl for {} teams", updatedCount);
+        }
+
+        migrations.insertOne(new org.bson.Document("_id", migrationId)
+                .append("appliedAt", java.time.Instant.now().toString())
+                .append("updatedTeams", updatedCount));
+    }
+
+    private void migrateTeamClassificationAndCountriesV2IfNeeded() {
+        final String migrationId = "team_classification_and_countries_v2_2026_12";
+        var migrations = mongoTemplate.getCollection("app_migrations");
+        if (migrations.find(new org.bson.Document("_id", migrationId)).first() != null) {
+            return;
+        }
+
+        List<Team> teams = mongoTemplate.findAll(Team.class);
+        BulkOperations bulkOps = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, Team.class);
+        int updatedCount = 0;
+
+        for (Team team : teams) {
+            if (team.getId() == null) {
+                continue;
+            }
+            Integer prevType = team.getType();
+            String prevCountry = team.getCountry();
+            String prevEn = team.getCountryEn();
+            String prevPl = team.getCountryPl();
+
+            TeamType classified = TeamCountryCatalog.classifyTeamType(team);
+            team.setType(classified.getCode());
+
+            if (classified.isNationalTeam()) {
+                var resolved = TeamCountryCatalog.resolveNationalTeamCountry(
+                        team.getNamePl(), team.getNameEn(), team.getName());
+                if (resolved.isPresent()) {
+                    team.setCountryEn(resolved.get().en());
+                    team.setCountryPl(resolved.get().pl());
+                    team.setCountry(resolved.get().en());
+                } else {
+                    TeamCountryCatalog.syncTeamCountries(team, classified);
+                }
+            } else {
+                boolean hasAnyCountry = !isBlank(prevCountry) || !isBlank(prevEn) || !isBlank(prevPl);
+                if (hasAnyCountry) {
+                    TeamCountryCatalog.syncTeamCountries(team, classified);
+                } else {
+                    var guessed = TeamCountryCatalog.guessClubCountry(team);
+                    if (guessed.isPresent()) {
+                        team.setCountryEn(guessed.get().en());
+                        team.setCountryPl(guessed.get().pl());
+                        team.setCountry(guessed.get().en());
+                    }
+                }
+            }
+
+            if (!java.util.Objects.equals(prevType, team.getType())
+                    || !java.util.Objects.equals(prevCountry, team.getCountry())
+                    || !java.util.Objects.equals(prevEn, team.getCountryEn())
+                    || !java.util.Objects.equals(prevPl, team.getCountryPl())) {
+                Query idQuery = new Query(Criteria.where("_id").is(team.getId()));
+                Update update = new Update()
+                        .set("type", team.getType())
+                        .set("country", team.getCountry())
+                        .set("countryEn", team.getCountryEn())
+                        .set("countryPl", team.getCountryPl());
+                bulkOps.updateOne(idQuery, update);
+                updatedCount++;
+            }
+        }
+
+        if (updatedCount > 0) {
+            bulkOps.execute();
+            log.info(">>> Team classification & country sync v2 updated {} teams", updatedCount);
         }
 
         migrations.insertOne(new org.bson.Document("_id", migrationId)

@@ -1,13 +1,49 @@
+.apm-intro {
+  margin: 0;
+}
+
 .apm-controls {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.apm-section-hint {
-  font-size: 0.78rem;
+.apm-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  > app-spoda-icon {
+    position: absolute;
+    left: 12px;
+    color: var(--text-secondary, #94a3b8);
+    pointer-events: none;
+  }
+}
+
+.apm-search-input {
+  padding-left: 36px;
+  padding-right: 34px;
+}
+
+.apm-search-clear {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-secondary, #94a3b8);
-  margin-top: 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--heading-color, #f8fafc);
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 .apm-list {
@@ -28,6 +64,16 @@
   border-radius: 10px;
   background: var(--surface-bg, rgba(255, 255, 255, 0.03));
   border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &--selectable {
+    cursor: pointer;
+
+    &:hover {
+      border-color: rgba(251, 146, 60, 0.45);
+      background: rgba(251, 146, 60, 0.06);
+    }
+  }
 }
 
 .apm-info {
@@ -50,5 +96,64 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spoda-badge--account {
+  background: rgba(34, 197, 94, 0.14);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+}
+
+.spoda-badge--guest {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary, #cbd5e1);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.apm-empty-hint {
+  margin: 8px 2px;
+}
+
+.apm-confirm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-bg, rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(251, 146, 60, 0.35);
+}
+
+.apm-confirm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.apm-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.apm-create-guest-bar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+  display: flex;
+}
+
+.apm-create-guest-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.apm-create-guest-hint {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
 }

@@ -53,7 +53,11 @@
               </span>
             }
             <span class="ms-status-pill" [class.finished]="newMatch.finished">
-              <app-spoda-icon [name]="newMatch.finished ? 'lock' : 'football'" [size]="11" />
+              @if (newMatch.finished) {
+                <span aria-hidden="true">🏁</span>
+              } @else {
+                <app-spoda-icon name="football" [size]="11" />
+              }
               {{ newMatch.finished ? i18n.pick('Koniec', 'FT') : i18n.pick('Live', 'Live') }}
             </span>
           </div>
@@ -150,7 +154,7 @@
               @if (isParticipantsCup()) {
                 <span class="cup-ctx-hint">
                   <app-spoda-icon name="lock" [size]="12" />
-                  {{ i18n.pick('Gracze z terminarza — wybierz drużyny FIFA', 'Schedule players locked — choose FIFA teams') }}
+                  {{ i18n.pick('Skład z terminarza — wybierz drużyny', 'Schedule players locked — choose teams') }}
                 </span>
               } @else if (isCupTeamsLocked()) {
                 <span class="cup-ctx-hint">
@@ -196,12 +200,28 @@
               <h3 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="users" [size]="16" /> {{ i18n.pick('Kanapa / Losuj', 'Couch / Draw') }} ({{ i18n.t('season.matchweek') }} {{ activeMatchweek() }})</h3>
               <div class="week-selector-inline">
                 <label>{{ i18n.pick('Zmień kolejkę:', 'Change matchweek:') }}</label>
-                <input type="number"
-                       [ngModel]="activeMatchweek()"
-                       (ngModelChange)="onWeekChange($event)"
-                       [min]="minAllowedMatchweek()"
-                       [max]="maxAllowedMatchweek()"
-                       class="week-input-mini">
+                <div class="week-stepper">
+                  <button
+                    type="button"
+                    class="week-step-btn"
+                    [disabled]="activeMatchweek() <= minAllowedMatchweek()"
+                    (click)="onWeekChange(activeMatchweek() - 1)"
+                    [attr.aria-label]="i18n.pick('Poprzednia kolejka', 'Previous matchweek')"
+                  >−</button>
+                  <input type="number"
+                         [ngModel]="activeMatchweek()"
+                         (ngModelChange)="onWeekChange($event)"
+                         [min]="minAllowedMatchweek()"
+                         [max]="maxAllowedMatchweek()"
+                         class="week-input-mini">
+                  <button
+                    type="button"
+                    class="week-step-btn"
+                    [disabled]="activeMatchweek() >= maxAllowedMatchweek()"
+                    (click)="onWeekChange(activeMatchweek() + 1)"
+                    [attr.aria-label]="i18n.pick('Następna kolejka', 'Next matchweek')"
+                  >+</button>
+                </div>
               </div>
             </div>
             <p class="squad-hint">{{ i18n.pick('Zaznacz obecnych dziś graczy, aby wylosować sprawiedliwe pary w wieczorze.', 'Check in today’s players to draw balanced pairs for the session.') }}</p>
@@ -364,12 +384,18 @@
                     (click)="applySuggestion(s)"
                     (keydown.enter)="applySuggestion(s)"
                   >
-                    <div class="s-score-badge" [style.background]="s.matchScore <= 0 ? '#22c55e' : 'var(--beer-gold)'">
-                      @if (s.matchScore <= 0) {
-                        <app-spoda-icon name="trophy" [size]="12" /> {{ i18n.pick('Perfekcyjny Match', 'Perfect Match') }}
-                      } @else {
-                        {{ i18n.pick('Punkty Karne: ', 'Penalty: ') + (s.matchScore | number:'1.0-0') }}
-                      }
+                    <div class="s-score-row">
+                      <div class="s-score-badge" [style.background]="s.matchScore <= 0 ? '#22c55e' : 'var(--beer-gold)'">
+                        @if (s.matchScore <= 0) {
+                          <app-spoda-icon name="trophy" [size]="12" /> {{ i18n.pick('Świetne dobranie', 'Great match') }}
+                        } @else {
+                          {{ i18n.pick('Dopasowanie: ', 'Balance: ') + (s.matchScore | number:'1.0-0') + i18n.pick(' pkt odchylenia', ' dev. pts') }}
+                        }
+                      </div>
+                      <app-info-tooltip
+                        [text]="i18n.pick('0 = idealne zbalansowanie rotacji na ławce i sił drużyn.', '0 = ideal balance of bench rotation and team strength.')"
+                        [size]="13"
+                      />
                     </div>
 
                     <div class="s-matchup">
@@ -424,8 +450,8 @@
                      (focus)="showHomeTeamDropdown.set(true)"
                      (blur)="hideDropdown('homeTeam')"
                      [placeholder]="i18n.pick('Szukaj drużyny (min. 2 znaki)...', 'Search team (min. 2 chars)...')">
-              <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" [title]="i18n.pick('Przeglądaj listę drużyn', 'Browse team list')">
-                <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Lista', 'List') }}
+              <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" [title]="i18n.pick('Przeglądaj listę klubów', 'Browse club list')">
+                <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz klub', 'Choose club') }}
               </button>
               @if (showHomeTeamDropdown() && (homeTeamSuggestions().length > 0 || (searchHomeTeam().trim().length >= 2 && permissions().canManageLeague))) {
                 <div class="suggestions">
@@ -454,7 +480,7 @@
               </div>
               <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap; align-items: center;">
                 @if (permissions().canManageLeague) {
-                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
+                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('home')" [title]="i18n.pick('Ustaw nazwę drużyny w tej lidze', 'Set team name in this league')"><app-spoda-icon name="edit" [size]="12" /> {{ i18n.pick('Nazwa w lidze', 'League name') }}</button>
                 }
                 @if (isCupTeamsLocked()) {
                   <span class="cup-locked-pill" [title]="i18n.pick('Drużyna przypisana z terminarza pucharu', 'Team assigned from cup schedule')"><app-spoda-icon name="lock" [size]="12" /></span>
@@ -650,8 +676,8 @@
                      (focus)="showAwayTeamDropdown.set(true)"
                      (blur)="hideDropdown('awayTeam')"
                      [placeholder]="i18n.pick('Szukaj drużyny (min. 2 znaki)...', 'Search team (min. 2 chars)...')">
-              <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" [title]="i18n.pick('Przeglądaj listę drużyn', 'Browse team list')">
-                <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Lista', 'List') }}
+              <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" [title]="i18n.pick('Przeglądaj listę klubów', 'Browse club list')">
+                <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz klub', 'Choose club') }}
               </button>
               @if (showAwayTeamDropdown() && (awayTeamSuggestions().length > 0 || (searchAwayTeam().trim().length >= 2 && permissions().canManageLeague))) {
                 <div class="suggestions">
@@ -680,7 +706,7 @@
               </div>
               <div style="display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap; align-items: center;">
                 @if (permissions().canManageLeague) {
-                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" [title]="i18n.pick('Ustaw alias w tej lidze', 'Set league alias')"><app-spoda-icon name="edit" [size]="12" /> Alias</button>
+                  <button type="button" class="btn-change-team" (click)="startEditLeagueAlias('away')" [title]="i18n.pick('Ustaw nazwę drużyny w tej lidze', 'Set team name in this league')"><app-spoda-icon name="edit" [size]="12" /> {{ i18n.pick('Nazwa w lidze', 'League name') }}</button>
                 }
                 @if (isCupTeamsLocked()) {
                   <span class="cup-locked-pill" [title]="i18n.pick('Drużyna przypisana z terminarza pucharu', 'Team assigned from cup schedule')"><app-spoda-icon name="lock" [size]="12" /></span>
@@ -895,8 +921,8 @@
             <app-spoda-icon name="info" [size]="13" />
             {{
               i18n.pick(
-                'Rzuty karne (PK) rozstrzygają awans w pucharze (FIFA ELO: 0.75 / 0.50) i NIE zwiększają bramek zawodników.',
-                'Penalty shootouts decide cup advancement (FIFA ELO: 0.75 / 0.50) and do NOT add to player goals.'
+                'Rzuty karne decydują o awansie (zwycięzca otrzymuje wyższy bonus punktowy ELO) i nie wliczają się do goli zawodników.',
+                'Penalty shootouts decide advancement (winner receives a higher ELO points bonus) and do not count toward player goals.'
               )
             }}
           </p>
@@ -1061,7 +1087,7 @@
         <div class="mv-content">
           <span class="mv-icon" aria-hidden="true"><app-spoda-icon name="alert" [size]="18" /></span>
           <div>
-            <strong>{{ i18n.pick('Błąd walidacji składu', 'Squad validation error') }}</strong>
+            <strong>{{ i18n.pick('Nie można zapisać meczu', 'Cannot save match') }}</strong>
             <p>{{ matchFormError() }}</p>
           </div>
         </div>
@@ -1108,7 +1134,8 @@
       <button
         type="button"
         class="match-fab match-fab--save"
-        [disabled]="!isFormValid() || isSaving() || (newMatch.finished && hasUnresolvedPenalties())"
+        [class.is-incomplete]="!isFormValid() || (newMatch.finished && hasUnresolvedPenalties())"
+        [disabled]="isSaving()"
         [attr.aria-label]="!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes')"
         [title]="newMatch.finished && hasUnresolvedPenalties() ? i18n.pick('Wpisz rozstrzygnięcie rzutów karnych, aby zakończyć mecz', 'Enter penalty shootout result to finish match') : (!newMatch.finished ? i18n.pick('Zapisz i zamknij', 'Save & close') : i18n.pick('Zapisz zmiany', 'Save changes'))"
         (click)="saveFullMatch()"
@@ -1236,7 +1263,7 @@
                 [class.active]="teamBrowserCategory() === cat.value"
                 (click)="setTeamBrowserCategory(cat.value)"
               >
-                {{ cat.label }}
+                {{ cat.label }} ({{ cat.count }})
               </button>
             }
           </div>
@@ -1246,13 +1273,13 @@
               class="search-input"
               type="text"
               [ngModel]="teamBrowserQuery()"
-              (ngModelChange)="teamBrowserQuery.set($event)"
+              (ngModelChange)="setTeamBrowserQuery($event)"
               [placeholder]="i18n.pick('Szukaj drużyny lub kraju...', 'Search team or country...')"
             />
             <select
               class="search-input team-browser-country-select"
               [ngModel]="teamBrowserCountry()"
-              (ngModelChange)="teamBrowserCountry.set($event)"
+              (ngModelChange)="setTeamBrowserCountry($event)"
               [attr.aria-label]="i18n.pick('Filtruj po kraju', 'Filter by country')"
             >
               <option value="ALL">{{ i18n.pick('Wszystkie kraje', 'All countries') }}</option>
@@ -1271,7 +1298,7 @@
           <p class="empty-hint" style="margin-top: 14px; text-align: center;">{{ i18n.pick('Brak drużyn spełniających wybrane kryteria.', 'No teams match the search query.') }}</p>
         } @else {
           <div class="team-browser-list">
-            @for (t of browsableTeams(); track t.id) {
+            @for (t of visibleBrowsableTeams(); track t.id) {
               <button type="button" class="team-browser-item" (click)="pickTeamFromBrowser(t)">
                 <app-team-crest [team]="t" [teamName]="getTeamDisplayName(t)" [size]="26" />
                 <div class="team-browser-meta">
@@ -1281,6 +1308,18 @@
                   }
                 </div>
               </button>
+            }
+            @if (hasMoreBrowsableTeams()) {
+              <div class="team-browser-load-more">
+                <button type="button" class="btn btn--secondary btn--sm" (click)="showMoreBrowsableTeams()">
+                  {{
+                    i18n.pick(
+                      'Pokaż więcej (+' + Math.min(60, remainingBrowsableTeamsCount()) + ' z ' + remainingBrowsableTeamsCount() + ')',
+                      'Show more (+' + Math.min(60, remainingBrowsableTeamsCount()) + ' of ' + remainingBrowsableTeamsCount() + ')'
+                    )
+                  }}
+                </button>
+              </div>
             }
           </div>
         }

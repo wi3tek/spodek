@@ -589,7 +589,7 @@
               >
                 <span class="cup-entry-idx">#{{ cand.sourceRank }}</span>
                 <strong class="cup-drag-chip-label">{{ cand.alias }}</strong>
-                <span class="spoda-badge">WSP.W {{ cand.sourceWinRatio | number:'1.2-2' }}</span>
+                <span class="spoda-badge">{{ i18n.pick('Śr. pkt', 'Avg pts') }} {{ cand.sourceWinRatio | number:'1.2-2' }}</span>
                 <span class="spoda-badge">{{ cand.sourcePoints }} pkt</span>
               </button>
               }
@@ -633,7 +633,7 @@
             </p>
             <div class="cup-csv-actions">
               <button type="button" class="btn btn--secondary btn--sm" (click)="downloadCsvTemplate()">
-                <app-spoda-icon name="download" [size]="14" /> {{ i18n.pick('Szablon CSV', 'CSV template') }}
+                <app-spoda-icon name="download" [size]="14" /> {{ i18n.pick('Pobierz wzór (CSV)', 'Download template (CSV)') }}
               </button>
               <button type="button" class="btn btn--secondary btn--sm" (click)="exportCsv()" [disabled]="totalPoolCount() === 0">
                 <app-spoda-icon name="download" [size]="14" /> {{ i18n.pick('Eksportuj CSV', 'Export CSV') }}
@@ -721,8 +721,8 @@
               <strong>
                 {{
                 bracketMode() === 'CLUB_TEAMS'
-                ? i18n.pick('Pula klubów turnieju', 'Tournament club pool')
-                : i18n.pick('Pula uczestników turnieju', 'Tournament participant pool')
+                ? i18n.pick('Wybrane drużyny', 'Selected clubs')
+                : i18n.pick('Wybrani uczestnicy', 'Selected participants')
                 }}
               </strong>
               <p class="spoda-hint" style="margin: 2px 0 0;">
@@ -975,7 +975,7 @@
                     <span class="spoda-badge">#{{ entry.sourceRank }}</span>
                     }
                     @if (entry.sourceWinRatio != null) {
-                    <span class="spoda-badge">WSP.W {{ entry.sourceWinRatio | number:'1.2-2' }}</span>
+                    <span class="spoda-badge">{{ i18n.pick('Śr. pkt', 'Avg pts') }} {{ entry.sourceWinRatio | number:'1.2-2' }}</span>
                     }
                     @if (entry.sourcePoints != null) {
                     <span class="spoda-badge">{{ entry.sourcePoints }} pkt</span>
@@ -1024,6 +1024,30 @@
       <!-- ==================== KROK 3: ZASADY ==================== -->
       @if (activeSection() === 'rules') {
       <fieldset class="cup-lock-fieldset" [disabled]="isStructureLocked()">
+        <!-- SZACOWANA LICZBA MECZÓW -->
+        @let matchEst = estimatedMatchBreakdown();
+        <div class="cup-match-estimate-bar">
+          <span class="cup-match-estimate-main">
+            ⚽ {{ i18n.pick('Łącznie:', 'Total:') }}
+            <strong>{{ matchEst.total }}</strong>
+            {{
+              i18n.pick(
+                matchEst.total === 1
+                  ? 'mecz'
+                  : (matchEst.total % 10 >= 2 && matchEst.total % 10 <= 4 && (matchEst.total % 100 < 12 || matchEst.total % 100 > 14) ? 'mecze' : 'meczów'),
+                matchEst.total === 1 ? 'match' : 'matches'
+              )
+            }}
+          </span>
+          <span class="cup-match-estimate-detail">
+            @if (matchEst.phaseMatches > 0) {
+              ({{ matchEst.phaseMatches }} {{ matchEst.structure === 'SWISS_PLUS_BRACKET' ? i18n.pick('w fazie ligowej', 'league phase') : i18n.pick('w grupach', 'group stage') }} + {{ matchEst.knockoutMatches }} {{ i18n.pick('w pucharze', 'knockout') }})
+            } @else {
+              ({{ i18n.pick('faza pucharowa', 'knockout only') }})
+            }
+          </span>
+        </div>
+
         <!-- ZWIJANY PASEK PRESETÓW -->
         <div class="cup-accordion">
           <button
@@ -1034,11 +1058,11 @@
           >
               <span class="cup-accordion-title">
                 <app-spoda-icon name="trophy" [size]="14" />
-                <span>{{ i18n.pick('Gotowy szablon:', 'Preset:') }}</span>
+                <span>{{ i18n.pick('Szybki format:', 'Quick format:') }}</span>
                 <span class="spoda-badge">{{ activePresetLabel() }}</span>
               </span>
             <span class="cup-accordion-action">
-                {{ presetsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Zmień szablon', 'Change preset') }}
+                {{ presetsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Wybierz gotowy format', 'Choose preset') }}
                 <app-spoda-icon [name]="presetsExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
               </span>
           </button>
@@ -1062,80 +1086,58 @@
           }
         </div>
 
-        <!-- ZASADY ROZGRYWEK -->
-        <div class="cup-form-grid-2">
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupStageStructure">{{ i18n.pick('Tryb rozgrywek', 'Stage structure') }}</label>
-            <select
-              id="cupStageStructure"
-              class="spoda-control"
-              [ngModel]="stageStructure()"
-              (ngModelChange)="onStageStructureChange($event)"
+        <!-- SYSTEM ROZGRYWEK (3 KAFELKI) -->
+        <div class="spoda-field">
+          <span class="spoda-label">{{ i18n.pick('System rozgrywek', 'Tournament format') }}</span>
+          <div class="cup-choice-cards cup-choice-cards--3" role="radiogroup" [attr.aria-label]="i18n.pick('System rozgrywek', 'Tournament format')">
+            <button
+              type="button"
+              role="radio"
+              class="cup-choice-card cup-choice-card--compact-mobile"
+              [attr.aria-checked]="stageStructure() === 'GROUPS_PLUS_BRACKET'"
+              [disabled]="isStructureLocked()"
+              [class.active]="stageStructure() === 'GROUPS_PLUS_BRACKET'"
+              (click)="onStageStructureChange('GROUPS_PLUS_BRACKET')"
             >
-              <option value="GROUPS_PLUS_BRACKET">{{ i18n.pick('Z grupami + Drabinka', 'Group stage + Bracket') }}</option>
-              <option value="SWISS_PLUS_BRACKET">{{ i18n.pick('Faza ligowa Swiss (LM 2024+) + Baraże/Drabinka', 'Swiss league phase + Bracket') }}</option>
-              <option value="BRACKET_ONLY">{{ i18n.pick('Tylko faza pucharowa', 'Knockout only') }}</option>
-            </select>
-          </div>
+              <div class="cup-choice-card-head">
+                <app-spoda-icon name="table" [size]="15" />
+                <strong>{{ i18n.pick('Faza grupowa + pucharowa', 'Group stage + Knockout') }}</strong>
+              </div>
+              <span>{{ i18n.pick('Grupy każdy z każdym, potem drabinka.', 'Round-robin groups followed by bracket.') }}</span>
+            </button>
 
-          @if (stageStructure() !== 'BRACKET_ONLY') {
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupBracketPairingMethod">{{ i18n.pick('Parowanie drabinki pucharowej', 'Knockout bracket pairing') }}</label>
-            <select
-              id="cupBracketPairingMethod"
-              class="spoda-control"
-              [ngModel]="bracketPairingMethod()"
-              (ngModelChange)="setBracketPairingMethod($event)"
+            <button
+              type="button"
+              role="radio"
+              class="cup-choice-card cup-choice-card--compact-mobile"
+              [attr.aria-checked]="stageStructure() === 'SWISS_PLUS_BRACKET'"
+              [disabled]="isStructureLocked()"
+              [class.active]="stageStructure() === 'SWISS_PLUS_BRACKET'"
+              (click)="onStageStructureChange('SWISS_PLUS_BRACKET')"
             >
-              <option value="CLASSIC">{{ i18n.pick('Klasyczne (EURO / MŚ)', 'Classic (EURO / World Cup)') }}</option>
-              <option value="RANDOM">{{ i18n.pick('Losowanie', 'Random draw') }}</option>
-            </select>
-          </div>
+              <div class="cup-choice-card-head">
+                <app-spoda-icon name="sliders" [size]="15" />
+                <strong>{{ i18n.pick('System ligowy + faza pucharowa', 'League phase + Knockout') }}</strong>
+              </div>
+              <span>{{ i18n.pick('Wspólna tabela ligowa, baraże i drabinka.', 'Shared league table, play-offs & bracket.') }}</span>
+            </button>
 
-          <div class="spoda-field">
-            <label class="spoda-label cup-label-with-tip" for="cupTieBreaker">
-              <span>{{ i18n.pick('Tie-breaker w grupie / tabeli', 'Group tie-breaker') }}</span>
-              <app-info-tooltip
-                [text]="i18n.pick(
-                  'UEFA: przy równej liczbie punktów najpierw decydują mecze bezpośrednie (H2H), potem bilans bramek. FIFA: najpierw ogólny bilans bramek, potem strzelone gole i dopiero H2H.',
-                  'UEFA: equal points are broken by head-to-head (H2H) first, then goal difference. FIFA: overall goal difference first, then goals scored, then H2H.'
-                )"
-              />
-            </label>
-            <select
-              id="cupTieBreaker"
-              class="spoda-control"
-              [ngModel]="groupTieBreaker()"
-              (ngModelChange)="groupTieBreaker.set($event)"
+            <button
+              type="button"
+              role="radio"
+              class="cup-choice-card cup-choice-card--compact-mobile"
+              [attr.aria-checked]="stageStructure() === 'BRACKET_ONLY'"
+              [disabled]="isStructureLocked()"
+              [class.active]="stageStructure() === 'BRACKET_ONLY'"
+              (click)="onStageStructureChange('BRACKET_ONLY')"
             >
-              <option value="UEFA_H2H_FIRST">{{ i18n.pick('UEFA (Pkt → H2H → Bilans → Gole)', 'UEFA (Pts → H2H → GD → GF)') }}</option>
-              <option value="FIFA_GD_FIRST">{{ i18n.pick('FIFA (Pkt → Bilans → Gole → H2H)', 'FIFA (Pts → GD → GF → H2H)') }}</option>
-            </select>
+              <div class="cup-choice-card-head">
+                <app-spoda-icon name="trophy" [size]="15" />
+                <strong>{{ i18n.pick('Faza pucharowa', 'Knockout only') }}</strong>
+              </div>
+              <span>{{ i18n.pick('Bez fazy grupowej — od razu drabinka.', 'No group stage — direct knockout.') }}</span>
+            </button>
           </div>
-
-          @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
-          <div class="spoda-field">
-            <label class="spoda-label cup-label-with-tip" for="cupCrossRanking">
-              <span>{{ i18n.pick('Ranking 2./3. miejsc między grupami', 'Cross-group 2nd/3rd ranking') }}</span>
-              <app-info-tooltip
-                [text]="i18n.pick(
-                  'Gdy grupy mają różną liczbę drużyn: UEFA odrzuca mecze z ostatnim zespołem w większych grupach, aby każdy miał tyle samo spotkań; PPG porównuje średnią punktów na mecz.',
-                  'When group sizes differ: UEFA drops results against the last-placed team in larger groups so everyone has equal matches; PPG compares average points per game.'
-                )"
-              />
-            </label>
-            <select
-              id="cupCrossRanking"
-              class="spoda-control"
-              [ngModel]="crossGroupRankingMethod()"
-              (ngModelChange)="crossGroupRankingMethod.set($event)"
-            >
-              <option value="UEFA_DROP_LAST">{{ i18n.pick('UEFA (odrzuć mecze z ost. w większych grupach)', 'UEFA (drop last in larger groups)') }}</option>
-              <option value="PPG">{{ i18n.pick('Średnia pkt/mecz (PPG)', 'Points per game (PPG)') }}</option>
-            </select>
-          </div>
-          }
-          }
         </div>
 
         <!-- PRZEPŁYW: UCZESTNICY W PULI -> GRUPY / KOLEJKI -> WIELKOŚĆ DRABINKI -->
@@ -1145,8 +1147,8 @@
                 <span class="spoda-label">
                   {{
                     stageStructure() === 'BRACKET_ONLY'
-                      ? i18n.pick('Uczestnicy w puli (Krok 2)', 'Pool participants (Step 2)')
-                      : i18n.pick('1. Uczestnicy w puli (Krok 2)', '1. Pool participants (Step 2)')
+                      ? i18n.pick('Uczestnicy w turnieju', 'Tournament participants')
+                      : i18n.pick('1. Uczestnicy w turnieju', '1. Tournament participants')
                   }}
                 </span>
               <div class="cup-readonly-pill-box">
@@ -1202,7 +1204,7 @@
             @if (stageStructure() === 'SWISS_PLUS_BRACKET') {
             <div class="spoda-field">
                   <span class="spoda-label">
-                    {{ i18n.pick('2. Kolejki (meczów/drużynę)', '2. Matchdays (games/team)') }}
+                    {{ i18n.pick('2. Liczba kolejek (meczów dla każdego)', '2. Matchdays (matches per team)') }}
                   </span>
               <div class="cup-number-grid">
                 @for (rNum of allowedSwissRounds(); track rNum) {
@@ -1223,8 +1225,8 @@
                 <span class="spoda-label">
                   {{
                     stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
-                      ? i18n.pick('3. Wielkość drabinki', '3. Knockout bracket size')
-                      : i18n.pick('Wielkość drabinki', 'Knockout bracket size')
+                      ? i18n.pick('3. Runda startowa drabinki', '3. Starting knockout round')
+                      : i18n.pick('Runda startowa drabinki', 'Starting knockout round')
                   }}
                 </span>
               <div class="cup-number-grid">
@@ -1325,7 +1327,7 @@
           </label>
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="twoLeggedKnockout()" (ngModelChange)="twoLeggedKnockout.set($event)" />
-            <span>{{ i18n.pick('Dwumecze w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout (no away goals)') }}</span>
+            <span>{{ i18n.pick('Mecz i rewanż w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout ties (no away goals)') }}</span>
             <app-info-tooltip
               [text]="i18n.pick(
                 'Każda runda pucharowa składa się z meczu i rewanżu. Bramki na wyjeździe nie mają dodatkowej wagi.',
@@ -1336,7 +1338,7 @@
           @if (twoLeggedKnockout()) {
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="singleMatchFinal()" (ngModelChange)="singleMatchFinal.set($event)" />
-            <span>{{ i18n.pick('Finał jako 1 mecz (neutralny)', 'Single-match final') }}</span>
+            <span>{{ i18n.pick('Finał jako jeden mecz', 'Single-match final') }}</span>
             <app-info-tooltip
               [text]="i18n.pick(
                 'Mimo dwumeczów we wcześniejszych rundach, wielki finał rozstrzyga się w jednym spotkaniu.',
@@ -1349,7 +1351,7 @@
           @if (bracketMode() === 'CLUB_TEAMS') {
           <label class="cup-toggle-row">
             <input type="checkbox" [ngModel]="uniqueTeams()" (ngModelChange)="uniqueTeams.set($event)" />
-            <span>{{ i18n.pick('Unikalne drużyny (blokuj powtórki w fazie)', 'Unique clubs in phase') }}</span>
+            <span>{{ i18n.pick('Zakaz powtarzania klubów w tej samej fazie', 'No duplicate clubs within a stage') }}</span>
             <app-info-tooltip
               [text]="i18n.pick(
                 'Uniemożliwia wybranie tego samego klubu przez dwóch graczy lub w kolejnych meczach w ramach tej samej fazy.',
@@ -1360,33 +1362,123 @@
           }
         </div>
 
-        @if (bracketMode() === 'CLUB_TEAMS') {
-        <div class="cup-form-grid-2">
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupPlayerSort">{{ i18n.pick('Sortowanie Tabeli Graczy', 'Player Table sorting') }}</label>
-            <select
-              id="cupPlayerSort"
-              class="spoda-control"
-              [ngModel]="playerTableSortBy()"
-              (ngModelChange)="playerTableSortBy.set($event)"
-            >
-              <option value="ELO">ELO</option>
-              <option value="WIN_RATIO">{{ i18n.pick('Współczynnik zwycięstw (WSP.W)', 'Win ratio') }}</option>
-              <option value="POINTS">{{ i18n.pick('Punkty', 'Points') }}</option>
-            </select>
+        @if (stageStructure() !== 'BRACKET_ONLY' || bracketMode() === 'CLUB_TEAMS') {
+        <!-- ZWIJANY AKORDEON: ZAAWANSOWANE ZASADY TABEL I PAROWANIA -->
+        <div class="cup-accordion">
+          <button
+            type="button"
+            class="cup-accordion-trigger"
+            (click)="advancedRulesExpanded.set(!advancedRulesExpanded())"
+            [attr.aria-expanded]="advancedRulesExpanded()"
+          >
+            <span class="cup-accordion-title">
+              <app-spoda-icon name="sliders" [size]="14" />
+              <span>{{ i18n.pick('Zaawansowane zasady tabel i parowania', 'Advanced table & pairing rules') }}</span>
+              @if (advancedRulesSummary()) {
+                <span class="cup-accordion-summary">{{ advancedRulesSummary() }}</span>
+              }
+            </span>
+            <span class="cup-accordion-action">
+              {{ advancedRulesExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
+              <app-spoda-icon [name]="advancedRulesExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
+            </span>
+          </button>
+
+          @if (advancedRulesExpanded()) {
+          <div class="cup-accordion-panel">
+            <div class="cup-form-grid-2">
+              @if (stageStructure() !== 'BRACKET_ONLY') {
+              <div class="spoda-field">
+                <label class="spoda-label" for="cupBracketPairingMethod">{{ i18n.pick('Układ par pucharowych', 'Knockout bracket matchups') }}</label>
+                <select
+                  id="cupBracketPairingMethod"
+                  class="spoda-control"
+                  [ngModel]="bracketPairingMethod()"
+                  (ngModelChange)="setBracketPairingMethod($event)"
+                >
+                  <option value="CLASSIC">{{ i18n.pick('Krzyżowy wg miejsc (np. 1A–2B)', 'Seeded crossover (e.g. 1A vs 2B)') }}</option>
+                  <option value="RANDOM">{{ i18n.pick('Losowanie otwarte', 'Random draw') }}</option>
+                </select>
+              </div>
+
+              <div class="spoda-field">
+                <label class="spoda-label cup-label-with-tip" for="cupTieBreaker">
+                  <span>{{ i18n.pick('Kolejność przy równej liczbie punktów', 'Ranking rule on equal points') }}</span>
+                  <app-info-tooltip
+                    [text]="i18n.pick(
+                      'Określa co decyduje przy równej liczbie punktów w tabeli: najpierw bilans bezpośrednich spotkań między zainteresowanymi zespołami (jak w pucharach klubowych), czy ogólny bilans bramek z całej tabeli (jak na mundialu).',
+                      'Determines what breaks equal points: direct head-to-head results between tied teams first, or overall goal difference across the whole table.'
+                    )"
+                  />
+                </label>
+                <select
+                  id="cupTieBreaker"
+                  class="spoda-control"
+                  [ngModel]="groupTieBreaker()"
+                  (ngModelChange)="groupTieBreaker.set($event)"
+                >
+                  <option value="UEFA_H2H_FIRST">{{ i18n.pick('Najpierw mecze bezpośrednie (Pkt → Bilans bezp. → Bilans goli → Gole)', 'Head-to-head first (Pts → H2H → GD → GF)') }}</option>
+                  <option value="FIFA_GD_FIRST">{{ i18n.pick('Najpierw bilans bramek (Pkt → Bilans goli → Gole → Mecze bezp.)', 'Goal difference first (Pts → GD → GF → H2H)') }}</option>
+                </select>
+              </div>
+
+              @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
+              <div class="spoda-field">
+                <label class="spoda-label cup-label-with-tip" for="cupCrossRanking">
+                  <span>{{ i18n.pick('Porównanie grup o różnej liczbie drużyn', 'Ranking across unequal groups') }}</span>
+                  @if (hasUnequalGroupSizes()) {
+                    <span class="spoda-badge spoda-badge--warn">{{ i18n.pick('Aktywne', 'Active') }}</span>
+                  }
+                  <app-info-tooltip
+                    [text]="i18n.pick(
+                      'Gdy grupy mają różną liczbę zespołów (np. 3 i 4 drużyny), wyrównuje szanse awansu z 2./3. miejsca: albo nie liczy meczów z ostatnim zespołem w większych grupach, albo dzieli punkty przez liczbę rozegranych spotkań.',
+                      'Balances 2nd/3rd-place rankings when groups have different sizes: either discards matches against the bottom team in larger groups, or compares points per match.'
+                    )"
+                  />
+                </label>
+                <select
+                  id="cupCrossRanking"
+                  class="spoda-control"
+                  [ngModel]="crossGroupRankingMethod()"
+                  (ngModelChange)="crossGroupRankingMethod.set($event)"
+                >
+                  <option value="UEFA_DROP_LAST">{{ i18n.pick('Odrzuć wyniki z ostatnim zespołem w większych grupach', 'Drop results vs bottom team in larger groups') }}</option>
+                  <option value="PPG">{{ i18n.pick('Średnia punktów na mecz', 'Points per game average') }}</option>
+                </select>
+              </div>
+              }
+              }
+
+              @if (bracketMode() === 'CLUB_TEAMS') {
+              <div class="spoda-field">
+                <label class="spoda-label" for="cupPlayerSort">{{ i18n.pick('Sortowanie Tabeli Graczy', 'Player Table sorting') }}</label>
+                <select
+                  id="cupPlayerSort"
+                  class="spoda-control"
+                  [ngModel]="playerTableSortBy()"
+                  (ngModelChange)="playerTableSortBy.set($event)"
+                >
+                  <option value="ELO">ELO</option>
+                  <option value="WIN_RATIO">{{ i18n.pick('Skuteczność (pkt/mecz)', 'Average points per match') }}</option>
+                  <option value="POINTS">{{ i18n.pick('Punkty', 'Points') }}</option>
+                </select>
+              </div>
+              <div class="spoda-field">
+                <label class="spoda-label" for="cupMinMatches">{{ i18n.pick('Min. meczów do Tabeli Graczy', 'Min. matches for Player Table') }}</label>
+                <input
+                  id="cupMinMatches"
+                  type="number"
+                  min="0"
+                  max="200"
+                  class="spoda-control"
+                  [ngModel]="minPlayerMatchAmount()"
+                  (ngModelChange)="minPlayerMatchAmount.set(+$event || 0)"
+                />
+              </div>
+              }
+            </div>
           </div>
-          <div class="spoda-field">
-            <label class="spoda-label" for="cupMinMatches">{{ i18n.pick('Min. meczów do Tabeli Graczy', 'Min. matches for Player Table') }}</label>
-            <input
-              id="cupMinMatches"
-              type="number"
-              min="0"
-              max="200"
-              class="spoda-control"
-              [ngModel]="minPlayerMatchAmount()"
-              (ngModelChange)="minPlayerMatchAmount.set(+$event || 0)"
-            />
-          </div>
+          }
         </div>
         }
       </fieldset>
@@ -1400,7 +1492,7 @@
         <div class="cup-pool-box">
           <div class="cup-pool-box-head">
             <div>
-              <strong>{{ i18n.pick('Lista startowa fazy ligowej Swiss', 'Swiss league phase entry list') }}</strong>
+              <strong>{{ i18n.pick('Lista startowa fazy ligowej', 'League phase entry list') }}</strong>
               <p class="spoda-hint" style="margin: 2px 0 0;">
                 {{ i18n.pick('Wszyscy uczestnicy grają we wspólnej tabeli ligowej. Możesz przetasować kolejność lub rozstawić wg rankingu.', 'All participants compete in a single league table. You can shuffle order or seed by rating.') }}
               </p>
@@ -1416,7 +1508,7 @@
                 <span>
                       {{
                         bracketMode() === 'CLUB_TEAMS'
-                          ? i18n.pick('Rozstaw wg OVR', 'Seed by OVR')
+                          ? i18n.pick('Rozstaw wg siły drużyny', 'Seed by team rating')
                           : (loadingEloPots() ? i18n.pick('Ładowanie...', 'Loading...') : i18n.pick('Rozstaw wg ELO', 'Seed by ELO'))
                       }}
                     </span>
@@ -1490,7 +1582,7 @@
           >
             <div class="cup-method-card-head">
               <app-spoda-icon name="trophy" [size]="15" />
-              <strong>{{ i18n.pick('Koszyki UEFA', 'UEFA Pots') }}</strong>
+              <strong>{{ i18n.pick('Losowanie z koszyków', 'Seeded pot draw') }}</strong>
             </div>
             <span>{{ i18n.pick('Podziel na koszyki i losuj kule etapami lub naraz.', 'Split into pots and draw balls step-by-step or all at once.') }}</span>
           </button>
@@ -1560,7 +1652,7 @@
               [title]="
                         stageStructure() === 'GROUPS_PLUS_BRACKET'
                           ? i18n.pick('Przeciągnij do grupy lub kliknij, aby dodać do pierwszej wolnej', 'Drag to group or click to add to first free group')
-                          : i18n.pick('Przeciągnij do pary poniżej lub kliknij, aby wstawić w pierwszy wolny slot', 'Drag to pair below or click to fill first empty slot')
+                          : i18n.pick('Przeciągnij do pary poniżej lub kliknij, aby wstawić do pierwszej wolnej pary', 'Drag to pair below or tap to fill first free pair')
                       "
             >
               <span class="cup-drag-grip">⋮⋮</span>
@@ -1590,7 +1682,7 @@
               ? i18n.pick('Tryb Losowania LIVE włączony — zapisz puchar, aby rozpocząć losowanie na żywo ze wspólnej puli.', 'LIVE Draw enabled — save the cup to start live draw from the shared pool.')
               : (stageStructure() === 'GROUPS_PLUS_BRACKET'
                 ? i18n.pick('Uczestnicy zostaną losowo rozdzieleni do zdefiniowanych grup.', 'Participants will be randomly placed into configured groups.')
-                : i18n.pick('Uczestnicy zostaną losowo rozstawieni w parach 1. rundy (z uwzględnieniem BYE).', 'Participants will be randomly paired for round 1 (with BYEs if needed).'))
+                : i18n.pick('Uczestnicy zostaną losowo rozstawieni w parach 1. rundy (z wolnymi losami bez gry, jeśli potrzebne).', 'Participants will be randomly paired for round 1 (with bye auto-advances if needed).'))
               }}
             </p>
           </div>
@@ -1656,7 +1748,7 @@
                 class="btn btn--secondary btn--sm cup-compact-action-btn"
                 (click)="autoAssignPotsByRating()"
               >
-                {{ i18n.pick('Podziel wg OVR', 'Split by OVR') }}
+                {{ i18n.pick('Podziel wg siły drużyny', 'Split by team rating') }}
               </button>
               } @else {
               <select
@@ -1666,7 +1758,7 @@
                 [attr.aria-label]="i18n.pick('Kryterium koszyków', 'Pot seeding criterion')"
               >
                 <option value="ELO">{{ i18n.pick('ELO ligowe (śr. dla 2v2)', 'League ELO (avg for 2v2)') }}</option>
-                <option value="WIN_RATIO">{{ i18n.pick('Współczynnik zwycięstw (WSP.W)', 'Win ratio (WSP.W)') }}</option>
+                <option value="WIN_RATIO">{{ i18n.pick('Punkty na mecz (śr.)', 'Average points per match') }}</option>
                 <option value="SOURCE_RANK">{{ i18n.pick('Miejsce z importowanego sezonu/pucharu', 'Imported season/cup rank') }}</option>
               </select>
               <button
@@ -1679,8 +1771,8 @@
               </button>
               <app-info-tooltip
                 [text]="i18n.pick(
-                  'ELO ligowe: aktualny ranking ELO graczy z wybranego sezonu/formatu (dla 2v2 średnia). WSP.W: punkty na mecz (0.00–3.00) z importu. Miejsce z importu: pozycja w tabeli źródłowej. Remisy rozstrzygane są kolejnością na liście.',
-                  'League ELO: current ELO from selected season/format (avg for 2v2). WSP.W: points per game (0.00–3.00) from import. Imported rank: source table position. Ties keep list order.'
+                  'ELO ligowe: aktualny ranking ELO graczy z wybranego sezonu/formatu (dla 2v2 średnia). Punkty na mecz (śr.): średnia punktów na spotkanie (0.00–3.00) z importu. Miejsce z importu: pozycja w tabeli źródłowej. Remisy rozstrzygane są kolejnością na liście.',
+                  'League ELO: current ELO from selected season/format (avg for 2v2). Average points per match: points per game (0.00–3.00) from import. Imported rank: source table position. Ties keep list order.'
                 )"
               />
               }
@@ -1920,8 +2012,8 @@
               <span>
                       {{
                         i18n.pick(
-                          'Pary 1. rundy (' + manualPairCount() + ' par, ' + Math.max(0, manualBracketSize() - poolEntries().length) + ' BYE)',
-                          '1st-round pairs (' + manualPairCount() + ' pairs, ' + Math.max(0, manualBracketSize() - poolEntries().length) + ' BYE)'
+                          'Pary 1. rundy (' + manualPairCount() + ' par, ' + Math.max(0, manualBracketSize() - poolEntries().length) + ' wolnych losów)',
+                          '1st-round pairs (' + manualPairCount() + ' pairs, ' + Math.max(0, manualBracketSize() - poolEntries().length) + ' byes)'
                         )
                       }}
                     </span>
@@ -1932,7 +2024,7 @@
                 class="btn btn--secondary btn--sm cup-compact-action-btn"
                 (click)="autoFillManualPairs()"
               >
-                {{ i18n.pick('Auto-rozstaw', 'Auto-seed') }}
+                {{ i18n.pick('Ułóż automatycznie', 'Auto-arrange') }}
               </button>
               <button
                 type="button"
@@ -1974,7 +2066,7 @@
                     @for (entry of poolEntries(); track entry.entryId) {
                     <option [value]="entry.entryId">{{ entry.displayName }}</option>
                     }
-                    <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                    <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (bez gry)', 'Bye (auto-advance)') }}</option>
                   </select>
                 </div>
 
@@ -1997,7 +2089,7 @@
                     @for (entry of poolEntries(); track entry.entryId) {
                     <option [value]="entry.entryId">{{ entry.displayName }}</option>
                     }
-                    <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (BYE)', 'BYE') }}</option>
+                    <option [value]="BYE_VALUE">{{ i18n.pick('Wolny los (bez gry)', 'Bye (auto-advance)') }}</option>
                   </select>
                 </div>
               </div>

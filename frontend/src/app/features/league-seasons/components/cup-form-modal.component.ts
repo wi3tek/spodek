@@ -139,8 +139,8 @@ export const CUP_PRESETS: CupPresetDefinition[] = [
   },
   {
     id: 'UCL_2024_SWISS',
-    labelPl: 'Liga Mistrzów 2024+ Swiss',
-    labelEn: 'Champions League 2024+ Swiss',
+    labelPl: 'Liga Mistrzów (od 2024 — system ligowy)',
+    labelEn: 'Champions League (2024+ league phase)',
     subtitlePl: '36 drużyn • 1–8 do 1/8, 9–24 baraże',
     subtitleEn: '36 teams • 1–8 to R16, 9–24 play-offs',
     stageStructure: 'SWISS_PLUS_BRACKET',
@@ -156,8 +156,8 @@ export const CUP_PRESETS: CupPresetDefinition[] = [
   },
   {
     id: 'BRACKET_ONLY',
-    labelPl: 'Czysta drabinka',
-    labelEn: 'Bracket only',
+    labelPl: 'Szybka faza pucharowa',
+    labelEn: 'Quick knockout bracket',
     subtitlePl: 'Bez fazy grupowej • szybki turniej',
     subtitleEn: 'No group stage • direct knockout',
     stageStructure: 'BRACKET_ONLY',
@@ -233,9 +233,57 @@ export class CupFormModalComponent implements OnInit {
 
   // Stany zwijanych sekcji
   presetsExpanded = signal(false);
+  advancedRulesExpanded = signal(false);
   csvExpanded = signal(false);
   potsExpanded = signal(true);
   playerImportExpanded = signal(false);
+
+  readonly hasUnequalGroupSizes = computed<boolean>(() => {
+    const groups = this.cupGroups();
+    if (groups.length <= 1) return false;
+    return new Set(groups.map((g) => Math.max(0, Number(g.maxSize) || 0))).size > 1;
+  });
+
+  readonly advancedRulesSummary = computed<string>(() => {
+    const parts: string[] = [];
+    const structure = this.stageStructure();
+
+    if (structure !== 'BRACKET_ONLY') {
+      parts.push(
+        this.bracketPairingMethod() === 'CLASSIC'
+          ? this.i18n.pick('Krzyżowy', 'Crossover')
+          : this.i18n.pick('Losowy', 'Random'),
+      );
+      parts.push(
+        this.groupTieBreaker() === 'UEFA_H2H_FIRST'
+          ? this.i18n.pick('Mecze bezp.', 'H2H')
+          : this.i18n.pick('Bilans goli', 'GD'),
+      );
+      if (structure === 'GROUPS_PLUS_BRACKET') {
+        parts.push(
+          this.crossGroupRankingMethod() === 'UEFA_DROP_LAST'
+            ? this.i18n.pick('Odrzuć ost.', 'Drop last')
+            : this.i18n.pick('Śr. pkt/mecz', 'PPG'),
+        );
+      }
+    }
+
+    if (this.bracketMode() === 'CLUB_TEAMS') {
+      const sort = this.playerTableSortBy();
+      const sortLabel =
+        sort === 'ELO'
+          ? 'ELO'
+          : sort === 'WIN_RATIO'
+            ? this.i18n.pick('Śr. pkt', 'Avg pts')
+            : this.i18n.pick('Punkty', 'Pts');
+      parts.push(sortLabel);
+      if (this.minPlayerMatchAmount() > 0) {
+        parts.push(`${this.i18n.pick('Min.', 'Min')} ${this.minPlayerMatchAmount()} m.`);
+      }
+    }
+
+    return parts.join(' • ');
+  });
 
   readonly activePresetLabel = computed(() => {
     const id = this.presetId();
@@ -414,6 +462,73 @@ export class CupFormModalComponent implements OnInit {
       entriesCount: this.poolEntries().length,
     }),
   );
+
+  readonly estimatedMatchBreakdown = computed<{
+    total: number;
+    phaseMatches: number;
+    knockoutMatches: number;
+    structure: CupStageStructure;
+  }>(() => {
+    const structure = this.stageStructure();
+    const k = Math.max(2, this.knockoutTargetSize());
+    const legMult = this.twoLeggedKnockout() ? 2 : 1;
+    const finalLegs = this.twoLeggedKnockout() && !this.singleMatchFinal() ? 2 : 1;
+    const thirdPlaceLegs = k > 2 && this.thirdPlaceMatch() ? legMult : 0;
+
+    if (structure === 'GROUPS_PLUS_BRACKET') {
+      const phaseMatches = this.cupGroups().reduce((sum, g) => {
+        const n = Math.max(0, Number(g.maxSize) || 0);
+        return sum + (n >= 2 ? (n * (n - 1)) / 2 : 0);
+      }, 0);
+      const knockoutMatches = Math.max(0, k - 2) * legMult + finalLegs + thirdPlaceLegs;
+      return {
+        total: phaseMatches + knockoutMatches,
+        phaseMatches,
+        knockoutMatches,
+        structure,
+      };
+    }
+
+    if (structure === 'SWISS_PLUS_BRACKET') {
+      const n = Math.max(
+        0,
+        Number(this.cupGroups()[0]?.maxSize ?? this.plannedParticipantsCount()) || this.poolEntries().length,
+      );
+      const effectiveRounds = n >= 2 ? Math.min(this.swissRounds(), n % 2 === 0 ? n - 1 : n) : 0;
+      const leagueMatches = Math.floor(n / 2) * effectiveRounds;
+      const directLimit = Math.max(1, Math.floor(k / 2));
+      const playoffPoolSize = n > directLimit ? Math.max(0, Math.min(n, directLimit + k) - directLimit) : 0;
+      const playoffPairsCount = Math.max(1, Math.floor(k / 2));
+      const realPlayoffTies = playoffPoolSize > 0 ? Math.max(0, playoffPoolSize - playoffPairsCount) : 0;
+      const playoffMatches = realPlayoffTies * legMult;
+      const bracketTeams = Math.min(n, k);
+      const mainBracketTies =
+        bracketTeams >= 2
+          ? Math.max(0, bracketTeams - 2) * legMult +
+            finalLegs +
+            (k > 2 && this.thirdPlaceMatch() && bracketTeams >= 4 ? legMult : 0)
+          : 0;
+      const knockoutMatches = playoffMatches + mainBracketTies;
+      return {
+        total: leagueMatches + knockoutMatches,
+        phaseMatches: leagueMatches,
+        knockoutMatches,
+        structure,
+      };
+    }
+
+    const n = Math.max(0, this.poolEntries().length || Number(this.plannedParticipantsCount()) || 0);
+    const knockoutMatches =
+      n >= 2
+        ? Math.max(0, n - 2) * legMult + finalLegs + (k > 2 && this.thirdPlaceMatch() && n >= 4 ? legMult : 0)
+        : 0;
+    return {
+      total: knockoutMatches,
+      phaseMatches: 0,
+      knockoutMatches,
+      structure,
+    };
+  });
 
   // Dane referencyjne
   allTeams = signal<any[]>([]);
@@ -605,8 +720,8 @@ export class CupFormModalComponent implements OnInit {
           valid: false,
           byeCount,
           expectedByes,
-          errorPl: 'Każdy slot w 1. rundzie musi mieć wybranego uczestnika lub Wolny los (BYE).',
-          errorEn: 'Every first-round slot must have a participant or BYE selected.',
+          errorPl: 'Każde miejsce w 1. rundzie musi mieć wybranego uczestnika lub Wolny los (bez gry).',
+          errorEn: 'Every first-round pair must have a participant or Bye (auto-advance) selected.',
         };
       }
       if (h === this.BYE_VALUE && a === this.BYE_VALUE) {
@@ -614,8 +729,8 @@ export class CupFormModalComponent implements OnInit {
           valid: false,
           byeCount,
           expectedByes,
-          errorPl: 'Jedna para nie może mieć dwóch wolnych losów (BYE vs BYE).',
-          errorEn: 'A single pair cannot have two BYEs (BYE vs BYE).',
+          errorPl: 'Jedna para nie może mieć dwóch wolnych losów (pusta para bez gry).',
+          errorEn: 'A single pair cannot have two byes (empty pair).',
         };
       }
       for (const side of [h, a]) {
@@ -636,7 +751,7 @@ export class CupFormModalComponent implements OnInit {
               valid: false,
               byeCount,
               expectedByes,
-              errorPl: 'Ta sama drużyna nie może występować w dwóch slotach 1. rundy.',
+              errorPl: 'Ta sama drużyna nie może występować w dwóch miejscach 1. rundy.',
               errorEn: 'The same team cannot appear twice in the 1st round.',
             };
           }
@@ -650,8 +765,8 @@ export class CupFormModalComponent implements OnInit {
         valid: false,
         byeCount,
         expectedByes,
-        errorPl: `Nieprawidłowa liczba wolnych losów (BYE): wybrano ${byeCount}, wymagane ${expectedByes}.`,
-        errorEn: `Invalid BYE count: selected ${byeCount}, required ${expectedByes}.`,
+        errorPl: `Nieprawidłowa liczba wolnych losów: wybrano ${byeCount}, wymagane ${expectedByes}.`,
+        errorEn: `Invalid bye count: selected ${byeCount}, required ${expectedByes}.`,
       };
     }
 
@@ -684,13 +799,14 @@ export class CupFormModalComponent implements OnInit {
 
   sortedTeams = computed(() => {
     const aliases = this.leagueTeamAliases();
+    const collator = new Intl.Collator(this.i18n.lang(), { sensitivity: 'base' });
     return [...this.allTeams()].sort((a, b) => {
       const ovrA = Number(a?.overallRating ?? 0);
       const ovrB = Number(b?.overallRating ?? 0);
       if (ovrA !== ovrB) return ovrB - ovrA;
       const nameA = this.resolveTeamLabel(a, aliases);
       const nameB = this.resolveTeamLabel(b, aliases);
-      return nameA.localeCompare(nameB, 'pl', { sensitivity: 'base' });
+      return collator.compare(nameA, nameB);
     });
   });
 
@@ -711,14 +827,15 @@ export class CupFormModalComponent implements OnInit {
     const category = this.poolTeamCategory();
     const country = this.poolTeamCountry();
     const aliases = this.leagueTeamAliases();
-    const limit = q || this.isPoolTeamFilterActive() ? 100 : 40;
-    return this.sortedTeams()
-      .filter(
-        (t) =>
-          matchesTeamFilters(t, category, country) &&
-          matchesTeamSearch(t, q, aliases[t.id]),
-      )
-      .slice(0, limit);
+    const limit = q || this.isPoolTeamFilterActive() ? 50 : 40;
+    const result: any[] = [];
+    for (const t of this.sortedTeams()) {
+      if (matchesTeamFilters(t, category, country) && matchesTeamSearch(t, q, aliases[t.id])) {
+        result.push(t);
+        if (result.length >= limit) break;
+      }
+    }
+    return result;
   });
 
   ngOnInit(): void {
@@ -1026,7 +1143,7 @@ export class CupFormModalComponent implements OnInit {
       this.cupGroups.set([
         {
           groupId: 'SWISS',
-          name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
+          name: this.i18n.pick('Faza ligowa', 'League Phase'),
           maxSize: targetParticipants,
           entries: [],
         },
@@ -1093,7 +1210,7 @@ export class CupFormModalComponent implements OnInit {
       this.cupGroups.set([
         {
           groupId: 'SWISS',
-          name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
+          name: this.i18n.pick('Faza ligowa', 'League Phase'),
           maxSize: fixedCount,
           entries: [],
         },
@@ -1841,7 +1958,7 @@ export class CupFormModalComponent implements OnInit {
       this.shuffleArray(list).map((e, idx) => ({ ...e, groupOrder: idx + 1 })),
     );
     this.toast.show(
-      this.i18n.pick('Przetasowano kolejność startową fazy Swiss.', 'Shuffled Swiss phase entry order.'),
+      this.i18n.pick('Przetasowano kolejność startową fazy ligowej.', 'Shuffled league phase entry order.'),
     );
   }
 
@@ -1862,7 +1979,7 @@ export class CupFormModalComponent implements OnInit {
           .map((e, idx) => ({ ...e, groupOrder: idx + 1 })),
       );
       this.toast.show(
-        this.i18n.pick('Rozstawiono uczestników wg siły drużyn (OVR).', 'Seeded participants by club rating (OVR).'),
+        this.i18n.pick('Rozstawiono uczestników wg siły drużyn.', 'Seeded participants by club rating.'),
       );
       return;
     }
@@ -1969,7 +2086,7 @@ export class CupFormModalComponent implements OnInit {
       }
     }
     this.toast.show(
-      this.i18n.pick('Wszystkie sloty 1. rundy są już zajęte.', 'All 1st-round slots are already filled.'),
+      this.i18n.pick('Wszystkie miejsca w 1. rundzie są już zajęte.', 'All 1st-round pairs are already filled.'),
       'error',
     );
   }
@@ -3078,7 +3195,7 @@ export class CupFormModalComponent implements OnInit {
     if (this.stageStructure() === 'SWISS_PLUS_BRACKET') {
       const swissGroup = this.cupGroups()[0] ?? {
         groupId: 'SWISS',
-        name: this.i18n.pick('Faza ligowa Swiss', 'Swiss League Phase'),
+        name: this.i18n.pick('Faza ligowa', 'League Phase'),
         maxSize: this.plannedParticipantsCount(),
         entries: [],
       };
