@@ -586,7 +586,7 @@ export class CupBracketPanelComponent {
         ? this.i18n.pick('Zagraj 1. mecz', 'Play 1st leg')
         : this.i18n.pick('Zagraj rewanż', 'Play 2nd leg');
     }
-    return this.i18n.pick('Zagraj mecz', 'Play match');
+    return this.i18n.pick('Zagraj', 'Play');
   }
 
   onPlaySlot(slot: CupBracketSlotViewDto): void {

@@ -419,16 +419,16 @@
               [title]="isClubTeamsCup() && !isNext && !liveMatch ? i18n.pick('W Turnieju drużynowym mecze rozgrywane są ściśle wg kolejności', 'In Team Tournament matches must be played in order') : ''"
               (click)="playScheduleGroupFixture(gf)"
             >
-              {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj mecz', 'Play match') }}
+              {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj', 'Play') }}
             </button>
             @if (!liveMatch) {
             <button
               type="button"
               class="btn btn--secondary btn--xs"
               (click)="openGroupWalkoverModal(gf)"
-              [title]="i18n.pick('Przesuń dalej (walkower / rezygnacja / wyrzucenie)', 'Advance team (walkover / resignation / disqualification)')"
+              [title]="i18n.pick('Pomiń (walkower / rezygnacja / wyrzucenie)', 'Skip (walkover / resignation / disqualification)')"
             >
-              {{ i18n.pick('Przesuń dalej', 'Advance') }}
+              {{ i18n.pick('Pomiń', 'Advance') }}
             </button>
             }
             }
@@ -961,11 +961,11 @@
     class="spoda-modal-card spoda-modal-card--sm animate-in"
     role="dialog"
     aria-modal="true"
-    [attr.aria-label]="i18n.pick('Przesuń dalej (3:0)', 'Advance team (3:0)')"
+    [attr.aria-label]="i18n.pick('Pomiń (3:0)', 'Skip (3:0)')"
     (click)="$event.stopPropagation()"
   >
     <div class="spoda-modal-header">
-      <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Przesuń dalej (3:0)', 'Advance Team (3:0)') }}</h3>
+      <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Pomiń (3:0)', 'Advance Team (3:0)') }}</h3>
       <button type="button" class="btn btn--icon" (click)="closeScheduleWalkoverModal()" [attr.aria-label]="i18n.t('common.close')">
         <app-spoda-icon name="x" [size]="16" />
       </button>

@@ -360,8 +360,8 @@
             type="button"
             class="slot-mini-btn slot-mini-btn--wo"
             (click)="openWalkoverModal(slot)"
-            [title]="i18n.pick('Przesuń dalej (walkower / rezygnacja)', 'Advance team (walkover / resignation)')"
-            [attr.aria-label]="i18n.pick('Przesuń dalej (walkower)', 'Advance team (walkover)')"
+            [title]="i18n.pick('Pomiń (walkower / rezygnacja)', 'Skip (walkover / resignation)')"
+            [attr.aria-label]="i18n.pick('Pomiń (walkower)', 'Skip (walkover)')"
           >
             <app-spoda-icon name="trophy" [size]="12" />
           </button>
@@ -522,7 +522,7 @@
     (click)="$event.stopPropagation()"
   >
     <div class="spoda-modal-header">
-      <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Przesuń dalej (3:0)', 'Advance Team (3:0)') }}</h3>
+      <h3><app-spoda-icon name="trophy" [size]="17" /> {{ i18n.pick('Pomiń (3:0)', 'Advance Team (3:0)') }}</h3>
       <button type="button" class="btn btn--icon" (click)="closeWalkoverModal()" [attr.aria-label]="i18n.t('common.close')">
         <app-spoda-icon name="x" [size]="16" />
       </button>
