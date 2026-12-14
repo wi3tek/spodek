@@ -1,6 +1,7 @@
 package pl.backend.spodek.web;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,8 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class LiveController {
 
+    private static final CacheControl LIVE_NO_STORE = CacheControl.noStore().mustRevalidate();
+
     private final LiveService liveService;
     private final LiveStreamService liveStreamService;
     private final SeasonService seasonService;
@@ -47,7 +50,10 @@ public class LiveController {
     @GetMapping(value = "/stream/{seasonCode}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> streamLiveResults(@PathVariable String seasonCode) {
         resolveSeasonOrNotFound(seasonCode);
-        return ResponseEntity.ok(liveStreamService.subscribe(seasonCode.trim()));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache())
+                .header("X-Accel-Buffering", "no")
+                .body(liveStreamService.subscribe(seasonCode.trim()));
     }
 
     @GetMapping("/{seasonCode}")
@@ -58,7 +64,7 @@ public class LiveController {
         try {
             LiveResponse response = liveService.getLiveResults(seasonCode.trim())
                     .withFreshMilestonesOnly(LocalDateTime.now().minusMinutes(5));
-            return ResponseEntity.ok(response);
+            return okNoStore(response);
         } catch (IllegalArgumentException | NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(null);
         }
@@ -67,7 +73,7 @@ public class LiveController {
     @GetMapping("/team-stats/code/{seasonCode}")
     public ResponseEntity<TeamStatsDto.Response> getTeamStatsByCode(@PathVariable String seasonCode) {
         Season season = resolveSeasonOrNotFound(seasonCode);
-        return ResponseEntity.ok(teamStatsService.generateTeamStats(season.getLeagueId(), season.getId()));
+        return okNoStore(teamStatsService.generateTeamStats(season.getLeagueId(), season.getId()));
     }
 
     @GetMapping("/stats/code/{seasonCode}")
@@ -77,13 +83,13 @@ public class LiveController {
     ) {
         Season season = resolveSeasonOrNotFound(seasonCode);
         String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
-        return ResponseEntity.ok(statsService.generateFullStats(season.getLeagueId(), season.getId(), normalizedScope));
+        return okNoStore(statsService.generateFullStats(season.getLeagueId(), season.getId(), normalizedScope));
     }
 
     @GetMapping("/milestones/code/{seasonCode}")
     public ResponseEntity<StatsDto.LeagueMilestonesResponse> getMilestonesByCode(@PathVariable String seasonCode) {
         Season season = resolveSeasonOrNotFound(seasonCode);
-        return ResponseEntity.ok(statsService.generateLeagueMilestones(season.getLeagueId(), season.getId()));
+        return okNoStore(statsService.generateLeagueMilestones(season.getLeagueId(), season.getId()));
     }
 
     @GetMapping("/cup-standings/code/{seasonCode}")
@@ -93,25 +99,32 @@ public class LiveController {
             @RequestParam(required = false) String crossGroupMethod
     ) {
         Season season = resolveSeasonOrNotFound(seasonCode);
-        return ResponseEntity.ok(cupStandingsService.computeStandings(season, tieBreaker, crossGroupMethod));
+        return okNoStore(cupStandingsService.computeStandings(season, tieBreaker, crossGroupMethod));
     }
 
     @GetMapping("/cup-bracket/code/{seasonCode}")
     public ResponseEntity<CupBracketResponse> getCupBracketByCode(@PathVariable String seasonCode) {
         Season season = resolveSeasonOrNotFound(seasonCode);
-        return ResponseEntity.ok(cupBracketService.getBracket(season));
+        return okNoStore(cupBracketService.getBracket(season));
     }
 
     @GetMapping("/cup-schedule/code/{seasonCode}")
     public ResponseEntity<CupScheduleResponse> getCupScheduleByCode(@PathVariable String seasonCode) {
         Season season = resolveSeasonOrNotFound(seasonCode);
-        return ResponseEntity.ok(cupScheduleService.getSchedule(season));
+        return okNoStore(cupScheduleService.getSchedule(season));
     }
 
     @GetMapping("/cup-draw/code/{seasonCode}")
     public ResponseEntity<CupDrawStateDto> getCupDrawByCode(@PathVariable String seasonCode) {
         Season season = resolveSeasonOrNotFound(seasonCode);
-        return ResponseEntity.ok(cupDrawService.buildDrawState(season));
+        return okNoStore(cupDrawService.buildDrawState(season));
+    }
+
+    private <T> ResponseEntity<T> okNoStore(T body) {
+        return ResponseEntity.ok()
+                .cacheControl(LIVE_NO_STORE)
+                .header("Pragma", "no-cache")
+                .body(body);
     }
 
     private Season resolveSeasonOrNotFound(String seasonCode) {

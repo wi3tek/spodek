@@ -266,8 +266,8 @@
     </section>
     }
 
-    @defer (when (activeTab() === 'draw' || (activeTab() === 'all' && isCupDrawLocked())) && showCupDrawTab() && seasonId()) {
-    @if ((activeTab() === 'draw' || (activeTab() === 'all' && isCupDrawLocked())) && showCupDrawTab() && seasonId()) {
+    @defer (when (activeTab() === 'draw' || (activeTab() === 'all' && (isCupDrawLocked() || isLiveDrawHoldActive()))) && showCupDrawTab() && seasonId()) {
+    @if ((activeTab() === 'draw' || (activeTab() === 'all' && (isCupDrawLocked() || isLiveDrawHoldActive()))) && showCupDrawTab() && seasonId()) {
     <app-cup-live-draw-panel
       [seasonId]="seasonId()!"
       [season]="season()"
@@ -277,6 +277,7 @@
       [refreshTrigger]="statsRefreshTrigger()"
       [liveDrawState]="liveCupDraw()"
       [hasPlayedMatches]="hasPlayedCupActivity()"
+      [autoRedirectSeconds]="liveDrawCountdown()"
       (drawChangedOut)="onCupDrawChanged($event)"
       (goToGroupsOut)="setActiveTab('groups')"
       (goToBracketOut)="setActiveTab('bracket')"

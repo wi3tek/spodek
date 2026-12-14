@@ -176,15 +176,21 @@
             <app-spoda-icon name="check" [size]="15" />
             {{ i18n.pick('Wszystkie kule wylosowane! Rozgrywanie meczów jest odblokowane.', 'All balls drawn! Playing matches is now unlocked.') }}
           </span>
-          @if (st.stageStructure === 'GROUPS_PLUS_BRACKET') {
-            <button type="button" class="btn btn--primary btn--sm" (click)="goToGroupsOut.emit()">
-              {{ i18n.pick('Przejdź do grup i terminarza', 'Go to groups & schedule') }}
+          <div class="stage-completed-actions">
+            @if (autoRedirectSeconds(); as sec) {
+              <span class="stage-countdown-hint tabular-nums">
+                {{ i18n.pick('Automatyczne przejście za ' + sec + ' s', 'Auto-redirect in ' + sec + 's') }}
+              </span>
+            }
+            <button
+              type="button"
+              class="btn btn--primary btn--sm"
+              (click)="st.stageStructure === 'GROUPS_PLUS_BRACKET' ? goToGroupsOut.emit() : goToBracketOut.emit()"
+            >
+              <span>{{ i18n.pick('Przejdź do turnieju', 'Go to tournament') }}</span>
+              <span aria-hidden="true">→</span>
             </button>
-          } @else {
-            <button type="button" class="btn btn--primary btn--sm" (click)="goToBracketOut.emit()">
-              {{ i18n.pick('Przejdź do drabinki', 'Go to bracket') }}
-            </button>
-          }
+          </div>
         </div>
       }
     </div>

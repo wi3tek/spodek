@@ -119,7 +119,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private hasAppliedInitialCupTab = false;
   private cupTieModalDismissed = false;
   private pendingAutoSwitchToBracket = false;
-  private liveDrawSwitchTimer: ReturnType<typeof setTimeout> | null = null;
+  private liveDrawCountdownTimer: ReturnType<typeof setInterval> | null = null;
 
   seasonId = signal<string | null>(null);
   season = signal<any>(null);
@@ -145,6 +145,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   liveCupStandings = signal<CupStandingsResponse | null>(null);
   liveCupBracket = signal<CupBracketResponse | null>(null);
   liveCupDraw = signal<CupDrawStateDto | null>(null);
+  liveDrawCountdown = signal<number | null>(null);
   cupSchedule = signal<CupScheduleResponse | null>(null);
   showCupTieModal = signal(false);
 
@@ -223,11 +224,12 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (raw === 'PENDING' || raw === 'IN_PROGRESS') return raw;
     return 'COMPLETED';
   });
+  isLiveDrawHoldActive = computed(() => this.liveDrawCountdown() !== null);
   isCupDrawLocked = computed(() => this.isCup() && this.cupDrawStatus() !== 'COMPLETED');
   showCupDrawTab = computed(() => {
     if (!this.isCup()) return false;
     if (this.season()?.cupConfig?.stageStructure === 'SWISS_PLUS_BRACKET') return false;
-    return this.isCupDrawLocked();
+    return this.isCupDrawLocked() || this.isLiveDrawHoldActive();
   });
   hasPlayedCupActivity = computed(
     () => this.matches().length > 0 || Boolean(this.season()?.hasPlayedMatches) || this.cupMaxPlayedSeq() > 0,
@@ -446,10 +448,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     this.liveSubscription?.unsubscribe();
-    if (this.liveDrawSwitchTimer) {
-      clearTimeout(this.liveDrawSwitchTimer);
-      this.liveDrawSwitchTimer = null;
-    }
+    this.clearLiveDrawCompletionHold();
   }
 
   @HostListener('document:click')
@@ -534,19 +533,14 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.cupSchedule.set(res?.cupSchedule ?? null);
     if (res?.cupSchedule && !this.hasAppliedInitialCupTab) {
       this.applyDefaultCupTab(res.cupSchedule);
-    } else if (wasDrawLocked && !this.isCupDrawLocked() && this.activeTab() === 'draw') {
-      if (this.liveDrawSwitchTimer) {
-        clearTimeout(this.liveDrawSwitchTimer);
-      }
-      this.liveDrawSwitchTimer = setTimeout(() => {
-        if (this.activeTab() !== 'draw') return;
-        if (this.showCupGroupsTab()) {
-          this.activeTab.set('groups');
-        } else if (this.showCupBracketTab()) {
-          this.activeTab.set('bracket');
-        }
-        this.liveDrawSwitchTimer = null;
-      }, 4500);
+    } else if (
+      wasDrawLocked &&
+      !this.isCupDrawLocked() &&
+      (this.activeTab() === 'draw' || this.activeTab() === 'all')
+    ) {
+      this.startLiveDrawCompletionHold();
+    } else if (this.isCupDrawLocked()) {
+      this.clearLiveDrawCompletionHold();
     }
     this.isSeasonLoading.set(false);
     this.statsRefreshTrigger.update((v) => v + 1);
@@ -560,6 +554,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   loadSeasonData(id: string) {
     this.isSeasonLoading.set(true);
+    this.clearLiveDrawCompletionHold();
     this.hasAppliedInitialCupTab = false;
     this.cupTieModalDismissed = false;
     this.showAllAdvancedStats.set(false);
@@ -783,12 +778,23 @@ export class SeasonComponent implements OnInit, OnDestroy {
     ) {
       return;
     }
+    if (tab !== 'draw') {
+      this.clearLiveDrawCompletionHold();
+    }
     this.hasAppliedInitialCupTab = true;
     this.activeTab.set(tab);
   }
 
   onCupDrawChanged(state: CupDrawStateDto) {
+    const wasDrawLocked = this.isCupDrawLocked();
     this.liveCupDraw.set(state);
+    if (state.drawStatus === 'COMPLETED') {
+      if (wasDrawLocked && (this.activeTab() === 'draw' || this.activeTab() === 'all')) {
+        this.startLiveDrawCompletionHold();
+      }
+    } else {
+      this.clearLiveDrawCompletionHold();
+    }
     const sid = this.seasonId();
     if (sid) {
       this.seasonService
@@ -801,6 +807,43 @@ export class SeasonComponent implements OnInit, OnDestroy {
       }
     }
     this.statsRefreshTrigger.update((v) => v + 1);
+  }
+
+  private startLiveDrawCompletionHold() {
+    this.clearLiveDrawCompletionHold();
+    this.liveDrawCountdown.set(15);
+    this.liveDrawCountdownTimer = setInterval(() => {
+      const current = this.liveDrawCountdown();
+      if (current === null) {
+        this.clearLiveDrawCompletionHold();
+        return;
+      }
+      const next = current - 1;
+      if (next <= 0) {
+        this.goToTournamentAfterDraw();
+      } else {
+        this.liveDrawCountdown.set(next);
+      }
+    }, 1000);
+  }
+
+  private clearLiveDrawCompletionHold() {
+    if (this.liveDrawCountdownTimer) {
+      clearInterval(this.liveDrawCountdownTimer);
+      this.liveDrawCountdownTimer = null;
+    }
+    if (this.liveDrawCountdown() !== null) {
+      this.liveDrawCountdown.set(null);
+    }
+  }
+
+  private goToTournamentAfterDraw() {
+    this.clearLiveDrawCompletionHold();
+    if (this.showCupGroupsTab()) {
+      this.setActiveTab('groups');
+    } else if (this.showCupBracketTab()) {
+      this.setActiveTab('bracket');
+    }
   }
 
   onCupSeasonUpdated(updatedSeason: any) {
@@ -1698,26 +1741,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const s = this.season() as Season | null;
     if (!s?.id || !this.canManage() || this.deletingSeason()) return;
     const isCup = s.competitionType === 'CUP';
-    const hasCupActivity = isCup && (
-      Boolean(s.hasPlayedMatches) ||
-      (s.cupConfig?.cupBracketSlots ?? []).some(
-        (slot) => Boolean(slot.winnerEntryId) && !slot.homeBye && !slot.awayBye,
-      )
-    );
     const ok = await this.confirmDialog.confirm({
       title: isCup
         ? this.i18n.pick('Usuwanie pucharu', 'Delete cup')
         : this.i18n.pick('Usuwanie sezonu', 'Delete season'),
       message: isCup
-        ? hasCupActivity
-          ? this.i18n.pick(
-              `Czy na pewno chcesz usunąć puchar "${s.name}"? Puchar zostanie usunięty wraz ze wszystkimi rozegranymi meczami i statystykami tego turnieju.`,
-              `Are you sure you want to delete cup "${s.name}"? The cup will be deleted along with all played matches and tournament stats.`,
-            )
-          : this.i18n.pick(
-              `Czy na pewno chcesz usunąć puchar "${s.name}"?`,
-              `Are you sure you want to delete cup "${s.name}"?`,
-            )
+        ? this.i18n.pick(
+            `Czy na pewno chcesz usunąć puchar "${s.name}"? (Dozwolone tylko bez rozegranych meczów i walkowerów).`,
+            `Are you sure you want to delete cup "${s.name}"? (Only allowed when no matches or walkovers exist).`,
+          )
         : this.i18n.pick(
             `Czy na pewno chcesz usunąć sezon "${s.name}"? (Dozwolone tylko bez rozegranych meczów).`,
             `Are you sure you want to delete season "${s.name}"? (Only allowed when no matches were played).`,

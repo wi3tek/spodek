@@ -51,10 +51,7 @@ public class CacheEvictionService {
     private final MongoTemplate mongoTemplate;
 
     public void evictForMatchChange(String leagueId, String seasonId, Collection<String> affectedPlayerIds) {
-        if (seasonId != null && !seasonId.isBlank()) {
-            evictKey("seasonTable", seasonId);
-            evictLiveResponseBySeasonId(seasonId);
-        }
+        evictSeasonCachesBySeasonIdAndCode(seasonId, null);
         if (leagueId != null && !leagueId.isBlank()) {
             evictLeagueAggregates(leagueId);
         }
@@ -64,12 +61,7 @@ public class CacheEvictionService {
     }
 
     public void evictForLiveMatchUpdateEvent(String seasonCode, String leagueId, String seasonId) {
-        if (seasonCode != null && !seasonCode.isBlank()) {
-            evictKey("liveResponse", seasonCode);
-        }
-        if (seasonId != null && !seasonId.isBlank()) {
-            evictKey("seasonTable", seasonId);
-        }
+        evictSeasonCachesBySeasonIdAndCode(seasonId, seasonCode);
         if (leagueId != null && !leagueId.isBlank()) {
             evictLeagueAggregates(leagueId);
             evictPlayerCareerStatsForLeagueIfCached(leagueId);
@@ -199,7 +191,28 @@ public class CacheEvictionService {
         seasonRepository.findById(seasonId)
                 .map(Season::getLiveCode)
                 .filter(code -> code != null && !code.isBlank())
-                .ifPresent(code -> evictKey("liveResponse", code));
+                .ifPresent(code -> {
+                    evictKey("seasonByCode", code);
+                    evictKey("liveResponse", code);
+                });
+    }
+
+    private void evictSeasonCachesBySeasonIdAndCode(String seasonId, String seasonCode) {
+        if (seasonId != null && !seasonId.isBlank()) {
+            evictKey("seasonById", seasonId);
+            evictKey("seasonTable", seasonId);
+        }
+        String resolvedCode = seasonCode;
+        if ((resolvedCode == null || resolvedCode.isBlank()) && seasonId != null && !seasonId.isBlank()) {
+            resolvedCode = seasonRepository.findById(seasonId)
+                    .map(Season::getLiveCode)
+                    .filter(code -> code != null && !code.isBlank())
+                    .orElse(null);
+        }
+        if (resolvedCode != null && !resolvedCode.isBlank()) {
+            evictKey("seasonByCode", resolvedCode);
+            evictKey("liveResponse", resolvedCode);
+        }
     }
 
     public void evictAllDomainCaches() {

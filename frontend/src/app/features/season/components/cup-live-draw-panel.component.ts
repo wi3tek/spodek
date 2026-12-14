@@ -41,6 +41,7 @@ export class CupLiveDrawPanelComponent implements OnDestroy {
   refreshTrigger = input<number>(0);
   liveDrawState = input<CupDrawStateDto | null>(null);
   hasPlayedMatches = input<boolean>(false);
+  autoRedirectSeconds = input<number | null>(null);
 
   drawChangedOut = output<CupDrawStateDto>();
   goToGroupsOut = output<void>();

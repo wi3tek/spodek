@@ -576,26 +576,15 @@ export class LeagueSeasonsComponent implements OnInit {
   async deleteSeason(season: Season) {
     if (!season.id || !this.league()?.canManage || this.deletingSeasonId() === season.id) return;
     const isCup = season.competitionType === 'CUP';
-    const hasCupActivity = isCup && (
-      Boolean(season.hasPlayedMatches) ||
-      (season.cupConfig?.cupBracketSlots ?? []).some(
-        (slot) => Boolean(slot.winnerEntryId) && !slot.homeBye && !slot.awayBye,
-      )
-    );
     const ok = await this.confirmDialog.confirm({
       title: isCup
         ? this.i18n.pick('Usuwanie pucharu', 'Delete cup')
         : this.i18n.pick('Usuwanie sezonu', 'Delete season'),
       message: isCup
-        ? hasCupActivity
-          ? this.i18n.pick(
-            `Czy na pewno chcesz usunąć puchar "${season.name}"? Puchar zostanie usunięty wraz ze wszystkimi rozegranymi meczami i statystykami tego turnieju.`,
-            `Are you sure you want to delete cup "${season.name}"? The cup will be deleted along with all played matches and tournament stats.`,
-          )
-          : this.i18n.pick(
-            `Czy na pewno chcesz usunąć puchar "${season.name}"?`,
-            `Are you sure you want to delete cup "${season.name}"?`,
-          )
+        ? this.i18n.pick(
+          `Czy na pewno chcesz usunąć puchar "${season.name}"? (Dozwolone tylko bez rozegranych meczów i walkowerów).`,
+          `Are you sure you want to delete cup "${season.name}"? (Only allowed when no matches or walkovers exist).`,
+        )
         : this.i18n.pick(
           `Czy na pewno chcesz usunąć sezon "${season.name}"? (Dozwolone tylko bez rozegranych meczów).`,
           `Are you sure you want to delete season "${season.name}"? (Only allowed when no matches were played).`,

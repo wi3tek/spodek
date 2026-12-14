@@ -300,6 +300,19 @@
   }
 }
 
+.stage-completed-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stage-countdown-hint {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
 .live-draw-section {
   display: flex;
   flex-direction: column;

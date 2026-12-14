@@ -429,15 +429,12 @@ public class SeasonService {
 
         if (existing.isCup()) {
             Season.CupConfig cupConfig = existing.getCupConfig();
-            if (cupConfig != null && cupConfig.isEloEnabled()) {
-                boolean hasActivity = matchRepository.existsBySeasonId(seasonId)
-                        || (cupScheduleService != null
-                            && cupScheduleService.hasPlayedOrWalkoverActivity(seasonId, cupConfig));
-                if (hasActivity) {
-                    throw new IllegalStateException("Nie można usunąć pucharu, ponieważ zawiera rozegrane mecze lub walkowery.");
-                }
-            } else {
-                matchRepository.deleteBySeasonId(seasonId);
+            boolean hasActivity = matchRepository.existsBySeasonId(seasonId)
+                    || (cupScheduleService != null
+                        && cupConfig != null
+                        && cupScheduleService.hasPlayedOrWalkoverActivity(seasonId, cupConfig));
+            if (hasActivity) {
+                throw new IllegalStateException("Nie można usunąć pucharu, ponieważ zawiera rozegrane mecze lub walkowery.");
             }
         } else if (matchRepository.existsBySeasonId(seasonId)) {
             throw new IllegalStateException("Nie można usunąć sezonu, ponieważ zawiera rozegrane mecze.");
