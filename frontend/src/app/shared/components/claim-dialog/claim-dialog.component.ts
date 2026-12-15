@@ -26,8 +26,8 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
         </div>
 
         <p class="cd-meta">
-          {{ i18n.pick('Opiekun', 'Manager') }}: <strong>{{ current().managerName }}</strong> ·
-          {{ i18n.pick('Przejmujący', 'Claimant') }}: <strong>{{ current().claimantName }}</strong>
+          {{ i18n.pick('Opiekun', 'Manager') }}: <strong>{{ current().managerName }}</strong>@if (current().managerEmail) { <span class="cd-meta-email">({{ current().managerEmail }})</span> } ·
+          {{ i18n.pick('Przejmujący', 'Claimant') }}: <strong>{{ current().claimantName }}</strong>@if (current().claimantEmail) { <span class="cd-meta-email">({{ current().claimantEmail }})</span> }
         </p>
 
         @if (blocked()) {
@@ -52,12 +52,12 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
           <div class="cd-info">
             @if (iAmClaimant()) {
               {{ i18n.pick(
-                'Przejmujesz mecze, statystyki i ranking ELO profilu ' + current().playerAlias + ' na swoje konto. W ciągu 7 dni były opiekun może cofnąć omyłkowe przypisanie.',
-                'You are claiming matches, stats and ELO rating of ' + current().playerAlias + ' onto your account. Within 7 days, the former manager can undo a mistaken assignment.') }}
+                'Przejmujesz mecze, statystyki i ranking ELO profilu ' + current().playerAlias + ' (od: ' + current().managerName + ') na swoje konto. W ciągu 7 dni były opiekun może cofnąć omyłkowe przypisanie.',
+                'You are claiming matches, stats and ELO rating of ' + current().playerAlias + ' (from: ' + current().managerName + ') onto your account. Within 7 days, the former manager can undo a mistaken assignment.') }}
             } @else {
               {{ i18n.pick(
-                current().claimantName + ' prosi o przejęcie meczów i statystyk gościa ' + current().playerAlias + ' na swoje konto.',
-                current().claimantName + ' requests to claim matches and stats of guest ' + current().playerAlias + ' onto their account.') }}
+                current().claimantName + (current().claimantEmail ? ' (' + current().claimantEmail + ')' : '') + ' prosi o przejęcie meczów i statystyk gościa ' + current().playerAlias + ' na swoje konto.',
+                current().claimantName + (current().claimantEmail ? ' (' + current().claimantEmail + ')' : '') + ' requests to claim matches and stats of guest ' + current().playerAlias + ' onto their account.') }}
             }
           </div>
         }
@@ -201,6 +201,7 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
     .cd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
     .cd-head h3 { margin: 0; font-size: 1.05rem; color: var(--heading-color); }
     .cd-meta { margin: 0 0 12px; font-size: .85rem; color: var(--text-muted); }
+    .cd-meta-email { opacity: .85; font-size: .8rem; word-break: break-all; }
     .cd-warning { padding: 10px 12px; border-radius: 8px; background: rgba(255,170,60,.15); font-size: .88rem; line-height: 1.5; margin-bottom: 12px; }
     .cd-info { padding: 10px 12px; border-radius: 8px; background: var(--surface-bg); border: 1px solid var(--border-color); font-size: .88rem; line-height: 1.5; margin-bottom: 12px; }
     .cd-options { margin: 0 0 12px; padding-left: 18px; font-size: .88rem; line-height: 1.5; }

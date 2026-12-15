@@ -581,7 +581,7 @@
               </button>
 
               @if (openPlayerMenuId() === p.id) {
-              <div class="spoda-gear-dropdown player-gear-dropdown animate-in" role="menu">
+              <div class="spoda-gear-dropdown player-gear-dropdown animate-in" [class.player-gear-dropdown--up]="openPlayerMenuUpward()" role="menu">
                 @if (p.canEditLeagueAlias && aliasEditId() !== p.id) {
                 <button
                   type="button"

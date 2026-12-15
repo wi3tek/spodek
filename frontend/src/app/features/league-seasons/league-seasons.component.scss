@@ -526,6 +526,11 @@
     left: auto;
     min-width: 210px;
     z-index: 30;
+
+    &--up {
+      top: auto;
+      bottom: calc(100% + 8px);
+    }
   }
 
   .spoda-gear-item--danger {

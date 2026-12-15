@@ -35,8 +35,10 @@ export interface PlayerClaim {
   direction: string;
   managerUserId: string;
   managerName: string;
+  managerEmail?: string | null;
   claimantUserId: string;
   claimantName: string;
+  claimantEmail?: string | null;
   status: string;
   resolution?: string | null;
   chosenAlias?: string | null;

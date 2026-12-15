@@ -432,8 +432,11 @@ public class PlayerClaimService {
                 .collect(Collectors.toSet());
         Map<String, String> aliases = playerRepository.findAllById(playerIds).stream()
                 .collect(Collectors.toMap(Player::getId, p -> p.getAlias() != null ? p.getAlias() : "", (a, b) -> a));
-        Map<String, String> names = userRepository.findAllById(userIds).stream()
+        List<AppUser> users = userRepository.findAllById(userIds);
+        Map<String, String> names = users.stream()
                 .collect(Collectors.toMap(AppUser::getId, u -> u.getName() != null ? u.getName() : "", (a, b) -> a));
+        Map<String, String> emails = users.stream()
+                .collect(Collectors.toMap(AppUser::getId, u -> u.getEmail() != null ? u.getEmail() : "", (a, b) -> a));
 
         Map<String, Map<String, String>> uniqueLeagueAliasesByPlayer = new LinkedHashMap<>();
         if (!playerIds.isEmpty()) {
@@ -469,8 +472,10 @@ public class PlayerClaimService {
                             r.getDirection(),
                             r.getManagerUserId(),
                             names.get(r.getManagerUserId()),
+                            emails.get(r.getManagerUserId()),
                             r.getClaimantUserId(),
                             names.get(r.getClaimantUserId()),
+                            emails.get(r.getClaimantUserId()),
                             r.getStatus(),
                             r.getResolution(),
                             r.getChosenAlias(),

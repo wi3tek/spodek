@@ -164,10 +164,24 @@ export class LeagueSeasonsComponent implements OnInit {
   editingCup = signal<Season | null>(null);
 
   openPlayerMenuId = signal<string | null>(null);
+  openPlayerMenuUpward = signal(false);
 
   togglePlayerMenu(playerId: string, event: Event) {
     event.stopPropagation();
-    this.openPlayerMenuId.update((curr) => (curr === playerId ? null : playerId));
+    if (this.openPlayerMenuId() === playerId) {
+      this.openPlayerMenuId.set(null);
+      return;
+    }
+    const btn = event.currentTarget as HTMLElement | null;
+    if (btn && typeof window !== 'undefined') {
+      const rect = btn.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      this.openPlayerMenuUpward.set(spaceBelow < 220 && spaceAbove > spaceBelow);
+    } else {
+      this.openPlayerMenuUpward.set(false);
+    }
+    this.openPlayerMenuId.set(playerId);
   }
 
   hasPlayerMenuActions(p: LeaguePlayerEntry): boolean {

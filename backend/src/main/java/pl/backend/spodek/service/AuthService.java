@@ -303,7 +303,8 @@ public class AuthService {
             existing.setFirstName(googleUser.givenName());
             changed = true;
         }
-        if (googleUser.pictureUrl() != null && !googleUser.pictureUrl().equals(existing.getAvatarUrl())) {
+        if ((existing.getAvatarUrl() == null || existing.getAvatarUrl().isBlank())
+                && googleUser.pictureUrl() != null && !googleUser.pictureUrl().isBlank()) {
             existing.setAvatarUrl(googleUser.pictureUrl());
             changed = true;
         }
