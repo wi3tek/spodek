@@ -49,16 +49,22 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
             </li>
           </ul>
         } @else {
-          <div class="cd-warning cd-warning--danger" role="alert">
-            ⚠️ {{ i18n.pick(
-              'Uwaga: scalenie profili jest NIEODWRACALNE. Historia meczów, statystyki i ELO zostaną połączone w jeden profil, a profil gościa zostanie usunięty. Nie da się tego cofnąć (7-dniowe cofnięcie działa tylko przy zwykłym przypisaniu bez scalania).',
-              'Warning: merging profiles is IRREVERSIBLE. Match history, stats and ELO will be combined into one profile and the guest profile will be deleted. This cannot be undone (the 7-day undo only works for a plain link without a merge).') }}
+          <div class="cd-info">
+            @if (iAmClaimant()) {
+              {{ i18n.pick(
+                'Przejmujesz mecze, statystyki i ranking ELO profilu ' + current().playerAlias + ' na swoje konto. W ciągu 7 dni były opiekun może cofnąć omyłkowe przypisanie.',
+                'You are claiming matches, stats and ELO rating of ' + current().playerAlias + ' onto your account. Within 7 days, the former manager can undo a mistaken assignment.') }}
+            } @else {
+              {{ i18n.pick(
+                current().claimantName + ' prosi o przejęcie meczów i statystyk gościa ' + current().playerAlias + ' na swoje konto.',
+                current().claimantName + ' requests to claim matches and stats of guest ' + current().playerAlias + ' onto their account.') }}
+            }
           </div>
         }
 
         @if (showNameChoice()) {
           <fieldset class="cd-choice-group">
-            <legend>{{ i18n.pick('Wybierz docelową nazwę profilu (globalnie)', 'Choose target global profile name') }}</legend>
+            <legend>{{ i18n.pick('Pod jaką nazwą chcesz grać dalej?', 'Which name do you want to play under?') }}</legend>
 
             <label class="cd-radio-card" [class.selected]="nameChoice() === 'guest'">
               <input
@@ -70,10 +76,10 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
               />
               <div class="cd-radio-body">
                 <div class="cd-radio-title">
-                  <strong>{{ i18n.pick('Przejmij dotychczasowy alias profilu', 'Keep guest profile alias') }}</strong>
+                  <strong>{{ i18n.pick('Użyj nazwy gościa', 'Use guest name') }}: {{ effectiveSelectedGuestAlias() }}</strong>
                   <span class="cd-rec-badge">{{ i18n.pick('Zalecane', 'Recommended') }}</span>
                 </div>
-                <small>{{ i18n.pick('Twoja globalna nazwa konta i gracza zmieni się na wybrany alias gościa.', 'Your global account and player name will update to the selected guest alias.') }}</small>
+                <small>{{ i18n.pick('Stanie się Twoją główną nazwą w aplikacji.', 'It will become your main name in the app.') }}</small>
 
                 @if (nameChoice() === 'guest') {
                   @if (guestAliasCandidates().length > 1) {
@@ -110,11 +116,8 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
                 (change)="selectMode('claimant')"
               />
               <div class="cd-radio-body">
-                <strong>{{ i18n.pick('Zostań przy obecnej nazwie z rejestracji', 'Keep current account name') }}</strong>
-                <small>
-                  {{ i18n.pick('Obecna nazwa:', 'Current name:') }} <strong>{{ current().claimantName }}</strong> ·
-                  {{ i18n.pick('w ligach gościa zachowana zostanie jego dotychczasowa nazwa.', 'in the guest’s leagues their previous name will be preserved.') }}
-                </small>
+                <strong>{{ i18n.pick('Zostań przy obecnej nazwie', 'Keep current name') }}: {{ current().claimantName }}</strong>
+                <small>{{ i18n.pick('W starych ligach tego gościa zostanie jego dotychczasowa nazwa.', 'In the guest’s existing leagues, their previous name will be preserved.') }}</small>
               </div>
             </label>
           </fieldset>
@@ -142,7 +145,15 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
         @if (!blocked() && canAccept()) {
           <label class="cd-confirm">
             <input type="checkbox" [ngModel]="understood()" (ngModelChange)="understood.set($event)" />
-            {{ i18n.pick('Rozumiem, że tej operacji nie można cofnąć.', 'I understand this cannot be undone.') }}
+            @if (iAmClaimant()) {
+              {{ i18n.pick(
+                'Potwierdzam, że ' + current().playerAlias + ' to ja i chcę przejąć jego mecze.',
+                'I confirm that ' + current().playerAlias + ' is me and I want to claim their matches.') }}
+            } @else {
+              {{ i18n.pick(
+                'Potwierdzam przekazanie profilu ' + current().playerAlias + ' temu graczowi.',
+                'I confirm transferring the profile ' + current().playerAlias + ' to this player.') }}
+            }
           </label>
         }
 
@@ -175,7 +186,9 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
               [disabled]="busy() || !understood() || (iAmClaimant() && !resolvedChosenAlias())"
               (click)="accept()"
             >
-              {{ i18n.pick('Zaakceptuj i przejmij', 'Accept and claim') }}
+              {{ iAmClaimant()
+                ? i18n.pick('Potwierdzam i przejmuję', 'Confirm and claim')
+                : i18n.pick('Przekaż profil', 'Transfer profile') }}
             </button>
           }
         </div>
@@ -189,7 +202,7 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
     .cd-head h3 { margin: 0; font-size: 1.05rem; color: var(--heading-color); }
     .cd-meta { margin: 0 0 12px; font-size: .85rem; color: var(--text-muted); }
     .cd-warning { padding: 10px 12px; border-radius: 8px; background: rgba(255,170,60,.15); font-size: .88rem; line-height: 1.5; margin-bottom: 12px; }
-    .cd-warning--danger { background: rgba(255,80,80,.15); border: 1px solid rgba(255,80,80,.4); }
+    .cd-info { padding: 10px 12px; border-radius: 8px; background: var(--surface-bg); border: 1px solid var(--border-color); font-size: .88rem; line-height: 1.5; margin-bottom: 12px; }
     .cd-options { margin: 0 0 12px; padding-left: 18px; font-size: .88rem; line-height: 1.5; }
     .cd-choice-group { border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface-bg); }
     .cd-choice-group legend { padding: 0 6px; font-size: .82rem; font-weight: 700; color: var(--heading-color); }
@@ -210,6 +223,10 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
     .cd-field input { padding: 8px; }
     .cd-confirm { display: flex; gap: 8px; align-items: center; font-size: .88rem; margin-bottom: 12px; }
     .cd-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+    @media (max-width: 520px) {
+      .cd-actions .btn--primary { order: -1; flex: 1 0 100%; }
+      .cd-actions .btn:not(.btn--primary) { flex: 1 1 0; }
+    }
   `],
 })
 export class ClaimDialogComponent implements OnInit {
