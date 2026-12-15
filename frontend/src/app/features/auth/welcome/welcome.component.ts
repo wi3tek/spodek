@@ -17,7 +17,6 @@ import { I18nService } from '../../../core/services/i18n.service';
           <img src="/logo.png" alt="ŚPODA•FC" class="logo" />
           <h1>{{ i18n.pick('Witamy oficjalnie', 'Welcome officially') }}</h1>
           <p class="subtitle">
-            {{ i18n.pick('Oficjalnie witamy w ŚPODA•FC,', 'Officially welcome to ŚPODA•FC,') }}
             {{ i18n.pick('Oficjalnie witamy w ', 'Officially welcome to ') }}<strong>ŚPODA•FC</strong>,
             {{ authService.welcomeGivenName() || i18n.pick('Graczu', 'Player') }}!
           </p>

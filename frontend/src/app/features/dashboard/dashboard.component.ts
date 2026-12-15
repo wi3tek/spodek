@@ -42,7 +42,7 @@ export class DashboardComponent implements OnInit {
 
   firstName = computed(() => {
     const full = (this.authService.userName() || '').trim();
-    return full ? full.split(/\s+/)[0] : 'Graczu';
+    return full || 'Graczu';
   });
 
   todayLabel = computed(() => {
