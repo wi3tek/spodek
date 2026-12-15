@@ -26,10 +26,10 @@
       @if (!seasonLogoFailed() && commonService.isSafeImageUrl(seasonEmblemUrl)) {
         <div class="season-masthead-logo-wrap">
           <img
-            [src]="seasonEmblemUrl!"
+            [src]="seasonLogoProxy() ? (commonService.getMediaFallbackUrl(seasonEmblemUrl) || seasonEmblemUrl!) : seasonEmblemUrl!"
             [alt]="season()?.name || i18n.pick('Logo sezonu', 'Season logo')"
             class="season-masthead-logo"
-            (error)="seasonLogoFailed.set(true)"
+            (error)="!seasonLogoProxy() && commonService.getMediaFallbackUrl(seasonEmblemUrl) ? seasonLogoProxy.set(true) : seasonLogoFailed.set(true)"
           />
         </div>
       }

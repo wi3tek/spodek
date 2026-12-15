@@ -108,6 +108,15 @@ export class TeamCrestComponent {
 
   onImageError(event: Event): void {
     const img = event.target as HTMLImageElement | null;
+    const currentSrc = img?.getAttribute('src') || img?.src || '';
+    if (img && img.dataset['proxyTried'] !== '1') {
+      const proxyUrl = this.commonService.getMediaFallbackUrl(currentSrc);
+      if (proxyUrl) {
+        img.dataset['proxyTried'] = '1';
+        img.src = proxyUrl;
+        return;
+      }
+    }
     const fallbackUrl = this.nationalFlagFallbackUrl();
     const primary = this.primaryCrestUrl();
     if (img && fallbackUrl && img.dataset['flagFallbackFor'] !== primary && !primary.endsWith(fallbackUrl)) {

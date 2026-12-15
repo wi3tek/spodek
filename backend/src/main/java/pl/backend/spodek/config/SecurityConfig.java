@@ -50,7 +50,7 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/config"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/public/live/**", "/api/public/health", "/api/public/leagues/share/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/live/**", "/api/public/health", "/api/public/leagues/share/**", "/api/public/media/**").permitAll()
                         .requestMatchers("/api/migration/**", "/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/teams/league/*/quick").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/teams/**").hasRole("ADMIN")

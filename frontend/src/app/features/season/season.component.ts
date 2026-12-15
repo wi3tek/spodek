@@ -157,6 +157,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   });
   tablePanel = viewChild(SeasonTablePanelComponent);
   seasonLogoFailed = signal(false);
+  seasonLogoProxy = signal(false);
 
   showMatchForm = signal(false);
   editingMatch = signal<any | null>(null);
@@ -472,6 +473,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       this.season()?.logoUrl;
       this.season()?.image;
       this.seasonLogoFailed.set(false);
+      this.seasonLogoProxy.set(false);
     });
 
     effect(() => {

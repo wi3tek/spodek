@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { environment } from '../../../environments/environment';
 
 export type PlayerAvatarShape = 'HEXAGON' | 'CIRCLE' | 'SHIELD' | 'SQUIRCLE';
 
@@ -79,6 +80,17 @@ export class CommonService {
     return `linear-gradient(135deg, rgba(53, 33, 16, 0.86) 0%, rgba(74, 46, 22, 0.76) 100%), url("${safeUrl}")`;
   }
 
+  getMediaFallbackUrl(url: string | null | undefined): string | null {
+    if (!this.isSafeImageUrl(url)) {
+      return null;
+    }
+    const trimmed = url!.trim();
+    if (!/^https:\/\//i.test(trimmed) || trimmed.includes('/public/media/image')) {
+      return null;
+    }
+    return `${environment.apiUrl}/public/media/image?url=${encodeURIComponent(trimmed)}`;
+  }
+
   shouldShowCopyToast(): boolean {
     if (typeof window === 'undefined' || !window.matchMedia) {
       return true;
@@ -88,8 +100,16 @@ export class CommonService {
 
   onImageError(event: Event) {
     const img = event.target as HTMLImageElement;
-    const brokenSrc = img.getAttribute('src') || img.src;
-    if (brokenSrc && !brokenSrc.includes('/logo.png')) {
+    const brokenSrc = img.getAttribute('src') || img.src || '';
+    if (img.dataset['proxyTried'] !== '1') {
+      const proxyUrl = this.getMediaFallbackUrl(brokenSrc);
+      if (proxyUrl) {
+        img.dataset['proxyTried'] = '1';
+        img.src = proxyUrl;
+        return;
+      }
+    }
+    if (brokenSrc && !brokenSrc.includes('/logo.png') && !brokenSrc.includes('/public/media/image')) {
       this.failedImageUrls.add(brokenSrc.trim());
     }
     if (!img.src.includes('/logo.png')) {

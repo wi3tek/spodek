@@ -31,12 +31,12 @@ const SHAPE_PATHS: Record<Exclude<PlayerAvatarShape, 'CIRCLE'>, string> = {
         [style.height]="avatarSize() || null"
       >
         <div class="avatar-media">
-          @if (safeImageUrl() && !imageFailed()) {
+          @if (effectiveImageUrl() && !imageFailed()) {
             <img
-              [src]="safeImageUrl()!"
+              [src]="effectiveImageUrl()!"
               [alt]="showAlias() ? '' : alias()"
               class="avatar-img"
-              (error)="imageFailed.set(true)"
+              (error)="onAvatarError()"
             />
           } @else {
             <div class="avatar-placeholder" aria-hidden="true">
@@ -192,6 +192,7 @@ export class PlayerAvatarComponent {
   shape = input<PlayerAvatarShape | null>(null);
 
   imageFailed = signal(false);
+  useMediaProxy = signal(false);
 
   effectiveShape = computed<PlayerAvatarShape>(
     () => this.shape() ?? this.commonService.playerAvatarShape(),
@@ -200,6 +201,15 @@ export class PlayerAvatarComponent {
   safeImageUrl = computed<string | null>(() => {
     const raw = this.imageUrl();
     return this.commonService.isSafeImageUrl(raw) ? raw!.trim() : null;
+  });
+
+  effectiveImageUrl = computed<string | null>(() => {
+    const safe = this.safeImageUrl();
+    if (!safe) return null;
+    if (this.useMediaProxy()) {
+      return this.commonService.getMediaFallbackUrl(safe) ?? safe;
+    }
+    return safe;
   });
 
   borderPath = computed<string | null>(() => {
@@ -229,6 +239,16 @@ export class PlayerAvatarComponent {
     effect(() => {
       this.imageUrl();
       this.imageFailed.set(false);
+      this.useMediaProxy.set(false);
     });
+  }
+
+  onAvatarError(): void {
+    const safe = this.safeImageUrl();
+    if (!this.useMediaProxy() && safe && this.commonService.getMediaFallbackUrl(safe)) {
+      this.useMediaProxy.set(true);
+      return;
+    }
+    this.imageFailed.set(true);
   }
 }
