@@ -24,7 +24,7 @@ import { I18nService } from '../../../core/services/i18n.service';
 
         <div class="nickname-section">
           <label for="welcome-nickname">
-            {{ i18n.pick('Wybierz unikalny alias w aplikacji', 'Choose your unique in-app nickname') }}
+            {{ i18n.pick('Wybierz godny alias w aplikacji', 'Choose your unique in-app nickname') }}
           </label>
           <p class="privacy-note">
             {{ i18n.pick(
@@ -56,7 +56,7 @@ import { I18nService } from '../../../core/services/i18n.service';
           />
           <div class="switch-text">
             <strong>{{ i18n.pick('Pozwalaj dodawać mnie do lig przez wyszukiwarkę', 'Allow organizers to add me to leagues via search') }}</strong>
-            <span>{{ i18n.pick('Gdy wyłączone, inni organizatorzy nie zobaczą Twojego konta przy dodawaniu graczy (nadal możesz dołączać kodem).', 'When disabled, other organizers will not see your account when adding players (you can still join via code).') }}</span>
+            <span>{{ i18n.pick('Gdy wyłączone, organizatorzy nie znajdą Cię w wyszukiwarce przy dopisywaniu do składu (nadal wbijesz przez kod sezonu).', 'When disabled, other organizers will not see your account when adding players (you can still join via code).') }}</span>
           </div>
         </label>
 
@@ -76,14 +76,14 @@ import { I18nService } from '../../../core/services/i18n.service';
               @if (i18n.lang() === 'en') {
                 <strong>Ready for leagues:</strong> join leagues, track match history, ELO rating, stats &amp; friends.
               } @else {
-                <strong>Gra w ligach:</strong> dołączaj do lig, zbieraj statystyki, historię meczów i zapraszaj znajomych.
+                <strong>Gra w ligach:</strong> dołączaj do lig, zbieraj statystyki, historię meczów i <span style="text-decoration: line-through;">wyzywaj</span> zapraszaj znajomych.
               }
             </li>
             <li>
               @if (i18n.lang() === 'en') {
                 <strong>Played before as a guest?</strong> Ask your friend (the guest’s manager) to transfer that profile in <strong>Friends</strong> / <strong>Profile</strong>.
               } @else {
-                <strong>Grałeś wcześniej u znajomego?</strong> Poproś twórcę gościa o przekazanie profilu gracza w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
+                <strong>Grałeś wcześniej u kumpla jako gość?</strong> Poproś twórcę gościa o przekazanie profilu w zakładce <strong>Znajomi</strong> / <strong>Profil</strong> — cała historia i ELO przejdą na Ciebie.
               }
             </li>
           </ul>

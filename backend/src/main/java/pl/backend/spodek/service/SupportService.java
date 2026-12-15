@@ -234,9 +234,9 @@ public class SupportService {
         notificationService.createAndPush(
                 userId,
                 AppNotification.TYPE_ACCOUNT_LINKED,
-                "Konto potwierdzone i powiązane",
-                "Twoje konto zostało zweryfikowane, a gracz " + saved.getAlias()
-                        + " został pozytywnie podpięty. Przeloguj się (wyloguj i zaloguj ponownie), aby zobaczyć pełną zmianę oraz swoje ligi.",
+                "🎉 Witamy oficjalnie na Śpodzie!",
+                "Twoje konto przeszło weryfikację, a gracz " + saved.getAlias()
+                        + " został podpięty. Wyloguj się i zaloguj ponownie, żeby odblokować pełnię swoich lig i statystyk.",
                 null,
                 null,
                 "/dashboard"

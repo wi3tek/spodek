@@ -30,7 +30,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
             </h1>
             <p class="lead">
               {{ i18n.pick(
-                'Krótki i prosty przewodnik po funkcjach aplikacji — od szybkiego meczu na kanapie po własne ligi i statystyki.',
+                'Śpodowski przewodnik po wirtualnej murawie — od szybkiego meczu na kanapie po własne ligi, ELO i statystyki.',
                 'A short, simple guide to app features — from a quick couch match to custom leagues and stats.'
               ) }}
             </p>
@@ -229,7 +229,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
                   <strong>Użytkownik (FREE / PRO)</strong> — może zakładać własne ligi i sezony,
                   komentować aktywne mecze, zapraszać znajomych oraz opcjonalnie posiadać
                   <strong>1 własny profil gracza (1:1)</strong> (możesz też być wyłącznie organizatorem
-                  dla gości i nie grać osobiście). Limity lig, sezonów, składu, gości, edytorów i
+                  dla gości i nie psuć sobie statystyk). Limity lig, sezonów, składu, gości, edytorów i
                   dziennej liczby meczów zależą od planu (tabela poniżej).
                 </li>
                 <li>
@@ -249,7 +249,7 @@ import { APP_VERSION } from '../../core/constants/app-version';
               <h2>3. Prywatność, składy ligi i obserwowanie</h2>
               <p>
                 Każda liga może być <strong>Prywatna</strong> (widoczna wyłącznie dla właściciela,
-                edytorów, uczestników i osób z zaproszeniem) albo <strong>Publiczna</strong>. Ligi
+                edytorów, uczestników i osób z zaproszeniem — pełna konspiracja) albo <strong>Publiczna</strong>. Ligi
                 publiczne pojawiają się na Dashboardzie każdego zalogowanego użytkownika — kliknij
                 <strong><app-spoda-icon name="star" [size]="14" /> Obserwuj</strong> lub dołącz
                 8-znakowym kodem, aby mieć je pod ręką.

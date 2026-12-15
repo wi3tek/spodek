@@ -83,7 +83,7 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
                     'Finał został rozstrzygnięty. Możesz zamknąć overlay i zostawić puchar aktywny lub od razu go zakończyć.',
                     'The final is decided. You can close this banner and keep the cup active, or finish the cup now.'
                   )
-                : i18n.pick('Finał został rozstrzygnięty!', 'The cup final has been decided!')
+                : i18n.pick('Finał rozstrzygnięty — gratulacje!', 'The cup final has been decided!')
             }}
           </p>
 
@@ -94,7 +94,7 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
               [disabled]="finishing()"
               (click)="closeOut.emit()"
             >
-              {{ i18n.pick('SUPER!', 'AWESOME!') }}
+              {{ i18n.pick('LEGANCKO, TEGO!', 'AWESOME!') }}
             </button>
 
             @if (canFinish()) {

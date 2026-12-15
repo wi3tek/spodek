@@ -95,7 +95,7 @@ const AUTO_CLOSE_MS = 10000;
           </div>
           <div class="footer-actions">
             <span class="countdown-text">
-              {{ i18n.pick('Zamknięcie za', 'Closing in') }} {{ remainingSeconds() }}s
+              {{ i18n.pick('Zamykamy za', 'Closing in') }} {{ remainingSeconds() }}s
             </span>
             <button type="button" class="btn btn--primary btn--sm" (click)="closeOut.emit()">
               {{ i18n.pick('Zamknij', 'Close') }}
@@ -494,7 +494,7 @@ export class MilestoneConfettiModalComponent implements AfterViewInit, OnDestroy
       case 'DUO_TEAM_GOALS':
         return `${ev.playerAlias} zdobyli ${ev.threshold}. gola drużyny!`;
       default:
-        return `${ev.playerAlias} osiągnął kamień milowy (${ev.threshold})!`;
+        return `${ev.playerAlias} coś tam sobie zdobył (${ev.threshold})!`;
     }
   }
 

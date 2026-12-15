@@ -1914,7 +1914,7 @@ public class StatsService {
                     MatchTracker tr = fav.getValue();
                     String clubName = t.getNamePl() != null && !t.getNamePl().isBlank() ? t.getNamePl() : t.getName();
                     facts.add(new FunFact(
-                            "Ulubiony klub kariery",
+                            "Własna drużyna",
                             "Najczęściej wybierany zespół na kanapie.",
                             "👕",
                             List.of(new FunFact.FunFactItem(
@@ -1926,7 +1926,7 @@ public class StatsService {
 
         if (bestWinStreak >= 2 || bestUnbeatenStreak >= 3) {
             facts.add(new FunFact(
-                    "Seria na fali",
+                    "Śpodowskie serie",
                     "Rekordowe passy bez porażki i zwycięstw z rzędu.",
                     "🔥",
                     List.of(
@@ -1962,8 +1962,8 @@ public class StatsService {
                     String partnerAlias = playersMap.get(topPartner.getKey()).getAlias();
                     MatchTracker tr = topPartner.getValue();
                     facts.add(new FunFact(
-                            "Zgrany duet",
-                            "Partner, z którym " + player.getAlias() + " grał najczęściej w jednej drużynie.",
+                            "Nierozłączny duet",
+                            "Sprawdzony kompan z murawy — z nim " + player.getAlias() + " dzielił boisko najczęściej.",
                             "🤝",
                             List.of(new FunFact.FunFactItem(
                                     partnerAlias,

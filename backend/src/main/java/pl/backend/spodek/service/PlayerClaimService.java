@@ -69,8 +69,9 @@ public class PlayerClaimService {
 
         PlayerClaimRequest saved = createRequest(guest, PlayerClaimRequest.DIRECTION_PUSH, me.getId(), claimant.getId(), chosenAlias);
         notify(claimant.getId(), AppNotification.TYPE_PLAYER_CLAIM_REQUEST,
-                "Zaproszenie do przejęcia profilu",
-                me.getName() + " zaprasza Cię do przejęcia profilu gracza " + guest.getAlias() + ".");
+                "🪪 Czas wyjść z szafy — przejmij profil",
+                me.getName() + " zaprasza Cię do przejęcia profilu gracza " + guest.getAlias()
+                        + ".");
         return toResponse(saved);
     }
 

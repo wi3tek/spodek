@@ -184,7 +184,7 @@
         } @else {
         <div class="empty-box">
           <span class="empty-icon"><app-spoda-icon name="stadium" [size]="28" /></span>
-          <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi.', 'You are not in any league yet.') }}</p>
+          <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi. Czas to zmienić!', 'You are not in any league yet.') }}</p>
           @if (authService.canPlayOrOrganize()) {
           <button type="button" class="btn btn--primary btn--sm" (click)="openCreateLeagueModal()">
             <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz pierwszą ligę', 'Create your first league') }}

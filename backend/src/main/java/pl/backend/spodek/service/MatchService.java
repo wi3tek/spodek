@@ -233,8 +233,8 @@ public class MatchService {
             if (!recipientUserIds.isEmpty() && !milestoneMessages.isEmpty()) {
                 String link = "/season/" + finishedMatch.getSeasonId();
                 String title = isCupMatch
-                        ? "🏆 Kamień milowy (Puchar) — " + leagueName
-                        : "🏆 Kamień milowy — " + leagueName;
+                        ? "🏆 Jakieśtam osiągnięcie (Puchar) — " + leagueName
+                        : "🏆 Jakieśtam osiągnięcie — " + leagueName;
                 for (String text : milestoneMessages) {
                     for (String uid : recipientUserIds) {
                         notificationService.createAndPush(
@@ -251,7 +251,7 @@ public class MatchService {
             }
             return Collections.unmodifiableList(milestoneEvents);
         } catch (Exception ex) {
-            log.warn("Nie udało się sprawdzić kamieni milowych dla meczu {}: {}", finishedMatch.getId(), ex.getMessage());
+            log.warn("Nie udało się sprawdzić osiągnięć dla meczu {}: {}", finishedMatch.getId(), ex.getMessage());
             return List.of();
         }
     }
