@@ -55,7 +55,8 @@ public class PlayerLinkService {
         player.setClaimedAt(null);
         Player saved = playerRepository.save(player);
         evictCaches();
-        log.info("🔓 Profil {} odpięty od konta {} (nowy opiekun: {})", saved.getId(), saved.getPreviousUserId(), newManagerId);
+        log.info("🔓 Profil {} odpięty od konta {} (nowy właściciel: {})", saved.getId(), saved.getPreviousUserId(),
+                newManagerId);
         return saved;
     }
 

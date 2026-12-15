@@ -132,10 +132,8 @@ export class LeagueSeasonsComponent implements OnInit {
       if (statusFilter === 'ACTIVE' && s.status !== 'ACTIVE') {
         return false;
       }
-      if (statusFilter === 'FINISHED' && s.status !== 'FINISHED') {
-        return false;
-      }
-      return true;
+      return !(statusFilter === 'FINISHED' && s.status !== 'FINISHED');
+
     });
   });
 
@@ -732,7 +730,7 @@ export class LeagueSeasonsComponent implements OnInit {
 
   getGuestBadgeLabel(p: LeaguePlayerEntry): string {
     if (p.managedByAlias) {
-      return this.i18n.pick(`Gość • opiekun: ${p.managedByAlias}`, `Guest • manager: ${p.managedByAlias}`);
+      return this.i18n.pick(`Gość • ${p.managedByAlias}`, `Guest • ${p.managedByAlias}`);
     }
     return this.i18n.pick('Gość • bez opiekuna', 'Guest • no manager');
   }

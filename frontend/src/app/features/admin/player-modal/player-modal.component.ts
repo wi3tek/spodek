@@ -108,7 +108,7 @@ export class PlayerModalComponent implements OnInit {
   duplicateWarningLabel(item: LeagueAddablePlayer): string {
     if (item.type === 'GUEST') {
       const manager = item.managedByAlias
-        ? this.i18n.pick(`opiekun: ${item.managedByAlias}`, `manager: ${item.managedByAlias}`)
+        ? this.i18n.pick(`właściciel: ${item.managedByAlias}`, `manager: ${item.managedByAlias}`)
         : this.i18n.pick('bez opiekuna', 'no manager');
       return this.i18n.pick(
         `Istnieje już: ${item.name} (gość, ${manager})`,

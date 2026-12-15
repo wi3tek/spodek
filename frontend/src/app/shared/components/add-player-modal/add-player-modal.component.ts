@@ -172,8 +172,8 @@ export class AddPlayerModalComponent implements OnInit {
   guestMetaLabel(item: LeagueAddablePlayer): string {
     if (item.managedByAlias) {
       return this.i18n.pick(
-        `gość · opiekun: ${item.managedByAlias}`,
-        `guest · manager: ${item.managedByAlias}`,
+        `gość · ${item.managedByAlias}`,
+        `guest · ${item.managedByAlias}`,
       );
     }
     return this.i18n.pick('gość', 'guest');
