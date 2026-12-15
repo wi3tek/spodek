@@ -35,6 +35,7 @@
                 [src]="commonService.getLogoUrl(logoUrl())"
                 (error)="commonService.onImageError($event)"
                 alt=""
+                referrerpolicy="no-referrer"
                 class="page-logo"
               />
             }
@@ -47,6 +48,7 @@
             [src]="commonService.getLogoUrl(logoUrl())"
             (error)="commonService.onImageError($event)"
             alt="Logo"
+            referrerpolicy="no-referrer"
             class="app-logo"
           />
           <h1 class="app-title">{{ title() }}</h1>

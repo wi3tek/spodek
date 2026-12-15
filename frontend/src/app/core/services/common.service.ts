@@ -14,8 +14,8 @@ export function normalizePlayerAvatarShape(raw: string | null | undefined): Play
   providedIn: 'root',
 })
 export class CommonService {
-  private readonly unsafeUrlChars = /[\s"'()<>\\`]/;
-  private readonly failedImageUrls = new Set<string>();
+  private readonly unsafeUrlChars = /[\s"'<>\\`]/;
+  private readonly unsafeCssUrlChars = /[\s"'()<>\\`]/;
   public readonly useTeamShield = signal<boolean>(false);
   public readonly cupEnabled = signal<boolean>(false);
   public readonly playerAvatarShape = signal<PlayerAvatarShape>('HEXAGON');
@@ -26,8 +26,7 @@ export class CommonService {
     if (
       !trimmed ||
       trimmed.length > 1024 ||
-      this.unsafeUrlChars.test(trimmed) ||
-      this.failedImageUrls.has(trimmed)
+      this.unsafeUrlChars.test(trimmed)
     ) {
       return false;
     }
@@ -64,7 +63,7 @@ export class CommonService {
   }
 
   getSafeCssBackground(url: string | null | undefined): string | null {
-    if (!this.isSafeImageUrl(url)) {
+    if (!this.isSafeImageUrl(url) || this.unsafeCssUrlChars.test(url!.trim())) {
       return null;
     }
     const safeUrl = url!.trim();
@@ -72,7 +71,7 @@ export class CommonService {
   }
 
   getMastheadWatermark(url: string | null | undefined): string | null {
-    if (!this.isSafeImageUrl(url)) {
+    if (!this.isSafeImageUrl(url) || this.unsafeCssUrlChars.test(url!.trim())) {
       return null;
     }
     const safeUrl = url!.trim();
@@ -88,10 +87,10 @@ export class CommonService {
 
   onImageError(event: Event) {
     const img = event.target as HTMLImageElement;
-    const brokenSrc = img.getAttribute('src') || img.src;
-    if (brokenSrc && !brokenSrc.includes('/logo.png')) {
-      this.failedImageUrls.add(brokenSrc.trim());
+    if (img.dataset['fallbackApplied'] === '1') {
+      return;
     }
+    img.dataset['fallbackApplied'] = '1';
     if (!img.src.includes('/logo.png')) {
       img.src = '/logo.png';
     }

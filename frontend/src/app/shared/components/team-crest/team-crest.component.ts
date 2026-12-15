@@ -37,6 +37,7 @@ import { extractTeamShield } from '../team-shield/team-shield-svg.util';
         [alt]="resolvedAlt()"
         [style.width.px]="size()"
         [style.height.px]="size()"
+        referrerpolicy="no-referrer"
         class="crest-fallback-img"
       />
     }

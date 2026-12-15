@@ -29,6 +29,7 @@
             [src]="seasonEmblemUrl!"
             [alt]="season()?.name || i18n.pick('Logo sezonu', 'Season logo')"
             class="season-masthead-logo"
+            referrerpolicy="no-referrer"
             (error)="seasonLogoFailed.set(true)"
           />
         </div>

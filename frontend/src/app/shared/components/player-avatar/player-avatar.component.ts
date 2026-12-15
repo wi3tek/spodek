@@ -36,6 +36,7 @@ const SHAPE_PATHS: Record<Exclude<PlayerAvatarShape, 'CIRCLE'>, string> = {
               [src]="safeImageUrl()!"
               [alt]="showAlias() ? '' : alias()"
               class="avatar-img"
+              referrerpolicy="no-referrer"
               (error)="imageFailed.set(true)"
             />
           } @else {
