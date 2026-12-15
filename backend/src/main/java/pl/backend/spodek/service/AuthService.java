@@ -95,7 +95,8 @@ public class AuthService {
                 googleClientId,
                 localLoginEnabled,
                 appSettingsService.isUseTeamShield(),
-                cupEnabled
+                cupEnabled,
+                appSettingsService.getPlayerAvatarShape()
         );
     }
 
@@ -243,6 +244,9 @@ public class AuthService {
         });
         aliasPolicyService.changeGlobalAlias(user, player, nickname);
 
+        if (request.allowLeagueAutoAdd() != null) {
+            user.setAllowLeagueAutoAdd(request.allowLeagueAutoAdd());
+        }
         user.setOnboardingCompleted(true);
         if (user.hasLegacyPlayerRole() || user.getRole() == null || user.getRole().isBlank()) {
             user.setRole(AppUser.ROLE_USER);
@@ -254,7 +258,8 @@ public class AuthService {
     }
 
     public LoginResponse issueSession(AppUser user, HttpServletResponse response) {
-        return issueSession(user, null, response);
+        String oneTimeGivenName = !user.isOnboardingDone() ? user.getFirstName() : null;
+        return issueSession(user, oneTimeGivenName, response);
     }
 
     public LoginResponse issueSession(AppUser user, String givenName, HttpServletResponse response) {
@@ -273,6 +278,7 @@ public class AuthService {
                 user.isOnboardingDone(),
                 user.getWatchedLeagueIdsSafe(),
                 user.getAvatarUrl(),
+                user.isAllowLeagueAutoAdd(),
                 jwtService.getExpirationSeconds()
         );
     }
@@ -290,6 +296,11 @@ public class AuthService {
         }
         if (existing.getAuthProvider() == null || existing.getAuthProvider().isBlank()) {
             existing.setAuthProvider("GOOGLE");
+            changed = true;
+        }
+        if (googleUser.givenName() != null && !googleUser.givenName().isBlank()
+                && !googleUser.givenName().equals(existing.getFirstName())) {
+            existing.setFirstName(googleUser.givenName());
             changed = true;
         }
         if (googleUser.pictureUrl() != null && !googleUser.pictureUrl().equals(existing.getAvatarUrl())) {
@@ -318,9 +329,11 @@ public class AuthService {
         AppUser user = AppUser.builder()
                 .email(googleUser.email())
                 .name(tempTechnicalName)
+                .firstName(googleUser.givenName())
                 .role(shouldBeAdmin ? AppUser.ROLE_ADMIN : AppUser.ROLE_USER)
                 .plan(shouldBeAdmin ? AppUser.PLAN_PRO : AppUser.PLAN_FREE)
                 .onboardingCompleted(shouldBeAdmin)
+                .allowLeagueAutoAdd(true)
                 .authProvider("GOOGLE")
                 .googleSub(googleUser.sub())
                 .avatarUrl(googleUser.pictureUrl())

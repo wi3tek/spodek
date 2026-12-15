@@ -210,7 +210,7 @@ public class AdminService {
     public Player savePlayer(Player player) {
         AppUser currentUser = accessService.getCurrentUser();
 
-        String cleanAlias = InputSanitizer.trimBounded(player.getAlias(), "Ksywka gracza", 40, true);
+        String cleanAlias = InputSanitizer.trimBounded(player.getAlias(), "Ksywka gracza", AliasPolicyService.MAX_ALIAS_LENGTH, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(player.getImageUrl(), "URL avatara gracza", 1024);
 
         if (player.getId() != null && !player.getId().isBlank()) {
@@ -272,6 +272,9 @@ public class AdminService {
         guestManagementService.assertCanManageMore(currentUser);
         player.setManagedByUserId(currentUser.getId());
         assertAliasUnique(cleanAlias, player);
+        if (targetRosterLeague != null) {
+            leaguePlayerAliasService.assertAliasAvailableInLeague(targetRosterLeague.getId(), null, cleanAlias);
+        }
         Player saved = playerRepository.save(player);
         if (targetRosterLeague != null && targetRosterLeague.getRosterPlayerIdsSafe().add(saved.getId())) {
             leagueRepository.save(targetRosterLeague);
@@ -341,6 +344,22 @@ public class AdminService {
         boolean linked = candidate.getUserId() != null && !candidate.getUserId().isBlank();
         String managerId = candidate.getManagedByUserId() == null || candidate.getManagedByUserId().isBlank()
                 ? null : candidate.getManagedByUserId();
+
+        if (!linked && managerId != null) {
+            boolean matchesManagerAccount = userRepository.findById(managerId)
+                    .map(AppUser::getName)
+                    .map(Player::normalizeAlias)
+                    .map(normalized::equals)
+                    .orElse(false);
+            boolean matchesManagerPlayer = playerRepository.findFirstByUserId(managerId)
+                    .map(Player::getAlias)
+                    .map(Player::normalizeAlias)
+                    .map(normalized::equals)
+                    .orElse(false);
+            if (matchesManagerAccount || matchesManagerPlayer) {
+                throw new IllegalStateException("Nie możesz utworzyć gościa o takiej samej nazwie jak Twoje konto ('" + alias.trim() + "').");
+            }
+        }
 
         List<Player> sameAlias = linked
                 ? playerRepository.findByAliasNormalizedAndUserIdIsNotNull(normalized)

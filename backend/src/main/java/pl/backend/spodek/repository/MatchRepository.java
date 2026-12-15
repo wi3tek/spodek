@@ -42,6 +42,9 @@ public interface MatchRepository extends MongoRepository<Match, String> {
 
     List<Match> findByLeagueIdAndFinished(String leagueId, boolean finished);
 
+    @Query(value = "{ 'leagueId': ?0 }", fields = "{ '_id': 1, 'createdAt': 1 }")
+    List<Match> findLeagueMatchChronology(String leagueId);
+
     boolean existsBySeasonId(String seasonId);
 
     long countByLeagueIdAndCreatedAtGreaterThanEqual(String leagueId, LocalDateTime since);

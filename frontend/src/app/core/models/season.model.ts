@@ -30,6 +30,7 @@ export interface CupEntry {
   teamId?: string | null;
   displayName: string;
   playerIds: string[];
+  playerImageUrls?: string[];
   seed?: number | null;
   groupOrder?: number | null;
   sourceRank?: number | null;
@@ -135,6 +136,7 @@ export interface CupStandingRow {
   shield?: any | null;
   displayName: string;
   playerIds: string[];
+  playerImageUrls?: string[];
   seed?: number | null;
   position: number;
   played: number;
@@ -174,6 +176,7 @@ export interface CupCrossGroupRow {
   shield?: any | null;
   displayName: string;
   playerIds: string[];
+  playerImageUrls?: string[];
   seed?: number | null;
   played: number;
   wins: number;
@@ -289,6 +292,8 @@ export interface CupBracketSlotViewDto {
   awayName?: string | null;
   homePlayerIds: string[];
   awayPlayerIds: string[];
+  homePlayerImageUrls?: string[];
+  awayPlayerImageUrls?: string[];
   homeBye: boolean;
   awayBye: boolean;
   walkover: boolean;
@@ -378,6 +383,7 @@ export interface CupScheduleEntryDto {
   shield?: any | null;
   displayName: string;
   playerIds: string[];
+  playerImageUrls?: string[];
 }
 
 export interface CupGroupFixtureDto {

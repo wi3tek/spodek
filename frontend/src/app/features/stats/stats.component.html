@@ -125,7 +125,7 @@
             @for (entry of statsData()!.leaderboards.topScorers; track entry.alias; let i = $index) {
             <li [class.top-three]="i < 3">
               <span class="rank">{{ i + 1 }}.</span>
-              <span class="name">{{ entry.alias }}</span>
+              <span class="name" [class.is-name-medium]="entry.alias.length >= 15 && entry.alias.length < 20" [class.is-name-compact]="entry.alias.length >= 20" [title]="entry.alias">{{ entry.alias }}</span>
               <span class="value">{{ entry.value }}</span>
             </li>
             }
@@ -142,7 +142,7 @@
             @for (entry of statsData()!.leaderboards.topAssists; track entry.alias; let i = $index) {
             <li [class.top-three]="i < 3">
               <span class="rank">{{ i + 1 }}.</span>
-              <span class="name">{{ entry.alias }}</span>
+              <span class="name" [class.is-name-medium]="entry.alias.length >= 15 && entry.alias.length < 20" [class.is-name-compact]="entry.alias.length >= 20" [title]="entry.alias">{{ entry.alias }}</span>
               <span class="value">{{ entry.value }}</span>
             </li>
             }
@@ -159,7 +159,7 @@
             @for (entry of statsData()!.leaderboards.yellowCards; track entry.alias; let i = $index) {
             <li>
               <span class="rank">{{ i + 1 }}.</span>
-              <span class="name">{{ entry.alias }}</span>
+              <span class="name" [class.is-name-medium]="entry.alias.length >= 15 && entry.alias.length < 20" [class.is-name-compact]="entry.alias.length >= 20" [title]="entry.alias">{{ entry.alias }}</span>
               <span class="value">{{ entry.value }}</span>
             </li>
             }
@@ -176,7 +176,7 @@
             @for (entry of statsData()!.leaderboards.redCards; track entry.alias; let i = $index) {
             <li>
               <span class="rank">{{ i + 1 }}.</span>
-              <span class="name">{{ entry.alias }}</span>
+              <span class="name" [class.is-name-medium]="entry.alias.length >= 15 && entry.alias.length < 20" [class.is-name-compact]="entry.alias.length >= 20" [title]="entry.alias">{{ entry.alias }}</span>
               <span class="value red-alert">{{ entry.value }}</span>
             </li>
             }
@@ -301,7 +301,7 @@
                 <tbody>
                 @for (p of sortedPlayedWith(); track p.opponentOrPartnerAlias) {
                 <tr>
-                  <td><strong>{{ p.opponentOrPartnerAlias }}</strong></td>
+                  <td><strong class="rel-player-name" [class.is-name-medium]="p.opponentOrPartnerAlias.length >= 15 && p.opponentOrPartnerAlias.length < 20" [class.is-name-compact]="p.opponentOrPartnerAlias.length >= 20" [title]="p.opponentOrPartnerAlias">{{ p.opponentOrPartnerAlias }}</strong></td>
                   <td class="center">{{ p.matches }}</td>
                   <td class="center win-color">{{ (p.wins / p.matches * 100) | number:'1.0-0' }}%</td>
                   <td class="center draw-color">{{ (p.draws / p.matches * 100) | number:'1.0-0' }}%</td>
@@ -345,7 +345,7 @@
                 <tbody>
                 @for (p of sortedPlayedAgainst(); track p.opponentOrPartnerAlias) {
                 <tr>
-                  <td><strong>{{ p.opponentOrPartnerAlias }}</strong></td>
+                  <td><strong class="rel-player-name" [class.is-name-medium]="p.opponentOrPartnerAlias.length >= 15 && p.opponentOrPartnerAlias.length < 20" [class.is-name-compact]="p.opponentOrPartnerAlias.length >= 20" [title]="p.opponentOrPartnerAlias">{{ p.opponentOrPartnerAlias }}</strong></td>
                   <td class="center">{{ p.matches }}</td>
                   <td class="center win-color">{{ (p.wins / p.matches * 100) | number:'1.0-0' }}%</td>
                   <td class="center draw-color">{{ (p.draws / p.matches * 100) | number:'1.0-0' }}%</td>
@@ -412,7 +412,7 @@
           <div class="form-row">
             <div class="player-info">
               <div class="player-header-row">
-                <span class="player-name">{{ player.alias }}</span>
+                <span class="player-name" [class.is-name-medium]="player.alias.length >= 15 && player.alias.length < 20" [class.is-name-compact]="player.alias.length >= 20" [title]="player.alias">{{ player.alias }}</span>
                 <span class="player-elo">⚡ {{ player.currentElo | number:'1.0-0' }}</span>
               </div>
               <div class="player-elo-history">

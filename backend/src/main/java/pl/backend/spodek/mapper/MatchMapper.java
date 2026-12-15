@@ -26,18 +26,37 @@ public interface MatchMapper {
             Map<String, Player> playerMap,
             Map<String, String> leagueAliases
     ) {
+        return toDto(match, teamMap, playerMap, leagueAliases, Map.of());
+    }
+
+    default MatchDTO toDto(
+            Match match,
+            Map<String, Team> teamMap,
+            Map<String, Player> playerMap,
+            Map<String, String> leagueAliases,
+            Map<String, Integer> leagueMatchNumbers
+    ) {
         if (match == null) {
             return null;
         }
-        return toDtoInternal(match, teamMap, playerMap, leagueAliases);
+        return toDtoInternal(match, teamMap, playerMap, leagueAliases, leagueMatchNumbers);
     }
 
+    @Mapping(target = "leagueMatchNumber", expression = "java(resolveLeagueMatchNumber(match, leagueMatchNumbers))")
     MatchDTO toDtoInternal(
             Match match,
             @Context Map<String, Team> teamMap,
             @Context Map<String, Player> playerMap,
-            @Context Map<String, String> leagueAliases
+            @Context Map<String, String> leagueAliases,
+            @Context Map<String, Integer> leagueMatchNumbers
     );
+
+    default Integer resolveLeagueMatchNumber(Match match, Map<String, Integer> leagueMatchNumbers) {
+        if (match == null || match.getId() == null || leagueMatchNumbers == null) {
+            return null;
+        }
+        return leagueMatchNumbers.get(match.getId());
+    }
 
     default MatchDTO.SideDTO toSideDto(
             Match.MatchSide side,
@@ -68,6 +87,7 @@ public interface MatchMapper {
 
     @Mapping(target = "playerId", expression = "java(resolvePlayerId(stats, playerMap))")
     @Mapping(target = "alias", expression = "java(resolvePlayerAlias(stats, playerMap))")
+    @Mapping(target = "imageUrl", expression = "java(resolvePlayerImageUrl(stats, playerMap))")
     MatchDTO.PlayerInfoDTO toPlayerInfoDto(Match.PlayerStats stats, @Context Map<String, Player> playerMap);
 
     default String resolvePlayerId(Match.PlayerStats stats, Map<String, Player> playerMap) {
@@ -84,5 +104,13 @@ public interface MatchMapper {
         }
         Player player = playerMap.get(stats.getPlayerId());
         return player != null ? player.getAlias() : "Anonim";
+    }
+
+    default String resolvePlayerImageUrl(Match.PlayerStats stats, Map<String, Player> playerMap) {
+        if (stats.getPlayerId() == null || playerMap == null) {
+            return null;
+        }
+        Player player = playerMap.get(stats.getPlayerId());
+        return player != null ? player.getImageUrl() : null;
     }
 }

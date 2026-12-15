@@ -60,4 +60,12 @@ public final class AdminUserDtos {
     public record TeamShieldSettingsResponse(
             boolean useTeamShield
     ) {}
+
+    public record UpdatePlayerAvatarShapeRequest(
+            @NotBlank(message = "Kształt avatara jest wymagany") String playerAvatarShape
+    ) {}
+
+    public record PlayerAvatarShapeSettingsResponse(
+            String playerAvatarShape
+    ) {}
 }

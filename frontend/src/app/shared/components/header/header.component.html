@@ -132,6 +132,21 @@
       </button>
 
       <button
+        type="button"
+        class="btn-header-icon btn-christmas-toggle"
+        [class.active]="themeService.isChristmasMode()"
+        (click)="themeService.toggleChristmasTheme()"
+        [title]="themeService.isChristmasMode() ? i18n.pick('Wyłącz motyw świąteczny', 'Disable Christmas theme') : i18n.pick('Włącz motyw świąteczny', 'Enable Christmas theme')"
+        [attr.aria-label]="themeService.isChristmasMode() ? i18n.pick('Wyłącz motyw świąteczny', 'Disable Christmas theme') : i18n.pick('Włącz motyw świąteczny', 'Enable Christmas theme')"
+        [attr.aria-pressed]="themeService.isChristmasMode()"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2v20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07M2 12h20" />
+          <path d="m9 4 3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3" />
+        </svg>
+      </button>
+
+      <button
         class="btn-header-icon"
         (click)="themeService.toggleTheme()"
         [title]="themeService.isDarkMode() ? i18n.t('theme.toLight') : i18n.t('theme.toDark')"
@@ -354,6 +369,13 @@
       } @else {
         <app-spoda-icon name="moon" [size]="17" /> {{ i18n.t('theme.toDark') }}
       }
+    </button>
+    <button type="button" class="drawer-link" [class.active]="themeService.isChristmasMode()" (click)="themeService.toggleChristmasTheme(); closeMobileMenu()">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2v20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07M2 12h20" />
+        <path d="m9 4 3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3" />
+      </svg>
+      {{ themeService.isChristmasMode() ? i18n.pick('Motyw świąteczny: Wł.', 'Christmas theme: On') : i18n.pick('Motyw świąteczny: Wył.', 'Christmas theme: Off') }}
     </button>
     @if (!isStandalone() && (installPrompt() || isIOS())) {
       <button type="button" class="drawer-link drawer-pwa-btn" (click)="installPWA(); closeMobileMenu()">

@@ -76,7 +76,7 @@ public class PlayerSelfService {
             throw new IllegalStateException("Masz już swój profil gracza. Konto może mieć tylko jeden profil.");
         }
 
-        String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
+        String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", AliasPolicyService.MAX_ALIAS_LENGTH, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
 
         Player player = new Player();
@@ -113,7 +113,7 @@ public class PlayerSelfService {
             throw new AccessDeniedException("Możesz edytować wyłącznie własnego gracza");
         }
 
-        String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", 40, true);
+        String cleanAlias = InputSanitizer.trimBounded(request.alias(), "Ksywka gracza", AliasPolicyService.MAX_ALIAS_LENGTH, true);
         String cleanImageUrl = InputSanitizer.normalizeHttpUrl(request.imageUrl(), "URL avatara gracza", 1024);
 
         Player saved;

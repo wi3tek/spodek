@@ -22,7 +22,8 @@ public record MatchDTO(
         Integer penaltyHomeGoals,
         Integer penaltyAwayGoals,
         String penaltyWinnerSide,
-        String createdBy
+        String createdBy,
+        Integer leagueMatchNumber
 ) {
     public record SideDTO(
             String assetId,
@@ -37,6 +38,7 @@ public record MatchDTO(
     public record PlayerInfoDTO(
             String playerId,
             String alias,
+            String imageUrl,
             int goals,
             int ownGoals,
             int assists,

@@ -27,12 +27,13 @@ import { SeasonService } from '../../../core/services/season.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
+import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { CupTieResolutionModalComponent } from './cup-tie-resolution-modal.component';
 
 @Component({
   selector: 'app-cup-standings-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent, CupTieResolutionModalComponent],
+  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent, PlayerAvatarComponent, CupTieResolutionModalComponent],
   templateUrl: './cup-standings-panel.component.html',
   styleUrls: ['./cup-standings-panel.component.scss'],
 })
@@ -566,6 +567,16 @@ export class CupStandingsPanelComponent {
       default:
         return round;
     }
+  }
+
+  hasClubCrest(row: { teamId?: string | null; shield?: any; assetId?: number | null; logoUrl?: string | null }): boolean {
+    return Boolean(row.teamId || row.shield || row.assetId || row.logoUrl);
+  }
+
+  entryPlayerImages(row: { playerIds?: string[]; playerImageUrls?: string[] }): string[] {
+    if (!row.playerIds?.length) return [];
+    const urls = row.playerImageUrls ?? [];
+    return row.playerIds.map((_, idx) => urls[idx] || '');
   }
 
   private cloneSlots(slots: CupBracketSlot[]): CupBracketSlot[] {

@@ -68,6 +68,7 @@ export interface LeagueAddablePlayer {
   leagueAlias?: string | null;
   managedByAlias?: string | null;
   alreadyInLeague: boolean;
+  nameConflictInLeague?: boolean;
 }
 
 export interface PagedResponse<T> {

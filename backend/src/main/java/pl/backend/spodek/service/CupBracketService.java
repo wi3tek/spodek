@@ -752,6 +752,7 @@ public class CupBracketService {
         }
 
         Map<String, Team> teamsMap = adminService.getTeamsMap();
+        Map<String, Player> playersMap = adminService.getPlayersMap();
         Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(season.getLeagueId());
 
         Map<String, List<Season.CupBracketSlot>> slotsByRound = new LinkedHashMap<>();
@@ -830,6 +831,8 @@ public class CupBracketService {
                         awayName,
                         s.getHomePlayerIds() != null ? List.copyOf(s.getHomePlayerIds()) : List.of(),
                         s.getAwayPlayerIds() != null ? List.copyOf(s.getAwayPlayerIds()) : List.of(),
+                        resolvePlayerImageUrls(s.getHomePlayerIds(), playersMap),
+                        resolvePlayerImageUrls(s.getAwayPlayerIds(), playersMap),
                         s.isHomeBye(),
                         s.isAwayBye(),
                         s.isWalkover(),
@@ -1340,6 +1343,19 @@ public class CupBracketService {
 
     private boolean isBlank(String s) {
         return s == null || s.isBlank();
+    }
+
+    private static List<String> resolvePlayerImageUrls(List<String> playerIds, Map<String, Player> playersMap) {
+        if (playerIds == null || playerIds.isEmpty() || playersMap == null || playersMap.isEmpty()) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>(playerIds.size());
+        for (String id : playerIds) {
+            Player p = id != null ? playersMap.get(id) : null;
+            String img = p != null && p.getImageUrl() != null ? p.getImageUrl().trim() : "";
+            urls.add(img);
+        }
+        return List.copyOf(urls);
     }
 
     private record AggregateTotals(int homeGoals, int awayGoals) {}

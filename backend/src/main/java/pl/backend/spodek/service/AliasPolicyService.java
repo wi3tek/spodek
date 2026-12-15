@@ -24,7 +24,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AliasPolicyService {
 
-    public static final int MAX_ALIAS_LENGTH = 40;
+    public static final int MAX_ALIAS_LENGTH = 24;
     private static final List<String> ALIAS_CACHES = List.of(
             "playersCache", "playerProfileStats", "stats", "liveResponse", "teamStats");
 
@@ -32,7 +32,7 @@ public class AliasPolicyService {
     private final UserRepository userRepository;
     private final CacheManager cacheManager;
 
-    /** Przycina i waliduje alias (wymagany, max 40 znaków); IllegalArgumentException przy błędzie. */
+    /** Przycina i waliduje alias (wymagany, max 24 znaki); IllegalArgumentException przy błędzie. */
     public String validateAlias(String rawAlias) {
         return InputSanitizer.trimBounded(rawAlias, "Ksywka gracza", MAX_ALIAS_LENGTH, true);
     }
@@ -103,7 +103,7 @@ public class AliasPolicyService {
         userRepository.findById(userId).ifPresent(u -> syncUserName(u, alias));
     }
 
-    /** Wolny globalnie alias na bazie podanej nazwy (≤ 40 znaków, sufiks " #n" przy kolizji). */
+    /** Wolny globalnie alias na bazie podanej nazwy (≤ 24 znaki, sufiks " #n" przy kolizji). */
     public String resolveUniqueAlias(String base, String exceptUserId) {
         String trimmed = base == null ? "" : base.trim();
         if (trimmed.isEmpty()) {

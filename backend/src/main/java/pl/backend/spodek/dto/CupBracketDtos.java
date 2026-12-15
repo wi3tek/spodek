@@ -51,6 +51,8 @@ public final class CupBracketDtos {
             String awayName,
             List<String> homePlayerIds,
             List<String> awayPlayerIds,
+            List<String> homePlayerImageUrls,
+            List<String> awayPlayerImageUrls,
             boolean homeBye,
             boolean awayBye,
             boolean walkover,

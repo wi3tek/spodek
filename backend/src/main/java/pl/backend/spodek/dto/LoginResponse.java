@@ -13,5 +13,6 @@ public record LoginResponse(
         boolean onboardingCompleted,
         Set<String> watchedLeagueIds,
         String avatarUrl,
+        boolean allowLeagueAutoAdd,
         long expiresIn
 ) {}

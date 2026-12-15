@@ -920,11 +920,12 @@ public class StatsService {
                 .sorted(Comparator.comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
 
+        League league = leagueRepository.findById(leagueId).orElse(null);
+        String leagueName = league != null ? league.getName() : null;
+
         boolean inLeagueMatches = leagueMatches.stream().anyMatch(m -> findPlayerInMatch(m, playerId) != null);
         if (!inLeagueMatches) {
-            boolean inLeagueRoster = leagueRepository.findById(leagueId)
-                    .map(l -> l.getRosterPlayerIdsSafe().contains(playerId))
-                    .orElse(false);
+            boolean inLeagueRoster = league != null && league.getRosterPlayerIdsSafe().contains(playerId);
             boolean isOwnProfile = currentUser != null && currentUser.getId() != null
                     && currentUser.getId().equals(player.getUserId());
             if (!inLeagueRoster && !isOwnProfile) {
@@ -1020,6 +1021,7 @@ public class StatsService {
         return new StatsDto.PlayerProfileStatsResponse(
                 player.getId(),
                 leagueId,
+                leagueName,
                 player.getAlias(),
                 player.getImageUrl(),
                 leagueSummary.matchesPlayed(),

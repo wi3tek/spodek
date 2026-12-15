@@ -10,6 +10,7 @@ import pl.backend.spodek.dto.CupScheduleDtos.*;
 import pl.backend.spodek.dto.CupStandingsDtos.CupTiedEntryDto;
 import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.model.Match;
+import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.repository.MatchRepository;
@@ -1377,7 +1378,8 @@ public class CupScheduleService {
                 t != null ? t.getLogoUrl() : null,
                 TeamShieldDto.fromTeam(t),
                 resolvedName,
-                playerIds != null ? List.copyOf(playerIds) : List.of()
+                playerIds != null ? List.copyOf(playerIds) : List.of(),
+                resolvePlayerImageUrls(playerIds, adminService.getPlayersMap())
         );
     }
 
@@ -1386,6 +1388,7 @@ public class CupScheduleService {
             Map<String, Team> teamsMap,
             Map<String, String> leagueAliases
     ) {
+        Map<String, Player> playersMap = adminService.getPlayersMap();
         Map<String, CupScheduleEntryDto> map = new LinkedHashMap<>();
         for (Season.CupEntry e : collectAllEntries(cfg)) {
             if (e == null || isBlank(e.getEntryId())) {
@@ -1402,10 +1405,24 @@ public class CupScheduleService {
                     t != null ? t.getLogoUrl() : null,
                     TeamShieldDto.fromTeam(t),
                     displayName,
-                    e.getPlayerIds() != null ? List.copyOf(e.getPlayerIds()) : List.of()
+                    e.getPlayerIds() != null ? List.copyOf(e.getPlayerIds()) : List.of(),
+                    resolvePlayerImageUrls(e.getPlayerIds(), playersMap)
             ));
         }
         return map;
+    }
+
+    private static List<String> resolvePlayerImageUrls(List<String> playerIds, Map<String, Player> playersMap) {
+        if (playerIds == null || playerIds.isEmpty() || playersMap == null || playersMap.isEmpty()) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>(playerIds.size());
+        for (String id : playerIds) {
+            Player p = id != null ? playersMap.get(id) : null;
+            String img = p != null && p.getImageUrl() != null ? p.getImageUrl().trim() : "";
+            urls.add(img);
+        }
+        return List.copyOf(urls);
     }
 
     private Map<String, String> buildGroupNamesMap(Season.CupConfig cfg) {

@@ -20,6 +20,7 @@ import {
 } from '../../core/config/app-stats.config';
 import { InfoTooltipComponent } from '../../shared/components/info-tooltip/info-tooltip.component';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
+import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
 
 interface CareerStatsView {
   matchesPlayed: number;
@@ -63,7 +64,7 @@ interface FilteredLeagueView {
 @Component({
   selector: 'app-player-career-stats',
   standalone: true,
-  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink, InfoTooltipComponent, SpodaIconComponent],
+  imports: [CommonModule, DatePipe, DecimalPipe, RouterLink, InfoTooltipComponent, SpodaIconComponent, PlayerAvatarComponent],
   template: `
     <div class="dashboard-container career-page">
       @if (loading()) {
@@ -120,20 +121,9 @@ interface FilteredLeagueView {
           <div class="masthead-main">
             <span class="masthead-eyebrow"><app-spoda-icon name="chart" [size]="14" /> {{ i18n.pick('KARIERA ZAWODNIKA', 'PLAYER CAREER') }}</span>
             <div class="career-hero-row">
-              @if (commonService.isSafeImageUrl(c.imageUrl)) {
-                <img
-                  [src]="c.imageUrl!"
-                  (error)="commonService.onImageError($event)"
-                  [alt]="c.alias"
-                  class="career-hero-avatar"
-                />
-              } @else {
-                <span class="career-hero-avatar-fallback" aria-hidden="true">
-                  {{ (c.alias.trim().charAt(0) || 'P').toUpperCase() }}
-                </span>
-              }
+              <app-player-avatar [alias]="c.alias" [imageUrl]="c.imageUrl" [showAlias]="false" avatarSize="48px" />
               <div class="career-identity">
-                <h1 class="masthead-title">{{ c.alias }}</h1>
+                <h1 class="masthead-title" [class.is-name-medium]="c.alias.length >= 15 && c.alias.length < 20" [class.is-name-compact]="c.alias.length >= 20">{{ c.alias }}</h1>
               </div>
             </div>
             <div class="masthead-pills">
@@ -242,7 +232,7 @@ interface FilteredLeagueView {
               <div class="kpi-group">
                 <div class="kpi-group-head">
                   <h3><app-spoda-icon name="users" [size]="15" /> {{ i18n.pick('Statystyki drużynowe', 'Team stats') }}</h3>
-                  <span class="kpi-group-hint">{{ i18n.pick('Cała kariera', 'Full career') }}</span>
+                  <span class="kpi-group-hint">{{ i18n.pick('Globalnie na Śpodzie (wszystkie)', 'Global on Śpoda (all)') }}</span>
                 </div>
                 <div class="totals-grid tabular-nums">
                   <div class="kpi-tile">
@@ -774,6 +764,14 @@ interface FilteredLeagueView {
         flex-direction: column;
         gap: 2px;
         min-width: 0;
+
+        .masthead-title.is-name-medium {
+          font-size: clamp(1rem, 2.5vw, 1.38rem);
+        }
+
+        .masthead-title.is-name-compact {
+          font-size: clamp(0.92rem, 2.2vw, 1.2rem);
+        }
       }
       .kpi-group {
         margin-top: 14px;

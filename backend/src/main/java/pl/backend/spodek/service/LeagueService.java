@@ -317,6 +317,7 @@ public class LeagueService {
         Set<String> inLeaguePlayerIds = new LinkedHashSet<>(league.getRosterPlayerIdsSafe());
         inLeaguePlayerIds.addAll(aggregatePlayerStatsInLeague(leagueId).keySet());
         Map<String, String> leagueAliases = leaguePlayerAliasService.getAliases(leagueId);
+        Set<String> takenNormalizedAliases = leaguePlayerAliasService.getEffectiveNormalizedAliases(leagueId);
 
         if (query.length() < 2) {
             return playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
@@ -328,7 +329,8 @@ public class LeagueService {
                             p.getAlias(),
                             leagueAliases.get(p.getId()),
                             currentUser.getName(),
-                            false
+                            false,
+                            p.getAlias() != null && takenNormalizedAliases.contains(Player.normalizeAlias(p.getAlias()))
                     ))
                     .sorted(Comparator.comparing(d -> d.name() != null ? d.name().toLowerCase(Locale.ROOT) : ""))
                     .limit(20)
@@ -382,12 +384,23 @@ public class LeagueService {
         for (AppUser u : candidateUsersById.values()) {
             Player p = playerByUserId.get(u.getId());
             boolean alreadyInLeague = p != null && inLeaguePlayerIds.contains(p.getId());
+            boolean isSelf = currentUser.getId() != null && currentUser.getId().equals(u.getId());
+            if (!u.isAllowLeagueAutoAdd() && !alreadyInLeague && !isSelf) {
+                continue;
+            }
             String leagueAlias = (alreadyInLeague && p != null) ? leagueAliases.get(p.getId()) : null;
             boolean matches = matchesQuery(u.getName(), queryLower)
-                    || (p != null && matchesQuery(p.getAlias(), queryLower));
+                    || (p != null && matchesQuery(p.getAlias(), queryLower))
+                    || (leagueAlias != null && matchesQuery(leagueAlias, queryLower));
             if (!matches) {
                 continue;
             }
+            String effectiveGlobalName = (p != null && p.getAlias() != null && !p.getAlias().isBlank())
+                    ? p.getAlias()
+                    : u.getName();
+            boolean nameConflict = !alreadyInLeague
+                    && effectiveGlobalName != null
+                    && takenNormalizedAliases.contains(Player.normalizeAlias(effectiveGlobalName));
             results.add(new LeagueAddablePlayerDto(
                     "USER",
                     p != null ? p.getId() : null,
@@ -395,24 +408,31 @@ public class LeagueService {
                     u.getName(),
                     leagueAlias,
                     null,
-                    alreadyInLeague
+                    alreadyInLeague,
+                    nameConflict
             ));
         }
 
         List<Player> matchedGuests = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId()).stream()
-                .filter(p -> !inLeaguePlayerIds.contains(p.getId()))
-                .filter(p -> matchesQuery(p.getAlias(), queryLower))
+                .filter(p -> matchesQuery(p.getAlias(), queryLower)
+                        || (inLeaguePlayerIds.contains(p.getId()) && matchesQuery(leagueAliases.get(p.getId()), queryLower)))
                 .toList();
 
         for (Player g : matchedGuests) {
+            boolean alreadyInLeague = inLeaguePlayerIds.contains(g.getId());
+            String leagueAlias = alreadyInLeague ? leagueAliases.get(g.getId()) : null;
+            boolean nameConflict = !alreadyInLeague
+                    && g.getAlias() != null
+                    && takenNormalizedAliases.contains(Player.normalizeAlias(g.getAlias()));
             results.add(new LeagueAddablePlayerDto(
                     "GUEST",
                     g.getId(),
                     null,
                     g.getAlias(),
-                    null,
+                    leagueAlias,
                     currentUser.getName(),
-                    false
+                    alreadyInLeague,
+                    nameConflict
             ));
         }
 
@@ -441,7 +461,15 @@ public class LeagueService {
         }
 
         String validatedAlias = leaguePlayerAliasService.validateAvailableAlias(leagueId, player.getId(), rawLeagueAlias);
-        if (league.getRosterPlayerIdsSafe().contains(player.getId())) {
+        boolean alreadyInRoster = league.getRosterPlayerIdsSafe().contains(player.getId());
+        if (!alreadyInRoster && validatedAlias == null) {
+            String existingLeagueAlias = leaguePlayerAliasService.getAliases(leagueId).get(player.getId());
+            String effectiveAlias = (existingLeagueAlias != null && !existingLeagueAlias.isBlank())
+                    ? existingLeagueAlias
+                    : player.getAlias();
+            leaguePlayerAliasService.assertAliasAvailableInLeague(leagueId, player.getId(), effectiveAlias);
+        }
+        if (alreadyInRoster) {
             if (validatedAlias != null) {
                 leaguePlayerAliasService.applyAliasOnRosterAdd(leagueId, player.getId(), validatedAlias);
                 return player.copyWithAlias(validatedAlias);
@@ -482,13 +510,34 @@ public class LeagueService {
         }
 
         Player existingPlayer = playerRepository.findFirstByUserId(targetUser.getId()).orElse(null);
+        boolean isSelf = currentUser.getId() != null && currentUser.getId().equals(targetUser.getId());
+        boolean alreadyInLeague = existingPlayer != null
+                && (league.getRosterPlayerIdsSafe().contains(existingPlayer.getId())
+                        || hasPlayerPlayedInLeague(leagueId, existingPlayer.getId()));
+        if (!targetUser.isAllowLeagueAutoAdd() && !isSelf && !alreadyInLeague) {
+            throw new IllegalStateException("Ten gracz wyłączył możliwość automatycznego dodawania do lig przez innych organizatorów.");
+        }
+
+        String existingPlayerId = existingPlayer != null ? existingPlayer.getId() : null;
         String validatedAlias = leaguePlayerAliasService.validateAvailableAlias(
                 leagueId,
-                existingPlayer != null ? existingPlayer.getId() : null,
+                existingPlayerId,
                 rawLeagueAlias
         );
+        boolean alreadyInRoster = existingPlayer != null && league.getRosterPlayerIdsSafe().contains(existingPlayer.getId());
+        if (!alreadyInRoster && validatedAlias == null) {
+            String existingLeagueAlias = existingPlayer != null
+                    ? leaguePlayerAliasService.getAliases(leagueId).get(existingPlayer.getId())
+                    : null;
+            String effectiveAlias = (existingLeagueAlias != null && !existingLeagueAlias.isBlank())
+                    ? existingLeagueAlias
+                    : (existingPlayer != null && existingPlayer.getAlias() != null && !existingPlayer.getAlias().isBlank()
+                            ? existingPlayer.getAlias()
+                            : targetUser.getName());
+            leaguePlayerAliasService.assertAliasAvailableInLeague(leagueId, existingPlayerId, effectiveAlias);
+        }
 
-        if (existingPlayer != null && league.getRosterPlayerIdsSafe().contains(existingPlayer.getId())) {
+        if (alreadyInRoster) {
             if (validatedAlias != null) {
                 leaguePlayerAliasService.applyAliasOnRosterAdd(leagueId, existingPlayer.getId(), validatedAlias);
                 return existingPlayer.copyWithAlias(validatedAlias);

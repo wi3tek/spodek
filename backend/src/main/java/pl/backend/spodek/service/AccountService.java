@@ -16,8 +16,11 @@ import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Friendship;
 import pl.backend.spodek.model.League;
+import pl.backend.spodek.model.LeaguePlayerAlias;
 import pl.backend.spodek.model.Match;
+import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
+import pl.backend.spodek.model.PlayerClaimRequest;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.LeagueTeamAliasRepository;
@@ -93,13 +96,16 @@ public class AccountService {
         Player ownPlayer = playerRepository.findFirstByUserId(currentUser.getId()).orElse(null);
 
         authService.evictUserCache(currentUser);
+        if (request.allowLeagueAutoAdd() != null) {
+            currentUser.setAllowLeagueAutoAdd(request.allowLeagueAutoAdd());
+        }
         if (ownPlayer != null) {
-            // Nazwa profilu = alias gracza: jedna ścieżka, jedna walidacja (max 40, unikalność globalna)
+            // Nazwa profilu = alias gracza: jedna ścieżka, jedna walidacja (max 24, unikalność globalna)
             currentUser.setAvatarUrl(normalizedAvatar);
             ownPlayer.setImageUrl(normalizedAvatar);
             aliasPolicyService.changeGlobalAlias(currentUser, ownPlayer, request.name());
         } else {
-            String newName = InputSanitizer.trimBounded(request.name(), "Nazwa profilu", 60, true);
+            String newName = InputSanitizer.trimBounded(request.name(), "Nazwa profilu", AliasPolicyService.MAX_ALIAS_LENGTH, true);
             userRepository.findByEmailOrName(newName, newName)
                     .filter(existing -> !existing.getId().equals(currentUser.getId()))
                     .ifPresent(existing -> {
@@ -137,11 +143,35 @@ public class AccountService {
             }
         }
 
+        List<Player> managedGuests = playerRepository.findByManagedByUserIdAndUserIdIsNull(currentUser.getId());
+        long linkedWithMatches = 0;
+        long emptyLinked = 0;
+        for (Player p : linkedPlayers) {
+            if (matchRepository.countByPlayerInvolvement(p.getId()) > 0) {
+                linkedWithMatches++;
+            } else {
+                emptyLinked++;
+            }
+        }
+        long guestsWithMatches = 0;
+        long emptyGuests = 0;
+        for (Player g : managedGuests) {
+            if (matchRepository.countByPlayerInvolvement(g.getId()) > 0) {
+                guestsWithMatches++;
+            } else {
+                emptyGuests++;
+            }
+        }
+
         return new UserProfileDtos.DeleteAccountPreviewResponse(
                 emptyCount,
                 leaguesWithMatches,
                 linkedPlayers.size(),
-                playerRepository.countByManagedByUserIdAndUserIdIsNull(currentUser.getId())
+                managedGuests.size(),
+                linkedWithMatches,
+                emptyLinked,
+                guestsWithMatches,
+                emptyGuests
         );
     }
 
@@ -211,12 +241,16 @@ public class AccountService {
             }
         }
 
-        // Dziedziczenie po usunięciu konta: 1 jednoznaczny aktywny właściciel ligi -> przejmuje jako inheritedGuest;
-        // konflikt >=2 lig lub 0 lig -> managedByUserId = null (osierocony) + powiadomienie do ROLE_ADMIN.
+        // Profile/goście z 0 meczów są usuwani trwale; mający >= 1 mecz podlegają odpięciu / dziedziczeniu.
         LocalDateTime now = LocalDateTime.now();
         List<String> orphanAliases = new ArrayList<>();
+        List<String> playersToDelete = new ArrayList<>();
 
         for (Player guest : managedGuests) {
+            if (matchRepository.countByPlayerInvolvement(guest.getId()) == 0) {
+                playersToDelete.add(guest.getId());
+                continue;
+            }
             String newManagerId = playerLinkService.resolveSingleActiveLeagueOwner(
                     guest.getId(), currentUserId, activeOtherUserIds::contains);
             if (newManagerId == null) {
@@ -230,8 +264,12 @@ public class AccountService {
             playerRepository.save(guest);
         }
 
-        // Własny profil zostaje jako gość odziedziczony (bez usuwania meczów ani ELO!)
+        // Własny profil z >= 1 meczem zostaje jako gość odziedziczony (bez usuwania meczów ani ELO!)
         for (Player player : linkedPlayers) {
+            if (matchRepository.countByPlayerInvolvement(player.getId()) == 0) {
+                playersToDelete.add(player.getId());
+                continue;
+            }
             String newManagerId = playerLinkService.resolveSingleActiveLeagueOwner(
                     player.getId(), currentUserId, activeOtherUserIds::contains);
             if (newManagerId == null) {
@@ -239,6 +277,8 @@ public class AccountService {
             }
             playerLinkService.unlinkToInheritedGuest(player, newManagerId);
         }
+
+        purgeDeletedPlayers(playersToDelete, currentUserId);
 
         if (!orphanAliases.isEmpty() && !otherAdminIds.isEmpty()) {
             String summary = String.join(", ", orphanAliases);
@@ -273,8 +313,49 @@ public class AccountService {
         clearDomainCaches();
         authService.clearRefreshCookie(response);
 
-        log.info("🗑️ Usunięto konto użytkownika {} (odpięto {} profili Player, przekazano {} gości).",
-                currentUser.getEmail(), linkedPlayers.size(), managedGuests.size());
+        log.info("🗑️ Usunięto konto użytkownika {} (usunięto trwale {} pustych profili, odpięto/przekazano {} profili z meczami).",
+                currentUser.getEmail(), playersToDelete.size(),
+                (linkedPlayers.size() + managedGuests.size() - playersToDelete.size()));
+    }
+
+    private void purgeDeletedPlayers(List<String> playerIds, String currentUserId) {
+        if (!playerIds.isEmpty()) {
+            Object[] idArray = playerIds.toArray();
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("rosterPlayerIds").in(playerIds)),
+                    new Update().pullAll("rosterPlayerIds", idArray),
+                    League.class
+            );
+            mongoTemplate.updateMulti(
+                    new Query(Criteria.where("presentPlayerIds").in(playerIds)),
+                    new Update().pullAll("presentPlayerIds", idArray),
+                    Matchweek.class
+            );
+            mongoTemplate.remove(
+                    new Query(Criteria.where("playerId").in(playerIds)),
+                    LeaguePlayerAlias.class
+            );
+            playerRepository.deleteAllById(playerIds);
+        }
+
+        List<Criteria> claimTargets = new ArrayList<>();
+        claimTargets.add(Criteria.where("claimantUserId").is(currentUserId));
+        claimTargets.add(Criteria.where("managerUserId").is(currentUserId));
+        if (!playerIds.isEmpty()) {
+            claimTargets.add(Criteria.where("playerId").in(playerIds));
+            claimTargets.add(Criteria.where("playerBId").in(playerIds));
+        }
+        mongoTemplate.remove(
+                new Query(new Criteria().andOperator(
+                        Criteria.where("status").in(
+                                PlayerClaimRequest.STATUS_PENDING,
+                                PlayerClaimRequest.STATUS_BLOCKED,
+                                PlayerClaimRequest.STATUS_MERGING
+                        ),
+                        new Criteria().orOperator(claimTargets)
+                )),
+                PlayerClaimRequest.class
+        );
     }
 
     private boolean hasMatchesInLeague(List<Season> seasons) {

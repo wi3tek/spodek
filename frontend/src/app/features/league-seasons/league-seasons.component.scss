@@ -457,6 +457,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 
+  &.is-name-medium {
+    font-size: 0.84rem;
+    letter-spacing: -0.01em;
+  }
+
+  &.is-name-compact {
+    font-size: 0.76rem;
+    letter-spacing: -0.015em;
+  }
+
   &:hover {
     color: var(--beer-gold);
     text-decoration: underline;

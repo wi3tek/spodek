@@ -209,7 +209,7 @@ interface ModalLeagueView {
               @if (leagueSummary(); as ls) {
                 <div class="section-block">
                   <div class="ppm-subhead">
-                    <h4><app-spoda-icon name="users" [size]="14" /> {{ i18n.pick('Bilans drużynowy w lidze', 'Team record in league') }}</h4>
+                    <h4><app-spoda-icon name="users" [size]="14" /> {{ currentLeagueName() ? i18n.pick('W lidze: ', 'In league: ') + currentLeagueName() : i18n.pick('Bilans drużynowy w lidze', 'Team record in league') }}</h4>
                     @if (selectedFormat() !== 'ALL') {
                       <span class="format-badge" [class.format-badge--1v1]="selectedFormat() === 'ONE_VS_ONE'">{{ formatLabel(selectedFormat()) }}</span>
                     }
@@ -302,7 +302,7 @@ interface ModalLeagueView {
               }
 
             <div class="section-block">
-              <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="clock" [size]="15" /> {{ i18n.pick('Ostatni raz w lidze', 'Last time in league') }}</h4>
+              <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="clock" [size]="15" /> {{ i18n.pick('Ostatni raz w lidze', 'Last time in league') }}@if (currentLeagueName()) {: {{ currentLeagueName() }}}</h4>
               <div class="events-grid tabular-nums">
                 <div class="event-row">
                   <span>{{ i18n.pick('Ostatni mecz', 'Last match') }}</span>
@@ -337,7 +337,7 @@ interface ModalLeagueView {
 
             @if (globalSummary(); as g) {
               <div class="section-block global-divider">
-                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Globalnie na Śpodzie (wszystkie widoczne ligi)', 'Global on Śpoda (all visible leagues)') }}</h4>
+                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Globalnie na Śpodzie (wszystkie)', 'Global on Śpoda (all)') }}</h4>
                 <div class="stats-kpis tabular-nums" style="margin-bottom: 0;">
                   <div class="kpi-tile kpi-tile--global">
                     <small>{{ i18n.pick('Mecze (globalnie)', 'Matches (global)') }}</small>
@@ -380,13 +380,13 @@ interface ModalLeagueView {
                     class="ppm-scope-btn"
                     [class.active]="matchesScope() === 'league'"
                     (click)="matchesScope.set('league')"
-                  >{{ i18n.pick('Ta liga', 'This league') }}</button>
+                  >{{ currentLeagueName() || i18n.pick('Ta liga', 'This league') }}</button>
                   <button
                     type="button"
                     class="ppm-scope-btn"
                     [class.active]="matchesScope() === 'all'"
                     (click)="matchesScope.set('all')"
-                  >{{ i18n.pick('Wszystkie ligi', 'All leagues') }}</button>
+                  >{{ i18n.pick('Globalnie na Śpodzie (wszystkie)', 'Global on Śpoda (all)') }}</button>
                 </div>
               }
 
@@ -447,7 +447,7 @@ interface ModalLeagueView {
             } @else if (activeTab() === 'streaks') {
             @if (leagueStreaks(); as ls) {
               <div class="section-block">
-                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="flame" [size]="15" /> {{ i18n.pick('Serie w tej lidze (bieżąca / rekord)', 'League streaks (current / record)') }}</h4>
+                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="flame" [size]="15" /> {{ currentLeagueName() ? i18n.pick('Serie w lidze: ', 'League streaks: ') + currentLeagueName() + ' ' + i18n.pick('(bieżąca / rekord)', '(current / record)') : i18n.pick('Serie w tej lidze (bieżąca / rekord)', 'League streaks (current / record)') }}</h4>
                 <div class="streaks-grid tabular-nums">
                   <div class="streak-chip">
                     <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>
@@ -483,7 +483,7 @@ interface ModalLeagueView {
 
             @if (globalStreaks(); as gs) {
               <div class="section-block global-divider">
-                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Serie globalne (bieżąca / rekord)', 'Global streaks (current / record)') }}</h4>
+                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Globalnie na Śpodzie (wszystkie) — serie (bieżąca / rekord)', 'Global on Śpoda (all) — streaks (current / record)') }}</h4>
                 <div class="streaks-grid tabular-nums">
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>
@@ -1032,6 +1032,12 @@ export class PlayerProfileModalComponent implements OnInit {
 
   readonly cutoffFootnote = computed(() =>
     getStatsCutoffFootnote(this.i18n.lang() === 'en' ? 'en' : 'pl', true),
+  );
+
+  readonly currentLeagueName = computed(() =>
+    this.profile()?.leagueName ||
+    this.career()?.leagues?.find((l) => l.leagueId === this.leagueId())?.leagueName ||
+    '',
   );
 
   readonly has2v2 = computed(() => {

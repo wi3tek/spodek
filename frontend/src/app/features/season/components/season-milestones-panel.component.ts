@@ -626,13 +626,15 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
       }
 
       .milestones-grid {
-        display: grid;
-        grid-template-columns: 1fr;
+        display: flex;
+        flex-direction: column;
         gap: 18px;
-        align-items: start;
 
         @media (min-width: 920px) {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
+          display: block;
+          column-count: 2;
+          column-gap: 18px;
+          padding: 2px;
         }
       }
 
@@ -641,6 +643,15 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
         flex-direction: column;
         gap: 14px;
         min-width: 0;
+
+        @media (min-width: 920px) {
+          break-inside: avoid;
+          -webkit-column-break-inside: avoid;
+          page-break-inside: avoid;
+          margin-bottom: 18px;
+          width: 100%;
+          box-sizing: border-box;
+        }
       }
 
       .milestone-card-header {
@@ -720,6 +731,22 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
         display: flex;
         flex-direction: column;
         gap: 8px;
+        max-height: 460px;
+        overflow-y: auto;
+        padding-right: 4px;
+
+        &::-webkit-scrollbar {
+          width: 4px;
+        }
+
+        &::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        &::-webkit-scrollbar-thumb {
+          background: rgba(148, 163, 184, 0.45);
+          border-radius: 10px;
+        }
       }
 
       .upcoming-row,

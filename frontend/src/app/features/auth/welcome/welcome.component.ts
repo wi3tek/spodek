@@ -35,7 +35,7 @@ import { I18nService } from '../../../core/services/i18n.service';
           <input
             id="welcome-nickname"
             type="text"
-            maxlength="40"
+            maxlength="24"
             autocomplete="off"
             [placeholder]="i18n.pick('Wpisz swój alias', 'Enter your nickname')"
             [ngModel]="nickname()"
@@ -47,6 +47,18 @@ import { I18nService } from '../../../core/services/i18n.service';
             <span class="spoda-field-error">{{ nicknameError() }}</span>
           }
         </div>
+
+        <label class="switch-card welcome-auto-add" [class.active]="allowLeagueAutoAdd()">
+          <input
+            type="checkbox"
+            [ngModel]="allowLeagueAutoAdd()"
+            (ngModelChange)="allowLeagueAutoAdd.set($event)"
+          />
+          <div class="switch-text">
+            <strong>{{ i18n.pick('Pozwalaj dodawać mnie do lig przez wyszukiwarkę', 'Allow organizers to add me to leagues via search') }}</strong>
+            <span>{{ i18n.pick('Gdy wyłączone, inni organizatorzy nie zobaczą Twojego konta przy dodawaniu graczy (nadal możesz dołączać kodem).', 'When disabled, other organizers will not see your account when adding players (you can still join via code).') }}</span>
+          </div>
+        </label>
 
         <div class="new-player-info">
           <p class="info-heading">
@@ -221,6 +233,9 @@ import { I18nService } from '../../../core/services/i18n.service';
         flex-direction: column;
         gap: 8px;
       }
+      .welcome-auto-add {
+        margin-top: 14px;
+      }
       label {
         font-weight: 700;
         font-size: 0.85rem;
@@ -286,6 +301,7 @@ export class WelcomeComponent implements OnInit {
   private router = inject(Router);
 
   nickname = signal('');
+  allowLeagueAutoAdd = signal(true);
   nicknameError = signal<string | null>(null);
   isSubmitting = signal(false);
   errorMsg = signal<string | null>(null);
@@ -313,13 +329,18 @@ export class WelcomeComponent implements OnInit {
       this.nicknameError.set(this.i18n.pick('Nick musi mieć co najmniej 2 znaki.', 'Nickname must be at least 2 characters.'));
       return;
     }
-    if (trimmed.length > 40) {
-      this.nicknameError.set(this.i18n.pick('Nick może mieć maksymalnie 40 znaków.', 'Nickname can be at most 40 characters.'));
+    if (trimmed.length > 24) {
+      this.nicknameError.set(this.i18n.pick('Nick może mieć maksymalnie 24 znaki.', 'Nickname can be at most 24 characters.'));
       return;
     }
 
     this.isSubmitting.set(true);
-    this.authService.completeOnboarding({ nickname: trimmed }).subscribe({
+    this.authService
+      .completeOnboarding({
+        nickname: trimmed,
+        allowLeagueAutoAdd: this.allowLeagueAutoAdd(),
+      })
+      .subscribe({
       next: () => this.isSubmitting.set(false),
       error: (err) => {
         this.isSubmitting.set(false);

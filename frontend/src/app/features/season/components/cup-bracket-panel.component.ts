@@ -29,12 +29,13 @@ import { SeasonService } from '../../../core/services/season.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
+import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { CupTieResolutionModalComponent } from './cup-tie-resolution-modal.component';
 
 @Component({
   selector: 'app-cup-bracket-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent, CupTieResolutionModalComponent],
+  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent, PlayerAvatarComponent, CupTieResolutionModalComponent],
   templateUrl: './cup-bracket-panel.component.html',
   styleUrls: ['./cup-bracket-panel.component.scss'],
 })
@@ -523,6 +524,14 @@ export class CupBracketPanelComponent {
       return Boolean(slot.homeTeamId || slot.homeLogoUrl || slot.homeShield || slot.homeAssetId);
     }
     return Boolean(slot.awayTeamId || slot.awayLogoUrl || slot.awayShield || slot.awayAssetId);
+  }
+
+  sidePlayerImageUrls(slot: CupBracketSlotViewDto, side: 'HOME' | 'AWAY'): string[] {
+    const ids = side === 'HOME' ? slot.homePlayerIds : slot.awayPlayerIds;
+    if (!ids?.length) return [];
+    const provided = (side === 'HOME' ? slot.homePlayerImageUrls : slot.awayPlayerImageUrls) ?? [];
+    const playersMap = new Map(this.allPlayers().map((p) => [p.id, p.imageUrl]));
+    return ids.map((id, idx) => provided[idx] || playersMap.get(id) || '');
   }
 
   crestInputForSide(slot: CupBracketSlotViewDto, side: 'HOME' | 'AWAY'): any {

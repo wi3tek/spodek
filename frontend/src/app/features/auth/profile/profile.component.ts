@@ -19,13 +19,14 @@ import {
 import { I18nService } from '../../../core/services/i18n.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
+import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { GuestManagementComponent } from './guest-management.component';
 import { ClaimsPanelComponent } from './claims-panel.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink, SpodaIconComponent, InfoTooltipComponent, GuestManagementComponent, ClaimsPanelComponent],
+  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe, RouterLink, SpodaIconComponent, InfoTooltipComponent, PlayerAvatarComponent, GuestManagementComponent, ClaimsPanelComponent],
   template: `
     <div class="dashboard-container profile-page">
       <nav class="profile-tabs-bar" role="tablist" [attr.aria-label]="i18n.pick('Sekcje profilu', 'Profile sections')">
@@ -132,15 +133,18 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           <div class="unified-profile-body">
             <div class="unified-identity-col">
               <div class="avatar-preview-row">
-                <div class="avatar-circle">
-                  @if (avatarUrl().trim()) {
-                    <img [src]="avatarUrl().trim()" alt="Avatar" (error)="onAvatarError($event)" />
-                  } @else {
-                    <span>{{ (name().trim().charAt(0) || 'U').toUpperCase() }}</span>
-                  }
-                </div>
+                <app-player-avatar
+                  [alias]="name().trim() || authService.userName() || 'U'"
+                  [imageUrl]="avatarUrl().trim() || null"
+                  [showAlias]="false"
+                  avatarSize="68px"
+                />
                 <div class="account-badges">
-                  <strong class="unified-display-name">{{ name().trim() || authService.userName() }}</strong>
+                  <strong
+                    class="unified-display-name"
+                    [class.is-name-medium]="(name().trim() || authService.userName() || '').length >= 15 && (name().trim() || authService.userName() || '').length < 20"
+                    [class.is-name-compact]="(name().trim() || authService.userName() || '').length >= 20"
+                  >{{ name().trim() || authService.userName() }}</strong>
                   <small class="email-hint">{{ authService.userEmail() }}</small>
                 </div>
               </div>
@@ -153,7 +157,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                     type="text"
                     class="spoda-control"
                     [class.spoda-control--error]="profileNameError()"
-                    maxlength="40"
+                    maxlength="24"
                     [ngModel]="name()"
                     (ngModelChange)="onProfileNameChange($event)"
                     [placeholder]="i18n.pick('Twój nick w grze', 'Your nickname')"
@@ -174,6 +178,20 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                     (ngModelChange)="avatarUrl.set($event)"
                     placeholder="https://..."
                   />
+                </div>
+
+                <div class="spoda-field spoda-field--full">
+                  <label class="profile-toggle-row">
+                    <input
+                      type="checkbox"
+                      [ngModel]="allowLeagueAutoAdd()"
+                      (ngModelChange)="allowLeagueAutoAdd.set($event)"
+                    />
+                    <span>
+                      <strong>{{ i18n.pick('Pozwalaj dodawać mnie do lig', 'Allow adding me to leagues') }}</strong>
+                      <small>{{ i18n.pick('Inni organizatorzy mogą wyszukać Twoje konto i dodać je do kadry swojej ligi.', 'Other organizers can find your account and add you to their league roster.') }}</small>
+                    </span>
+                  </label>
                 </div>
 
                 @if (profileError()) {
@@ -475,9 +493,9 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           <h2><app-spoda-icon name="alert" [size]="20" /> {{ i18n.pick('Strefa bezpieczeństwa', 'Danger zone') }}</h2>
           <p class="danger-desc">
             @if (i18n.lang() === 'en') {
-              Deleting your account is irreversible. Your linked <strong>Player</strong> profiles will be unlinked and preserved in history without an account (matches and ELO will not be deleted).
+              Deleting your account is irreversible. Your linked <strong>Player</strong> profiles and guests with at least 1 played match will be unlinked and preserved in history without an account (matches and ELO are not deleted), while profiles and guests with <strong>0 played matches</strong> will be permanently deleted.
             } @else {
-              Usunięcie konta jest nieodwracalne. Twoje powiązane profile <strong>Player</strong> zostaną odpięte i pozostaną w historii jako profile bez konta (mecze i ELO nie zostaną skasowane).
+              Usunięcie konta jest nieodwracalne. Twoje profile <strong>Player</strong> oraz goście z co najmniej 1 rozegranym meczem zostaną odpięci i zachowani w historii (mecze i ELO nie zostaną skasowane), natomiast profile i goście z <strong>0 rozegranych meczów</strong> zostaną trwale usunięci.
             }
           </p>
 
@@ -510,9 +528,22 @@ import { ClaimsPanelComponent } from './claims-panel.component';
               <p>{{ i18n.pick('Sprawdzanie Twoich lig i powiązań...', 'Checking your leagues and links...') }}</p>
             } @else if (preview()) {
               <div class="summary-box">
-                <div>• {{ i18n.pick('Powiązane profile gracza do odpięcia:', 'Linked player profiles to unlink:') }} <strong>{{ preview()!.linkedPlayersCount }}</strong></div>
+                <div>• {{ i18n.pick('Własne profile z meczami (odpięcie z zachowaniem historii):', 'Own profiles with matches (unlinked, history preserved):') }} <strong>{{ preview()!.linkedPlayersWithMatchesCount }}</strong></div>
+                <div>• {{ i18n.pick('Goście z meczami (przekazanie opieki):', 'Guests with matches (transferred):') }} <strong>{{ preview()!.managedGuestsWithMatchesCount }}</strong></div>
+                <div>• {{ i18n.pick('Własne profile z 0 meczów (trwałe usunięcie):', 'Own profiles with 0 matches (permanent deletion):') }} <strong>{{ preview()!.emptyLinkedPlayersCount }}</strong></div>
+                <div>• {{ i18n.pick('Goście z 0 meczów (trwałe usunięcie):', 'Guests with 0 matches (permanent deletion):') }} <strong>{{ preview()!.emptyManagedGuestsCount }}</strong></div>
                 <div>• {{ i18n.pick('Puste własne ligi (zostaną usunięte automatycznie):', 'Empty owned leagues (deleted automatically):') }} <strong>{{ preview()!.emptyOwnedLeaguesCount }}</strong></div>
                 <div>• {{ i18n.pick('Własne ligi z rozegranymi meczami:', 'Owned leagues with played matches:') }} <strong>{{ preview()!.leaguesWithMatches.length }}</strong></div>
+              </div>
+
+              <div class="delete-zero-matches-alert">
+                <app-spoda-icon name="alert" [size]="15" />
+                <span>
+                  {{ i18n.pick(
+                    'Uwaga: gracze i goście bez rozegranych meczów (0 meczów) zostaną trwale i całkowicie usunięci z aplikacji (wraz z miejscem w kadrach lig, aliasami i oczekującymi prośbami o przejęcie).',
+                    'Note: players and guests with 0 played matches will be permanently and completely deleted from the app (including league roster entries, aliases, and pending claim requests).'
+                  ) }}
+                </span>
               </div>
 
               @if (preview()!.leaguesWithMatches.length > 0) {
@@ -1288,6 +1319,47 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         line-height: 1.5;
         margin-bottom: 16px;
       }
+      .profile-toggle-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-color);
+        background: var(--surface-bg);
+        cursor: pointer;
+        font-size: 0.86rem;
+      }
+      .profile-toggle-row input {
+        margin-top: 2px;
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+        accent-color: var(--beer-gold, #f59e0b);
+      }
+      .profile-toggle-row span {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .profile-toggle-row small {
+        color: var(--text-muted);
+        font-size: 0.78rem;
+        line-height: 1.35;
+      }
+      .delete-zero-matches-alert {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(239, 68, 68, 0.12);
+        border: 1px solid rgba(239, 68, 68, 0.4);
+        color: var(--heading-color);
+        font-size: 0.84rem;
+        line-height: 1.4;
+        margin-bottom: 14px;
+      }
       .err-box {
         padding: 10px;
         border-radius: 8px;
@@ -1391,6 +1463,7 @@ export class ProfileComponent implements OnInit {
 
   name = signal('');
   avatarUrl = signal('');
+  allowLeagueAutoAdd = signal(true);
   saving = signal(false);
   profileError = signal<string | null>(null);
   profileNameError = signal<string | null>(null);
@@ -1436,6 +1509,7 @@ export class ProfileComponent implements OnInit {
     }
     this.name.set(this.authService.userName() || '');
     this.avatarUrl.set(this.authService.userAvatarUrl() || '');
+    this.allowLeagueAutoAdd.set(this.authService.allowLeagueAutoAdd());
     this.authService.loadAccountLimits();
     this.loadMyPlayers();
   }
@@ -1493,6 +1567,7 @@ export class ProfileComponent implements OnInit {
       next: () => {
         this.name.set(this.authService.userName() || '');
         this.avatarUrl.set(this.authService.userAvatarUrl() || '');
+        this.allowLeagueAutoAdd.set(this.authService.allowLeagueAutoAdd());
       },
     });
   }
@@ -1518,11 +1593,18 @@ export class ProfileComponent implements OnInit {
       );
       return;
     }
+    if (trimmedName.length > 24) {
+      this.profileNameError.set(
+        this.i18n.pick('Nazwa gracza może mieć maksymalnie 24 znaki.', 'Player name can be at most 24 characters.'),
+      );
+      return;
+    }
     this.saving.set(true);
     this.authService
       .updateMyProfile({
         name: trimmedName,
         avatarUrl: this.avatarUrl().trim() || null,
+        allowLeagueAutoAdd: this.allowLeagueAutoAdd(),
       })
       .subscribe({
         next: () => {

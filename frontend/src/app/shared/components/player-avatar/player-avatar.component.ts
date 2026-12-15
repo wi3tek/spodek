@@ -1,18 +1,58 @@
-import { Component, effect, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { CommonService, PlayerAvatarShape } from '../../../core/services/common.service';
 import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
+
+const SHAPE_PATHS: Record<Exclude<PlayerAvatarShape, 'CIRCLE'>, string> = {
+  HEXAGON:
+    'M 44 5.4 Q 50 2 56 5.4 L 87 22.6 Q 93 26 93 33 L 93 67 Q 93 74 87 77.4 L 56 94.6 Q 50 98 44 94.6 L 13 77.4 Q 7 74 7 67 L 7 33 Q 7 26 13 22.6 Z',
+  SHIELD:
+    'M 14 14 Q 14 6 22 6 L 78 6 Q 86 6 86 14 L 86 48 C 86 73 66 87 50 96 C 34 87 14 73 14 48 Z',
+  SQUIRCLE:
+    'M 50 4 C 86 4 96 14 96 50 C 96 86 86 96 50 96 C 14 96 4 86 4 50 C 4 14 14 4 50 4 Z',
+};
 
 @Component({
   selector: 'app-player-avatar',
   standalone: true,
   imports: [SpodaIconComponent],
   template: `
-    <div class="player-avatar-wrapper" [style.font-size]="fontSize()">
-      @if (imageUrl() && !imageFailed()) {
-        <img [src]="imageUrl()" alt="Avatar gracza" class="avatar-img" (error)="imageFailed.set(true)" />
-      } @else {
-        <div class="avatar-placeholder"><app-spoda-icon name="user" [size]="13" /></div>
+    <div
+      class="player-avatar-wrapper"
+      [class.is-reverse]="reverse()"
+      [class.is-avatar-only]="!showAlias()"
+      [class.alias-len--medium]="aliasLengthTier() === 'medium'"
+      [class.alias-len--compact]="aliasLengthTier() === 'compact'"
+      [style.font-size]="fontSize()"
+    >
+      <div
+        class="avatar-frame"
+        [class]="'avatar-frame avatar-frame--' + effectiveShape().toLowerCase()"
+        [style.width]="avatarSize() || null"
+        [style.height]="avatarSize() || null"
+      >
+        <div class="avatar-media">
+          @if (safeImageUrl() && !imageFailed()) {
+            <img
+              [src]="safeImageUrl()!"
+              [alt]="showAlias() ? '' : alias()"
+              class="avatar-img"
+              (error)="imageFailed.set(true)"
+            />
+          } @else {
+            <div class="avatar-placeholder" aria-hidden="true">
+              <app-spoda-icon name="user" [size]="placeholderIconSize()" />
+            </div>
+          }
+        </div>
+        @if (borderPath(); as pathD) {
+          <svg class="avatar-stroke" viewBox="0 0 100 100" aria-hidden="true">
+            <path [attr.d]="pathD" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" />
+          </svg>
+        }
+      </div>
+      @if (showAlias()) {
+        <strong class="player-alias" [title]="alias()">{{ alias() }}</strong>
       }
-      <strong class="player-alias">{{ alias() }}</strong>
     </div>
   `,
   styles: [
@@ -21,70 +61,169 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
         display: inline-flex;
         max-width: 100%;
         min-width: 0;
+        vertical-align: middle;
       }
 
       .player-avatar-wrapper {
         display: inline-flex;
         align-items: center;
-        gap: 0.4em;
-        flex-direction: row; /* Forces horizontal layout */
-        white-space: nowrap; /* Prevents text from wrapping to the next line */
+        gap: 0.42em;
+        flex-direction: row;
+        white-space: nowrap;
         max-width: 100%;
         min-width: 0;
-        /* Rozmiar czcionki będzie przekazywany z zewnątrz przez input() i sterował wielkością obrazka w 'em' */
+
+        &.is-reverse {
+          flex-direction: row-reverse;
+        }
       }
 
-      .avatar-img {
-        width: 1.8em;
-        height: 1.8em;
-        border-radius: 50%;
-        object-fit: cover;
+      .avatar-frame {
+        position: relative;
+        width: 1.85em;
+        height: 1.85em;
         flex-shrink: 0;
-        border: 1px solid #e2e8f0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: color-mix(in srgb, var(--beer-gold, #f59e0b) 42%, var(--border-color, #cbd5e1));
       }
 
-      .avatar-placeholder {
-        width: 1.8em;
-        height: 1.8em;
-        border-radius: 50%;
-        background: #f1f5f9;
+      .avatar-media {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
-        flex-shrink: 0;
-        border: 1px solid #e2e8f0;
-        color: #94a3b8;
+        background: var(--surface-bg, #f1f5f9);
+      }
+
+      .avatar-frame--circle .avatar-media {
+        border-radius: 50%;
+        border: 1.5px solid color-mix(in srgb, var(--beer-gold, #f59e0b) 42%, var(--border-color, #cbd5e1));
+        box-sizing: border-box;
+      }
+
+      .avatar-frame--hexagon .avatar-media {
+        -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M 44 5.4 Q 50 2 56 5.4 L 87 22.6 Q 93 26 93 33 L 93 67 Q 93 74 87 77.4 L 56 94.6 Q 50 98 44 94.6 L 13 77.4 Q 7 74 7 67 L 7 33 Q 7 26 13 22.6 Z' fill='black'/%3E%3C/svg%3E");
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M 44 5.4 Q 50 2 56 5.4 L 87 22.6 Q 93 26 93 33 L 93 67 Q 93 74 87 77.4 L 56 94.6 Q 50 98 44 94.6 L 13 77.4 Q 7 74 7 67 L 7 33 Q 7 26 13 22.6 Z' fill='black'/%3E%3C/svg%3E");
+        -webkit-mask-size: 100% 100%;
+        mask-size: 100% 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+      }
+
+      .avatar-frame--shield .avatar-media {
+        -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M 14 14 Q 14 6 22 6 L 78 6 Q 86 6 86 14 L 86 48 C 86 73 66 87 50 96 C 34 87 14 73 14 48 Z' fill='black'/%3E%3C/svg%3E");
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M 14 14 Q 14 6 22 6 L 78 6 Q 86 6 86 14 L 86 48 C 86 73 66 87 50 96 C 34 87 14 73 14 48 Z' fill='black'/%3E%3C/svg%3E");
+        -webkit-mask-size: 100% 100%;
+        mask-size: 100% 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+      }
+
+      .avatar-frame--squircle .avatar-media {
+        -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M 50 4 C 86 4 96 14 96 50 C 96 86 86 96 50 96 C 14 96 4 86 4 50 C 4 14 14 4 50 4 Z' fill='black'/%3E%3C/svg%3E");
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M 50 4 C 86 4 96 14 96 50 C 96 86 86 96 50 96 C 14 96 4 86 4 50 C 4 14 14 4 50 4 Z' fill='black'/%3E%3C/svg%3E");
+        -webkit-mask-size: 100% 100%;
+        mask-size: 100% 100%;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+      }
+
+      .avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .avatar-placeholder {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted, #94a3b8);
+      }
+
+      .avatar-stroke {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
       }
 
       .player-alias {
         font-size: 1em;
+        line-height: 1.25;
         margin: 0;
         padding: 0;
         color: var(--text-dark, #1e293b);
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
+        transition: font-size 0.15s ease;
       }
 
-      .avatar-container {
-        display: flex;
-        flex-direction: row; /* Forces horizontal layout */
-        align-items: center; /* Vertically centers the image and text */
-        gap: 8px; /* Adds space between the image and the text */
-        white-space: nowrap; /* Prevents text from wrapping to the next line */
+      .player-avatar-wrapper.alias-len--medium .player-alias {
+        font-size: 0.9em;
+        letter-spacing: -0.01em;
+      }
+
+      .player-avatar-wrapper.alias-len--compact .player-alias {
+        font-size: 0.8em;
+        letter-spacing: -0.015em;
       }
     `,
   ],
 })
 export class PlayerAvatarComponent {
-  // Wymagane dane wejściowe
+  private readonly commonService = inject(CommonService);
+
   alias = input.required<string>();
   imageUrl = input<string | null | undefined>(null);
-
-  // Opcjonalny rozmiar fontu (domyślnie 'inherit' dziedziczy z rodzica)
   fontSize = input<string>('inherit');
+  avatarSize = input<string | null>(null);
+  showAlias = input<boolean>(true);
+  reverse = input<boolean>(false);
+  shape = input<PlayerAvatarShape | null>(null);
 
   imageFailed = signal(false);
+
+  effectiveShape = computed<PlayerAvatarShape>(
+    () => this.shape() ?? this.commonService.playerAvatarShape(),
+  );
+
+  safeImageUrl = computed<string | null>(() => {
+    const raw = this.imageUrl();
+    return this.commonService.isSafeImageUrl(raw) ? raw!.trim() : null;
+  });
+
+  borderPath = computed<string | null>(() => {
+    const s = this.effectiveShape();
+    return s === 'CIRCLE' ? null : SHAPE_PATHS[s];
+  });
+
+  aliasLengthTier = computed<'normal' | 'medium' | 'compact'>(() => {
+    const len = (this.alias() || '').trim().length;
+    if (len >= 20) return 'compact';
+    if (len >= 15) return 'medium';
+    return 'normal';
+  });
+
+  placeholderIconSize = computed<number>(() => {
+    const explicit = this.avatarSize();
+    if (explicit) {
+      const px = Number.parseFloat(explicit);
+      if (Number.isFinite(px) && px > 0) {
+        return Math.max(12, Math.round(px * 0.48));
+      }
+    }
+    return 13;
+  });
 
   constructor() {
     effect(() => {

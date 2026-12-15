@@ -37,10 +37,14 @@ public class AppUser implements UserDetails {
     private String password;
     @Indexed(unique = true)
     private String name;
+    private String firstName;
     private String role; // "ROLE_USER" | "ROLE_ADMIN" (historycznie również "ROLE_PLAYER")
     private String plan; // "FREE" | "PRO" (null traktowane jako "FREE")
 
     private Boolean onboardingCompleted;
+
+    @Builder.Default
+    private Boolean allowLeagueAutoAdd = true;
 
     @Builder.Default
     private Set<String> watchedLeagueIds = new HashSet<>();
@@ -76,6 +80,10 @@ public class AppUser implements UserDetails {
     public boolean isOnboardingDone() {
         return Boolean.TRUE.equals(onboardingCompleted)
                 || (onboardingCompleted == null && hasLegacyPlayerRole());
+    }
+
+    public boolean isAllowLeagueAutoAdd() {
+        return !Boolean.FALSE.equals(allowLeagueAutoAdd);
     }
 
     public Set<String> getWatchedLeagueIdsSafe() {

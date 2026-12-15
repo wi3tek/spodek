@@ -10,6 +10,7 @@ import pl.backend.spodek.dto.RestDtos.CupBracketSlotDto;
 import pl.backend.spodek.dto.TeamShieldDto;
 import pl.backend.spodek.event.LiveEventPublisher;
 import pl.backend.spodek.model.Match;
+import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.Season;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.repository.MatchRepository;
@@ -441,7 +442,7 @@ public class CupStandingsService {
                 qualStatus = "ELIMINATED";
                 qualified = false;
             }
-            swissRows.add(ranked.get(i).toRowDto(pos, qualStatus, zone, qualified));
+            swissRows.add(ranked.get(i).toRowDto(pos, qualStatus, zone, qualified, adminService.getPlayersMap()));
         }
 
         List<CupTiedEntryDto> tiedEntries = new ArrayList<>();
@@ -654,7 +655,7 @@ public class CupStandingsService {
                         ? "DIRECT"
                         : (isCross ? "CROSS_GROUP_QUALIFIED" : "ELIMINATED");
 
-                CupStandingRowDto rowDto = acc.toRowDto(pos, status, null, qualified);
+                CupStandingRowDto rowDto = acc.toRowDto(pos, status, null, qualified, adminService.getPlayersMap());
                 rows.add(rowDto);
 
                 if (isDirect) {
@@ -856,6 +857,7 @@ public class CupStandingsService {
             i = j;
         }
 
+        Map<String, Player> playersMap = adminService.getPlayersMap();
         List<CupCrossGroupRowDto> rows = new ArrayList<>(ordered.size());
         for (int idx = 0; idx < ordered.size(); idx++) {
             CrossGroupCandidate c = ordered.get(idx);
@@ -873,6 +875,7 @@ public class CupStandingsService {
                     TeamShieldDto.fromTeam(t),
                     c.acc.displayName,
                     c.acc.entry.getPlayerIds() != null ? List.copyOf(c.acc.entry.getPlayerIds()) : List.of(),
+                    resolvePlayerImageUrls(c.acc.entry.getPlayerIds(), playersMap),
                     c.acc.entry.getSeed(),
                     c.acc.played,
                     c.acc.wins,
@@ -1627,7 +1630,7 @@ public class CupStandingsService {
             String name = t != null
                     ? LeagueTeamAliasService.resolveDisplayName(t, leagueAliases)
                     : (e.getDisplayName() != null ? e.getDisplayName() : "Uczestnik");
-            rows.add(new EntryAccumulator(e, name, t).toRowDto(i + 1, "DIRECT", null, true));
+            rows.add(new EntryAccumulator(e, name, t).toRowDto(i + 1, "DIRECT", null, true, Map.of()));
         }
 
         List<Integer> pairOrder = buildBracketSeedPairIndices(pairCount);
@@ -2145,7 +2148,13 @@ public class CupStandingsService {
             return BigDecimal.valueOf(goalsFor).divide(BigDecimal.valueOf(played), 2, RoundingMode.HALF_UP);
         }
 
-        CupStandingRowDto toRowDto(int position, String qualificationStatus, String swissZone, boolean qualified) {
+        CupStandingRowDto toRowDto(
+                int position,
+                String qualificationStatus,
+                String swissZone,
+                boolean qualified,
+                Map<String, Player> playersMap
+        ) {
             return new CupStandingRowDto(
                     entry.getEntryId(),
                     entry.getTeamId(),
@@ -2154,6 +2163,7 @@ public class CupStandingsService {
                     TeamShieldDto.fromTeam(team),
                     displayName,
                     entry.getPlayerIds() != null ? List.copyOf(entry.getPlayerIds()) : List.of(),
+                    resolvePlayerImageUrls(entry.getPlayerIds(), playersMap),
                     entry.getSeed(),
                     position,
                     played,
@@ -2172,5 +2182,18 @@ public class CupStandingsService {
                     qualified
             );
         }
+    }
+
+    private static List<String> resolvePlayerImageUrls(List<String> playerIds, Map<String, Player> playersMap) {
+        if (playerIds == null || playerIds.isEmpty() || playersMap == null || playersMap.isEmpty()) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>(playerIds.size());
+        for (String id : playerIds) {
+            Player p = id != null ? playersMap.get(id) : null;
+            String img = p != null && p.getImageUrl() != null ? p.getImageUrl().trim() : "";
+            urls.add(img);
+        }
+        return List.copyOf(urls);
     }
 }

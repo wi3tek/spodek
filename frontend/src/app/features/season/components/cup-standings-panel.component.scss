@@ -328,12 +328,32 @@
   min-width: 0;
 }
 
+.cup-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+
+  > :not(:first-child) {
+    margin-left: -5px;
+  }
+}
+
 .cup-entry-name {
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 210px;
+
+  &.is-name-medium {
+    font-size: 0.9em;
+    letter-spacing: -0.01em;
+  }
+
+  &.is-name-compact {
+    font-size: 0.8em;
+    letter-spacing: -0.015em;
+  }
 }
 
 .cup-dropped-note {

@@ -16,7 +16,7 @@ import {
 import { environment } from '../../../environments/environment';
 import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 import { ToastService } from './toast.service';
-import { CommonService } from './common.service';
+import { CommonService, PlayerAvatarShape, normalizePlayerAvatarShape } from './common.service';
 
 export interface AuthResponse {
   token: string;
@@ -29,11 +29,13 @@ export interface AuthResponse {
   onboardingCompleted: boolean;
   watchedLeagueIds: string[];
   avatarUrl?: string | null;
+  allowLeagueAutoAdd?: boolean;
   expiresIn: number;
 }
 
 export interface OnboardingPayload {
   nickname: string;
+  allowLeagueAutoAdd?: boolean;
   playedBefore?: boolean;
   requestedPlayerAlias?: string;
   description?: string;
@@ -56,6 +58,11 @@ export interface DeleteAccountPreview {
   emptyOwnedLeaguesCount: number;
   leaguesWithMatches: LeagueDeleteItem[];
   linkedPlayersCount: number;
+  managedGuestsCount?: number;
+  linkedPlayersWithMatchesCount: number;
+  emptyLinkedPlayersCount: number;
+  managedGuestsWithMatchesCount: number;
+  emptyManagedGuestsCount: number;
 }
 
 export interface DeleteAccountPayload {
@@ -68,6 +75,7 @@ export interface AuthConfig {
   localLoginEnabled: boolean;
   useTeamShield: boolean;
   cupEnabled: boolean;
+  playerAvatarShape: PlayerAvatarShape;
 }
 
 export interface AccountLimits {
@@ -105,6 +113,7 @@ export class AuthService implements OnDestroy {
   public onboardingCompleted = signal<boolean>(true);
   public watchedLeagueIds = signal<string[]>([]);
   public userAvatarUrl = signal<string | null>(null);
+  public allowLeagueAutoAdd = signal<boolean>(true);
   public accountLimits = signal<AccountLimits | null>(null);
 
   public isAdmin = computed(() => this.userRole() === 'ROLE_ADMIN');
@@ -189,6 +198,7 @@ export class AuthService implements OnDestroy {
           tap((cfg) => {
             this.commonService.useTeamShield.set(Boolean(cfg?.useTeamShield));
             this.commonService.cupEnabled.set(Boolean(cfg?.cupEnabled));
+            this.commonService.playerAvatarShape.set(normalizePlayerAvatarShape(cfg?.playerAvatarShape));
           }),
           shareReplay(1),
         );
@@ -303,6 +313,7 @@ export class AuthService implements OnDestroy {
   public updateMyProfile(payload: {
     name: string;
     avatarUrl?: string | null;
+    allowLeagueAutoAdd?: boolean;
   }): Observable<AuthResponse> {
     return this.http
       .put<AuthResponse>(`${this.apiUrl}/auth/me`, payload, { withCredentials: true })
@@ -350,6 +361,7 @@ export class AuthService implements OnDestroy {
     this.onboardingCompleted.set(res.onboardingCompleted ?? true);
     this.watchedLeagueIds.set(res.watchedLeagueIds || []);
     this.userAvatarUrl.set(res.avatarUrl ?? null);
+    this.allowLeagueAutoAdd.set(res.allowLeagueAutoAdd ?? true);
 
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(this.sessionHintKey, '1');
@@ -497,6 +509,7 @@ export class AuthService implements OnDestroy {
     this.onboardingCompleted.set(true);
     this.watchedLeagueIds.set([]);
     this.userAvatarUrl.set(null);
+    this.allowLeagueAutoAdd.set(true);
     this.sessionTimeLeft.set(null);
     this.showSessionWarning.set(false);
     if (typeof localStorage !== 'undefined') {

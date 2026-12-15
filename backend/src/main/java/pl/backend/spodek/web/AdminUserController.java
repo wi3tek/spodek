@@ -222,4 +222,17 @@ public class AdminUserController {
         boolean updated = appSettingsService.updateUseTeamShield(request.useTeamShield());
         return new AdminUserDtos.TeamShieldSettingsResponse(updated);
     }
+
+    @GetMapping("/settings/player-avatar-shape")
+    public AdminUserDtos.PlayerAvatarShapeSettingsResponse getPlayerAvatarShapeSettings() {
+        return new AdminUserDtos.PlayerAvatarShapeSettingsResponse(appSettingsService.getPlayerAvatarShape());
+    }
+
+    @PutMapping("/settings/player-avatar-shape")
+    public AdminUserDtos.PlayerAvatarShapeSettingsResponse updatePlayerAvatarShapeSettings(
+            @Valid @RequestBody AdminUserDtos.UpdatePlayerAvatarShapeRequest request
+    ) {
+        String updated = appSettingsService.updatePlayerAvatarShape(request.playerAvatarShape());
+        return new AdminUserDtos.PlayerAvatarShapeSettingsResponse(updated);
+    }
 }

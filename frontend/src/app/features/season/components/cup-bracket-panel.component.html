@@ -380,15 +380,33 @@
             [teamName]="sideDisplayName(slot, 'HOME')"
             [size]="22"
           />
-          } @else {
-          <span class="slot-participant-icon"><app-spoda-icon [name]="slot.homeBye ? 'lock' : 'users'" [size]="14" /></span>
-          }
           <div class="slot-team-texts">
-            <span class="slot-team-name" [title]="sideDisplayName(slot, 'HOME')">{{ sideDisplayName(slot, 'HOME') }}</span>
-            @if (slot.homePlayerIds.length > 0 && hasClubCrest(slot, 'HOME')) {
+            <span class="slot-team-name" [class.is-name-medium]="sideDisplayName(slot, 'HOME').length >= 15 && sideDisplayName(slot, 'HOME').length < 20" [class.is-name-compact]="sideDisplayName(slot, 'HOME').length >= 20" [title]="sideDisplayName(slot, 'HOME')">{{ sideDisplayName(slot, 'HOME') }}</span>
+            @if (slot.homePlayerIds.length > 0) {
             <small class="slot-team-players">{{ resolvePlayerNames(slot.homePlayerIds) }}</small>
             }
           </div>
+          } @else if (!slot.homeBye && slot.homePlayerIds.length === 1) {
+          <app-player-avatar
+            [alias]="sideDisplayName(slot, 'HOME')"
+            [imageUrl]="sidePlayerImageUrls(slot, 'HOME')[0] || null"
+            fontSize="0.82rem"
+          />
+          } @else if (!slot.homeBye && slot.homePlayerIds.length >= 2) {
+          <div class="slot-avatar-stack">
+            @for (img of sidePlayerImageUrls(slot, 'HOME'); track $index) {
+            <app-player-avatar [alias]="sideDisplayName(slot, 'HOME')" [imageUrl]="img || null" [showAlias]="false" avatarSize="20px" />
+            }
+          </div>
+          <div class="slot-team-texts">
+            <span class="slot-team-name" [class.is-name-medium]="sideDisplayName(slot, 'HOME').length >= 15 && sideDisplayName(slot, 'HOME').length < 20" [class.is-name-compact]="sideDisplayName(slot, 'HOME').length >= 20" [title]="sideDisplayName(slot, 'HOME')">{{ sideDisplayName(slot, 'HOME') }}</span>
+          </div>
+          } @else {
+          <span class="slot-participant-icon"><app-spoda-icon [name]="slot.homeBye ? 'lock' : 'users'" [size]="14" /></span>
+          <div class="slot-team-texts">
+            <span class="slot-team-name" [title]="sideDisplayName(slot, 'HOME')">{{ sideDisplayName(slot, 'HOME') }}</span>
+          </div>
+          }
         </div>
 
         <div class="slot-score-cells">
@@ -439,15 +457,33 @@
             [teamName]="sideDisplayName(slot, 'AWAY')"
             [size]="22"
           />
-          } @else {
-          <span class="slot-participant-icon"><app-spoda-icon [name]="slot.awayBye ? 'lock' : 'users'" [size]="14" /></span>
-          }
           <div class="slot-team-texts">
-            <span class="slot-team-name" [title]="sideDisplayName(slot, 'AWAY')">{{ sideDisplayName(slot, 'AWAY') }}</span>
-            @if (slot.awayPlayerIds.length > 0 && hasClubCrest(slot, 'AWAY')) {
+            <span class="slot-team-name" [class.is-name-medium]="sideDisplayName(slot, 'AWAY').length >= 15 && sideDisplayName(slot, 'AWAY').length < 20" [class.is-name-compact]="sideDisplayName(slot, 'AWAY').length >= 20" [title]="sideDisplayName(slot, 'AWAY')">{{ sideDisplayName(slot, 'AWAY') }}</span>
+            @if (slot.awayPlayerIds.length > 0) {
             <small class="slot-team-players">{{ resolvePlayerNames(slot.awayPlayerIds) }}</small>
             }
           </div>
+          } @else if (!slot.awayBye && slot.awayPlayerIds.length === 1) {
+          <app-player-avatar
+            [alias]="sideDisplayName(slot, 'AWAY')"
+            [imageUrl]="sidePlayerImageUrls(slot, 'AWAY')[0] || null"
+            fontSize="0.82rem"
+          />
+          } @else if (!slot.awayBye && slot.awayPlayerIds.length >= 2) {
+          <div class="slot-avatar-stack">
+            @for (img of sidePlayerImageUrls(slot, 'AWAY'); track $index) {
+            <app-player-avatar [alias]="sideDisplayName(slot, 'AWAY')" [imageUrl]="img || null" [showAlias]="false" avatarSize="20px" />
+            }
+          </div>
+          <div class="slot-team-texts">
+            <span class="slot-team-name" [class.is-name-medium]="sideDisplayName(slot, 'AWAY').length >= 15 && sideDisplayName(slot, 'AWAY').length < 20" [class.is-name-compact]="sideDisplayName(slot, 'AWAY').length >= 20" [title]="sideDisplayName(slot, 'AWAY')">{{ sideDisplayName(slot, 'AWAY') }}</span>
+          </div>
+          } @else {
+          <span class="slot-participant-icon"><app-spoda-icon [name]="slot.awayBye ? 'lock' : 'users'" [size]="14" /></span>
+          <div class="slot-team-texts">
+            <span class="slot-team-name" [title]="sideDisplayName(slot, 'AWAY')">{{ sideDisplayName(slot, 'AWAY') }}</span>
+          </div>
+          }
         </div>
 
         <div class="slot-score-cells">

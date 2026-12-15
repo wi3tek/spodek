@@ -13,15 +13,15 @@ public final class ClaimDtos {
     public record PushClaimRequest(
             @NotBlank String playerId,
             @NotBlank String friendUserId,
-            @Size(max = 40) String chosenAlias
+            @Size(max = 24) String chosenAlias
     ) {}
 
     public record PullClaimRequest(
             @NotBlank String playerId,
-            @Size(max = 40) String chosenAlias
+            @Size(max = 24) String chosenAlias
     ) {}
 
-    public record AcceptClaimRequest(@Size(max = 40) String chosenAlias) {}
+    public record AcceptClaimRequest(@Size(max = 24) String chosenAlias) {}
 
     public record UndoableClaimResponse(
             String playerId,

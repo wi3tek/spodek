@@ -8,7 +8,7 @@ import {
   SelfPlayerUpsertRequest,
 } from '../models/player.model';
 import { Observable, shareReplay, tap } from 'rxjs';
-import { CommonService } from './common.service';
+import { CommonService, PlayerAvatarShape, normalizePlayerAvatarShape } from './common.service';
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
@@ -128,5 +128,32 @@ export class AdminService {
         useTeamShield,
       })
       .pipe(tap((res) => this.commonService.useTeamShield.set(Boolean(res?.useTeamShield))));
+  }
+
+  getPlayerAvatarShapeSetting(): Observable<{ playerAvatarShape: PlayerAvatarShape }> {
+    return this.http
+      .get<{ playerAvatarShape: PlayerAvatarShape }>(
+        `${environment.apiUrl}/admin/settings/player-avatar-shape`,
+      )
+      .pipe(
+        tap((res) =>
+          this.commonService.playerAvatarShape.set(normalizePlayerAvatarShape(res?.playerAvatarShape)),
+        ),
+      );
+  }
+
+  updatePlayerAvatarShapeSetting(
+    playerAvatarShape: PlayerAvatarShape,
+  ): Observable<{ playerAvatarShape: PlayerAvatarShape }> {
+    return this.http
+      .put<{ playerAvatarShape: PlayerAvatarShape }>(
+        `${environment.apiUrl}/admin/settings/player-avatar-shape`,
+        { playerAvatarShape },
+      )
+      .pipe(
+        tap((res) =>
+          this.commonService.playerAvatarShape.set(normalizePlayerAvatarShape(res?.playerAvatarShape)),
+        ),
+      );
   }
 }

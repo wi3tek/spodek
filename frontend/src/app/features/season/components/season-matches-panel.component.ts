@@ -77,6 +77,11 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                     💬 {{ m.comments.length }}
                   </span>
                 }
+                @if (m.leagueMatchNumber != null) {
+                  <span class="league-match-number-badge" [title]="i18n.pick('Chronologiczny numer meczu w lidze', 'Chronological match number in league')">
+                    #{{ m.leagueMatchNumber }}
+                  </span>
+                }
                 @if (m.finished) {
                   @if (canDeleteMatch(m)) {
                     @if (isCupMatchDeleteBlocked(m)) {
@@ -179,9 +184,9 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
 
       @if (totalPages() > 1) {
         <div class="pagination-wrapper">
-          <button type="button" class="btn-page" (click)="prevPage()" [disabled]="currentPage() === 1">◀</button>
-          <span class="page-info">Strona <strong>{{ currentPage() }}</strong> z {{ totalPages() }}</span>
-          <button type="button" class="btn-page" (click)="nextPage()" [disabled]="currentPage() === totalPages()">▶</button>
+            <button type="button" class="btn-page" (click)="prevPage()" [disabled]="effectivePage() === 1">◀</button>
+            <span class="page-info">Strona <strong>{{ effectivePage() }}</strong> z {{ totalPages() }}</span>
+            <button type="button" class="btn-page" (click)="nextPage()" [disabled]="effectivePage() === totalPages()">▶</button>
         </div>
       }
     </section>
@@ -373,6 +378,20 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         color: var(--text-muted);
         opacity: 0.45;
         font-weight: 800;
+      }
+
+      .league-match-number-badge {
+        font-size: 0.7rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+        opacity: 0.72;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--surface-bg) 70%, transparent);
+        border: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+        line-height: 1.3;
+        user-select: none;
       }
 
       .match-date-mini {
@@ -578,6 +597,7 @@ export class SeasonMatchesPanelComponent {
   canManageLeague = input<boolean>(false);
   showMatchForm = input<boolean>(false);
   fullWidth = input<boolean>(false);
+  pageSize = input<number>(8);
   teams = input<any[]>([]);
   leagueTeamAliases = input<Record<string, string>>({});
   lastCupMatchId = input<string | null>(null);
@@ -588,26 +608,29 @@ export class SeasonMatchesPanelComponent {
   viewMatchOut = output<any>();
 
   currentPage = signal(1);
-  readonly pageSize = 8;
   activeTooltip = signal<string | null>(null);
 
-  totalPages = computed(() => Math.ceil(this.matches().length / this.pageSize));
+  totalPages = computed(() => Math.ceil(this.matches().length / Math.max(1, this.pageSize())));
+  effectivePage = computed(() => Math.min(this.currentPage(), Math.max(1, this.totalPages())));
   teamsMap = computed(() => new Map<string, any>(this.teams().map((t) => [t.id, t])));
 
   paginatedMatches = computed(() => {
-    const startIndex = (this.currentPage() - 1) * this.pageSize;
-    return this.matches().slice(startIndex, startIndex + this.pageSize);
+    const size = Math.max(1, this.pageSize());
+    const startIndex = (this.effectivePage() - 1) * size;
+    return this.matches().slice(startIndex, startIndex + size);
   });
 
   nextPage() {
-    if (this.currentPage() < this.totalPages()) {
-      this.currentPage.update((p) => p + 1);
+    const current = this.effectivePage();
+    if (current < this.totalPages()) {
+      this.currentPage.set(current + 1);
     }
   }
 
   prevPage() {
-    if (this.currentPage() > 1) {
-      this.currentPage.update((p) => p - 1);
+    const current = this.effectivePage();
+    if (current > 1) {
+      this.currentPage.set(current - 1);
     }
   }
 

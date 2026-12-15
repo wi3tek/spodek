@@ -1,4 +1,46 @@
-﻿.grid-layout {
+﻿.season-masthead-inner {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.2vw, 20px);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.season-masthead-logo-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.season-masthead-logo {
+  width: clamp(58px, 8.5vw, 84px);
+  height: clamp(58px, 8.5vw, 84px);
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid rgba(251, 191, 36, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32), 0 0 0 4px rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.12);
+  display: block;
+
+  @media (max-width: 520px) {
+    width: 54px;
+    height: 54px;
+    border-width: 2px;
+  }
+}
+
+.fixture-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+
+  > :not(:first-child) {
+    margin-left: -5px;
+  }
+}
+
+.grid-layout {
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -180,6 +222,10 @@
     flex-wrap: nowrap;
     min-width: 0;
     font-size: clamp(0.75rem, 2.2vw, 0.85rem);
+
+    ::ng-deep .player-alias {
+      color: var(--text-dark);
+    }
 
     strong {
       min-width: 0;

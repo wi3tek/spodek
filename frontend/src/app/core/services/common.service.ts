@@ -1,5 +1,15 @@
 import { Injectable, signal } from '@angular/core';
 
+export type PlayerAvatarShape = 'HEXAGON' | 'CIRCLE' | 'SHIELD' | 'SQUIRCLE';
+
+export function normalizePlayerAvatarShape(raw: string | null | undefined): PlayerAvatarShape {
+  const upper = (raw || '').trim().toUpperCase();
+  if (upper === 'CIRCLE' || upper === 'SHIELD' || upper === 'SQUIRCLE' || upper === 'HEXAGON') {
+    return upper;
+  }
+  return 'HEXAGON';
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -8,6 +18,7 @@ export class CommonService {
   private readonly failedImageUrls = new Set<string>();
   public readonly useTeamShield = signal<boolean>(false);
   public readonly cupEnabled = signal<boolean>(false);
+  public readonly playerAvatarShape = signal<PlayerAvatarShape>('HEXAGON');
 
   isSafeImageUrl(url: string | null | undefined): boolean {
     if (!url) return false;

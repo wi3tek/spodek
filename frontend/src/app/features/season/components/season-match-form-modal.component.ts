@@ -207,7 +207,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
   searchAwayTeam = signal('');
   searchHomePlayerQuery = signal('');
   searchAwayPlayerQuery = signal('');
-  searchNewPlayerQuery = signal('');
+  isCouchExpanded = signal(false);
   newCommentText = signal('');
   matchFormError = signal<string | null>(null);
   readonly goalsTouched = signal(false);
@@ -222,11 +222,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
   showAwayTeamDropdown = signal(false);
   showHomePlayerDropdown = signal(false);
   showAwayPlayerDropdown = signal(false);
-  showAttendanceDropdown = signal(false);
 
   activeHomeTeamIndex = signal(-1);
   activeAwayTeamIndex = signal(-1);
-  activeAttendanceIndex = signal(-1);
   activeHomePlayerIndex = signal(-1);
   activeAwayPlayerIndex = signal(-1);
 
@@ -430,6 +428,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
   setActiveMobileTab(tab: 'squad' | 'home' | 'away' | 'comments') {
     this.hasUserChangedMobileTab = true;
     this.activeMobileTab.set(tab);
+    if (tab === 'squad') {
+      this.isCouchExpanded.set(true);
+    }
+  }
+
+  toggleCouchExpanded() {
+    this.isCouchExpanded.update((v) => !v);
   }
 
   hasExtraPlayerStats(player: any): boolean {
@@ -519,35 +524,17 @@ export class SeasonMatchFormModalComponent implements OnInit {
   });
 
   modalDisplayPlayers = computed(() => {
-    const visibleIds = this.visibleInModalIds();
     const presentIds = this.presentPlayerIds();
     const lockedIds = this.playersWithMatchesInWeek();
-    return this.allPlayers()
-      .filter((p) => visibleIds.includes(p.id))
-      .sort((a, b) => {
-        const isALocked = lockedIds.includes(a.id);
-        const isBLocked = lockedIds.includes(b.id);
-        const isAPresent = presentIds.includes(a.id);
-        const isBPresent = presentIds.includes(b.id);
-        if (isALocked !== isBLocked) return isALocked ? -1 : 1;
-        if (isAPresent !== isBPresent) return isAPresent ? -1 : 1;
-        return a.alias.localeCompare(b.alias);
-      });
-  });
-
-  attendanceSuggestions = computed(() => {
-    const query = this.searchNewPlayerQuery().toLowerCase();
-    if (query.length < 2) return [];
-    const visibleIds = this.visibleInModalIds();
-    const busyIds = new Set(this.inProgressPlayerIds());
-    return this.allPlayers()
-      .filter(
-        (p) =>
-          !visibleIds.includes(p.id) &&
-          !busyIds.has(p.id) &&
-          p.alias.toLowerCase().includes(query),
-      )
-      .slice(0, 5);
+    return [...this.allPlayers()].sort((a, b) => {
+      const isALocked = lockedIds.includes(a.id);
+      const isBLocked = lockedIds.includes(b.id);
+      const isAPresent = presentIds.includes(a.id);
+      const isBPresent = presentIds.includes(b.id);
+      if (isALocked !== isBLocked) return isALocked ? -1 : 1;
+      if (isAPresent !== isBPresent) return isAPresent ? -1 : 1;
+      return a.alias.localeCompare(b.alias);
+    });
   });
 
   homePlayerSuggestions = computed(() => this.filterPlayersForSide(this.searchHomePlayerQuery()));
@@ -781,13 +768,12 @@ export class SeasonMatchFormModalComponent implements OnInit {
     return this.i18n.resolveTeamName(team, this.leagueTeamAliases()[team.id]);
   }
 
-  hideDropdown(type: 'homeTeam' | 'awayTeam' | 'homePlayer' | 'awayPlayer' | 'attendance') {
+  hideDropdown(type: 'homeTeam' | 'awayTeam' | 'homePlayer' | 'awayPlayer') {
     setTimeout(() => {
       if (type === 'homeTeam') this.showHomeTeamDropdown.set(false);
       else if (type === 'awayTeam') this.showAwayTeamDropdown.set(false);
       else if (type === 'homePlayer') this.showHomePlayerDropdown.set(false);
       else if (type === 'awayPlayer') this.showAwayPlayerDropdown.set(false);
-      else if (type === 'attendance') this.showAttendanceDropdown.set(false);
     }, 200);
   }
 
@@ -837,17 +823,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
           m.awaySide?.players?.forEach((p: any) => playedIds.add(p.playerId));
         });
         this.visibleInModalIds.set(Array.from(new Set([...backendPresent, ...Array.from(playedIds)])));
-        if (this.pendingInitialTabCheck) {
-          this.pendingInitialTabCheck = false;
-          if (
-            !this.hasUserChangedMobileTab &&
-            !this.editingMatch() &&
-            !this.isCupPlayersLocked() &&
-            backendPresent.length >= this.minPlayersForSuggestions()
-          ) {
-            this.activeMobileTab.set('squad');
-          }
-        }
+        this.pendingInitialTabCheck = false;
         this.isLoadingAttendance.set(false);
       },
       error: () => {
@@ -862,17 +838,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.presentPlayerIds.set(
       current.includes(playerId) ? current.filter((id) => id !== playerId) : [...current, playerId],
     );
-    this.saveAttendanceHidden();
-  }
-
-  addPlayerToAttendanceAndSave(player: any) {
-    if (!this.visibleInModalIds().includes(player.id)) {
-      this.visibleInModalIds.update((v) => [...v, player.id]);
-    }
-    if (!this.presentPlayerIds().includes(player.id)) {
-      this.presentPlayerIds.update((v) => [...v, player.id]);
-    }
-    this.searchNewPlayerQuery.set('');
     this.saveAttendanceHidden();
   }
 
@@ -1481,26 +1446,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
         this.selectTeam(side, suggestions[activeIndex()]);
         activeIndex.set(-1);
         side === 'home' ? this.showHomeTeamDropdown.set(false) : this.showAwayTeamDropdown.set(false);
-      }
-    }
-  }
-
-  onAttendanceKeyDown(event: KeyboardEvent) {
-    const suggestions = this.attendanceSuggestions();
-    if (suggestions.length === 0) return;
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      this.activeAttendanceIndex.update((i) => (i < suggestions.length - 1 ? i + 1 : i));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      this.activeAttendanceIndex.update((i) => (i > 0 ? i - 1 : 0));
-    } else if (event.key === 'Enter' || event.key === 'Tab') {
-      if (this.activeAttendanceIndex() >= 0 && this.activeAttendanceIndex() < suggestions.length) {
-        event.preventDefault();
-        this.addPlayerToAttendanceAndSave(suggestions[this.activeAttendanceIndex()]);
-        this.activeAttendanceIndex.set(-1);
-        this.searchNewPlayerQuery.set('');
-        this.showAttendanceDropdown.set(false);
       }
     }
   }

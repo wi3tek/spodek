@@ -12,9 +12,10 @@ public final class UserProfileDtos {
 
     public record UpdateProfileRequest(
             @NotBlank(message = "Nazwa użytkownika jest wymagana")
-            @Size(min = 2, max = 40, message = "Nazwa musi mieć od 2 do 40 znaków")
+            @Size(min = 2, max = 24, message = "Nazwa musi mieć od 2 do 24 znaków")
             String name,
-            String avatarUrl
+            String avatarUrl,
+            Boolean allowLeagueAutoAdd
     ) {}
 
     public record TransferCandidate(
@@ -34,7 +35,11 @@ public final class UserProfileDtos {
             long emptyOwnedLeaguesCount,
             List<LeagueDeleteItem> leaguesWithMatches,
             long linkedPlayersCount,
-            long managedGuestsCount
+            long managedGuestsCount,
+            long linkedPlayersWithMatchesCount,
+            long emptyLinkedPlayersCount,
+            long managedGuestsWithMatchesCount,
+            long emptyManagedGuestsCount
     ) {}
 
     public enum LeagueAction {

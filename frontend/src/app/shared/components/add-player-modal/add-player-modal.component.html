@@ -50,119 +50,149 @@
       </div>
 
       @if (selectedItem(); as chosen) {
-        <div class="apm-confirm-card animate-in">
-          <div class="apm-confirm-header">
-            <div class="apm-info">
-              <strong>{{ chosen.name }}</strong>
-              <div class="apm-meta">
-                @if (chosen.type === 'GUEST') {
-                  <span class="spoda-badge spoda-badge--guest">{{ i18n.pick('Gość', 'Guest') }}</span>
-                  @if (chosen.managedByAlias) {
-                    <span class="spoda-hint">{{ i18n.pick('opiekun:', 'manager:') }} {{ chosen.managedByAlias }}</span>
+        <div class="apm-section">
+          <div class="apm-section-title">
+            {{ i18n.pick('1. Wybierz z listy (Konta / Goście)', '1. Select from list (Accounts / Guests)') }}
+          </div>
+          <div class="apm-confirm-card animate-in">
+            <div class="apm-confirm-header">
+              <div class="apm-info">
+                <strong>{{ chosen.name }}</strong>
+                <div class="apm-meta">
+                  @if (chosen.type === 'GUEST') {
+                    <span class="spoda-badge spoda-badge--guest">{{ i18n.pick('Gość', 'Guest') }}</span>
+                    @if (chosen.managedByAlias) {
+                      <span class="spoda-hint">{{ i18n.pick('opiekun:', 'manager:') }} {{ chosen.managedByAlias }}</span>
+                    }
+                  } @else {
+                    <span class="spoda-badge spoda-badge--account">{{ i18n.pick('Konto', 'Account') }}</span>
                   }
-                } @else {
-                  <span class="spoda-badge spoda-badge--account">{{ i18n.pick('Konto', 'Account') }}</span>
-                }
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="spoda-field">
-            <label class="spoda-label" for="apmLeagueAlias">
-              {{ i18n.pick('Nazwa w tej lidze (opcjonalnie)', 'Name in this league (optional)') }}
-            </label>
-            <input
-              id="apmLeagueAlias"
-              type="text"
-              class="spoda-control"
-              maxlength="40"
-              [ngModel]="leagueAlias()"
-              (ngModelChange)="leagueAlias.set($event)"
-              [placeholder]="chosen.name"
-            />
-            <span class="spoda-hint">
-              {{ i18n.pick('Nie zmienia globalnego nicku gracza — widoczna tylko w tej lidze.', 'Does not change the player’s global nickname — visible only in this league.') }}
-            </span>
-          </div>
+            @if (selectedItemHasConflict()) {
+              <div class="apm-conflict-warn">
+                <app-spoda-icon name="alert" [size]="15" />
+                <span>
+                  {{ i18n.pick(
+                    'Nazwa tego gracza jest już zajęta w kadrze tej ligi. Nadaj inny „Alias w tej lidze”, aby go dodać.',
+                    'This player’s name is already used in this league’s roster. Enter a different “Alias in this league” to add them.'
+                  ) }}
+                </span>
+              </div>
+            }
 
-          <div class="apm-confirm-actions">
-            <button
-              type="button"
-              class="btn btn--secondary btn--sm"
-              [disabled]="addingKey() !== null"
-              (click)="clearSelection()"
-            >
-              {{ i18n.pick('Wróć', 'Back') }}
-            </button>
-            <button
-              type="button"
-              class="btn btn--primary btn--sm"
-              [disabled]="addingKey() !== null"
-              (click)="confirmAddSelected()"
-            >
-              <app-spoda-icon name="check" [size]="14" />
-              {{ addingKey() !== null ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj do ligi', 'Add to league') }}
-            </button>
+            <div class="spoda-field">
+              <label class="spoda-label" for="apmLeagueAlias">
+                {{
+                  selectedItemHasConflict()
+                    ? i18n.pick('Alias w tej lidze *', 'Alias in this league *')
+                    : i18n.pick('Alias w tej lidze (opcjonalnie)', 'Alias in this league (optional)')
+                }}
+              </label>
+              <input
+                id="apmLeagueAlias"
+                type="text"
+                class="spoda-control"
+                [class.spoda-control--error]="selectedItemHasConflict() && !canConfirmSelected()"
+                [maxlength]="maxAliasLength"
+                [ngModel]="leagueAlias()"
+                (ngModelChange)="leagueAlias.set($event)"
+                [placeholder]="selectedItemHasConflict() ? i18n.pick('Wpisz unikalny alias w tej lidze...', 'Enter a unique alias in this league...') : chosen.name"
+              />
+              <span class="spoda-hint">
+                {{ i18n.pick('Nie zmienia globalnego nicku gracza — widoczna tylko w tej lidze (maks. 24 znaki).', 'Does not change the player’s global nickname — visible only in this league (max 24 chars).') }}
+              </span>
+            </div>
+
+            <div class="apm-confirm-actions">
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm"
+                [disabled]="addingKey() !== null"
+                (click)="clearSelection()"
+              >
+                {{ i18n.pick('Wróć', 'Back') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                [disabled]="!canConfirmSelected()"
+                (click)="confirmAddSelected()"
+              >
+                <app-spoda-icon name="check" [size]="14" />
+                {{ addingKey() !== null ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Dodaj do ligi', 'Add to league') }}
+              </button>
+            </div>
           </div>
         </div>
       } @else {
-        <div class="apm-list">
-          @if (isLoading()) {
-            <p class="spoda-hint">{{ i18n.pick('Wyszukiwanie graczy...', 'Searching players...') }}</p>
-          } @else {
-            @for (item of results(); track itemKey(item)) {
-              <div
-                class="apm-row"
-                [class.apm-row--selectable]="!item.alreadyInLeague"
-                (click)="selectItem(item)"
-              >
-                <div class="apm-info">
-                  <strong>{{ item.name }}</strong>
-                  <div class="apm-meta">
-                    @if (item.type === 'GUEST') {
-                      <span class="spoda-badge spoda-badge--guest">{{ i18n.pick('Gość', 'Guest') }}</span>
-                      @if (item.managedByAlias) {
-                        <span class="spoda-hint">{{ i18n.pick('opiekun:', 'manager:') }} {{ item.managedByAlias }}</span>
+        <div class="apm-section">
+          <div class="apm-section-title">
+            {{ i18n.pick('1. Wybierz z listy (Konta / Goście)', '1. Select from list (Accounts / Guests)') }}
+          </div>
+          <div class="apm-list">
+            @if (isLoading()) {
+              <p class="spoda-hint">{{ i18n.pick('Wyszukiwanie graczy...', 'Searching players...') }}</p>
+            } @else {
+              @for (item of results(); track itemKey(item)) {
+                <div
+                  class="apm-row"
+                  [class.apm-row--selectable]="!item.alreadyInLeague"
+                  (click)="selectItem(item)"
+                >
+                  <div class="apm-info">
+                    <strong>{{ item.name }}</strong>
+                    <div class="apm-meta">
+                      @if (item.type === 'GUEST') {
+                        <span class="spoda-badge spoda-badge--guest">{{ i18n.pick('Gość', 'Guest') }}</span>
+                        @if (item.managedByAlias) {
+                          <span class="spoda-hint">{{ i18n.pick('opiekun:', 'manager:') }} {{ item.managedByAlias }}</span>
+                        }
+                      } @else {
+                        <span class="spoda-badge spoda-badge--account">{{ i18n.pick('Konto', 'Account') }}</span>
                       }
-                    } @else {
-                      <span class="spoda-badge spoda-badge--account">{{ i18n.pick('Konto', 'Account') }}</span>
-                    }
-                    @if (item.leagueAlias && item.leagueAlias !== item.name) {
-                      <span class="spoda-hint">{{ i18n.pick('Alias:', 'Alias:') }} {{ item.leagueAlias }}</span>
-                    }
+                      @if (item.leagueAlias && item.leagueAlias !== item.name) {
+                        <span class="spoda-hint">{{ i18n.pick('Alias:', 'Alias:') }} {{ item.leagueAlias }}</span>
+                      }
+                    </div>
                   </div>
+                  @if (item.alreadyInLeague) {
+                    <span class="spoda-badge spoda-badge--verified">✓ {{ i18n.pick('Już w lidze', 'Already in league') }}</span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="$event.stopPropagation(); selectItem(item)"
+                    >
+                      {{ i18n.pick('Wybierz', 'Select') }}
+                    </button>
+                  }
                 </div>
-                @if (item.alreadyInLeague) {
-                  <span class="spoda-badge spoda-badge--verified">✓ {{ i18n.pick('Już w lidze', 'Already in league') }}</span>
-                } @else {
-                  <button
-                    type="button"
-                    class="btn btn--secondary btn--sm"
-                    (click)="$event.stopPropagation(); selectItem(item)"
-                  >
-                    {{ i18n.pick('Wybierz', 'Select') }}
-                  </button>
-                }
-              </div>
-            } @empty {
-              <p class="spoda-hint apm-empty-hint">
-                {{
-                  searchQuery().trim()
-                    ? i18n.pick('Brak pasujących kont lub gości.', 'No matching accounts or guests.')
-                    : i18n.pick('Brak gości spoza ligi. Wpisz nazwę, aby wyszukać lub utworzyć nowego gościa.', 'No guests outside this league. Type a name to search or create a new guest.')
-                }}
-              </p>
+              } @empty {
+                <p class="spoda-hint apm-empty-hint">
+                  {{
+                    searchQuery().trim()
+                      ? i18n.pick('Brak pasujących kont lub gości.', 'No matching accounts or guests.')
+                      : i18n.pick('Brak gości spoza ligi. Wpisz nazwę, aby wyszukać lub utworzyć nowego gościa.', 'No guests outside this league. Type a name to search or create a new guest.')
+                  }}
+                </p>
+              }
             }
-          }
+          </div>
         </div>
 
         @if (canCreateGuest()) {
-          <div class="apm-create-guest-bar">
+          <div class="apm-section apm-section--create">
+            <div class="apm-section-title">
+              {{ i18n.pick('2. Utwórz nowego gościa', '2. Create a new guest') }}
+            </div>
             @if (searchQuery().trim()) {
               <button
                 type="button"
                 class="btn btn--primary btn--sm apm-create-guest-btn"
-                [disabled]="creatingGuest() || addingKey() !== null"
+                [disabled]="!canSubmitNewGuest()"
                 (click)="createNewGuest()"
               >
                 <app-spoda-icon name="plus" [size]="14" />
@@ -172,6 +202,12 @@
                     : i18n.pick('Utwórz nowego gościa', 'Create new guest') + ' "' + searchQuery().trim() + '"'
                 }}
               </button>
+              @if (createGuestBlockReason(); as reason) {
+                <p class="apm-block-reason">
+                  <app-spoda-icon name="alert" [size]="13" />
+                  <span>{{ reason }}</span>
+                </p>
+              }
             } @else {
               <span class="spoda-hint apm-create-guest-hint">
                 <app-spoda-icon name="user-plus" [size]="13" />

@@ -131,7 +131,7 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
             <input
               type="text"
               class="spoda-control spoda-control--error"
-              maxlength="40"
+              maxlength="24"
               [ngModel]="customConflictAlias()"
               (ngModelChange)="customConflictAlias.set($event)"
             />

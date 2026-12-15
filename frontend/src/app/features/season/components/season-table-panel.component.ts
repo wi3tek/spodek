@@ -289,7 +289,7 @@ import {
       <ng-container *ngTemplateOutlet="seasonTableTpl; context: { full: false }"></ng-container>
     </section>
 
-    @if (tableData().length > 0) {
+    @if (!hideBumpChart() && tableData().length > 0) {
       @defer (on viewport) {
         <app-season-bump-chart
           [tableData]="tableData()"
@@ -890,6 +890,7 @@ export class SeasonTablePanelComponent implements OnDestroy {
   season = input<any | null>(null);
   league = input<League | null>(null);
   isReadOnly = input<boolean>(false);
+  hideBumpChart = input<boolean>(false);
 
   private readonly resolvedLeague = signal<League | null>(null);
   private lastFetchedLeagueId: string | null = null;

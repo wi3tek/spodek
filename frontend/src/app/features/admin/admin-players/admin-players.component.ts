@@ -1,25 +1,37 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PlayerModalComponent } from '../player-modal/player-modal.component';
 import { AdminService } from '../../../core/services/admin.service';
+import { CommonService, PlayerAvatarShape } from '../../../core/services/common.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { Player } from '../../../core/models/player.model';
+import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 
 @Component({
   selector: 'app-admin-players',
   standalone: true,
-  imports: [CommonModule, FormsModule, PlayerModalComponent],
+  imports: [CommonModule, FormsModule, PlayerModalComponent, PlayerAvatarComponent],
   templateUrl: './admin-players.component.html',
   styleUrls: ['./../admin.component.scss'],
 })
-export class AdminPlayersComponent {
+export class AdminPlayersComponent implements OnInit {
   public adminService = inject(AdminService);
+  public commonService = inject(CommonService);
   public i18n = inject(I18nService);
   private confirmDialog = inject(ConfirmDialogService);
   private toast = inject(ToastService);
+
+  readonly avatarShapeOptions: { value: PlayerAvatarShape; labelPl: string; labelEn: string }[] = [
+    { value: 'HEXAGON', labelPl: 'Sześciokąt', labelEn: 'Hexagon' },
+    { value: 'CIRCLE', labelPl: 'Koło', labelEn: 'Circle' },
+    { value: 'SHIELD', labelPl: 'Tarcza', labelEn: 'Shield' },
+    { value: 'SQUIRCLE', labelPl: 'Zaokrąglony kwadrat', labelEn: 'Squircle' },
+  ];
+
+  isUpdatingAvatarShape = signal(false);
 
   playerSearchTerm = signal('');
   playerCurrentPage = signal(1);
@@ -28,14 +40,34 @@ export class AdminPlayersComponent {
   // Stan Modala
   isModalOpen = signal(false);
   editingPlayer = signal<Player | null>(null);
-  failedAvatarIds = signal<Set<string>>(new Set());
 
-  markAvatarFailed(playerId?: string) {
-    if (!playerId) return;
-    this.failedAvatarIds.update((prev) => {
-      const next = new Set(prev);
-      next.add(playerId);
-      return next;
+  ngOnInit() {
+    this.adminService.getPlayerAvatarShapeSetting().subscribe({ error: () => {} });
+  }
+
+  setGlobalAvatarShape(shape: PlayerAvatarShape) {
+    if (this.isUpdatingAvatarShape() || this.commonService.playerAvatarShape() === shape) {
+      return;
+    }
+    this.isUpdatingAvatarShape.set(true);
+    this.adminService.updatePlayerAvatarShapeSetting(shape).subscribe({
+      next: () => {
+        this.isUpdatingAvatarShape.set(false);
+        this.toast.show(
+          this.i18n.pick(
+            'Zapisano globalny kształt avatara graczy',
+            'Saved global player avatar shape',
+          ),
+        );
+      },
+      error: (err) => {
+        this.isUpdatingAvatarShape.set(false);
+        this.toast.show(
+          err?.error?.message ||
+            this.i18n.pick('Nie udało się zapisać ustawienia', 'Failed to save setting'),
+          'error',
+        );
+      },
     });
   }
 

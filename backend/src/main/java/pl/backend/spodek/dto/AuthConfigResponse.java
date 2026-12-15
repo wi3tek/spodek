@@ -4,5 +4,6 @@ public record AuthConfigResponse(
         String googleClientId,
         boolean localLoginEnabled,
         boolean useTeamShield,
-        boolean cupEnabled
+        boolean cupEnabled,
+        String playerAvatarShape
 ) {}

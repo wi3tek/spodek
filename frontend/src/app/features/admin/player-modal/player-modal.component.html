@@ -53,7 +53,7 @@
             class="spoda-control"
             [class.spoda-control--error]="aliasError()"
             [placeholder]="i18n.pick('np. Kowal', 'e.g. Smithy')"
-            maxlength="40"
+            maxlength="24"
           />
           @if (aliasError()) {
             <span class="spoda-field-error">{{ aliasError() }}</span>

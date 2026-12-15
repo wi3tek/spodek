@@ -634,15 +634,38 @@ public class MatchService {
 
     public List<MatchDTO> getMatchesBySeason(String seasonId) {
         List<Match> matches = matchRepository.findBySeasonIdOrderByCreatedAtDesc(seasonId);
-        String leagueId = matches.isEmpty() ? seasonService.getLeagueIdBySeason(seasonId) : matches.getFirst().getLeagueId();
+        if (matches.isEmpty()) {
+            return List.of();
+        }
+        String leagueId = matches.getFirst().getLeagueId();
 
         Map<String, Team> teamMap = adminService.getTeamsMap();
         Map<String, Player> playerMap = adminService.getPlayersMapForLeague(leagueId);
         Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
+        Map<String, Integer> leagueMatchNumbers = buildLeagueMatchNumberMap(leagueId);
 
         return matches.stream()
-                .map(m -> matchMapper.toDto(m, teamMap, playerMap, leagueAliases))
+                .map(m -> matchMapper.toDto(m, teamMap, playerMap, leagueAliases, leagueMatchNumbers))
                 .toList();
+    }
+
+    private Map<String, Integer> buildLeagueMatchNumberMap(String leagueId) {
+        if (leagueId == null || leagueId.isBlank()) {
+            return Map.of();
+        }
+        List<Match> allLeagueMatches = matchRepository.findLeagueMatchChronology(leagueId).stream()
+                .sorted(Comparator
+                        .comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        Map<String, Integer> numbers = new HashMap<>(allLeagueMatches.size());
+        for (int i = 0; i < allLeagueMatches.size(); i++) {
+            String id = allLeagueMatches.get(i).getId();
+            if (id != null) {
+                numbers.put(id, i + 1);
+            }
+        }
+        return numbers;
     }
 
     private void validatePlayersAvailability(Match newMatch, String currentMatchId) {

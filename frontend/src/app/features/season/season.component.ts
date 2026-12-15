@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -36,6 +37,7 @@ import { PlayerProfileModalComponent } from '../../shared/components/player-prof
 import { MatchBannerComponent } from '../../shared/components/match-banner/match-banner.component';
 import { SeasonMatchesPanelComponent } from './components/season-matches-panel.component';
 import { SeasonTablePanelComponent } from './components/season-table-panel.component';
+import { SeasonBumpChartComponent } from './components/season-bump-chart.component';
 import { SeasonMatchFormModalComponent } from './components/season-match-form-modal.component';
 import { SeasonMilestonesPanelComponent } from './components/season-milestones-panel.component';
 import { CupStandingsPanelComponent } from './components/cup-standings-panel.component';
@@ -59,6 +61,7 @@ import {
 } from '../../core/models/season.model';
 import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../shared/components/team-crest/team-crest.component';
+import { PlayerAvatarComponent } from '../../shared/components/player-avatar/player-avatar.component';
 import { MilestoneConfettiModalComponent } from '../../shared/components/milestone-confetti-modal/milestone-confetti-modal.component';
 import { CupChampionBannerComponent } from '../../shared/components/cup-champion-banner/cup-champion-banner.component';
 import { CupFormModalComponent } from '../league-seasons/components/cup-form-modal.component';
@@ -78,6 +81,7 @@ import { SeasonFormModalComponent } from '../../shared/components/season-form-mo
     MatchBannerComponent,
     SeasonMatchesPanelComponent,
     SeasonTablePanelComponent,
+    SeasonBumpChartComponent,
     SeasonMatchFormModalComponent,
     SeasonMilestonesPanelComponent,
     CupStandingsPanelComponent,
@@ -86,6 +90,7 @@ import { SeasonFormModalComponent } from '../../shared/components/season-form-mo
     CupLiveDrawPanelComponent,
     SpodaIconComponent,
     TeamCrestComponent,
+    PlayerAvatarComponent,
     MilestoneConfettiModalComponent,
     CupChampionBannerComponent,
     CupFormModalComponent,
@@ -138,6 +143,20 @@ export class SeasonComponent implements OnInit, OnDestroy {
   showAllAdvancedStats = signal(false);
 
   teamsMap = computed(() => new Map<string, any>(this.allTeams().map((t) => [t.id, t])));
+  allPlayersImageMap = computed(() => {
+    const map = new Map<string, string>();
+    for (const p of this.allPlayers()) {
+      if (p?.id && p?.imageUrl) map.set(p.id, p.imageUrl);
+    }
+    for (const row of this.tableData()) {
+      if (row?.playerId && row?.imageUrl && !map.has(row.playerId)) {
+        map.set(row.playerId, row.imageUrl);
+      }
+    }
+    return map;
+  });
+  tablePanel = viewChild(SeasonTablePanelComponent);
+  seasonLogoFailed = signal(false);
 
   showMatchForm = signal(false);
   editingMatch = signal<any | null>(null);
@@ -234,6 +253,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   hasPlayedCupActivity = computed(
     () => this.matches().length > 0 || Boolean(this.season()?.hasPlayedMatches) || this.cupMaxPlayedSeq() > 0,
   );
+  finishedMatchesCount = computed(() => this.matches().filter((m) => m.finished).length);
   effectiveMatchFormat = computed<LeagueMatchFormat>(() => {
     const s = this.season();
     if (s?.competitionType === 'CUP') {
@@ -444,9 +464,14 @@ export class SeasonComponent implements OnInit, OnDestroy {
           backText: readOnly ? undefined : this.i18n.pick('Liga', 'League'),
           backLink: readOnly ? null : ['/league', currentSeason.leagueId],
           isReadOnly: readOnly,
-          logoUrl: currentSeason.logoUrl,
         });
       }
+    });
+
+    effect(() => {
+      this.season()?.logoUrl;
+      this.season()?.image;
+      this.seasonLogoFailed.set(false);
     });
 
     effect(() => {
@@ -1252,6 +1277,19 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   hasScheduleEntryCrest(entry?: CupScheduleEntryDto | null): boolean {
     return Boolean(entry && (entry.teamId || entry.assetId || entry.logoUrl || entry.shield));
+  }
+
+  resolveEntryPlayerImages(entry?: CupScheduleEntryDto | null): string[] {
+    if (!entry?.playerIds?.length) return [];
+    const provided = entry.playerImageUrls ?? [];
+    const fallbackMap = this.allPlayersImageMap();
+    return entry.playerIds.map((id, idx) => provided[idx] || fallbackMap.get(id) || '');
+  }
+
+  resolveMatchPlayerImage(player: any): string | null {
+    if (!player) return null;
+    if (player.imageUrl) return player.imageUrl;
+    return player.playerId ? (this.allPlayersImageMap().get(player.playerId) ?? null) : null;
   }
 
   formatBracketFixtureStage(bf: CupBracketFixtureDto): string {

@@ -27,6 +27,7 @@ import {SeasonFormModalComponent} from '../../shared/components/season-form-moda
 import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/add-player-modal.component';
 import {PlayerProfileModalComponent} from '../../shared/components/player-profile-modal/player-profile-modal.component';
 import {LeagueGlobalTablePanelComponent} from './components/league-global-table-panel/league-global-table-panel';
+import {PlayerAvatarComponent} from '../../shared/components/player-avatar/player-avatar.component';
 import {QRCodeComponent} from 'angularx-qrcode';
 
 @Component({
@@ -45,6 +46,7 @@ import {QRCodeComponent} from 'angularx-qrcode';
     AddPlayerModalComponent,
     LeagueGlobalTablePanelComponent,
     PlayerProfileModalComponent,
+    PlayerAvatarComponent,
     QRCodeComponent,
   ],
   templateUrl: './league-seasons.component.html',

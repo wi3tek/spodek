@@ -161,7 +161,7 @@
                     <td class="pos-cell center">{{ row.position }}</td>
                     <td>
                       <div class="cup-entry-cell">
-                        @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                        @if (hasClubCrest(row)) {
                           <app-team-crest
                             [teamId]="row.teamId"
                             [shield]="row.shield"
@@ -170,8 +170,19 @@
                             [teamName]="row.displayName"
                             [size]="22"
                           />
+                          <span class="cup-entry-name" [class.is-name-medium]="row.displayName.length >= 15 && row.displayName.length < 20" [class.is-name-compact]="row.displayName.length >= 20" [title]="row.displayName">{{ row.displayName }}</span>
+                        } @else if (row.playerIds.length === 1) {
+                          <app-player-avatar [alias]="row.displayName" [imageUrl]="entryPlayerImages(row)[0] || null" fontSize="0.86rem" />
+                        } @else if (row.playerIds.length >= 2) {
+                          <div class="cup-avatar-stack">
+                            @for (img of entryPlayerImages(row); track $index) {
+                              <app-player-avatar [alias]="row.displayName" [imageUrl]="img || null" [showAlias]="false" avatarSize="20px" />
+                            }
+                          </div>
+                          <span class="cup-entry-name" [class.is-name-medium]="row.displayName.length >= 15 && row.displayName.length < 20" [class.is-name-compact]="row.displayName.length >= 20" [title]="row.displayName">{{ row.displayName }}</span>
+                        } @else {
+                          <span class="cup-entry-name" [title]="row.displayName">{{ row.displayName }}</span>
                         }
-                        <span class="cup-entry-name" [title]="row.displayName">{{ row.displayName }}</span>
                       </div>
                     </td>
                     <td class="center">{{ row.played }}</td>
@@ -240,7 +251,7 @@
                     <td class="pos-cell center">{{ row.position }}</td>
                     <td>
                       <div class="cup-entry-cell">
-                        @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                        @if (hasClubCrest(row)) {
                         <app-team-crest
                           [teamId]="row.teamId"
                           [shield]="row.shield"
@@ -249,8 +260,19 @@
                           [teamName]="row.displayName"
                           [size]="20"
                         />
-                        }
+                        <span class="cup-entry-name" [class.is-name-medium]="row.displayName.length >= 15 && row.displayName.length < 20" [class.is-name-compact]="row.displayName.length >= 20" [title]="row.displayName">{{ row.displayName }}</span>
+                        } @else if (row.playerIds.length === 1) {
+                        <app-player-avatar [alias]="row.displayName" [imageUrl]="entryPlayerImages(row)[0] || null" fontSize="0.82rem" />
+                        } @else if (row.playerIds.length >= 2) {
+                        <div class="cup-avatar-stack">
+                          @for (img of entryPlayerImages(row); track $index) {
+                          <app-player-avatar [alias]="row.displayName" [imageUrl]="img || null" [showAlias]="false" avatarSize="19px" />
+                          }
+                        </div>
+                        <span class="cup-entry-name" [class.is-name-medium]="row.displayName.length >= 15 && row.displayName.length < 20" [class.is-name-compact]="row.displayName.length >= 20" [title]="row.displayName">{{ row.displayName }}</span>
+                        } @else {
                         <span class="cup-entry-name" [title]="row.displayName">{{ row.displayName }}</span>
+                        }
                       </div>
                     </td>
                     <td class="center">{{ row.played }}</td>
@@ -340,7 +362,7 @@
                 <td class="pos-cell center">{{ row.position }}</td>
                 <td>
                   <div class="cup-entry-cell">
-                    @if (row.teamId || row.shield || row.assetId || row.logoUrl) {
+                    @if (hasClubCrest(row)) {
                     <app-team-crest
                       [teamId]="row.teamId"
                       [shield]="row.shield"
@@ -349,9 +371,15 @@
                       [teamName]="row.displayName"
                       [size]="20"
                     />
+                    } @else if (row.playerIds.length > 0) {
+                    <div class="cup-avatar-stack">
+                      @for (img of entryPlayerImages(row); track $index) {
+                      <app-player-avatar [alias]="row.displayName" [imageUrl]="img || null" [showAlias]="false" avatarSize="20px" />
+                      }
+                    </div>
                     }
                     <div class="cup-entry-text">
-                      <span class="cup-entry-name">{{ row.displayName }}</span>
+                      <span class="cup-entry-name" [class.is-name-medium]="row.displayName.length >= 15 && row.displayName.length < 20" [class.is-name-compact]="row.displayName.length >= 20" [title]="row.displayName">{{ row.displayName }}</span>
                       @if (row.adjustedByDropLast && row.droppedOpponentNames.length > 0) {
                       <small class="cup-dropped-note">
                         {{ i18n.pick('Bez meczów z:', 'Excl.:') }} {{ row.droppedOpponentNames.join(', ') }}

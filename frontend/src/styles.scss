@@ -114,6 +114,36 @@ body.theme-dark {
   }
 }
 
+/* Motyw świąteczny (subtelne akcenty zieleni, bieli i czerwieni) */
+body.theme-christmas:not(.theme-dark) {
+  --app-bg: #f6faf7;
+  --app-bg-gradient: radial-gradient(circle at top right, #ffffff 0%, #f6faf7 52%, #eaf3ec 100%);
+  --surface-bg: #eff6f1;
+  --surface-hover: #e3efe7;
+  --border-color: #d7e5db;
+  --sash-red: #b91c1c;
+  --tone-green: #15803d;
+  --tone-red: #dc2626;
+  --header-gradient: linear-gradient(120deg, #153627 0%, #1e4d38 55%, #275e45 100%);
+  --brand-gradient: linear-gradient(135deg, #16402d 0%, #245c42 100%);
+  --cta-gradient: linear-gradient(135deg, #b91c1c 0%, #dc2626 100%);
+}
+
+body.theme-dark.theme-christmas {
+  --app-bg: #0f1612;
+  --app-bg-gradient: radial-gradient(circle at top right, #18281f 0%, #101914 55%, #0b110e 100%);
+  --card-bg: #16201a;
+  --surface-bg: #1e2b23;
+  --surface-hover: #27382e;
+  --border-color: #2c4034;
+  --sash-red: #dc2626;
+  --tone-green: #4ade80;
+  --tone-red: #f87171;
+  --header-gradient: linear-gradient(120deg, #0e2419 0%, #163828 58%, #204d37 100%);
+  --brand-gradient: linear-gradient(135deg, #153626 0%, #22543c 100%);
+  --cta-gradient: linear-gradient(135deg, #b91c1c 0%, #ef4444 100%);
+}
+
 /* ==========================================================================
    BASE & TYPOGRAPHY
    ========================================================================== */

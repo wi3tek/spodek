@@ -31,7 +31,7 @@ import java.util.Set;
 @Service
 public class LeaguePlayerAliasService {
 
-    public static final int MAX_ALIAS_LENGTH = 40;
+    public static final int MAX_ALIAS_LENGTH = 24;
 
     private final LeaguePlayerAliasRepository aliasRepository;
     private final PlayerRepository playerRepository;
@@ -228,6 +228,25 @@ public class LeaguePlayerAliasService {
         return player;
     }
 
+    public void assertAliasAvailableInLeague(String leagueId, String playerId, String alias) {
+        if (alias == null || alias.isBlank()) {
+            return;
+        }
+        assertUniqueInLeague(leagueId, playerId, alias.trim());
+    }
+
+    public Set<String> getEffectiveNormalizedAliases(String leagueId) {
+        Map<String, String> effectiveByPlayer = resolveEffectiveAliasesByPlayerId(leagueId);
+        Set<String> normalized = new HashSet<>();
+        for (String effective : effectiveByPlayer.values()) {
+            String norm = Player.normalizeAlias(effective);
+            if (norm != null && !norm.isBlank()) {
+                normalized.add(norm);
+            }
+        }
+        return normalized;
+    }
+
     private void assertUniqueInLeague(String leagueId, String playerId, String alias) {
         if (isTakenInLeague(leagueId, playerId, alias)) {
             throw new AliasTakenException("Alias \"" + alias + "\" jest już używany w tej lidze.");
@@ -236,16 +255,34 @@ public class LeaguePlayerAliasService {
 
     private boolean isTakenInLeague(String leagueId, String playerId, String alias) {
         String wanted = Player.normalizeAlias(alias);
+        if (wanted == null || wanted.isBlank()) {
+            return false;
+        }
+        Map<String, String> effectiveByPlayer = resolveEffectiveAliasesByPlayerId(leagueId);
+        for (Map.Entry<String, String> entry : effectiveByPlayer.entrySet()) {
+            if (playerId != null && playerId.equals(entry.getKey())) {
+                continue;
+            }
+            if (wanted.equals(Player.normalizeAlias(entry.getValue()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Map<String, String> resolveEffectiveAliasesByPlayerId(String leagueId) {
         Map<String, String> overrides = new HashMap<>();
         for (LeaguePlayerAlias a : aliasRepository.findByLeagueId(leagueId)) {
-            overrides.put(a.getPlayerId(), a.getLeagueAlias());
+            if (a.getPlayerId() != null && !a.getPlayerId().isBlank()) {
+                overrides.put(a.getPlayerId(), a.getLeagueAlias());
+            }
         }
         Set<String> ids = leaguePlayerIds(leagueId);
         ids.addAll(overrides.keySet());
-        ids.remove(playerId);
         if (ids.isEmpty()) {
-            return false;
+            return Map.of();
         }
+        Map<String, String> result = new HashMap<>();
         Map<String, Player> byId = new HashMap<>();
         playerRepository.findAllById(ids).forEach(p -> byId.put(p.getId(), p));
         for (String id : ids) {
@@ -254,19 +291,26 @@ public class LeaguePlayerAliasService {
                 Player p = byId.get(id);
                 effective = p != null ? p.getAlias() : null;
             }
-            if (effective != null && wanted != null && wanted.equals(Player.normalizeAlias(effective))) {
-                return true;
+            if (effective != null && !effective.isBlank()) {
+                result.put(id, effective);
             }
         }
-        return false;
+        return result;
     }
 
     private Set<String> leaguePlayerIds(String leagueId) {
-        Query q = new Query(Criteria.where("leagueId").is(leagueId));
         Set<String> ids = new HashSet<>();
+        League league = mongoTemplate.findById(leagueId, League.class);
+        if (league != null) {
+            ids.addAll(league.getRosterPlayerIdsSafe());
+        }
+        Query q = new Query(Criteria.where("leagueId").is(leagueId));
         ids.addAll(mongoTemplate.findDistinct(q, "homeSide.players.playerId", Match.class, String.class));
         ids.addAll(mongoTemplate.findDistinct(q, "awaySide.players.playerId", Match.class, String.class));
-        ids.remove(null);
+        for (LeaguePlayerAlias a : aliasRepository.findByLeagueId(leagueId)) {
+            ids.add(a.getPlayerId());
+        }
+        ids.removeIf(id -> id == null || id.isBlank());
         return ids;
     }
 }

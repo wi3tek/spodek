@@ -16,7 +16,8 @@ public final class CupScheduleDtos {
             String logoUrl,
             TeamShieldDto shield,
             String displayName,
-            List<String> playerIds
+            List<String> playerIds,
+            List<String> playerImageUrls
     ) {}
 
     public record CupGroupFixtureDto(

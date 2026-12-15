@@ -504,9 +504,6 @@ export function matchesTeamSearch(
     team.namePl,
     team.nameEn,
     team.alias,
-    team.country,
-    team.countryPl,
-    team.countryEn,
   ];
   return fields.some((v) => typeof v === 'string' && v.toLowerCase().includes(normalizedQuery));
 }

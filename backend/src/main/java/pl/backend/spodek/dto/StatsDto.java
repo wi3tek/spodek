@@ -163,6 +163,7 @@ public class StatsDto {
     public record PlayerProfileStatsResponse(
             String playerId,
             String leagueId,
+            String leagueName,
             String alias,
             String imageUrl,
             int matchesPlayed,

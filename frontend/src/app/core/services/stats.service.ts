@@ -172,6 +172,7 @@ export interface GlobalProfileStats {
 export interface PlayerProfileStatsResponse {
   playerId: string;
   leagueId: string;
+  leagueName?: string | null;
   alias: string;
   imageUrl?: string | null;
   matchesPlayed: number;

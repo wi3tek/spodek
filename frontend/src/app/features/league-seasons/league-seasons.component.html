@@ -501,15 +501,17 @@
         <div class="league-player-row">
           <div class="player-row-left">
             <a [routerLink]="['/players', p.id]" class="player-row-avatar-link" [attr.aria-label]="p.alias">
-              @if (commonService.isSafeImageUrl(p.imageUrl)) {
-              <img [src]="p.imageUrl!" (error)="commonService.onImageError($event)" [alt]="p.alias" class="player-row-avatar" />
-              } @else {
-              <span class="player-row-avatar-fallback">{{ p.alias.charAt(0).toUpperCase() }}</span>
-              }
+              <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl" [showAlias]="false" avatarSize="36px" />
             </a>
             <div class="player-row-info">
               <div class="player-row-top">
-                <a [routerLink]="['/players', p.id]" class="player-row-name">
+                <a
+                  [routerLink]="['/players', p.id]"
+                  class="player-row-name"
+                  [class.is-name-medium]="p.alias.length >= 15 && p.alias.length < 20"
+                  [class.is-name-compact]="p.alias.length >= 20"
+                  [title]="p.alias"
+                >
                   <strong>{{ p.alias }}</strong>
                 </a>
                 @if (p.verifiedAccount) {
@@ -528,7 +530,7 @@
               <div class="player-row-stats">
                 @if (aliasEditId() === p.id) {
                 <form class="alias-edit-form" (ngSubmit)="saveLeagueAlias(p)">
-                  <input class="spoda-control spoda-control--sm" maxlength="40" [ngModel]="aliasDraft()"
+                  <input class="spoda-control spoda-control--sm" maxlength="24" [ngModel]="aliasDraft()"
                          (ngModelChange)="aliasDraft.set($event)" name="leagueAlias"
                          [placeholder]="i18n.pick('Nazwa tylko w tej lidze', 'Name only in this league')"
                          [attr.aria-label]="i18n.pick('Nazwa tylko w tej lidze', 'Name only in this league')" />
@@ -823,7 +825,7 @@
             class="spoda-control"
             [class.spoda-control--error]="myAliasError()"
             name="myLeagueAliasInput"
-            maxlength="40"
+            maxlength="24"
             [ngModel]="myAliasDraft()"
             (ngModelChange)="myAliasDraft.set($event); myAliasError.set(null)"
             [placeholder]="myLeagueAliasInfo()?.globalAlias || ''"

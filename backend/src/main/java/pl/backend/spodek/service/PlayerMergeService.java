@@ -37,7 +37,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class PlayerMergeService {
 
-    static final int MAX_ALIAS_LENGTH = 40;
+    static final int MAX_ALIAS_LENGTH = 24;
     private static final LocalDateTime EPOCH = LocalDateTime.of(1970, 1, 1, 0, 0);
     private static final String LEAGUE_ALIASES_COLLECTION = "league_player_aliases";
 
@@ -108,21 +108,41 @@ public class PlayerMergeService {
         switch (resolution) {
             case PlayerClaimRequest.RESOLUTION_LINKED -> linkClaimant(playerAId, userId, chosenAlias);
             case PlayerClaimRequest.RESOLUTION_B_DELETED_EMPTY -> {
+                String claimantImage = resolveExistingProfileImage(playerBId);
                 removeEmptyProfile(playerAId, playerBId);
-                linkClaimant(playerAId, userId, chosenAlias);
+                linkClaimant(playerAId, userId, chosenAlias, claimantImage);
             }
             case PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT, PlayerClaimRequest.RESOLUTION_MERGED_RECALC ->
                     mergeIntoExisting(playerAId, playerBId, recalcFrom, userId, chosenAlias);
             case PlayerClaimRequest.RESOLUTION_SWAPPED -> {
+                String claimantImage = resolveExistingProfileImage(playerBId);
                 demoteExisting(playerBId, userId);
-                linkClaimant(playerAId, userId, chosenAlias);
+                linkClaimant(playerAId, userId, chosenAlias, claimantImage);
             }
             default -> throw new IllegalArgumentException("Nieznany wynik scalania: " + resolution);
         }
         playerLinkService.evictCaches();
     }
 
+    private String resolveExistingProfileImage(String playerBId) {
+        if (playerBId == null || playerBId.isBlank()) {
+            return null;
+        }
+        return playerRepository.findById(playerBId)
+                .map(Player::getImageUrl)
+                .filter(PlayerMergeService::hasText)
+                .orElse(null);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
     private void linkClaimant(String playerAId, String userId, String chosenAlias) {
+        linkClaimant(playerAId, userId, chosenAlias, null);
+    }
+
+    private void linkClaimant(String playerAId, String userId, String chosenAlias, String claimantProfileImageUrl) {
         Player a = playerRepository.findById(playerAId)
                 .orElseThrow(() -> new IllegalStateException("Profil gościa nie istnieje."));
         if (userId.equals(a.getUserId())) {
@@ -130,6 +150,10 @@ public class PlayerMergeService {
         }
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("Konto przejmującego nie istnieje."));
+        String targetImageUrl = hasText(user.getAvatarUrl()) ? user.getAvatarUrl() : claimantProfileImageUrl;
+        if (hasText(targetImageUrl)) {
+            a.setImageUrl(targetImageUrl);
+        }
         String oldAlias = a.getAlias();
         String targetAlias = (chosenAlias != null && !chosenAlias.isBlank())
                 ? aliasPolicyService.validateAlias(chosenAlias)
@@ -148,7 +172,7 @@ public class PlayerMergeService {
         }
         playerRepository.findById(playerBId).ifPresent(b -> {
             playerRepository.findById(playerAId).ifPresent(a -> {
-                if ((a.getImageUrl() == null || a.getImageUrl().isBlank()) && b.getImageUrl() != null) {
+                if (hasText(b.getImageUrl())) {
                     a.setImageUrl(b.getImageUrl());
                     playerRepository.save(a);
                 }
@@ -180,7 +204,12 @@ public class PlayerMergeService {
             leaguePlayerAliasService.preserveAlias(playerBId, oldUserAlias);
         }
 
-        if ((b.getImageUrl() == null || b.getImageUrl().isBlank()) && a != null && a.getImageUrl() != null) {
+        if (hasText(user.getAvatarUrl())) {
+            if (!user.getAvatarUrl().equals(b.getImageUrl())) {
+                b.setImageUrl(user.getAvatarUrl());
+                playerRepository.save(b);
+            }
+        } else if (!hasText(b.getImageUrl()) && a != null && hasText(a.getImageUrl())) {
             b.setImageUrl(a.getImageUrl());
             playerRepository.save(b);
         }

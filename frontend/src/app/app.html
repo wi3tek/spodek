@@ -1,3 +1,6 @@
+@if (themeService.isChristmasMode()) {
+  <app-christmas-decor></app-christmas-decor>
+}
 @if (headerService.state().isVisible) {
   <app-header></app-header>
 }

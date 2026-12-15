@@ -3,6 +3,7 @@ import {
   DestroyRef,
   HostListener,
   OnInit,
+  computed,
   inject,
   input,
   output,
@@ -14,6 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { LeagueService } from '../../../core/services/league.service';
 import { AdminService } from '../../../core/services/admin.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { LeagueAddablePlayer } from '../../../core/models/league.model';
@@ -30,9 +32,12 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
 export class AddPlayerModalComponent implements OnInit {
   private readonly leagueService = inject(LeagueService);
   private readonly adminService = inject(AdminService);
+  private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   public readonly i18n = inject(I18nService);
+
+  readonly maxAliasLength = 24;
 
   leagueId = input.required<string>();
   canCreateGuest = input<boolean>(true);
@@ -48,6 +53,80 @@ export class AddPlayerModalComponent implements OnInit {
   isLoading = signal(false);
   addingKey = signal<string | null>(null);
   creatingGuest = signal(false);
+  private readonly lastSearchedQuery = signal('');
+
+  readonly createGuestBlockReason = computed<string | null>(() => {
+    const q = this.searchQuery().trim();
+    if (!q) return null;
+    if (q.length > this.maxAliasLength) {
+      return this.i18n.pick(
+        'Maksymalna długość nazwy gościa to 24 znaki.',
+        'Maximum guest name length is 24 characters.',
+      );
+    }
+    const norm = this.normalizeName(q);
+    const ownerNorm = this.normalizeName(this.authService.userName());
+    if (ownerNorm && ownerNorm === norm) {
+      return this.i18n.pick(
+        'Ta nazwa pokrywa się z nazwą Twojego konta.',
+        'This name matches your own account name.',
+      );
+    }
+    const colliding = this.results().find(
+      (item) =>
+        this.normalizeName(item.name) === norm ||
+        (!!item.leagueAlias && this.normalizeName(item.leagueAlias) === norm),
+    );
+    if (colliding) {
+      return colliding.alreadyInLeague
+        ? this.i18n.pick(
+            'Gracz o tej nazwie jest już w kadrze tej ligi.',
+            'A player with this name is already in this league.',
+          )
+        : this.i18n.pick(
+            'Taki gracz istnieje już na liście powyżej — wybierz go z sekcji 1.',
+            'This player already exists in the list above — select them in section 1.',
+          );
+    }
+    return null;
+  });
+
+  readonly canSubmitNewGuest = computed<boolean>(() => {
+    const q = this.searchQuery().trim();
+    return (
+      !!q &&
+      this.canCreateGuest() &&
+      !this.isLoading() &&
+      q === this.lastSearchedQuery() &&
+      !this.creatingGuest() &&
+      this.addingKey() === null &&
+      !this.createGuestBlockReason()
+    );
+  });
+
+  readonly selectedItemHasConflict = computed<boolean>(() => {
+    const chosen = this.selectedItem();
+    if (!chosen) return false;
+    if (chosen.nameConflictInLeague) return true;
+    const chosenNorm = this.normalizeName(chosen.name);
+    return this.results().some(
+      (item) =>
+        item.alreadyInLeague &&
+        (this.normalizeName(item.name) === chosenNorm ||
+          (!!item.leagueAlias && this.normalizeName(item.leagueAlias) === chosenNorm)),
+    );
+  });
+
+  readonly canConfirmSelected = computed<boolean>(() => {
+    const chosen = this.selectedItem();
+    if (!chosen || this.addingKey() !== null) return false;
+    const alias = this.leagueAlias().trim();
+    if (alias.length > this.maxAliasLength) return false;
+    if (this.selectedItemHasConflict()) {
+      return alias.length > 0 && this.normalizeName(alias) !== this.normalizeName(chosen.name);
+    }
+    return true;
+  });
 
   private readonly search$ = new Subject<string>();
 
@@ -89,14 +168,14 @@ export class AddPlayerModalComponent implements OnInit {
 
   confirmAddSelected(): void {
     const item = this.selectedItem();
-    if (!item) return;
+    if (!item || !this.canConfirmSelected()) return;
     this.addItem(item);
   }
 
   createNewGuest(): void {
     const lid = this.leagueId();
     const name = this.searchQuery().trim();
-    if (!lid || !name || !this.canCreateGuest() || this.creatingGuest() || this.addingKey()) {
+    if (!lid || !name || !this.canSubmitNewGuest()) {
       return;
     }
 
@@ -190,6 +269,7 @@ export class AddPlayerModalComponent implements OnInit {
     this.leagueService.searchAddablePlayers(lid, query).subscribe({
       next: (list) => {
         this.results.set(list ?? []);
+        this.lastSearchedQuery.set(query);
         this.isLoading.set(false);
       },
       error: (err) => {
@@ -201,5 +281,9 @@ export class AddPlayerModalComponent implements OnInit {
         );
       },
     });
+  }
+
+  private normalizeName(value?: string | null): string {
+    return (value ?? '').trim().toLowerCase();
   }
 }

@@ -34,7 +34,8 @@ public final class LeaguePlayerDtos {
             String name,
             String leagueAlias,
             String managedByAlias,
-            boolean alreadyInLeague
+            boolean alreadyInLeague,
+            boolean nameConflictInLeague
     ) {}
 
     public record PagedResponse<T>(

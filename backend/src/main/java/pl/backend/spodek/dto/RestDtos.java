@@ -254,7 +254,7 @@ public final class RestDtos {
 
     // ================= PLAYERS =================
     public record PlayerUpsertRequest(
-            @NotBlank @Size(max = 40) String alias,
+            @NotBlank @Size(max = 24) String alias,
             @Size(max = 1024) String imageUrl,
             String leagueId
     ) {}
@@ -274,7 +274,7 @@ public final class RestDtos {
     ) {}
 
     public record SelfPlayerUpsertRequest(
-            @NotBlank @Size(max = 40) String alias,
+            @NotBlank @Size(max = 24) String alias,
             @Size(max = 1024) String imageUrl
     ) {}
 

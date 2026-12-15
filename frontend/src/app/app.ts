@@ -20,6 +20,7 @@ import { LoadingService } from './core/services/loading.service';
 import { ToastContainerComponent } from './shared/components/toast-container/toast-container.component';
 import { ConfirmDialogComponent } from './shared/components/confirm-dialog/confirm-dialog.component';
 import { ConfirmDialogService } from './core/services/confirm-dialog.service';
+import { ChristmasDecorComponent } from './shared/components/christmas-decor/christmas-decor.component';
 
 interface AppUpdateData {
   version?: string;
@@ -36,6 +37,7 @@ interface AppUpdateData {
     HeaderComponent,
     ToastContainerComponent,
     ConfirmDialogComponent,
+    ChristmasDecorComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
@@ -48,7 +50,7 @@ export class App implements OnInit {
   private loadingService = inject(LoadingService);
   protected headerService = inject(HeaderService);
   private authService = inject(AuthService);
-  private _themeService = inject(ThemeService); // Inicjalizacja motywu przy starcie
+  protected themeService = inject(ThemeService); // Inicjalizacja motywu przy starcie
 
   ngOnInit() {
     this.authService.getAuthConfig().subscribe({ error: () => {} });

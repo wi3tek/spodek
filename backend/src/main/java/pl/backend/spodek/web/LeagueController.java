@@ -110,7 +110,7 @@ public class LeagueController {
     }
 
     public record AddUserToRosterRequest(
-            @jakarta.validation.constraints.Size(max = 40, message = "Alias w lidze może mieć maksymalnie 40 znaków") String leagueAlias
+            @jakarta.validation.constraints.Size(max = 24, message = "Alias w lidze może mieć maksymalnie 24 znaki") String leagueAlias
     ) {}
 
     @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
@@ -179,7 +179,7 @@ public class LeagueController {
     }
 
     public record LeaguePlayerAliasRequest(
-            @jakarta.validation.constraints.Size(max = 40, message = "Alias w lidze może mieć maksymalnie 40 znaków") String leagueAlias
+            @jakarta.validation.constraints.Size(max = 24, message = "Alias w lidze może mieć maksymalnie 24 znaki") String leagueAlias
     ) {}
 
     @PostMapping("/share/{shareCode}/watch")

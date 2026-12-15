@@ -16,12 +16,24 @@
   } @else {
 
   <!-- SEASON MASTHEAD (FantaSKI-inspired clarity w barwach ŚPODA•FC) -->
+  @let seasonEmblemUrl = season()?.logoUrl || season()?.image;
   <section
     class="masthead-card masthead-card--corner-gear animate-in"
-    [style.background-image]="commonService.getMastheadWatermark(season()?.logoUrl || season()?.image)"
+    [style.background-image]="commonService.getMastheadWatermark(seasonEmblemUrl)"
     aria-label="Informacje o sezonie"
   >
-    <div class="masthead-main">
+    <div class="season-masthead-inner">
+      @if (!seasonLogoFailed() && commonService.isSafeImageUrl(seasonEmblemUrl)) {
+        <div class="season-masthead-logo-wrap">
+          <img
+            [src]="seasonEmblemUrl!"
+            [alt]="season()?.name || i18n.pick('Logo sezonu', 'Season logo')"
+            class="season-masthead-logo"
+            (error)="seasonLogoFailed.set(true)"
+          />
+        </div>
+      }
+      <div class="masthead-main">
       <span class="masthead-eyebrow">
         @if (season()?.competitionType === 'CUP') {
           @if (season()?.status === 'FINISHED') {
@@ -50,6 +62,9 @@
       <div class="masthead-pills" [class.masthead-pills--loading]="isSeasonLoading() && !season()">
         @if (!isSeasonLoading() && season()) {
         <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
+        <span class="masthead-pill" [title]="i18n.pick('Łączna liczba rozegranych meczów w tym sezonie', 'Total played matches in this season')">
+          <app-spoda-icon name="football" [size]="14" /> {{ i18n.pick('Mecze:', 'Matches:') }} {{ finishedMatchesCount() }}
+        </span>
         } @else if (isSeasonLoading() && !season()) {
         <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
         <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
@@ -78,6 +93,7 @@
         </span>
         }
       </div>
+    </div>
     </div>
 
     @if (!isReadOnly()) {
@@ -349,8 +365,9 @@
 
       @if (activeTab() === 'all' || activeTab() === 'matches') {
       <app-season-matches-panel
-        [style.grid-column]="activeTab() === 'matches' ? '1 / -1' : null"
-        [fullWidth]="activeTab() === 'matches'"
+        [style.grid-column]="activeTab() === 'matches' || !showPlayerTable() ? '1 / -1' : null"
+        [fullWidth]="activeTab() === 'matches' || !showPlayerTable()"
+        [pageSize]="activeTab() === 'all' ? (showPlayerTable() ? 5 : 6) : 8"
         [matches]="matches()"
         [season]="season()"
         [activeMatchweek]="activeMatchweek()"
@@ -373,11 +390,28 @@
         [tableData]="tableData()"
         [matches]="matches()"
         [season]="season()"
+        [league]="league()"
         [isReadOnly]="isReadOnly()"
+        [hideBumpChart]="activeTab() === 'all'"
         (playerClickOut)="openPlayerProfile($event)"
       ></app-season-table-panel>
       }
     </div>
+
+    @if (activeTab() === 'all' && showPlayerTable() && tableData().length > 0) {
+      @defer (on viewport) {
+        <app-season-bump-chart
+          [tableData]="tableData()"
+          [matches]="matches()"
+          [sortKey]="tablePanel()?.sortKey() ?? 'winRatio'"
+          [sortedTable]="tablePanel()?.sortedTable() ?? tableData()"
+        />
+      } @placeholder {
+        <section class="card" style="margin-top: 20px; min-height: 410px; padding: 18px;">
+          <div class="spoda-skeleton spoda-skeleton--card" style="height: 360px;"></div>
+        </section>
+      }
+    }
 
     @if (activeTab() === 'groups' && showCupGroupsTab() && seasonId()) {
     @if (cupSchedule()?.requiresTieResolution && pendingTieBreakEntries().length > 0 && allGroupMatchesCompleted() && !isReadOnly() && canEdit() && !isSeasonFinished()) {
@@ -452,8 +486,24 @@
                 [teamName]="resolveScheduleEntryName(gf.homeEntry)"
                 [size]="22"
               />
-              }
               <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.homeEntry)">{{ resolveScheduleEntryName(gf.homeEntry) }}</span>
+              } @else if (gf.homeEntry?.playerIds?.length === 1) {
+              <app-player-avatar
+                [alias]="resolveScheduleEntryName(gf.homeEntry)"
+                [imageUrl]="resolveEntryPlayerImages(gf.homeEntry)[0] || null"
+                [reverse]="true"
+                fontSize="0.84rem"
+              />
+              } @else if ((gf.homeEntry?.playerIds?.length ?? 0) >= 2) {
+              <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.homeEntry)">{{ resolveScheduleEntryName(gf.homeEntry) }}</span>
+              <div class="fixture-avatar-stack">
+                @for (img of resolveEntryPlayerImages(gf.homeEntry); track $index) {
+                <app-player-avatar [alias]="resolveScheduleEntryName(gf.homeEntry)" [imageUrl]="img || null" [showAlias]="false" avatarSize="20px" />
+                }
+              </div>
+              } @else {
+              <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.homeEntry)">{{ resolveScheduleEntryName(gf.homeEntry) }}</span>
+              }
             </div>
 
             <div class="fixture-score-box tabular-nums">
@@ -476,8 +526,23 @@
                 [teamName]="resolveScheduleEntryName(gf.awayEntry)"
                 [size]="22"
               />
-              }
               <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.awayEntry)">{{ resolveScheduleEntryName(gf.awayEntry) }}</span>
+              } @else if (gf.awayEntry?.playerIds?.length === 1) {
+              <app-player-avatar
+                [alias]="resolveScheduleEntryName(gf.awayEntry)"
+                [imageUrl]="resolveEntryPlayerImages(gf.awayEntry)[0] || null"
+                fontSize="0.84rem"
+              />
+              } @else if ((gf.awayEntry?.playerIds?.length ?? 0) >= 2) {
+              <div class="fixture-avatar-stack">
+                @for (img of resolveEntryPlayerImages(gf.awayEntry); track $index) {
+                <app-player-avatar [alias]="resolveScheduleEntryName(gf.awayEntry)" [imageUrl]="img || null" [showAlias]="false" avatarSize="20px" />
+                }
+              </div>
+              <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.awayEntry)">{{ resolveScheduleEntryName(gf.awayEntry) }}</span>
+              } @else {
+              <span class="fixture-team-name" [title]="resolveScheduleEntryName(gf.awayEntry)">{{ resolveScheduleEntryName(gf.awayEntry) }}</span>
+              }
             </div>
           </div>
 
@@ -626,8 +691,23 @@
                     [teamName]="resolveScheduleEntryName(slot.homeEntry)"
                     [size]="20"
                   />
-                  }
                   <span>{{ slot.homeBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.homeEntry) }}</span>
+                  } @else if (!slot.homeBye && slot.homeEntry?.playerIds?.length === 1) {
+                  <app-player-avatar
+                    [alias]="resolveScheduleEntryName(slot.homeEntry)"
+                    [imageUrl]="resolveEntryPlayerImages(slot.homeEntry)[0] || null"
+                    fontSize="0.82rem"
+                  />
+                  } @else if (!slot.homeBye && (slot.homeEntry?.playerIds?.length ?? 0) >= 2) {
+                  <div class="fixture-avatar-stack">
+                    @for (img of resolveEntryPlayerImages(slot.homeEntry); track $index) {
+                    <app-player-avatar [alias]="resolveScheduleEntryName(slot.homeEntry)" [imageUrl]="img || null" [showAlias]="false" avatarSize="18px" />
+                    }
+                  </div>
+                  <span>{{ resolveScheduleEntryName(slot.homeEntry) }}</span>
+                  } @else {
+                  <span>{{ slot.homeBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.homeEntry) }}</span>
+                  }
                 </div>
                 <div class="proj-side-row" [class.is-bye]="slot.awayBye">
                   @if (hasScheduleEntryCrest(slot.awayEntry)) {
@@ -639,8 +719,23 @@
                     [teamName]="resolveScheduleEntryName(slot.awayEntry)"
                     [size]="20"
                   />
-                  }
                   <span>{{ slot.awayBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.awayEntry) }}</span>
+                  } @else if (!slot.awayBye && slot.awayEntry?.playerIds?.length === 1) {
+                  <app-player-avatar
+                    [alias]="resolveScheduleEntryName(slot.awayEntry)"
+                    [imageUrl]="resolveEntryPlayerImages(slot.awayEntry)[0] || null"
+                    fontSize="0.82rem"
+                  />
+                  } @else if (!slot.awayBye && (slot.awayEntry?.playerIds?.length ?? 0) >= 2) {
+                  <div class="fixture-avatar-stack">
+                    @for (img of resolveEntryPlayerImages(slot.awayEntry); track $index) {
+                    <app-player-avatar [alias]="resolveScheduleEntryName(slot.awayEntry)" [imageUrl]="img || null" [showAlias]="false" avatarSize="18px" />
+                    }
+                  </div>
+                  <span>{{ resolveScheduleEntryName(slot.awayEntry) }}</span>
+                  } @else {
+                  <span>{{ slot.awayBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.awayEntry) }}</span>
+                  }
                 </div>
               </article>
               }
@@ -828,7 +923,7 @@
         <div class="fs-side fs-home">
           @for (p of viewingMatch().homeSide.players; track p.playerId) {
           <div class="fs-player-row">
-            <strong [title]="p.alias">{{ p.alias }}</strong>
+            <app-player-avatar [alias]="p.alias" [imageUrl]="resolveMatchPlayerImage(p)" fontSize="0.86rem" />
             <div class="stats-badges">
               @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="14" /> {{p.goals}}</span> }
               @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="14" /> {{p.assists}}</span> }
@@ -855,7 +950,7 @@
               @if (p.assists > 0) { <span class="badge assist" [title]="i18n.pick('Asysty', 'Assists')"><app-spoda-icon name="assist" [size]="14" /> {{p.assists}}</span> }
               @if (p.goals > 0) { <span class="badge goal" [title]="i18n.pick('Gole', 'Goals')"><app-spoda-icon name="football" [size]="14" /> {{p.goals}}</span> }
             </div>
-            <strong [title]="p.alias">{{ p.alias }}</strong>
+            <app-player-avatar [alias]="p.alias" [imageUrl]="resolveMatchPlayerImage(p)" [reverse]="true" fontSize="0.86rem" />
           </div>
           }
           @for (og of viewingMatch().homeSide.players; track og.playerId) {

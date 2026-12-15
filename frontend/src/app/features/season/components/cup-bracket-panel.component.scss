@@ -530,6 +530,16 @@
   min-width: 0;
 }
 
+.slot-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+
+  > :not(:first-child) {
+    margin-left: -5px;
+  }
+}
+
 .slot-team-name {
   font-size: 0.82rem;
   font-weight: 700;
@@ -537,6 +547,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  &.is-name-medium {
+    font-size: 0.74rem;
+    letter-spacing: -0.01em;
+  }
+
+  &.is-name-compact {
+    font-size: 0.68rem;
+    letter-spacing: -0.015em;
+  }
 }
 
 .slot-team-players {

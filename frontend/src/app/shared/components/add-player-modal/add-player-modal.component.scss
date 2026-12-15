@@ -140,11 +140,50 @@
   gap: 8px;
 }
 
-.apm-create-guest-bar {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+.apm-section {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+
+  &--create {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px dashed var(--border-color, rgba(255, 255, 255, 0.16));
+    background: var(--surface-bg, rgba(255, 255, 255, 0.03));
+  }
+}
+
+.apm-section-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #94a3b8);
+}
+
+.apm-conflict-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: var(--heading-color, #f8fafc);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.apm-block-reason {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--tone-red, #ef4444);
 }
 
 .apm-create-guest-btn {
