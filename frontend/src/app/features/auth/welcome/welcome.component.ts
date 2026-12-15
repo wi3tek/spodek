@@ -64,14 +64,14 @@ import { I18nService } from '../../../core/services/i18n.service';
               @if (i18n.lang() === 'en') {
                 <strong>Ready for leagues:</strong> join leagues, track match history, ELO rating, stats &amp; friends.
               } @else {
-                <strong>Gra w ligach:</strong> możesz dołączać do lig, zbierać statystyki, historię meczów i zapraszać znajomych.
+                <strong>Gra w ligach:</strong> dołączaj do lig, zbieraj statystyki, historię meczów i zapraszaj znajomych.
               }
             </li>
             <li>
               @if (i18n.lang() === 'en') {
-                <strong>Claim a couch guest:</strong> played before as a guest? Ask your friend (the guest’s manager) to transfer that profile in <strong>Friends</strong> / <strong>Profile</strong>.
+                <strong>Played before as a guest?</strong> Ask your friend (the guest’s manager) to transfer that profile in <strong>Friends</strong> / <strong>Profile</strong>.
               } @else {
-                <strong>Przejęcie gościa kanapowego:</strong> grałeś wcześniej u znajomego? Poproś twórcę gościa o przekazanie profilu gracza w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
+                <strong>Grałeś wcześniej u znajomego?</strong> Poproś twórcę gościa o przekazanie profilu gracza w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
               }
             </li>
           </ul>
