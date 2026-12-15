@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   HostListener,
   OnDestroy,
   OnInit,
@@ -156,6 +157,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
     return map;
   });
   tablePanel = viewChild(SeasonTablePanelComponent);
+  seasonTabsBar = viewChild<ElementRef<HTMLElement>>('seasonTabsBar');
+  tabsCanScrollLeft = signal(false);
+  tabsCanScrollRight = signal(false);
   seasonLogoFailed = signal(false);
   seasonLogoProxy = signal(false);
 
@@ -488,6 +492,22 @@ export class SeasonComponent implements OnInit, OnDestroy {
         } else {
           this.activeTab.set('all');
         }
+      }
+    });
+
+    effect((onCleanup) => {
+      const el = this.seasonTabsBar()?.nativeElement;
+      this.showPlayerTable();
+      this.showCupDrawTab();
+      this.showCupGroupsTab();
+      this.showCupBracketTab();
+      this.i18n.lang();
+      if (!el) return;
+      queueMicrotask(() => this.updateTabsScrollState());
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => this.updateTabsScrollState());
+        ro.observe(el);
+        onCleanup(() => ro.disconnect());
       }
     });
   }
@@ -854,6 +874,31 @@ export class SeasonComponent implements OnInit, OnDestroy {
     }
     this.hasAppliedInitialCupTab = true;
     this.activeTab.set(tab);
+    queueMicrotask(() => {
+      const bar = this.seasonTabsBar()?.nativeElement;
+      const activeBtn = bar?.querySelector('.season-tab-btn.active') as HTMLElement | null;
+      activeBtn?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      this.updateTabsScrollState();
+    });
+  }
+
+  updateTabsScrollState() {
+    const el = this.seasonTabsBar()?.nativeElement;
+    if (!el) {
+      this.tabsCanScrollLeft.set(false);
+      this.tabsCanScrollRight.set(false);
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    this.tabsCanScrollLeft.set(el.scrollLeft > 4);
+    this.tabsCanScrollRight.set(maxScroll - el.scrollLeft > 4);
+  }
+
+  scrollTabs(direction: -1 | 1) {
+    const el = this.seasonTabsBar()?.nativeElement;
+    if (!el) return;
+    const step = Math.max(140, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: direction * step, behavior: 'smooth' });
   }
 
   onCupDrawChanged(state: CupDrawStateDto) {

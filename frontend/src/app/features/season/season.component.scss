@@ -60,17 +60,59 @@
   }
 }
 
-.season-tabs-bar {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 6px;
+.season-tabs-wrap {
+  position: relative;
   margin-bottom: 16px;
-  overflow-x: auto;
-  padding: 5px;
   background: var(--card-bg);
   border: 1px solid var(--border-color);
   border-radius: 14px;
   box-shadow: var(--shadow-sm);
+  overflow: hidden;
+
+  @media (max-width: 768px) {
+    margin-bottom: 12px;
+    border-radius: 12px;
+  }
+}
+
+.season-tabs-arrow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 34px;
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  padding: 0 6px;
+  color: var(--text-dark);
+  cursor: pointer;
+
+  &--left {
+    left: 0;
+    justify-content: flex-start;
+    background: linear-gradient(90deg, var(--card-bg) 62%, transparent 100%);
+  }
+
+  &--right {
+    right: 0;
+    justify-content: flex-end;
+    background: linear-gradient(270deg, var(--card-bg) 62%, transparent 100%);
+  }
+
+  &:hover {
+    color: var(--beer-gold, #f59e0b);
+  }
+}
+
+.season-tabs-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-padding-inline: 34px;
+  padding: 5px;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 
@@ -106,13 +148,8 @@
   }
 
   @media (max-width: 768px) {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
     gap: 4px;
     padding: 4px;
-    margin-bottom: 12px;
-    border-radius: 12px;
 
     .season-tab-btn {
       flex: 0 0 auto;

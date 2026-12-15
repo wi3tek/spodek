@@ -279,7 +279,21 @@
   }
 
   <div>
-    <div class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu">
+    <div class="season-tabs-wrap" [class.can-scroll-left]="tabsCanScrollLeft()" [class.can-scroll-right]="tabsCanScrollRight()">
+      @if (tabsCanScrollLeft()) {
+        <button
+          type="button"
+          class="season-tabs-arrow season-tabs-arrow--left"
+          (click)="scrollTabs(-1)"
+          [attr.aria-label]="i18n.pick('Przewiń zakładki w lewo', 'Scroll tabs left')"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+      }
+
+      <div #seasonTabsBar class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu" (scroll)="updateTabsScrollState()">
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')"><app-spoda-icon name="sliders" [size]="14" /> {{ i18n.pick('Przegląd', 'Overview') }}</button>
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')"><app-spoda-icon name="football" [size]="14" /> {{ i18n.t('season.matches') }}</button>
       @if (showPlayerTable()) {
@@ -314,6 +328,20 @@
       }
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')"><app-spoda-icon name="chart" [size]="14" /> {{ i18n.t('season.stats') }}</button>
       <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'milestones'" (click)="setActiveTab('milestones')"><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Jubileusze', 'Milestones') }}</button>
+      </div>
+
+      @if (tabsCanScrollRight()) {
+        <button
+          type="button"
+          class="season-tabs-arrow season-tabs-arrow--right"
+          (click)="scrollTabs(1)"
+          [attr.aria-label]="i18n.pick('Przewiń zakładki w prawo', 'Scroll tabs right')"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+      }
     </div>
 
     @if (isSeasonLoading()) {

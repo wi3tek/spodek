@@ -133,7 +133,7 @@ public class FriendService {
 
         return topIds.stream()
                 .map(usersMap::get)
-                .filter(Objects::nonNull)
+                .filter(u -> u != null && !u.isAdmin())
                 .map(u -> new FriendCandidateDto(
                         u.getId(),
                         u.getName(),
@@ -155,6 +155,10 @@ public class FriendService {
 
         AppUser targetUser = userRepository.findById(targetUserId)
                 .orElseThrow(() -> new NoSuchElementException("Docelowy użytkownik nie istnieje."));
+
+        if (targetUser.isAdmin()) {
+            throw new IllegalArgumentException("Nie można zaprosić administratora do znajomych.");
+        }
 
         String pairKey = Friendship.buildPairKey(me.getId(), targetUserId);
         Optional<Friendship> existingOpt = friendshipRepository.findByPairKey(pairKey);
@@ -342,7 +346,7 @@ public class FriendService {
         return candidateUserIds.stream()
                 .map(uId -> {
                     AppUser u = candidateUsers.get(uId);
-                    if (u == null) return null;
+                    if (u == null || u.isAdmin()) return null;
                     return new FriendCandidateDto(
                             u.getId(),
                             u.getName(),

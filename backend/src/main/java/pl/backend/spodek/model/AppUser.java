@@ -69,6 +69,10 @@ public class AppUser implements UserDetails {
         return ROLE_ADMIN.equalsIgnoreCase(role.trim()) ? ROLE_ADMIN : ROLE_USER;
     }
 
+    public boolean isAdmin() {
+        return ROLE_ADMIN.equals(getEffectiveRole());
+    }
+
     public boolean hasLegacyPlayerRole() {
         return role != null && LEGACY_ROLE_PLAYER.equalsIgnoreCase(role.trim());
     }
