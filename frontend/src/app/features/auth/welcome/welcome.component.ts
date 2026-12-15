@@ -56,7 +56,7 @@ import { I18nService } from '../../../core/services/i18n.service';
           />
           <div class="switch-text">
             <strong>{{ i18n.pick('Pozwalaj dodawać mnie do lig przez wyszukiwarkę', 'Allow organizers to add me to leagues via search') }}</strong>
-            <span>{{ i18n.pick('Gdy wyłączone, organizatorzy nie znajdą Cię w wyszukiwarce przy dopisywaniu do składu (nadal wbijesz przez kod sezonu).', 'When disabled, other organizers will not see your account when adding players (you can still join via code).') }}</span>
+            <span>{{ i18n.pick('Gdy wyłączone, organizatorzy nie znajdą Cię w wyszukiwarce przy dopisywaniu do składu.', 'When disabled, other organizers will not see your account when adding players (you can still join via code).') }}</span>
           </div>
         </label>
 
