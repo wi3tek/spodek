@@ -24,6 +24,7 @@ import pl.backend.spodek.model.SupportThread;
 import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.repository.PlayerClaimRequestRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.service.PlayerMergeService.MergeDecision;
@@ -63,13 +64,15 @@ class PlayerMergeServiceTest {
     private AliasPolicyService aliasPolicyService;
     @Mock
     private LeaguePlayerAliasService leaguePlayerAliasService;
+    @Mock
+    private PlayerClaimRequestRepository claimRequestRepository;
 
     private PlayerMergeService service;
 
     @BeforeEach
     void setUp() {
         service = new PlayerMergeService(playerRepository, matchRepository, userRepository, mongoTemplate, ratingHistoryService,
-                playerLinkService, aliasPolicyService, leaguePlayerAliasService);
+                playerLinkService, aliasPolicyService, leaguePlayerAliasService, claimRequestRepository);
         when(userRepository.findById(USER)).thenReturn(Optional.of(AppUser.builder().id(USER).name("Ja").build()));
         when(aliasPolicyService.validateAlias(any())).thenAnswer(inv -> {
             String raw = inv.getArgument(0);
@@ -422,7 +425,7 @@ class PlayerMergeServiceTest {
         PlayerLinkService realLink = new PlayerLinkService(playerRepository, matchRepository,
                 mock(LeagueRepository.class), mock(CacheManager.class));
         PlayerMergeService real = new PlayerMergeService(playerRepository, matchRepository, userRepository, mongoTemplate, ratingHistoryService,
-                realLink, aliasPolicyService, leaguePlayerAliasService);
+                realLink, aliasPolicyService, leaguePlayerAliasService, claimRequestRepository);
         Player a = guest("A", "Gosc");
         a.setManagedByUserId("manager");
         when(playerRepository.findById("A")).thenReturn(Optional.of(a));

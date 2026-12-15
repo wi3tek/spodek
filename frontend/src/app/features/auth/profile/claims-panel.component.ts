@@ -16,6 +16,12 @@ import { ClaimDialogComponent } from '../../../shared/components/claim-dialog/cl
     @if (actionable().length > 0 || outgoing().length > 0 || undoable().length > 0) {
       <section class="card claims-card">
         <h2>🔗 {{ i18n.pick('Przejęcia profili', 'Profile claims') }}</h2>
+        <p class="claims-note muted">
+          {{ i18n.pick(
+            'Uwaga: przejęcie profilu jest jednorazowe i możliwe tylko na koncie bez rozegranych meczów.',
+            'Note: claiming a profile is a one-time action and requires an account with no matches played.'
+          ) }}
+        </p>
 
         @if (actionable().length > 0) {
           <h3>{{ i18n.pick('Do rozpatrzenia', 'Awaiting your decision') }}</h3>
@@ -85,6 +91,12 @@ import { ClaimDialogComponent } from '../../../shared/components/claim-dialog/cl
     } @else {
       <section class="card claims-card">
         <h2>🔗 {{ i18n.pick('Przejęcia profili', 'Profile claims') }}</h2>
+        <p class="claims-note muted">
+          {{ i18n.pick(
+            'Uwaga: przejęcie profilu jest jednorazowe i możliwe tylko na koncie bez rozegranych meczów.',
+            'Note: claiming a profile is a one-time action and requires an account with no matches played.'
+          ) }}
+        </p>
         <p class="muted">{{ i18n.pick('Brak oczekujących przekazań ani zaproszeń.', 'No pending claims or invitations.') }}</p>
       </section>
     }
@@ -98,6 +110,7 @@ import { ClaimDialogComponent } from '../../../shared/components/claim-dialog/cl
     .claim-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
     .claim-list li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
     .claim-list div { display: flex; flex-direction: column; }
+    .claims-note { margin: 0.25rem 0 0.75rem; font-size: 0.82rem; }
     .muted { opacity: .7; }
   `],
 })

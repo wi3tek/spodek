@@ -117,7 +117,7 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                 <div class="transfer-choice-grid">
                   <button type="button" class="transfer-choice-btn transfer-choice-btn--claim" (click)="selectTransferMode('invite')">
                     <strong>{{ i18n.pick('Przekaż profil (na konto gracza)', 'Transfer profile (to player account)') }}</strong>
-                    <small>{{ i18n.pick('Gość stanie się stałym profilem gracza wybranego znajomego — przejmie jego konto, historię i statystyki.', 'Guest becomes the selected friend’s permanent player profile — moving their matches and stats.') }}</small>
+                    <small>{{ i18n.pick('Gość stanie się stałym profilem gracza wybranego znajomego. Uwaga: operacja jest jednorazowa i wymaga konta bez rozegranych meczów.', 'Guest becomes the selected friend’s permanent player profile. Note: one-time action requiring an account with no matches played.') }}</small>
                   </button>
                   <button type="button" class="transfer-choice-btn" (click)="selectTransferMode('transfer')">
                     <strong>{{ i18n.pick('Przekaż opiekę (zostaje gościem)', 'Transfer care (stays guest)') }}</strong>
@@ -133,7 +133,7 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                 <span class="transfer-hint">
                   {{
                     transferMode() === 'invite'
-                      ? i18n.pick('Przekaż profil na konto znajomego (gość stanie się jego stałym profilem gracza):', 'Transfer profile to friend account:')
+                      ? i18n.pick('Przekaż profil na konto znajomego (operacja jednorazowa — znajomy nie może mieć rozegranych meczów na swoim koncie):', 'Transfer profile to friend account (one-time action — friend must have no matches played):')
                       : i18n.pick('Przekaż opiekę nad gościem nowemu użytkownikowi (nadal zostaje gościem):', 'Transfer care of this guest to:')
                   }}
                 </span>

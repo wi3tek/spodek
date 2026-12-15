@@ -16,6 +16,7 @@ import pl.backend.spodek.model.PlayerRatingHistory;
 import pl.backend.spodek.model.SupportThread;
 import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.MatchRepository;
+import pl.backend.spodek.repository.PlayerClaimRequestRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
 
@@ -49,6 +50,7 @@ public class PlayerMergeService {
     private final PlayerLinkService playerLinkService;
     private final AliasPolicyService aliasPolicyService;
     private final LeaguePlayerAliasService leaguePlayerAliasService;
+    private final PlayerClaimRequestRepository claimRequestRepository;
 
     /** resolution == null oznacza gałąź 5 (wspólny mecz) - scalanie zablokowane. */
     public record MergeDecision(String resolution, String playerBId, Map<String, LocalDateTime> recalcFrom) {
@@ -57,8 +59,34 @@ public class PlayerMergeService {
         }
     }
 
+    /** Sprawdza, czy docelowe konto może jeszcze przejąć profil gościa (jednorazowo, bez rozegranych meczów). */
+    public void assertClaimantEligible(String claimantUserId, String candidateGuestId) {
+        if (claimantUserId == null || claimantUserId.isBlank()) {
+            throw new IllegalArgumentException("Brak docelowego konta użytkownika.");
+        }
+        Optional<Player> existing = playerRepository.findFirstByUserId(claimantUserId);
+        if (existing.isPresent()) {
+            Player b = existing.get();
+            if (b.getId().equals(candidateGuestId)) {
+                throw new IllegalStateException("Ten profil jest już powiązany z tym kontem.");
+            }
+            if (b.getClaimedAt() != null) {
+                throw new IllegalStateException("Przekazanie profilu jest możliwe tylko raz — ten użytkownik przejął już wcześniej inny profil.");
+            }
+            if (matchRepository.countByPlayerInvolvement(b.getId()) > 0) {
+                throw new IllegalStateException("Ten użytkownik ma już własny profil gracza z rozegranymi meczami — nie można przekazać mu kolejnego profilu.");
+            }
+        }
+        boolean hasActiveOrAcceptedClaim = claimRequestRepository.existsByClaimantUserIdAndStatusIn(
+                claimantUserId, List.of(PlayerClaimRequest.STATUS_ACCEPTED, PlayerClaimRequest.STATUS_MERGING));
+        if (hasActiveOrAcceptedClaim) {
+            throw new IllegalStateException("Przekazanie profilu jest możliwe tylko raz — ten użytkownik przejął już wcześniej inny profil.");
+        }
+    }
+
     /** Ustala gałąź drzewa dla gościa A i konta userId. Nie modyfikuje danych. */
     public MergeDecision decide(Player a, String userId, String chosenAlias) {
+        assertClaimantEligible(userId, a.getId());
         Optional<Player> existing = playerRepository.findFirstByUserId(userId);
         if (existing.isEmpty()) {
             assertAliasAvailable(a, null, userId, chosenAlias);
@@ -66,40 +94,13 @@ public class PlayerMergeService {
         }
 
         Player b = existing.get();
-        if (b.getId().equals(a.getId())) {
-            throw new IllegalStateException("Ten profil jest już powiązany z Twoim kontem.");
-        }
-
-        if (matchRepository.countByPlayerInvolvement(b.getId()) == 0) {
-            assertAliasAvailable(a, b.getId(), userId, chosenAlias);
-            return new MergeDecision(PlayerClaimRequest.RESOLUTION_B_DELETED_EMPTY, b.getId(), Map.of());
-        }
-
-        List<Match> matchesA = matchRepository.findByPlayerInvolvement(a.getId());
-        List<Match> matchesB = matchRepository.findByPlayerInvolvement(b.getId());
-
-        boolean sharedMatch = matchesA.stream().anyMatch(m -> involves(m, b.getId()));
-        if (sharedMatch) {
-            return new MergeDecision(null, b.getId(), Map.of());
-        }
-
         assertAliasAvailable(a, b.getId(), userId, chosenAlias);
-        Map<String, LocalDateTime> recalcFrom = sharedLeagueRecalcStart(matchesA, matchesB);
-        String resolution = recalcFrom.isEmpty()
-                ? PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT
-                : PlayerClaimRequest.RESOLUTION_MERGED_RECALC;
-        return new MergeDecision(resolution, b.getId(), recalcFrom);
+        return new MergeDecision(PlayerClaimRequest.RESOLUTION_B_DELETED_EMPTY, b.getId(), Map.of());
     }
 
-    /** Wariant dla gałęzi 5 po decyzji użytkownika: dotychczasowy profil B staje się gościem, A przejmuje konto. */
+    /** Wariant zamiany profilu jest wyłączony po wprowadzeniu blokady kont z rozegranymi meczami. */
     public MergeDecision decideSwap(Player a, String userId, String chosenAlias) {
-        Player b = playerRepository.findFirstByUserId(userId)
-                .orElseThrow(() -> new IllegalStateException("Konto nie ma już dotychczasowego profilu - ponów akceptację."));
-        if (b.getId().equals(a.getId())) {
-            throw new IllegalStateException("Ten profil jest już powiązany z Twoim kontem.");
-        }
-        assertAliasAvailable(a, b.getId(), userId, chosenAlias);
-        return new MergeDecision(PlayerClaimRequest.RESOLUTION_SWAPPED, b.getId(), Map.of());
+        throw new IllegalStateException("Zamiana profilu jest niedostępna — przekazanie profilu wymaga konta bez rozegranych meczów.");
     }
 
     /** Wykonuje zapisaną decyzję; bezpieczne do ponownego uruchomienia. */
@@ -112,13 +113,10 @@ public class PlayerMergeService {
                 removeEmptyProfile(playerAId, playerBId);
                 linkClaimant(playerAId, userId, chosenAlias, claimantImage);
             }
-            case PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT, PlayerClaimRequest.RESOLUTION_MERGED_RECALC ->
-                    mergeIntoExisting(playerAId, playerBId, recalcFrom, userId, chosenAlias);
-            case PlayerClaimRequest.RESOLUTION_SWAPPED -> {
-                String claimantImage = resolveExistingProfileImage(playerBId);
-                demoteExisting(playerBId, userId);
-                linkClaimant(playerAId, userId, chosenAlias, claimantImage);
-            }
+            case PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT,
+                 PlayerClaimRequest.RESOLUTION_MERGED_RECALC,
+                 PlayerClaimRequest.RESOLUTION_SWAPPED ->
+                    throw new IllegalStateException("Scalanie i zamiana profili są wyłączone — przekazanie profilu wymaga konta bez rozegranych meczów.");
             default -> throw new IllegalArgumentException("Nieznany wynik scalania: " + resolution);
         }
         playerLinkService.evictCaches();

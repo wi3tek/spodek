@@ -66,6 +66,7 @@ public class PlayerClaimService {
         AppUser claimant = userRepository.findById(friendUserId)
                 .orElseThrow(() -> new NoSuchElementException("Użytkownik nie istnieje"));
         assertFriends(me.getId(), claimant.getId());
+        mergeService.assertClaimantEligible(claimant.getId(), guest.getId());
 
         PlayerClaimRequest saved = createRequest(guest, PlayerClaimRequest.DIRECTION_PUSH, me.getId(), claimant.getId(), chosenAlias);
         notify(claimant.getId(), AppNotification.TYPE_PLAYER_CLAIM_REQUEST,
@@ -87,6 +88,7 @@ public class PlayerClaimService {
             throw new IllegalStateException("Sam zarządzasz tym gościem - wyślij zaproszenie znajomemu.");
         }
         assertFriends(me.getId(), managerId);
+        mergeService.assertClaimantEligible(me.getId(), guest.getId());
 
         PlayerClaimRequest saved = createRequest(guest, PlayerClaimRequest.DIRECTION_PULL, managerId, me.getId(), chosenAlias);
         notify(managerId, AppNotification.TYPE_PLAYER_CLAIM_REQUEST,
@@ -132,28 +134,13 @@ public class PlayerClaimService {
         return finish(req, me.getId());
     }
 
-    /** Gałąź 5: użytkownik wybiera zamianę profilu (dotychczasowy staje się gościem, gość przejmuje konto). */
+    /** Gałąź 5: zamiana profilu jest wyłączona — przejęcie wymaga konta bez rozegranych meczów. */
     public ClaimResponse swap(String requestId) {
         return swap(requestId, null);
     }
 
     public ClaimResponse swap(String requestId, String chosenAlias) {
-        AppUser me = accessService.getCurrentUser();
-        PlayerClaimRequest req = load(requestId);
-        failIfExpired(req);
-        if (!me.getId().equals(req.getClaimantUserId())) {
-            throw new AccessDeniedException("Zamianę profilu może wybrać tylko przejmujący konto");
-        }
-        if (!PlayerClaimRequest.STATUS_BLOCKED.equals(req.getStatus())) {
-            throw new IllegalStateException("Zamiana profilu dotyczy tylko zablokowanych próśb (status: " + req.getStatus() + ").");
-        }
-
-        Player guest = loadActiveGuest(req);
-        String alias = chosenAlias != null && !chosenAlias.isBlank() ? chosenAlias.trim() : req.getChosenAlias();
-        MergeDecision decision = mergeService.decideSwap(guest, req.getClaimantUserId(), alias);
-        req.setChosenAlias(alias);
-        begin(req, decision);
-        return finish(req, me.getId());
+        throw new IllegalStateException("Zamiana profilu jest niedostępna — przekazanie profilu wymaga konta bez rozegranych meczów.");
     }
 
     public ClaimResponse reject(String requestId) {

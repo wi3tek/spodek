@@ -28,12 +28,12 @@ import { ManagedGuest } from '../../core/models/player-claim.model';
             {{
               mode() === 'push'
                 ? i18n.pick(
-                    'Przekaż profil = wybrany gość stanie się stałym profilem gracza tego znajomego.',
-                    'Transfer profile = selected guest becomes this friend’s permanent player profile.'
+                    'Przekaż profil = wybrany gość stanie się stałym profilem gracza tego znajomego. Uwaga: operacja jest jednorazowa i możliwa tylko, gdy znajomy nie rozegrał jeszcze żadnego meczu na swoim koncie.',
+                    'Transfer profile = selected guest becomes this friend’s permanent player profile. Note: this is a one-time action and requires an account with no matches played.'
                   )
                 : i18n.pick(
-                    'Jeśli wcześniej grałeś jako gość pod opieką znajomego, poproś o przejęcie jego profilu na swoje konto.',
-                    'If you played earlier as a guest managed by this friend, request to link that profile to your account.'
+                    'Jeśli wcześniej grałeś jako gość pod opieką znajomego, poproś o przejęcie jego profilu na swoje konto. Uwaga: operacja jest jednorazowa i możliwa tylko, gdy nie rozegrałeś jeszcze żadnego meczu na swoim koncie.',
+                    'If you played earlier as a guest managed by this friend, request to link that profile to your account. Note: this is a one-time action and requires an account with no matches played.'
                   )
             }}
           </p>
