@@ -142,13 +142,6 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                 <div class="account-badges">
                   <strong class="unified-display-name">{{ name().trim() || authService.userName() }}</strong>
                   <small class="email-hint">{{ authService.userEmail() }}</small>
-                  @if (authService.canPlayOrOrganize() && myPlayersOverview(); as overview) {
-                    @if (overview.players.length > 0) {
-                      <span class="status-linked">✓ {{ i18n.pick('Aktywna tożsamość 1:1', 'Active 1:1 identity') }}</span>
-                    } @else {
-                      <span class="status-unlinked">{{ i18n.pick('Brak karty gracza', 'No player card yet') }}</span>
-                    }
-                  }
                 </div>
               </div>
 
@@ -1002,14 +995,6 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-      }
-      .status-linked {
-        color: #16a34a;
-        font-weight: 700;
-      }
-      .status-unlinked {
-        color: #d97706;
-        font-weight: 700;
       }
       .plan-limit-note {
         color: var(--text-muted);
