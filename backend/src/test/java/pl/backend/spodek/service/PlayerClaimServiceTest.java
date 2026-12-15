@@ -19,6 +19,7 @@ import pl.backend.spodek.model.Friendship;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerClaimRequest;
 import pl.backend.spodek.repository.FriendshipRepository;
+import pl.backend.spodek.repository.LeaguePlayerAliasRepository;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerClaimRequestRepository;
@@ -54,6 +55,8 @@ class PlayerClaimServiceTest {
     private UserRepository userRepository;
     @Mock
     private FriendshipRepository friendshipRepository;
+    @Mock
+    private LeaguePlayerAliasRepository leaguePlayerAliasRepository;
     @Mock
     private LeagueAccessService accessService;
     @Mock
@@ -494,7 +497,7 @@ class PlayerClaimServiceTest {
         PlayerLinkService realLink = new PlayerLinkService(playerRepository, mock(MatchRepository.class),
                 mock(LeagueRepository.class), mock(CacheManager.class));
         service = new PlayerClaimService(claimRepository, playerRepository, userRepository, friendshipRepository,
-                accessService, mergeService, realLink, guestManagementService, notificationService);
+                leaguePlayerAliasRepository, accessService, mergeService, realLink, guestManagementService, notificationService);
         when(playerRepository.save(any(Player.class))).thenAnswer(inv -> inv.getArgument(0));
         as(manager);
         realLink.linkToUser(guest, CLAIMANT, "CLAIM");

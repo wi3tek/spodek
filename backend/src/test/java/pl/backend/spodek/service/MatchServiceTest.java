@@ -18,6 +18,7 @@ import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
+import pl.backend.spodek.model.Season;
 import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
@@ -91,7 +92,7 @@ class MatchServiceTest {
 
         Player p1 = player("p1", "Tomek", "u1");
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
-        when(leagueRepository.findById("l1")).thenReturn(Optional.of(leagueWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
+        when(seasonRepository.findById("s1")).thenReturn(Optional.of(seasonWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of(active));
         when(playerRepository.findById("p1")).thenReturn(Optional.of(p1));
 
@@ -104,8 +105,10 @@ class MatchServiceTest {
     void shouldRejectSamePlayerOnBothSides() {
         Match incoming = buildMatch(null, "s1", 1, true, 2, 1, "p1", "p1");
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(seasonRepository.findById("s1")).thenReturn(Optional.of(seasonWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
 
-        assertThrows(IllegalArgumentException.class, () -> matchService.createMatch(incoming));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> matchService.createMatch(incoming));
+        assertTrue(ex.getMessage().contains("więcej niż raz"));
         verify(matchRepository, never()).save(any());
     }
 
@@ -114,6 +117,7 @@ class MatchServiceTest {
     void shouldAllowTwoPlayersOfSameUser() {
         Match incoming = buildMatch(null, "s1", 1, false, 0, 0, "p1", "p2");
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(seasonRepository.findById("s1")).thenReturn(Optional.of(seasonWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(leagueRepository.findById("l1")).thenReturn(Optional.of(leagueWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(matchRepository.save(any(Match.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -123,20 +127,21 @@ class MatchServiceTest {
     }
 
     @Test
-    @DisplayName("createMatch respektuje limit graczy na stronę (liga bez sportType => 4)")
+    @DisplayName("createMatch respektuje wymaganą liczbę graczy na stronę dla formatu 2v2")
     void shouldEnforceMaxPlayersPerSide() {
         Match incoming = buildMatch(null, "s1", 1, false, 0, 0, "p1", "p2");
-        incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b"), ps("c"), ps("d"), ps("e")));
-        League league = new League();
-        league.setId("l1");
-        league.setMatchFormat(LeagueMatchFormat.TWO_VS_TWO.name());
+        incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b"), ps("c")));
+        League league = leagueWithFormat(LeagueMatchFormat.TWO_VS_TWO);
+
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(seasonRepository.findById("s1")).thenReturn(Optional.of(seasonWithFormat(LeagueMatchFormat.TWO_VS_TWO)));
         when(leagueRepository.findById("l1")).thenReturn(Optional.of(league));
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> matchService.createMatch(incoming));
-        assertTrue(ex.getMessage().contains("4"));
+        assertTrue(ex.getMessage().contains("2"));
 
-        incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b"), ps("c"), ps("d")));
+        incoming.getHomeSide().setPlayers(List.of(ps("a"), ps("b")));
+        incoming.getAwaySide().setPlayers(List.of(ps("c"), ps("d")));
         when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(matchRepository.save(any(Match.class))).thenAnswer(inv -> inv.getArgument(0));
         assertDoesNotThrow(() -> matchService.createMatch(incoming));
@@ -159,8 +164,9 @@ class MatchServiceTest {
         Match priorMatchWith7Goals = buildMatch("m-prev", "s1", 1, true, 7, 1, "p1", "p2");
         priorMatchWith7Goals.getHomeSide().getPlayers().getFirst().setGoals(7);
 
-        when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
+//        when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(seasonService.getLeagueIdBySeason("s1")).thenReturn("l1");
+        when(seasonRepository.findById("s1")).thenReturn(Optional.of(seasonWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(playerRepository.findAllById(anyList())).thenReturn(List.of(p1, p2));
         when(matchRepository.save(any(Match.class))).thenAnswer(inv -> {
             Match saved = inv.getArgument(0);
@@ -175,11 +181,20 @@ class MatchServiceTest {
 
         assertEquals("m-new", saved.getId());
         verify(ratingHistoryService).applyMatchRating(saved);
-        verify(notificationService, atLeastOnce()).createAndPush(
+        verify(notificationService).createAndPush(
                 eq("u1"),
                 eq(AppNotification.TYPE_MILESTONE),
                 contains("Ekstraklasa"),
-                argThat(msg -> msg.contains("10. gol") && msg.contains("hattrick")),
+                contains("10. gol"),
+                eq("l1"),
+                eq("s1"),
+                eq("/season/s1")
+        );
+        verify(notificationService).createAndPush(
+                eq("u1"),
+                eq(AppNotification.TYPE_MILESTONE),
+                contains("Ekstraklasa"),
+                contains("hattrick"),
                 eq("l1"),
                 eq("s1"),
                 eq("/season/s1")
@@ -202,11 +217,12 @@ class MatchServiceTest {
         existing.setLeagueId("l1");
         Match updatePayload = buildMatch("m1", "s1", 1, true, 3, 1, "p1", "p2");
 
+        when(seasonRepository.findById("s1")).thenReturn(Optional.of(seasonWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
         when(leagueRepository.findById("l1")).thenReturn(Optional.of(leagueWithFormat(LeagueMatchFormat.ONE_VS_ONE)));
-        when(matchRepository.findBySeasonIdAndFinished("s1", false)).thenReturn(List.of());
         when(matchRepository.findById("m1")).thenReturn(Optional.of(existing));
 
-        assertThrows(IllegalArgumentException.class, () -> matchService.updateMatch("m1", updatePayload));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> matchService.updateMatch("m1", updatePayload));
+        assertTrue(ex.getMessage().contains("zakończonego meczu"));
     }
 
     @Test
@@ -240,6 +256,14 @@ class MatchServiceTest {
         league.setId("l1");
         league.setMatchFormat(format.name());
         return league;
+    }
+
+    private Season seasonWithFormat(LeagueMatchFormat format) {
+        Season season = new Season();
+        season.setId("s1");
+        season.setLeagueId("l1");
+        season.setMatchFormat(format.name());
+        return season;
     }
 
     private Match.PlayerStats ps(String playerId) {

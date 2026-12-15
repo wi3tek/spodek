@@ -9,6 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.backend.spodek.dto.StatsDto;
+import pl.backend.spodek.model.League;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
@@ -156,9 +157,8 @@ class StatsServiceTest {
         p1.setId("p1");
         p1.setAlias("Tomek");
 
-        pl.backend.spodek.model.League pub1 = pl.backend.spodek.model.League.builder().id("l1").visibility("PUBLIC").build();
-        pl.backend.spodek.model.League pub2 = pl.backend.spodek.model.League.builder().id("l2").visibility("PUBLIC").build();
-        pl.backend.spodek.model.League priv3 = pl.backend.spodek.model.League.builder().id("l3").visibility("PRIVATE").build();
+        League pub1 = League.builder().id("l1").visibility(League.VISIBILITY_PUBLIC).build();
+        League pub2 = League.builder().id("l2").visibility(League.VISIBILITY_PUBLIC).build();
 
         Match mL1 = finishedMatch("m1", LocalDateTime.of(2026, 12, 1, 18, 0),
                 2, 0, stats("p1", 2, 1, 0), stats("p2", 0, 0, 0));
@@ -172,7 +172,7 @@ class StatsServiceTest {
         when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", p1));
         when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(mL1));
         when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of());
-        when(leagueRepository.findAll()).thenReturn(List.of(pub1, pub2, priv3));
+        when(leagueRepository.findByVisibilityIgnoreCase(League.VISIBILITY_PUBLIC)).thenReturn(List.of(pub1, pub2));
         when(matchRepository.findByPlayerInvolvement("p1")).thenReturn(List.of(mL1, mL2, mL3Hidden));
 
         StatsDto.PlayerProfileStatsResponse res = statsService.generatePlayerProfileStats("l1", "p1");

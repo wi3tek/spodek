@@ -14,6 +14,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.UpdateDefinition;
+import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
@@ -24,6 +25,7 @@ import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.LeagueRepository;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRepository;
+import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.service.PlayerMergeService.MergeDecision;
 
 import java.time.LocalDateTime;
@@ -50,6 +52,8 @@ class PlayerMergeServiceTest {
     @Mock
     private MatchRepository matchRepository;
     @Mock
+    private UserRepository userRepository;
+    @Mock
     private MongoTemplate mongoTemplate;
     @Mock
     private RatingHistoryService ratingHistoryService;
@@ -64,8 +68,21 @@ class PlayerMergeServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PlayerMergeService(playerRepository, matchRepository, mongoTemplate, ratingHistoryService,
+        service = new PlayerMergeService(playerRepository, matchRepository, userRepository, mongoTemplate, ratingHistoryService,
                 playerLinkService, aliasPolicyService, leaguePlayerAliasService);
+        when(userRepository.findById(USER)).thenReturn(Optional.of(AppUser.builder().id(USER).name("Ja").build()));
+        when(aliasPolicyService.validateAlias(any())).thenAnswer(inv -> {
+            String raw = inv.getArgument(0);
+            return raw != null ? raw.trim() : null;
+        });
+        doAnswer(inv -> {
+            Player p = inv.getArgument(1);
+            String alias = inv.getArgument(2);
+            p.setAlias(alias);
+            p.syncAliasNormalized();
+            return null;
+        }).when(aliasPolicyService).changeGlobalAlias(any(), any(), any());
+        when(playerLinkService.linkToUser(any(Player.class), any(), any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     // ---------- decide: 5 gałęzi drzewa ----------
@@ -117,8 +134,8 @@ class PlayerMergeServiceTest {
         service.execute(PlayerClaimRequest.RESOLUTION_LINKED, "A", null, Map.of(), USER, "Tomek W");
 
         verify(leaguePlayerAliasService).preserveAlias("A", "Tomek");
-        assertEquals("Tomek W", a.getAlias());
         verify(playerLinkService).linkToUser(a, USER, "CLAIM");
+        verify(aliasPolicyService).changeGlobalAlias(any(AppUser.class), eq(a), eq("Tomek W"));
         verify(aliasPolicyService, never()).syncUserName(any(String.class), any());
     }
 
@@ -260,6 +277,7 @@ class PlayerMergeServiceTest {
 
         assertEquals("Kuba2", a.getAlias());
         assertEquals("kuba2", a.getAliasNormalized());
+        verify(aliasPolicyService).changeGlobalAlias(any(AppUser.class), eq(a), eq("Kuba2"));
         verify(playerLinkService).linkToUser(a, USER, "CLAIM");
         verify(playerLinkService).evictCaches();
         verifyNoInteractions(mongoTemplate, ratingHistoryService);
@@ -303,6 +321,7 @@ class PlayerMergeServiceTest {
     void executeDisjointRemapsWithoutRecalc() {
         Player a = guest("A", "Gosc");
         when(playerRepository.findById("A")).thenReturn(Optional.of(a));
+        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
 
         service.execute(PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT, "A", "B", Map.of(), USER, null);
 
@@ -317,6 +336,7 @@ class PlayerMergeServiceTest {
     void executeRecalcOrder() {
         Player a = guest("A", "Gosc");
         when(playerRepository.findById("A")).thenReturn(Optional.of(a));
+        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
 
         service.execute(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, "A", "B", Map.of("L1", T1), USER, null);
 
@@ -331,6 +351,7 @@ class PlayerMergeServiceTest {
     @DisplayName("execute MERGED_RECALC: przeliczenie dla każdej wspólnej ligi")
     void executeRecalcForEachSharedLeague() {
         when(playerRepository.findById("A")).thenReturn(Optional.of(guest("A", "Gosc")));
+        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
 
         service.execute(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, "A", "B", Map.of("L1", T1, "L2", T2), USER, null);
 
@@ -361,6 +382,7 @@ class PlayerMergeServiceTest {
     void executeMergeIsIdempotentAfterCrash() {
         Player a = guest("A", "Gosc");
         when(playerRepository.findById("A")).thenReturn(Optional.of(a), Optional.empty());
+        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
 
         service.execute(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, "A", "B", Map.of("L1", T1), USER, null);
         assertDoesNotThrow(() ->
@@ -399,7 +421,7 @@ class PlayerMergeServiceTest {
     void linkFreesManagerSlotAndStoresUndoData() {
         PlayerLinkService realLink = new PlayerLinkService(playerRepository, matchRepository,
                 mock(LeagueRepository.class), mock(CacheManager.class));
-        PlayerMergeService real = new PlayerMergeService(playerRepository, matchRepository, mongoTemplate, ratingHistoryService,
+        PlayerMergeService real = new PlayerMergeService(playerRepository, matchRepository, userRepository, mongoTemplate, ratingHistoryService,
                 realLink, aliasPolicyService, leaguePlayerAliasService);
         Player a = guest("A", "Gosc");
         a.setManagedByUserId("manager");
