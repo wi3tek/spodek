@@ -599,13 +599,15 @@ public class AdminService {
                 new Update().pull("rosterPlayerIds", id),
                 League.class
         );
-        if (existing.getManagedByUserId() != null && !existing.getManagedByUserId().isBlank()) {
-            existing.setPreviousManagedByUserId(existing.getManagedByUserId());
-        }
-        existing.setManagedByUserId(null);
-        existing.setInheritedGuest(true);
-        existing.setUnlinkedAt(LocalDateTime.now());
-        playerRepository.save(existing);
+        mongoTemplate.remove(
+                new Query(Criteria.where("playerId").is(id)),
+                "league_player_aliases"
+        );
+        mongoTemplate.remove(
+                new Query(Criteria.where("playerId").is(id)),
+                "player_claim_requests"
+        );
+        playerRepository.deleteById(id);
         if (cacheEvictionService != null) {
             cacheEvictionService.evictForPlayer(id, rosterLeagueIds);
         }
