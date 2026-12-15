@@ -452,7 +452,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                       @if (i18n.lang() === 'en') {
                         Your player card is not active yet. If you played earlier as a couch guest, ask your friend to transfer the profile (<strong>Friends</strong> / <strong>Claims</strong>), or activate your player card now using your name above.
                       } @else {
-                        Twoja karta gracza nie jest jeszcze aktywna. Jeśli grałeś wcześniej jako gość na kanapie, poproś znajomego o przekazanie profilu (<strong>Znajomi</strong> / <strong>Przejęcia</strong>), albo aktywuj kartę gracza od razu pod swoją nazwą.
+                        Twoja karta gracza nie jest jeszcze aktywna. Jeśli grałeś wcześniej jako gość na kanapie, poproś znajomego o przekazanie profilu gracza (<strong>Znajomi</strong> / <strong>Przejęcia</strong>), albo aktywuj kartę gracza od razu pod swoją nazwą.
                       }
                     </p>
                     <button type="button" class="btn btn--secondary btn--sm" [disabled]="savingOwnPlayer()" (click)="activateOwnPlayer()">

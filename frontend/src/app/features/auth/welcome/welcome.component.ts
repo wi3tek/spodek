@@ -37,7 +37,7 @@ import { I18nService } from '../../../core/services/i18n.service';
             type="text"
             maxlength="40"
             autocomplete="off"
-            [placeholder]="i18n.pick('np. KrólKanapy, Lewy99...', 'e.g. SofaKing, Striker99...')"
+            [placeholder]="i18n.pick('Wpisz swój alias')"
             [ngModel]="nickname()"
             (ngModelChange)="onNicknameChange($event)"
             [class.spoda-control--error]="!!nicknameError()"
@@ -55,9 +55,9 @@ import { I18nService } from '../../../core/services/i18n.service';
           <ul class="intro-list">
             <li>
               @if (i18n.lang() === 'en') {
-                <strong>1:1 Player account:</strong> your own player profile is created (FREE account).
+                <strong>Player account:</strong> your own player profile is created (FREE account).
               } @else {
-                <strong>Konto gracza 1:1:</strong> utworzymy Twój własny profil gracza (konto FREE).
+                <strong>Konto gracza</strong> utworzymy Twój własny profil gracza (konto FREE).
               }
             </li>
             <li>
@@ -71,7 +71,7 @@ import { I18nService } from '../../../core/services/i18n.service';
               @if (i18n.lang() === 'en') {
                 <strong>Claim a couch guest:</strong> played before as a guest? Ask your friend (the guest’s manager) to transfer that profile in <strong>Friends</strong> / <strong>Profile</strong>.
               } @else {
-                <strong>Przejęcie gościa kanapowego:</strong> grałeś wcześniej u znajomego? Poproś twórcę gościa o przekazanie profilu w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
+                <strong>Przejęcie gościa kanapowego:</strong> grałeś wcześniej u znajomego? Poproś twórcę gościa o przekazanie profilu gracza w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
               }
             </li>
           </ul>
@@ -143,6 +143,8 @@ import { I18nService } from '../../../core/services/i18n.service';
         gap: 6px;
       }
       .privacy-note {
+        text-align: justify;
+        hyphens: auto;
         margin: 0 0 4px;
         font-size: 0.84rem;
         color: var(--text-muted);
@@ -163,6 +165,11 @@ import { I18nService } from '../../../core/services/i18n.service';
         font-size: 0.86rem;
         color: var(--text-muted);
         line-height: 1.45;
+      }
+
+      .intro-list li {
+      text-align: justify;
+      hyphens: auto;
       }
       .switch-card {
         display: flex;
