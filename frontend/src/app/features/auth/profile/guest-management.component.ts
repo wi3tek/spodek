@@ -15,7 +15,7 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
   template: `
     <section class="card guest-management-card">
       <div class="card-header">
-        <h2>🧍 {{ i18n.pick('Moi goście', 'My guests') }}</h2>
+        <h2 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="users" [size]="18" /> {{ i18n.pick('Moi goście', 'My guests') }}</h2>
         @if (unlimited()) {
           <span class="limit-badge">{{ i18n.pick('Bez limitu', 'Unlimited') }}</span>
         } @else {
@@ -31,7 +31,7 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
             type="search"
             class="spoda-control guest-search-input"
             [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
+            (ngModelChange)="onSearchChange($event)"
             [placeholder]="i18n.pick('Filtruj gości po nazwie…', 'Filter guests by name…')"
           />
         </div>
@@ -46,10 +46,17 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
       } @else {
         @if (regularGuests().length > 0) {
           <ul class="guest-list">
-            @for (guest of regularGuests(); track guest.id) {
+            @for (guest of pagedRegularGuests(); track guest.id) {
               <ng-container *ngTemplateOutlet="guestRowTpl; context: { $implicit: guest }" />
             }
           </ul>
+          @if (regularTotalPages() > 1) {
+            <div class="guest-pager">
+              <button type="button" class="btn-secondary btn-sm" [disabled]="regularPage() <= 1" (click)="regularPage.set(regularPage() - 1)">←</button>
+              <span class="guest-page-info">{{ regularPage() }} / {{ regularTotalPages() }} ({{ regularGuests().length }})</span>
+              <button type="button" class="btn-secondary btn-sm" [disabled]="regularPage() >= regularTotalPages()" (click)="regularPage.set(regularPage() + 1)">→</button>
+            </div>
+          }
         } @else {
           <p class="muted">{{ i18n.pick('Brak gości wliczanych do limitu.', 'No guests counted toward your limit.') }}</p>
         }
@@ -61,10 +68,17 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
               <span class="inherited-badge">{{ i18n.pick('Nie zużywa limitu', 'Excluded from limit') }}</span>
             </h3>
             <ul class="guest-list">
-              @for (guest of inheritedGuests(); track guest.id) {
+              @for (guest of pagedInheritedGuests(); track guest.id) {
                 <ng-container *ngTemplateOutlet="guestRowTpl; context: { $implicit: guest }" />
               }
             </ul>
+            @if (inheritedTotalPages() > 1) {
+              <div class="guest-pager">
+                <button type="button" class="btn-secondary btn-sm" [disabled]="inheritedPage() <= 1" (click)="inheritedPage.set(inheritedPage() - 1)">←</button>
+                <span class="guest-page-info">{{ inheritedPage() }} / {{ inheritedTotalPages() }} ({{ inheritedGuests().length }})</span>
+                <button type="button" class="btn-secondary btn-sm" [disabled]="inheritedPage() >= inheritedTotalPages()" (click)="inheritedPage.set(inheritedPage() + 1)">→</button>
+              </div>
+            }
           </div>
         }
       }
@@ -102,12 +116,12 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                 <span class="transfer-hint">{{ i18n.pick('Wybierz cel przekazania:', 'Choose transfer target:') }}</span>
                 <div class="transfer-choice-grid">
                   <button type="button" class="transfer-choice-btn transfer-choice-btn--claim" (click)="selectTransferMode('invite')">
-                    <strong>{{ i18n.pick('Oddaj graczowi na stałe', 'Assign to player’s account') }}</strong>
-                    <small>{{ i18n.pick('To jego własne konto w Śpodzie — profil wraz z meczami zostanie do niego przypisany.', 'They have their own account — profile and matches will be linked to them.') }}</small>
+                    <strong>{{ i18n.pick('Przekaż profil (na konto gracza)', 'Transfer profile (to player account)') }}</strong>
+                    <small>{{ i18n.pick('Gość stanie się stałym profilem gracza wybranego znajomego — przejmie jego konto, historię i statystyki.', 'Guest becomes the selected friend’s permanent player profile — moving their matches and stats.') }}</small>
                   </button>
                   <button type="button" class="transfer-choice-btn" (click)="selectTransferMode('transfer')">
-                    <strong>{{ i18n.pick('Przekaż opiekę innemu znajomemu', 'Transfer care to another friend') }}</strong>
-                    <small>{{ i18n.pick('Profil nadal zostaje gościem bez konta, ale zarządza nim inny znajomy.', 'Profile remains a guest without an account, managed by another friend.') }}</small>
+                    <strong>{{ i18n.pick('Przekaż opiekę (zostaje gościem)', 'Transfer care (stays guest)') }}</strong>
+                    <small>{{ i18n.pick('Gość pozostaje profilem bez konta, przechodzi jedynie pod opiekę nowego użytkownika.', 'Profile stays a guest without an account, moving under a new user’s care.') }}</small>
                   </button>
                 </div>
                 <div class="transfer-controls">
@@ -119,8 +133,8 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
                 <span class="transfer-hint">
                   {{
                     transferMode() === 'invite'
-                      ? i18n.pick('Oddaj profil na konto znajomego (gość stanie się jego graczem):', 'Assign profile to friend account:')
-                      : i18n.pick('Przekaż opiekę nad tym gościem znajomemu:', 'Transfer care of this guest to:')
+                      ? i18n.pick('Przekaż profil na konto znajomego (gość stanie się jego stałym profilem gracza):', 'Transfer profile to friend account:')
+                      : i18n.pick('Przekaż opiekę nad gościem nowemu użytkownikowi (nadal zostaje gościem):', 'Transfer care of this guest to:')
                   }}
                 </span>
                 <div class="transfer-controls">
@@ -200,6 +214,8 @@ import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-
     .inherited-heading { margin: 0; font-size: 0.9rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; }
     .inherited-badge { font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgba(59,130,246,0.15); color: #60a5fa; }
     .limit-hint { margin-top: 0.75rem; font-size: 0.85rem; color: #ffb366; }
+    .guest-pager { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px dashed var(--border-color, rgba(255,255,255,0.12)); }
+    .guest-page-info { font-size: 0.8rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
     .muted { opacity: 0.7; }
   `],
 })
@@ -220,7 +236,10 @@ export class GuestManagementComponent implements OnInit {
   readonly transferId = signal<string | null>(null);
   readonly transferTo = signal('');
   readonly transferMode = signal<'transfer' | 'invite' | null>(null);
+  readonly pageSize = 8;
   readonly searchQuery = signal('');
+  readonly regularPage = signal(1);
+  readonly inheritedPage = signal(1);
 
   readonly showSearch = computed(() => this.guests().length > 8);
   readonly filteredGuests = computed(() => {
@@ -229,6 +248,22 @@ export class GuestManagementComponent implements OnInit {
   });
   readonly regularGuests = computed(() => this.filteredGuests().filter((g) => !g.inheritedGuest));
   readonly inheritedGuests = computed(() => this.filteredGuests().filter((g) => !!g.inheritedGuest));
+  readonly regularTotalPages = computed(() => Math.max(1, Math.ceil(this.regularGuests().length / this.pageSize)));
+  readonly inheritedTotalPages = computed(() => Math.max(1, Math.ceil(this.inheritedGuests().length / this.pageSize)));
+  readonly pagedRegularGuests = computed(() => {
+    const p = Math.min(this.regularPage(), this.regularTotalPages());
+    return this.regularGuests().slice((p - 1) * this.pageSize, p * this.pageSize);
+  });
+  readonly pagedInheritedGuests = computed(() => {
+    const p = Math.min(this.inheritedPage(), this.inheritedTotalPages());
+    return this.inheritedGuests().slice((p - 1) * this.pageSize, p * this.pageSize);
+  });
+
+  onSearchChange(query: string): void {
+    this.searchQuery.set(query);
+    this.regularPage.set(1);
+    this.inheritedPage.set(1);
+  }
 
   ngOnInit(): void {
     this.claims.getManagedGuestsOverview().subscribe({

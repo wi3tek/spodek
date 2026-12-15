@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -186,54 +186,64 @@ import { FriendClaimActionsComponent } from './friend-claim-actions.component';
         }
       </section>
 
-      <!-- TWOI ZNAJOMI -->
+      <!-- TWOI ZNAJOMI (SLIM) -->
       <section class="card friends-list-card animate-in">
-        <h2>✅ {{ i18n.pick('Twoi znajomi', 'Your friends') }} ({{ overview()?.friends?.length || 0 }})</h2>
+        <div class="friends-list-head">
+          <h2>✅ {{ i18n.pick('Twoi znajomi', 'Your friends') }} ({{ overview()?.friends?.length || 0 }})</h2>
+          @if ((overview()?.friends?.length || 0) > 6) {
+            <input
+              type="search"
+              class="spoda-control friends-filter-input"
+              [ngModel]="friendsFilter()"
+              (ngModelChange)="friendsFilter.set($event)"
+              [placeholder]="i18n.pick('Filtruj znajomych…', 'Filter friends…')"
+            />
+          }
+        </div>
         @if (loading()) {
           <p class="muted-msg">{{ i18n.pick('Ładowanie znajomych...', 'Loading friends...') }}</p>
         } @else {
-          <div class="friends-grid">
-            @for (f of overview()?.friends || []; track f.friendshipId) {
-              <article class="friend-tile">
-                <div class="ft-top">
-                  @if (commonService.isSafeImageUrl(f.avatarUrl)) {
-                    <img [src]="f.avatarUrl!" class="ft-avatar" alt="" />
-                  } @else {
-                    <span class="ft-fallback">{{ f.userName.charAt(0).toUpperCase() }}</span>
-                  }
-                  <div class="ft-info">
-                    <strong>{{ f.userName }}</strong>
-                    @if (f.since) {
-                      <small>{{ i18n.pick('Znajomi od', 'Friends since') }} {{ f.since | date: 'dd.MM.yyyy' }}</small>
+          <div class="friends-slim-list">
+            @for (f of filteredFriends(); track f.friendshipId) {
+              <article class="friend-slim-row">
+                <div class="fsr-header">
+                  <div class="ft-top">
+                    @if (commonService.isSafeImageUrl(f.avatarUrl)) {
+                      <img [src]="f.avatarUrl!" (error)="commonService.onImageError($event)" class="ft-avatar ft-avatar--sm" alt="" />
+                    } @else {
+                      <span class="ft-fallback ft-fallback--sm">{{ f.userName.charAt(0).toUpperCase() }}</span>
                     }
+                    <div class="ft-info">
+                      <div class="fsr-name-line">
+                        <strong>{{ f.userName }}</strong>
+                        @for (pl of f.players; track pl.playerId) {
+                          <a [routerLink]="['/players', pl.playerId]" class="player-chip player-chip--inline" [title]="i18n.pick('Zobacz statystyki gracza', 'View player stats')">
+                            📊 {{ pl.alias }}
+                          </a>
+                        }
+                      </div>
+                      @if (f.since) {
+                        <small>{{ i18n.pick('Znajomi od', 'Friends since') }} {{ f.since | date: 'dd.MM.yyyy' }}</small>
+                      }
+                    </div>
                   </div>
-                </div>
-
-                @if (f.players.length > 0) {
-                  <div class="ft-players">
-                    @for (pl of f.players; track pl.playerId) {
-                      <a [routerLink]="['/players', pl.playerId]" class="player-chip" [title]="i18n.pick('Zobacz statystyki gracza', 'View player stats')">
-                        📊 {{ pl.alias }}
-                      </a>
-                    }
-                  </div>
-                }
-
-                <app-friend-claim-actions [friendUserId]="f.userId" />
-                <div class="ft-actions">
                   <button
                     type="button"
-                    class="btn btn--danger btn--sm"
+                    class="btn btn--danger btn--sm fsr-del-btn"
                     [disabled]="busyId() === f.friendshipId"
                     (click)="removeFriend(f)"
+                    [title]="i18n.t('common.delete')"
+                    [attr.aria-label]="i18n.t('common.delete')"
                   >
-                    🗑️ {{ i18n.t('common.delete') }}
+                    ✕
                   </button>
                 </div>
+
+                <app-friend-claim-actions [friendUserId]="f.userId" />
               </article>
             } @empty {
               <div class="empty-friends">
-                <p>{{ i18n.pick('Nie masz jeszcze potwierdzonych znajomych. Wyślij zaproszenie osobom ze swoich lig!', 'You have no confirmed friends yet. Send an invite to players in your leagues!') }}</p>
+                <p>{{ friendsFilter().trim() ? i18n.pick('Brak znajomych pasujących do filtra.', 'No friends match your filter.') : i18n.pick('Nie masz jeszcze potwierdzonych znajomych. Wyślij zaproszenie osobom ze swoich lig!', 'You have no confirmed friends yet. Send an invite to players in your leagues!') }}</p>
               </div>
             }
           </div>
@@ -308,6 +318,62 @@ import { FriendClaimActionsComponent } from './friend-claim-actions.component';
         grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
         gap: 12px;
         margin-top: 12px;
+      }
+      .friends-list-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        h2 { margin: 0; }
+      }
+      .friends-filter-input {
+        width: min(260px, 100%);
+        font-size: 0.86rem;
+        padding: 6px 10px;
+      }
+      .friends-slim-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .friend-slim-row {
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .fsr-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-width: 0;
+      }
+      .fsr-name-line {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-width: 0;
+      }
+      .ft-avatar--sm,
+      .ft-fallback--sm {
+        width: 34px;
+        height: 34px;
+        font-size: 0.88rem;
+      }
+      .player-chip--inline {
+        padding: 1px 7px;
+        font-size: 0.72rem;
+      }
+      .fsr-del-btn {
+        flex-shrink: 0;
+        padding: 4px 8px;
       }
       .friend-tile {
         padding: 14px;
@@ -415,9 +481,21 @@ export class FriendsComponent implements OnInit {
   busyId = signal<string | null>(null);
 
   searchQuery = signal('');
+  friendsFilter = signal('');
   searching = signal(false);
   searchResults = signal<FriendCandidate[]>([]);
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  filteredFriends = computed(() => {
+    const friends = this.overview()?.friends ?? [];
+    const q = this.friendsFilter().trim().toLowerCase();
+    if (!q) return friends;
+    return friends.filter(
+      (f) =>
+        f.userName.toLowerCase().includes(q) ||
+        f.players.some((p) => p.alias.toLowerCase().includes(q)),
+    );
+  });
 
   constructor() {
     effect(() => {
