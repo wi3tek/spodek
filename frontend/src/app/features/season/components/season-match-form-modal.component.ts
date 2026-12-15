@@ -946,7 +946,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
       return '✓';
     }
     if (player.managedByAlias) {
-      return this.i18n.pick(`Gość • opiekun: ${player.managedByAlias}`, `Guest • manager: ${player.managedByAlias}`);
+      return this.i18n.pick(`Gość • ${player.managedByAlias}`, `Guest • ${player.managedByAlias}`);
     }
     return this.i18n.pick('Gość • bez opiekuna', 'Guest • no manager');
   }

@@ -32,3 +32,4 @@ Priorytet: szybkość działania i UX. Odrzucamy over-engineering.
 ## 3. Workflow & Handoff
 - Podawaj wyłącznie zmienione fragmenty/metody kodu (nie przepisuj całych plików).
 - Na wyraźne polecenie dopisz 5–8 linii podsumowania na końcu sekcji `## Ostatnie zmiany` w `CODE_PLAN.md` (bez przepisywania całego pliku).
+- **Wersjonowanie i Changelog:** Wersje są rozdzielane wdrożeniami (rozpoznawalnymi po commitach podbijających wersję). Nie aktualizuj changeloga po każdym zwykłym commicie — **po każdym wdrożeniu / podbiciu wersji** dopilnuj aktualizacji wpisu tej wersji w `frontend/src/app/features/changelog/changelog.data.ts` (zmiany między poprzednim a nowym commitem wersji).

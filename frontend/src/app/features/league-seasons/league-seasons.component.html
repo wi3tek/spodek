@@ -382,14 +382,16 @@
       <div class="panel-header">
         <div class="panel-title-block">
           <h2>
-            <app-spoda-icon name="users" [size]="18" /> {{ i18n.pick('Gracze w tej lidze', 'League players') }} ({{ playersTotalElements() }})
+            <app-spoda-icon name="users" [size]="18" /> {{ i18n.pick('Śpodersi', 'Spoders') }} ({{
+            playersTotalElements() }})
             @if (league()?.maxLeagueRoster; as maxRoster) {
             <span class="spoda-badge" [class.spoda-badge--warn]="isRosterLimitReached()" style="margin-left: 6px;">
                 {{ i18n.pick('Kadra:', 'Roster:') }} {{ league()?.rosterCount ?? playersTotalElements() }}/{{ maxRoster }}
               </span>
             }
           </h2>
-          <p class="panel-subtitle">{{ i18n.pick('Aktywność i powiązane konta w ramach tej ligi', 'Activity and linked accounts within this league') }}</p>
+          <p class="panel-subtitle">{{ i18n.pick('Gracze w tej licze. Wybierz kolejność sortowania', 'Activity within this league. Choose sorting order')
+            }}</p>
         </div>
         <div class="players-header-controls">
           <div class="sort-pills" role="group" [attr.aria-label]="i18n.pick('Sortowanie graczy', 'Player sorting')">
