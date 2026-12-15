@@ -530,7 +530,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                     />
                     <div>
                       <strong>{{ i18n.pick('Przekaż własność wybranemu graczowi', 'Transfer ownership to another player') }}</strong>
-                      <small>{{ i18n.pick('Wybrany gracz przejmie zarządzanie ligą, a Twój profil gracza zostanie odpięty z zachowaniem ksywki i meczów.', 'Selected player becomes league owner, and your profile is unlinked while keeping nickname and match history.') }}</small>
+                      <small>{{ i18n.pick('Wybrany gracz przejmie zarządzanie ligą, a Twój profil gracza zostanie odpięty z zachowaniem aliasu i meczów.', 'Selected player becomes league owner, and your profile is unlinked while keeping nickname and match history.') }}</small>
                       @if (!canTransferAll()) {
                         <small class="warn-txt">{{ i18n.pick('Brak innego gracza z kontem w co najmniej jednej z Twoich lig.', 'No other registered player in at least one of your leagues.') }}</small>
                       }

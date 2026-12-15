@@ -22,7 +22,8 @@
 
     <div class="spoda-modal-body">
       <p class="spoda-hint apm-intro">
-        {{ i18n.pick('Wyszukaj znajomego z kontem albo gościa. Jeśli nie ma go jeszcze w aplikacji, wpisz jego ksywkę, aby utworzyć nowego gościa bez konta.', 'Search for a friend with an account or a guest. If they are not in the app yet, type their nickname to create a new guest without an account.') }}
+        {{ i18n.pick('Wyszukaj znajomego z kontem albo gościa. Jeśli nie ma go jeszcze w aplikacji, wpisz jego alias,
+        aby utworzyć nowego gościa bez konta.', 'Search for a friend with an account or a guest. If they are not in the app yet, type their nickname to create a new guest without an account.') }}
       </p>
 
       <div class="apm-controls">
@@ -174,7 +175,8 @@
             } @else {
               <span class="spoda-hint apm-create-guest-hint">
                 <app-spoda-icon name="user-plus" [size]="13" />
-                {{ i18n.pick('Nie widzisz gracza? Wpisz ksywkę powyżej, aby utworzyć nowego gościa bez konta.', 'Don’t see the player? Type a nickname above to create a new guest without an account.') }}
+                {{ i18n.pick('Nie widzisz gracza? Wpisz alias gracza powyżej, aby utworzyć nowego gościa bez konta.',
+                'Don’t see the player? Type a nickname above to create a new guest without an account.') }}
               </span>
             }
           </div>

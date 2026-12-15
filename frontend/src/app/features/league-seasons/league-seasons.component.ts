@@ -839,16 +839,17 @@ export class LeagueSeasonsComponent implements OnInit {
       next: () => {
         this.aliasSaving.set(false);
         this.cancelAliasEdit();
-        this.toast.show(this.i18n.pick('Zapisano ksywkę w lidze', 'League nickname saved'));
+        this.toast.show(this.i18n.pick('Zapisano alias w lidze', 'League nickname saved'));
         this.loadLeaguePlayers(leagueId, this.playersPage());
         this.invalidateGlobalTable();
       },
       error: (err) => {
         this.aliasSaving.set(false);
         if (err?.error?.code === 'ALIAS_TAKEN') {
-          this.toast.show(this.i18n.pick('Ta ksywka jest już zajęta w tej lidze.', 'This nickname is already taken in this league.'), 'error');
+          this.toast.show(this.i18n.pick('Ten alias jest już zajęty w tej lidze.', 'This nickname is already taken in' +
+            ' this league.'), 'error');
         } else {
-          this.toast.show(err?.error?.message || this.i18n.pick('Nie można zapisać ksywki.', 'Cannot save nickname.'), 'error');
+          this.toast.show(err?.error?.message || this.i18n.pick('Nie można zapisać aliasu.', 'Cannot save nickname.'), 'error');
         }
       },
     });
@@ -859,11 +860,11 @@ export class LeagueSeasonsComponent implements OnInit {
     if (!leagueId) return;
     this.claimService.removeLeagueAlias(leagueId, player.id).subscribe({
       next: () => {
-        this.toast.show(this.i18n.pick('Przywrócono globalną ksywkę', 'Global nickname restored'));
+        this.toast.show(this.i18n.pick('Przywrócono globalny alias', 'Global nickname restored'));
         this.loadLeaguePlayers(leagueId, this.playersPage());
         this.invalidateGlobalTable();
       },
-      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć ksywki.', 'Cannot remove nickname.'), 'error'),
+      error: (err) => this.toast.show(err?.error?.message || this.i18n.pick('Nie można usunąć aliasu.', 'Cannot remove nickname.'), 'error'),
     });
   }
 

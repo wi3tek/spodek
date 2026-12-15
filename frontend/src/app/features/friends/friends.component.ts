@@ -98,7 +98,7 @@ import { FriendClaimActionsComponent } from './friend-claim-actions.component';
         <h2>🔍 {{ i18n.pick('Znajdź znajomych z lig', 'Find friends from leagues') }}</h2>
         <p class="section-sub">
           {{ i18n.pick(
-            'Wpisz ksywkę gracza albo nazwę konta (min. 2 znaki) lub zaproś osoby spotkane w swoich ligach.',
+            'Wpisz alias gracza albo nazwę konta (min. 2 znaki) lub zaproś osoby spotkane w swoich ligach.',
             'Enter a player nickname or account name (min. 2 chars) or invite people from your leagues.'
           ) }}
         </p>
@@ -109,7 +109,7 @@ import { FriendClaimActionsComponent } from './friend-claim-actions.component';
             class="spoda-control"
             [ngModel]="searchQuery()"
             (ngModelChange)="onSearchChange($event)"
-            [placeholder]="i18n.pick('Szukaj po ksywce gracza lub nazwie konta...', 'Search by player nickname or account name...')"
+            [placeholder]="i18n.pick('Szukaj po aliasie gracza lub nazwie konta...', 'Search by player nickname or account name...')"
           />
         </div>
 
@@ -127,7 +127,7 @@ import { FriendClaimActionsComponent } from './friend-claim-actions.component';
                   }
                   <div class="ft-info">
                     <strong>{{ c.userName }}</strong>
-                    <small>{{ c.players.length > 0 ? i18n.pick('Ksywki: ', 'Nicknames: ') + formatAliases(c) : i18n.pick('Użytkownik aplikacji', 'App user') }}</small>
+                    <small>{{ c.players.length > 0 ? i18n.pick('Aliasy: ', 'Nicknames: ') + formatAliases(c) : i18n.pick('Użytkownik aplikacji', 'App user') }}</small>
                   </div>
                 </div>
                 <div class="ft-actions">

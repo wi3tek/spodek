@@ -330,12 +330,12 @@ public class AdminService {
     }
 
     /**
-     * Gracz podpięty do konta: ksywka unikalna globalnie wśród podpiętych.
-     * Gość: unikalna tylko w obrębie jednego opiekuna (managedByUserId).
+     * Gracz podpięty do konta: alias unikalny globalnie wśród podpiętych.
+     * Gość: unikalny tylko w obrębie jednego opiekuna (managedByUserId).
      */
     public void assertAliasUnique(String alias, Player candidate) {
         if (alias == null || alias.isBlank()) {
-            throw new IllegalArgumentException("Ksywka gracza jest wymagana");
+            throw new IllegalArgumentException("Alias gracza jest wymagany");
         }
         String normalized = Player.normalizeAlias(alias);
         boolean linked = candidate.getUserId() != null && !candidate.getUserId().isBlank();

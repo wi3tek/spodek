@@ -17,18 +17,18 @@ import { I18nService } from '../../../core/services/i18n.service';
           <img src="/logo.png" alt="ŚPODA•FC" class="logo" />
           <h1>{{ i18n.pick('Witamy oficjalnie', 'Welcome officially') }}</h1>
           <p class="subtitle">
-            {{ i18n.pick('Oficjalnie witamy w Śpoda•FC,', 'Officially welcome to Śpoda•FC,') }}
+            {{ i18n.pick('Oficjalnie witamy w Śpoda•FC,', 'Officially welcome to <strong>ŚPODA•FC</strong>,') }}
             {{ authService.welcomeGivenName() || i18n.pick('Graczu', 'Player') }}!
           </p>
         </div>
 
         <div class="nickname-section">
           <label for="welcome-nickname">
-            {{ i18n.pick('Wybierz unikalny nick w aplikacji', 'Choose your unique in-app nickname') }}
+            {{ i18n.pick('Wybierz unikalny alias w aplikacji', 'Choose your unique in-app nickname') }}
           </label>
           <p class="privacy-note">
             {{ i18n.pick(
-              'Ze względów prywatności nie korzystamy z Twojego nazwiska z Google. Wybierz unikalny nick widoczny w tabelach i meczach (możesz go później zmienić w profilu).',
+              'Ze względów prywatności nie korzystamy z Twojego nazwiska z Google. Wybierz unikalny alias widoczny w tabelach i meczach (możesz go później zmienić w profilu).',
               'For privacy reasons, we do not use your Google last name. Choose a unique nickname shown in tables and matches (you can change it later in your profile).'
             ) }}
           </p>
@@ -55,9 +55,9 @@ import { I18nService } from '../../../core/services/i18n.service';
           <ul class="intro-list">
             <li>
               @if (i18n.lang() === 'en') {
-                <strong>1:1 Player account:</strong> your own player profile is created with the <strong>Player</strong> role (FREE account).
+                <strong>1:1 Player account:</strong> your own player profile is created (FREE account).
               } @else {
-                <strong>Konto gracza 1:1:</strong> utworzymy Twój własny profil gracza z rolą <strong>Gracz</strong> (konto FREE).
+                <strong>Konto gracza 1:1:</strong> utworzymy Twój własny profil gracza (konto FREE).
               }
             </li>
             <li>
@@ -71,7 +71,7 @@ import { I18nService } from '../../../core/services/i18n.service';
               @if (i18n.lang() === 'en') {
                 <strong>Claim a couch guest:</strong> played before as a guest? Ask your friend (the guest’s manager) to transfer that profile in <strong>Friends</strong> / <strong>Profile</strong>.
               } @else {
-                <strong>Przejęcie gościa kanapowego:</strong> grałeś wcześniej u znajomego? Poproś opiekuna gościa o przekazanie profilu w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
+                <strong>Przejęcie gościa kanapowego:</strong> grałeś wcześniej u znajomego? Poproś twórcę gościa o przekazanie profilu w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
               }
             </li>
           </ul>
