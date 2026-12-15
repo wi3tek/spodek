@@ -22,6 +22,11 @@ import { League } from '../../../core/models/league.model';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
 import { EloHowToModalComponent } from '../../../shared/components/elo-how-to-modal/elo-how-to-modal.component';
+import {
+  PLAYER_INDIVIDUAL_STATS_SINCE,
+  PLAYER_OWN_GOALS_STATS_SINCE,
+  getStatsCutoffFootnote,
+} from '../../../core/config/app-stats.config';
 
 @Component({
   selector: 'app-season-table-panel',
@@ -60,30 +65,55 @@ import { EloHowToModalComponent } from '../../../shared/components/elo-how-to-mo
               <th (click)="toggleSort('losses')" class="sortable center col-secondary" [title]="i18n.pick('Porażki', 'Losses')">
                 {{ i18n.pick('P', 'L') }} @if (sortKey() === 'losses') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('goalsScored')" class="sortable center col-secondary" [title]="i18n.pick('Gole', 'Goals')">
-                <app-spoda-icon name="football" [size]="13" /> @if (sortKey() === 'goalsScored') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+              <th (click)="toggleSort('goalsScored')" class="sortable center col-secondary" [title]="i18n.pick('Bramki drużyny zdobyte w meczach gracza', 'Team goals scored in player matches')">
+                {{ i18n.pick('BZ', 'GF') }} @if (sortKey() === 'goalsScored') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              @if (full) {
-                <th (click)="toggleSort('assists')" class="sortable center col-secondary" [title]="i18n.pick('Asysty', 'Assists')">
-                  <app-spoda-icon name="assist" [size]="13" /> @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-              }
-              @if (full && hasAnyOwnGoal()) {
-                <th (click)="toggleSort('ownGoals')" class="sortable center col-secondary" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">
-                  {{ i18n.pick('SB', 'OG') }} @if (sortKey() === 'ownGoals') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
-                </th>
-              }
-              <th (click)="toggleSort('goalsLost')" class="sortable center col-secondary">
+              <th (click)="toggleSort('goalsLost')" class="sortable center col-secondary" [title]="i18n.pick('Bramki drużyny stracone w meczach gracza', 'Team goals conceded in player matches')">
                 {{ i18n.pick('BS', 'GA') }} @if (sortKey() === 'goalsLost') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
-              <th (click)="toggleSort('goalDifference')" class="sortable center col-secondary">
+              <th (click)="toggleSort('goalDifference')" class="sortable center col-secondary" [title]="i18n.pick('Bilans bramkowy drużyny (+/-)', 'Team goal difference (+/-)')">
                 +/- @if (sortKey() === 'goalDifference') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
               </th>
               @if (full) {
-                <th (click)="toggleSort('yellowCards')" class="sortable center col-secondary" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">
+                <th
+                  (click)="toggleSort('individualGoals')"
+                  class="sortable center col-secondary col-group-sep"
+                  [title]="i18n.pick('Gole indywidualne (od ' + individualStatsSince + ')', 'Individual goals (since ' + individualStatsSince + ')')"
+                >
+                  <span class="th-ind-wrap">
+                    <app-spoda-icon name="football" [size]="13" />
+                    <span>{{ i18n.pick('ind.', 'ind.') }}</span>
+                  </span>
+                  @if (sortKey() === 'individualGoals') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                <th
+                  (click)="toggleSort('assists')"
+                  class="sortable center col-secondary"
+                  [title]="i18n.pick('Asysty indywidualne (od ' + individualStatsSince + ')', 'Individual assists (since ' + individualStatsSince + ')')"
+                >
+                  <app-spoda-icon name="assist" [size]="13" /> @if (sortKey() === 'assists') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                </th>
+                @if (hasAnyOwnGoal()) {
+                  <th
+                    (click)="toggleSort('ownGoals')"
+                    class="sortable center col-secondary"
+                    [title]="i18n.pick('Bramki samobójcze (od ' + ownGoalsStatsSince + ')', 'Own goals (since ' + ownGoalsStatsSince + ')')"
+                  >
+                    {{ i18n.pick('SB', 'OG') }} @if (sortKey() === 'ownGoals') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
+                  </th>
+                }
+                <th
+                  (click)="toggleSort('yellowCards')"
+                  class="sortable center col-secondary"
+                  [title]="i18n.pick('Żółte kartki (od ' + individualStatsSince + ')', 'Yellow cards (since ' + individualStatsSince + ')')"
+                >
                   <app-spoda-icon name="card-yellow" [size]="13" /> @if (sortKey() === 'yellowCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
                 </th>
-                <th (click)="toggleSort('redCards')" class="sortable center col-secondary" [title]="i18n.pick('Czerwone kartki', 'Red cards')">
+                <th
+                  (click)="toggleSort('redCards')"
+                  class="sortable center col-secondary"
+                  [title]="i18n.pick('Czerwone kartki (od ' + individualStatsSince + ')', 'Red cards (since ' + individualStatsSince + ')')"
+                >
                   <app-spoda-icon name="card-red" [size]="13" /> @if (sortKey() === 'redCards') { {{ sortDirection() === 'asc' ? '▲' : '▼' }} }
                 </th>
               }
@@ -154,26 +184,40 @@ import { EloHowToModalComponent } from '../../../shared/components/elo-how-to-mo
                   </div>
                 </td>
                 <td class="center">{{ row.matchesPlayed }}</td>
-                <td class="col-secondary" style="color: #22c55e; font-weight: 700;">{{ row.wins }}</td>
-                <td class="col-secondary" style="color: var(--text-muted);">{{ row.draws }}</td>
-                <td class="col-secondary" style="color: #ef4444;">{{ row.losses }}</td>
-                <td class="col-secondary">{{ row.goalsScored }}</td>
-                @if (full) {
-                  <td class="col-secondary">{{ row.assists }}</td>
-                }
-                @if (full && hasAnyOwnGoal()) {
-                  <td class="col-secondary">{{ row.ownGoals || 0 }}</td>
-                }
-                <td class="col-secondary">{{ row.goalsLost }}</td>
+                <td class="col-secondary center" style="color: #22c55e; font-weight: 700;">{{ row.wins }}</td>
+                <td class="col-secondary center" style="color: var(--text-muted);">{{ row.draws }}</td>
+                <td class="col-secondary center" style="color: #ef4444;">{{ row.losses }}</td>
+                <td class="col-secondary center">{{ row.goalsScored }}</td>
+                <td class="col-secondary center">{{ row.goalsLost }}</td>
                 <td
-                  class="col-secondary"
+                  class="col-secondary center"
                   [style.color]="row.goalDifference > 0 ? '#22c55e' : (row.goalDifference < 0 ? '#ef4444' : '#94a3b8')"
                 >
                   {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
                 </td>
                 @if (full) {
-                  <td class="col-secondary">{{ row.yellowCards }}</td>
-                  <td class="col-secondary">{{ row.redCards }}</td>
+                  <td
+                    class="col-secondary center col-group-sep"
+                    [title]="individualAvgTooltip('Gole ind.', 'Ind. goals', row.individualGoals, row.matchesSinceIndividualStats, individualStatsSince)"
+                  >
+                    {{ row.individualGoals ?? 0 }}
+                  </td>
+                  <td
+                    class="col-secondary center"
+                    [title]="individualAvgTooltip('Asysty', 'Assists', row.assists, row.matchesSinceIndividualStats, individualStatsSince)"
+                  >
+                    {{ row.assists }}
+                  </td>
+                  @if (hasAnyOwnGoal()) {
+                    <td
+                      class="col-secondary center"
+                      [title]="individualAvgTooltip('Samobóje', 'Own goals', row.ownGoals, row.matchesSinceOwnGoalsStats, ownGoalsStatsSince)"
+                    >
+                      {{ row.ownGoals || 0 }}
+                    </td>
+                  }
+                  <td class="col-secondary center">{{ row.yellowCards }}</td>
+                  <td class="col-secondary center">{{ row.redCards }}</td>
                 }
                 @if (isPlayerEloEnabled()) {
                   <td class="center col-rating" style="font-weight: 700;">
@@ -204,6 +248,11 @@ import { EloHowToModalComponent } from '../../../shared/components/elo-how-to-mo
             }
           </tbody>
         </table>
+      </div>
+      <div class="table-cutoff-note">
+        <span><strong>{{ i18n.pick('BZ / BS', 'GF / GA') }}:</strong> {{ i18n.pick('bramki drużyny w meczach gracza', 'team goals in player matches') }}</span>
+        <span aria-hidden="true">•</span>
+        <span>{{ cutoffFootnote() }}</span>
       </div>
     </ng-template>
 
@@ -557,9 +606,15 @@ import { EloHowToModalComponent } from '../../../shared/components/elo-how-to-mo
           }
         }
 
-        th:nth-child(n + 3):nth-child(-n + 11),
-        td:nth-child(n + 3):nth-child(-n + 11) {
-          text-align: center;
+        .col-group-sep {
+          border-left: 2px solid var(--border-color);
+        }
+
+        .th-ind-wrap {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 3px;
         }
 
         th:nth-child(1),
@@ -806,11 +861,28 @@ import { EloHowToModalComponent } from '../../../shared/components/elo-how-to-mo
         justify-content: center;
         gap: 3px;
       }
+
+      .table-cutoff-note {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        margin-top: 10px;
+        padding: 6px 2px 0;
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        line-height: 1.4;
+      }
     `,
   ],
 })
 export class SeasonTablePanelComponent implements OnDestroy {
   public readonly i18n = inject(I18nService);
+  readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
+  readonly ownGoalsStatsSince = PLAYER_OWN_GOALS_STATS_SINCE;
+  readonly cutoffFootnote = computed(() =>
+    getStatsCutoffFootnote(this.i18n.pick('pl', 'en') as 'pl' | 'en', true),
+  );
   private readonly leagueService = inject(LeagueService);
   private readonly cdr = inject(ChangeDetectorRef);
   tableData = input<any[]>([]);
@@ -854,6 +926,21 @@ export class SeasonTablePanelComponent implements OnDestroy {
   hasAnyOwnGoal = computed(() =>
     this.tableData().some((row) => (row.ownGoals || 0) > 0),
   );
+
+  individualAvgTooltip(
+    labelPl: string,
+    labelEn: string,
+    value: number | undefined,
+    matches: number | undefined,
+    since: string,
+  ): string {
+    const val = value ?? 0;
+    const avg = matches && matches > 0 ? (val / matches).toFixed(2) : '—';
+    return this.i18n.pick(
+      `${labelPl}: ${val} (${avg} / mecz od ${since})`,
+      `${labelEn}: ${val} (${avg} / match since ${since})`,
+    );
+  }
 
   minRequiredMatches = computed(() =>
     Math.max(0, Number(this.season()?.minPlayerMatchAmount ?? 0)),

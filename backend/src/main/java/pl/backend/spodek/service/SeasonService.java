@@ -32,6 +32,7 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.security.InputSanitizer;
 import pl.backend.spodek.security.LeagueAccessService;
+import pl.backend.spodek.service.stats.StatsCutoffConstants;
 import pl.backend.spodek.service.stats.StatsService;
 
 import java.math.BigDecimal;
@@ -989,6 +990,9 @@ public class SeasonService {
             loss = 1;
         }
 
+        boolean individualEligible = StatsCutoffConstants.isIndividualStatsEligible(match.getCreatedAt());
+        boolean ownGoalsEligible = StatsCutoffConstants.isOwnGoalsStatsEligible(match.getCreatedAt());
+
         for (var player : currentSide.getPlayers()) {
             String pId = player.getPlayerId();
             if (pId == null) continue;
@@ -1012,10 +1016,17 @@ public class SeasonService {
             s.setLosses(s.getLosses() + loss);
             s.setGoalsScored(s.getGoalsScored() + currentSide.getGoals());
             s.setGoalsLost(s.getGoalsLost() + opponentSide.getGoals());
-            s.setYellowCards(s.getYellowCards() + player.getYellowCards());
-            s.setRedCards(s.getRedCards() + player.getRedCards());
-            s.setAssists(s.getAssists() + player.getAssists());
-            s.setOwnGoals(s.getOwnGoals() + player.getOwnGoals());
+            if (individualEligible) {
+                s.setMatchesSinceIndividualStats(s.getMatchesSinceIndividualStats() + 1);
+                s.setIndividualGoals(s.getIndividualGoals() + player.getGoals());
+                s.setYellowCards(s.getYellowCards() + player.getYellowCards());
+                s.setRedCards(s.getRedCards() + player.getRedCards());
+                s.setAssists(s.getAssists() + player.getAssists());
+            }
+            if (ownGoalsEligible) {
+                s.setMatchesSinceOwnGoalsStats(s.getMatchesSinceOwnGoalsStats() + 1);
+                s.setOwnGoals(s.getOwnGoals() + player.getOwnGoals());
+            }
 
             if (s.getMatchesPlayed() > 0) {
                 BigDecimal ratio = BigDecimal.valueOf(s.getPoints())

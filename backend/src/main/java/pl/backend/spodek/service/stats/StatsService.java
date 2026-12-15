@@ -46,19 +46,30 @@ public class StatsService {
     private final LeagueAccessService accessService;
 
     public StatsDto.Response generateFullStats(String leagueId, String seasonId, String scope) {
-        return generateFullStats(leagueId, seasonId, scope, "ALL");
+        return generateFullStats(leagueId, seasonId, scope, "ALL", "ALL");
+    }
+
+    public StatsDto.Response generateFullStats(String leagueId, String seasonId, String scope, String competitionType) {
+        return generateFullStats(leagueId, seasonId, scope, competitionType, "ALL");
     }
 
     @Cacheable(
             value = "stats",
-            key = "#leagueId.concat('-').concat(#seasonId != null ? #seasonId : 'none').concat('-').concat(#scope).concat('-').concat(#competitionType != null ? #competitionType : 'ALL')"
+            key = "#leagueId.concat('-').concat(#seasonId != null ? #seasonId : 'none').concat('-').concat(#scope).concat('-').concat(#competitionType != null ? #competitionType : 'ALL').concat('-').concat(#matchFormat != null ? #matchFormat : 'ALL')"
     )
-    public StatsDto.Response generateFullStats(String leagueId, String seasonId, String scope, String competitionType) {
+    public StatsDto.Response generateFullStats(
+            String leagueId,
+            String seasonId,
+            String scope,
+            String competitionType,
+            String matchFormat
+    ) {
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
         Map<String, Team> teamsMap = adminService.getTeamsMap();
         Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
 
         String normalizedCompetitionType = normalizeCompetitionType(competitionType);
+        String normalizedMatchFormat = normalizeMatchFormatFilter(matchFormat);
 
         List<Season> leagueSeasons = seasonRepository.findByLeagueId(leagueId);
         Map<String, Season> seasonsById = leagueSeasons.stream()
@@ -82,9 +93,11 @@ public class StatsService {
         Season targetSeason = (effectiveSeasonId != null && !effectiveSeasonId.isBlank())
                 ? seasonsById.get(effectiveSeasonId)
                 : null;
-        String targetFormat = targetSeason != null
+        String targetFormat = !"ALL".equals(normalizedMatchFormat)
+                ? normalizedMatchFormat
+                : (targetSeason != null
                 ? targetSeason.getEffectiveMatchFormat().name()
-                : LeagueMatchFormat.DEFAULT.name();
+                : LeagueMatchFormat.DEFAULT.name());
 
         List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
                 .filter(rh -> targetFormat.equals(rh.getEffectiveMatchFormat()))
@@ -94,19 +107,24 @@ public class StatsService {
                 ? matchRepository.findBySeasonIdAndFinished(effectiveSeasonId, true).stream()
                 .filter(Match::isFinished)
                 .filter(m -> "ALL".equals(normalizedCompetitionType) || allowedSeasonIds.contains(m.getSeasonId()))
+                .filter(m -> "ALL".equals(normalizedMatchFormat) || normalizedMatchFormat.equals(resolveMatchFormat(m, seasonsById)))
                 .toList()
                 : List.of();
 
-        List<Match> scopedLeagueMatches = "ALL".equals(normalizedCompetitionType)
-                ? leagueMatches
-                : leagueMatches.stream()
-                .filter(m -> m.getSeasonId() != null && allowedSeasonIds.contains(m.getSeasonId()))
+        List<Match> scopedLeagueMatches = leagueMatches.stream()
+                .filter(m -> "ALL".equals(normalizedCompetitionType)
+                        || (m.getSeasonId() != null && allowedSeasonIds.contains(m.getSeasonId())))
+                .filter(m -> "ALL".equals(normalizedMatchFormat)
+                        || normalizedMatchFormat.equals(resolveMatchFormat(m, seasonsById)))
                 .toList();
 
         List<Match> targetMatches = "ALL_TIME".equalsIgnoreCase(scope) ? scopedLeagueMatches : seasonMatches;
 
         Set<String> activePlayerIds = extractActivePlayerIds(
-                "ALL_TIME".equalsIgnoreCase(scope) && "ALL".equals(normalizedCompetitionType) && !seasonMatches.isEmpty()
+                "ALL_TIME".equalsIgnoreCase(scope)
+                        && "ALL".equals(normalizedCompetitionType)
+                        && "ALL".equals(normalizedMatchFormat)
+                        && !seasonMatches.isEmpty()
                         ? seasonMatches
                         : targetMatches
         );
@@ -120,6 +138,29 @@ public class StatsService {
                 activePlayerIds,
                 !"ALL".equals(normalizedCompetitionType)
         );
+    }
+
+    private String normalizeMatchFormatFilter(String matchFormat) {
+        if (LeagueMatchFormat.ONE_VS_ONE.name().equalsIgnoreCase(matchFormat) || "1V1".equalsIgnoreCase(matchFormat)) {
+            return LeagueMatchFormat.ONE_VS_ONE.name();
+        }
+        if (LeagueMatchFormat.TWO_VS_TWO.name().equalsIgnoreCase(matchFormat) || "2V2".equalsIgnoreCase(matchFormat)) {
+            return LeagueMatchFormat.TWO_VS_TWO.name();
+        }
+        return "ALL";
+    }
+
+    private String resolveMatchFormat(Match match, Map<String, Season> seasonsById) {
+        if (match != null && match.getSeasonId() != null && seasonsById != null && seasonsById.containsKey(match.getSeasonId())) {
+            return seasonsById.get(match.getSeasonId()).getEffectiveMatchFormat().name();
+        }
+        int homeCount = (match != null && match.getHomeSide() != null && match.getHomeSide().getPlayers() != null)
+                ? match.getHomeSide().getPlayers().size() : 0;
+        int awayCount = (match != null && match.getAwaySide() != null && match.getAwaySide().getPlayers() != null)
+                ? match.getAwaySide().getPlayers().size() : 0;
+        return (homeCount == 1 && awayCount == 1)
+                ? LeagueMatchFormat.ONE_VS_ONE.name()
+                : LeagueMatchFormat.TWO_VS_TWO.name();
     }
 
     private String normalizeCompetitionType(String competitionType) {
@@ -911,7 +952,12 @@ public class StatsService {
         boolean eloProvisional2v2 = matchesInFormat2v2 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD;
         boolean eloProvisional1v1 = matchesInFormat1v1 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD;
 
+        Map<String, Season> leagueSeasonsById = seasonRepository.findByLeagueId(leagueId).stream()
+                .filter(s -> s.getId() != null)
+                .collect(Collectors.toMap(Season::getId, s -> s, (a, b) -> a));
+
         MatchMetricsSummary leagueSummary = computeMatchMetricsSummary(leagueMatches, playerId);
+        Map<String, StatsDto.PlayerFormatBreakdown> leagueFormatStats = buildFormatStatsMap(leagueMatches, playerId, leagueSeasonsById);
 
         Map<String, League> visibleLeaguesMap = resolveVisibleLeaguesMap(currentUser);
         List<Match> globalMatches = matchRepository.findByPlayerInvolvement(playerId).stream()
@@ -923,6 +969,21 @@ public class StatsService {
         MatchMetricsSummary globalSummary = globalMatches.isEmpty()
                 ? leagueSummary
                 : computeMatchMetricsSummary(globalMatches, playerId);
+        Map<String, StatsDto.PlayerFormatBreakdown> globalFormatStats;
+        if (globalMatches.isEmpty()) {
+            globalFormatStats = leagueFormatStats;
+        } else {
+            Set<String> globalLeagueIds = globalMatches.stream()
+                    .map(Match::getLeagueId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            Map<String, Season> globalSeasonsById = globalLeagueIds.isEmpty()
+                    ? Map.of()
+                    : seasonRepository.findByLeagueIdIn(globalLeagueIds).stream()
+                    .filter(s -> s.getId() != null)
+                    .collect(Collectors.toMap(Season::getId, s -> s, (a, b) -> a));
+            globalFormatStats = buildFormatStatsMap(globalMatches, playerId, globalSeasonsById);
+        }
 
         StatsDto.GlobalProfileStats globalStats = new StatsDto.GlobalProfileStats(
                 globalSummary.matchesPlayed(),
@@ -941,7 +1002,19 @@ public class StatsService {
                 globalSummary.lossStreak(),
                 globalSummary.cleanSheetStreak(),
                 globalSummary.scoringStreak(),
-                globalSummary.braceStreak()
+                globalSummary.braceStreak(),
+                globalSummary.matchesSinceIndividualStats(),
+                globalSummary.matchesSinceOwnGoalsStats(),
+                globalSummary.teamGoalsScored(),
+                globalSummary.teamGoalsConceded(),
+                globalSummary.cleanSheets(),
+                computePerMatchRate(globalSummary.goals(), globalSummary.matchesSinceIndividualStats()),
+                computePerMatchRate(globalSummary.assists(), globalSummary.matchesSinceIndividualStats()),
+                computePerMatchRate(globalSummary.goals() + globalSummary.assists(), globalSummary.matchesSinceIndividualStats()),
+                computePerMatchRate(globalSummary.ownGoals(), globalSummary.matchesSinceOwnGoalsStats()),
+                computePerMatchRate(globalSummary.teamGoalsScored(), globalSummary.matchesPlayed()),
+                computePerMatchRate(globalSummary.teamGoalsConceded(), globalSummary.matchesPlayed()),
+                globalFormatStats
         );
 
         return new StatsDto.PlayerProfileStatsResponse(
@@ -980,12 +1053,95 @@ public class StatsService {
                 matchesInFormat2v2,
                 matchesInFormat1v1,
                 eloProvisional2v2,
-                eloProvisional1v1
-                );
+                eloProvisional1v1,
+                leagueSummary.matchesSinceIndividualStats(),
+                leagueSummary.matchesSinceOwnGoalsStats(),
+                leagueSummary.teamGoalsScored(),
+                leagueSummary.teamGoalsConceded(),
+                leagueSummary.cleanSheets(),
+                computePerMatchRate(leagueSummary.goals(), leagueSummary.matchesSinceIndividualStats()),
+                computePerMatchRate(leagueSummary.assists(), leagueSummary.matchesSinceIndividualStats()),
+                computePerMatchRate(leagueSummary.goals() + leagueSummary.assists(), leagueSummary.matchesSinceIndividualStats()),
+                computePerMatchRate(leagueSummary.ownGoals(), leagueSummary.matchesSinceOwnGoalsStats()),
+                computePerMatchRate(leagueSummary.teamGoalsScored(), leagueSummary.matchesPlayed()),
+                computePerMatchRate(leagueSummary.teamGoalsConceded(), leagueSummary.matchesPlayed()),
+                leagueFormatStats
+        );
+    }
+
+    private Map<String, StatsDto.PlayerFormatBreakdown> buildFormatStatsMap(
+            List<Match> sortedMatches,
+            String playerId,
+            Map<String, Season> seasonsById
+    ) {
+        if (sortedMatches == null || sortedMatches.isEmpty()) {
+            return Map.of();
+        }
+        List<Match> matches2v2 = new ArrayList<>();
+        List<Match> matches1v1 = new ArrayList<>();
+        for (Match m : sortedMatches) {
+            String fmt = resolveMatchFormat(m, seasonsById);
+            if (LeagueMatchFormat.ONE_VS_ONE.name().equals(fmt)) {
+                matches1v1.add(m);
+            } else {
+                matches2v2.add(m);
+            }
+        }
+        Map<String, StatsDto.PlayerFormatBreakdown> result = new LinkedHashMap<>();
+        if (!matches2v2.isEmpty()) {
+            MatchMetricsSummary s2 = computeMatchMetricsSummary(matches2v2, playerId);
+            if (s2.matchesPlayed() > 0) {
+                result.put(LeagueMatchFormat.TWO_VS_TWO.name(), toFormatBreakdown(s2));
+            }
+        }
+        if (!matches1v1.isEmpty()) {
+            MatchMetricsSummary s1 = computeMatchMetricsSummary(matches1v1, playerId);
+            if (s1.matchesPlayed() > 0) {
+                result.put(LeagueMatchFormat.ONE_VS_ONE.name(), toFormatBreakdown(s1));
+            }
+        }
+        return result.isEmpty() ? Map.of() : Collections.unmodifiableMap(result);
+    }
+
+    private StatsDto.PlayerFormatBreakdown toFormatBreakdown(MatchMetricsSummary summary) {
+        return new StatsDto.PlayerFormatBreakdown(
+                summary.matchesPlayed(),
+                summary.wins(),
+                summary.draws(),
+                summary.losses(),
+                summary.teamGoalsScored(),
+                summary.teamGoalsConceded(),
+                summary.cleanSheets(),
+                computeWinRatio(summary.wins(), summary.draws(), summary.matchesPlayed()),
+                computeWinPercentage(summary.wins(), summary.matchesPlayed()),
+                computePerMatchRate(summary.teamGoalsScored(), summary.matchesPlayed()),
+                computePerMatchRate(summary.teamGoalsConceded(), summary.matchesPlayed()),
+                summary.matchesSinceIndividualStats(),
+                summary.matchesSinceOwnGoalsStats(),
+                summary.goals(),
+                summary.assists(),
+                summary.ownGoals(),
+                summary.yellowCards(),
+                summary.redCards(),
+                summary.hattricks(),
+                computePerMatchRate(summary.goals(), summary.matchesSinceIndividualStats()),
+                computePerMatchRate(summary.assists(), summary.matchesSinceIndividualStats()),
+                computePerMatchRate(summary.goals() + summary.assists(), summary.matchesSinceIndividualStats()),
+                computePerMatchRate(summary.ownGoals(), summary.matchesSinceOwnGoalsStats()),
+                summary.winStreak(),
+                summary.unbeatenStreak(),
+                summary.drawStreak(),
+                summary.lossStreak(),
+                summary.cleanSheetStreak(),
+                summary.scoringStreak(),
+                summary.braceStreak()
+        );
     }
 
     private MatchMetricsSummary computeMatchMetricsSummary(List<Match> sortedMatches, String playerId) {
-        int matchesPlayed = 0, wins = 0, draws = 0, losses = 0;
+        int matchesPlayed = 0, matchesSinceIndividualStats = 0, matchesSinceOwnGoalsStats = 0;
+        int wins = 0, draws = 0, losses = 0;
+        int teamGoalsScored = 0, teamGoalsConceded = 0, cleanSheets = 0;
         int goals = 0, ownGoals = 0, assists = 0, yellowCards = 0, redCards = 0, hattricks = 0;
 
         LocalDateTime lastMatchAt = null, lastWinAt = null, lastDrawAt = null, lastLossAt = null;
@@ -1006,41 +1162,52 @@ public class StatsService {
             }
 
             matchesPlayed++;
+            teamGoalsScored += matchView.scored();
+            teamGoalsConceded += matchView.conceded();
+
             LocalDateTime ts = m.getCreatedAt();
             lastMatchAt = ts;
 
             Match.PlayerStats ps = matchView.stats();
-            goals += ps.getGoals();
-            ownGoals += ps.getOwnGoals();
-            assists += ps.getAssists();
-            yellowCards += ps.getYellowCards();
-            redCards += ps.getRedCards();
+            if (StatsCutoffConstants.isIndividualStatsEligible(ts)) {
+                matchesSinceIndividualStats++;
+                goals += ps.getGoals();
+                assists += ps.getAssists();
+                yellowCards += ps.getYellowCards();
+                redCards += ps.getRedCards();
 
-            if (ps.getGoals() >= 1) {
-                lastGoalAt = ts;
-                curGoal++;
-                bestGoal = Math.max(bestGoal, curGoal);
-            } else {
-                curGoal = 0;
+                if (ps.getGoals() >= 1) {
+                    lastGoalAt = ts;
+                    curGoal++;
+                    bestGoal = Math.max(bestGoal, curGoal);
+                } else {
+                    curGoal = 0;
+                }
+
+                if (ps.getGoals() >= 2) {
+                    curBrace++;
+                    bestBrace = Math.max(bestBrace, curBrace);
+                } else {
+                    curBrace = 0;
+                }
+
+                if (ps.getGoals() >= 3) {
+                    hattricks++;
+                    lastHattrickAt = ts;
+                }
+
+                if (ps.getAssists() >= 1) {
+                    lastAssistAt = ts;
+                }
             }
 
-            if (ps.getGoals() >= 2) {
-                curBrace++;
-                bestBrace = Math.max(bestBrace, curBrace);
-            } else {
-                curBrace = 0;
-            }
-
-            if (ps.getGoals() >= 3) {
-                hattricks++;
-                lastHattrickAt = ts;
-            }
-
-            if (ps.getAssists() >= 1) {
-                lastAssistAt = ts;
+            if (StatsCutoffConstants.isOwnGoalsStatsEligible(ts)) {
+                matchesSinceOwnGoalsStats++;
+                ownGoals += ps.getOwnGoals();
             }
 
             if (matchView.conceded() == 0) {
+                cleanSheets++;
                 curClean++;
                 bestClean = Math.max(bestClean, curClean);
             } else {
@@ -1072,7 +1239,9 @@ public class StatsService {
         }
 
         return new MatchMetricsSummary(
-                matchesPlayed, wins, draws, losses, goals, ownGoals, assists, yellowCards, redCards, hattricks,
+                matchesPlayed, matchesSinceIndividualStats, matchesSinceOwnGoalsStats,
+                wins, draws, losses, teamGoalsScored, teamGoalsConceded, cleanSheets,
+                goals, ownGoals, assists, yellowCards, redCards, hattricks,
                 lastMatchAt, lastWinAt, lastDrawAt, lastLossAt, lastGoalAt, lastAssistAt, lastHattrickAt,
                 new StatsDto.StreakMetric(curWin, bestWin),
                 new StatsDto.StreakMetric(curUnbeaten, bestUnbeaten),
@@ -1121,9 +1290,14 @@ public class StatsService {
 
     private record MatchMetricsSummary(
             int matchesPlayed,
+            int matchesSinceIndividualStats,
+            int matchesSinceOwnGoalsStats,
             int wins,
             int draws,
             int losses,
+            int teamGoalsScored,
+            int teamGoalsConceded,
+            int cleanSheets,
             int goals,
             int ownGoals,
             int assists,
@@ -1177,10 +1351,14 @@ public class StatsService {
                     player.getAlias(),
                     player.getImageUrl(),
                     ownedByCurrentUser,
-                    new StatsDto.PlayerCareerTotals(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000), 0, 0),
+                    new StatsDto.PlayerCareerTotals(
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000), 0, 0,
+                            0, 0, 0, 0, 0, null, null, null, null, null, null
+                    ),
                     List.of(),
                     List.of(),
-                    List.of()
+                    List.of(),
+                    Map.of()
             );
         }
 
@@ -1245,11 +1423,12 @@ public class StatsService {
 
         Map<String, CareerAccumulator> leagueTotals = new LinkedHashMap<>();
         Map<String, Map<String, CareerAccumulator>> seasonTotals = new LinkedHashMap<>();
+        Map<String, List<Match>> matchesByLeague = new LinkedHashMap<>();
+        Map<String, String> seasonFormatFallback = new HashMap<>();
         Map<String, BigDecimal> seasonEndElo = new HashMap<>();
         Map<String, MatchTracker> clubCareerTracker = new HashMap<>();
 
-        int totalWins = 0, totalDraws = 0, totalLosses = 0;
-        int totalGoals = 0, totalAssists = 0, totalOwnGoals = 0, totalYellow = 0, totalRed = 0;
+        CareerAccumulator overallAcc = new CareerAccumulator();
         int curWin = 0, bestWin = 0, curUnbeaten = 0, bestUnbeaten = 0;
 
         for (Match m : finishedMatches) {
@@ -1265,30 +1444,25 @@ public class StatsService {
             boolean draw = mv.scored() == mv.conceded();
 
             if (win) {
-                totalWins++;
                 curWin++; bestWin = Math.max(bestWin, curWin);
                 curUnbeaten++; bestUnbeaten = Math.max(bestUnbeaten, curUnbeaten);
             } else if (draw) {
-                totalDraws++;
                 curWin = 0;
                 curUnbeaten++; bestUnbeaten = Math.max(bestUnbeaten, curUnbeaten);
             } else {
-                totalLosses++;
                 curWin = 0;
                 curUnbeaten = 0;
             }
 
-            totalGoals += ps.getGoals();
-            totalAssists += ps.getAssists();
-            totalOwnGoals += ps.getOwnGoals();
-            totalYellow += ps.getYellowCards();
-            totalRed += ps.getRedCards();
+            overallAcc.add(win, draw, mv.scored(), mv.conceded(), ps, m.getCreatedAt());
+            matchesByLeague.computeIfAbsent(lId, k -> new ArrayList<>()).add(m);
+            seasonFormatFallback.putIfAbsent(sId, resolveMatchFormat(m, seasonsMap));
 
             leagueTotals.computeIfAbsent(lId, k -> new CareerAccumulator())
-                    .add(win, draw, ps);
+                    .add(win, draw, mv.scored(), mv.conceded(), ps, m.getCreatedAt());
             seasonTotals.computeIfAbsent(lId, k -> new LinkedHashMap<>())
                     .computeIfAbsent(sId, k -> new CareerAccumulator())
-                    .add(win, draw, ps);
+                    .add(win, draw, mv.scored(), mv.conceded(), ps, m.getCreatedAt());
 
             PlayerRatingHistory rh = ratingByLeagueAndMatch.getOrDefault(lId, Map.of()).get(m.getId());
             if (rh != null && rh.getRatingAfter() != null) {
@@ -1459,6 +1633,13 @@ public class StatsService {
                     }
                 }
 
+                String seasonMatchFormat = season != null
+                        ? season.getEffectiveMatchFormat().name()
+                        : seasonFormatFallback.getOrDefault(sId, LeagueMatchFormat.DEFAULT.name());
+                BigDecimal fallbackSeasonElo = LeagueMatchFormat.ONE_VS_ONE.name().equals(seasonMatchFormat)
+                        ? currentElo1v1ByLeague.getOrDefault(lId, BigDecimal.valueOf(1000))
+                        : currentElo2v2ByLeague.getOrDefault(lId, BigDecimal.valueOf(1000));
+
                 seasonStatsList.add(new StatsDto.PlayerSeasonCareerStats(
                         sId,
                         season != null ? season.getName() : "Sezon",
@@ -1477,10 +1658,22 @@ public class StatsService {
                         sAcc.redCards,
                         computeWinRatio(sAcc.wins, sAcc.draws, sAcc.matches),
                         computeWinPercentage(sAcc.wins, sAcc.matches),
-                        seasonEndElo.getOrDefault(sId, currentEloByLeague.getOrDefault(lId, BigDecimal.valueOf(1000))),
+                        seasonEndElo.getOrDefault(sId, fallbackSeasonElo),
                         rank,
                         qualified,
-                        minMatchesRequired
+                        minMatchesRequired,
+                        seasonMatchFormat,
+                        sAcc.matchesSinceIndividualStats,
+                        sAcc.matchesSinceOwnGoalsStats,
+                        sAcc.teamGoalsScored,
+                        sAcc.teamGoalsConceded,
+                        sAcc.cleanSheets,
+                        computePerMatchRate(sAcc.goals, sAcc.matchesSinceIndividualStats),
+                        computePerMatchRate(sAcc.assists, sAcc.matchesSinceIndividualStats),
+                        computePerMatchRate(sAcc.goals + sAcc.assists, sAcc.matchesSinceIndividualStats),
+                        computePerMatchRate(sAcc.ownGoals, sAcc.matchesSinceOwnGoalsStats),
+                        computePerMatchRate(sAcc.teamGoalsScored, sAcc.matches),
+                        computePerMatchRate(sAcc.teamGoalsConceded, sAcc.matches)
                 ));
             }
             seasonStatsList.sort(Comparator.comparing(StatsDto.PlayerSeasonCareerStats::startDate,
@@ -1491,6 +1684,9 @@ public class StatsService {
 
             int m2v2 = matchesCount2v2ByLeague.getOrDefault(lId, 0);
             int m1v1 = matchesCount1v1ByLeague.getOrDefault(lId, 0);
+            Map<String, StatsDto.PlayerFormatBreakdown> leagueFormatStats = buildFormatStatsMap(
+                    matchesByLeague.getOrDefault(lId, List.of()), playerId, seasonsMap
+            );
             leaguesList.add(new StatsDto.PlayerLeagueCareerStats(
                     lId,
                     leagueName,
@@ -1514,7 +1710,19 @@ public class StatsService {
                     m2v2,
                     m1v1,
                     m2v2 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD,
-                    m1v1 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD
+                    m1v1 < RatingProperties.DEFAULT_PROVISIONAL_THRESHOLD,
+                    lAcc.matchesSinceIndividualStats,
+                    lAcc.matchesSinceOwnGoalsStats,
+                    lAcc.teamGoalsScored,
+                    lAcc.teamGoalsConceded,
+                    lAcc.cleanSheets,
+                    computePerMatchRate(lAcc.goals, lAcc.matchesSinceIndividualStats),
+                    computePerMatchRate(lAcc.assists, lAcc.matchesSinceIndividualStats),
+                    computePerMatchRate(lAcc.goals + lAcc.assists, lAcc.matchesSinceIndividualStats),
+                    computePerMatchRate(lAcc.ownGoals, lAcc.matchesSinceOwnGoalsStats),
+                    computePerMatchRate(lAcc.teamGoalsScored, lAcc.matches),
+                    computePerMatchRate(lAcc.teamGoalsConceded, lAcc.matches),
+                    leagueFormatStats
             ));
         }
         leaguesList.sort(Comparator.comparingInt(StatsDto.PlayerLeagueCareerStats::matchesPlayed).reversed());
@@ -1547,6 +1755,8 @@ public class StatsService {
             List<String> opponentAliases = mv.opponentIds().stream()
                     .map(id -> Optional.ofNullable(playersMap.get(id)).map(Player::getAlias).orElse("Gracz"))
                     .toList();
+            boolean indEligible = StatsCutoffConstants.isIndividualStatsEligible(m.getCreatedAt());
+            boolean ownEligible = StatsCutoffConstants.isOwnGoalsStatsEligible(m.getCreatedAt());
             recentMatches.add(new StatsDto.PlayerRecentMatchDto(
                     m.getId(),
                     lId,
@@ -1559,19 +1769,20 @@ public class StatsService {
                     mv.scored(),
                     mv.conceded(),
                     result,
-                    mv.stats().getGoals(),
-                    mv.stats().getAssists(),
-                    mv.stats().getOwnGoals(),
-                    mv.stats().getYellowCards(),
-                    mv.stats().getRedCards(),
+                    indEligible ? mv.stats().getGoals() : 0,
+                    indEligible ? mv.stats().getAssists() : 0,
+                    ownEligible ? mv.stats().getOwnGoals() : 0,
+                    indEligible ? mv.stats().getYellowCards() : 0,
+                    indEligible ? mv.stats().getRedCards() : 0,
                     eloAfter,
                     eloDelta,
                     teammateAliases,
-                    opponentAliases
+                    opponentAliases,
+                    resolveMatchFormat(m, seasonsMap)
             ));
         }
 
-        int totalMatches = finishedMatches.size();
+        int totalMatches = overallAcc.matches;
         BigDecimal highestElo = currentEloByLeague.values().stream()
                 .max(BigDecimal::compareTo)
                 .orElse(BigDecimal.valueOf(1000));
@@ -1581,14 +1792,16 @@ public class StatsService {
                 leaguesList,
                 clubCareerTracker,
                 teamsMap,
-                totalMatches,
-                totalGoals,
-                totalAssists,
+                overallAcc.matchesSinceIndividualStats,
+                overallAcc.goals,
+                overallAcc.assists,
                 bestWin,
                 bestUnbeaten,
                 finishedMatches,
                 playersMap
         );
+
+        Map<String, StatsDto.PlayerFormatBreakdown> careerFormatStats = buildFormatStatsMap(finishedMatches, playerId, seasonsMap);
 
         return new StatsDto.PlayerCareerStatsResponse(
                 player.getId(),
@@ -1599,23 +1812,35 @@ public class StatsService {
                         leaguesList.size(),
                         totalSeasonsCount,
                         totalMatches,
-                        totalWins,
-                        totalDraws,
-                        totalLosses,
-                        totalGoals,
-                        totalAssists,
-                        totalOwnGoals,
-                        totalYellow,
-                        totalRed,
-                        computeWinRatio(totalWins, totalDraws, totalMatches),
-                        computeWinPercentage(totalWins, totalMatches),
+                        overallAcc.wins,
+                        overallAcc.draws,
+                        overallAcc.losses,
+                        overallAcc.goals,
+                        overallAcc.assists,
+                        overallAcc.ownGoals,
+                        overallAcc.yellowCards,
+                        overallAcc.redCards,
+                        computeWinRatio(overallAcc.wins, overallAcc.draws, totalMatches),
+                        computeWinPercentage(overallAcc.wins, totalMatches),
                         highestElo,
                         totalSeasonTitlesCount,
-                        totalCupTitlesCount
+                        totalCupTitlesCount,
+                        overallAcc.matchesSinceIndividualStats,
+                        overallAcc.matchesSinceOwnGoalsStats,
+                        overallAcc.teamGoalsScored,
+                        overallAcc.teamGoalsConceded,
+                        overallAcc.cleanSheets,
+                        computePerMatchRate(overallAcc.goals, overallAcc.matchesSinceIndividualStats),
+                        computePerMatchRate(overallAcc.assists, overallAcc.matchesSinceIndividualStats),
+                        computePerMatchRate(overallAcc.goals + overallAcc.assists, overallAcc.matchesSinceIndividualStats),
+                        computePerMatchRate(overallAcc.ownGoals, overallAcc.matchesSinceOwnGoalsStats),
+                        computePerMatchRate(overallAcc.teamGoalsScored, totalMatches),
+                        computePerMatchRate(overallAcc.teamGoalsConceded, totalMatches)
                 ),
                 leaguesList,
                 recentMatches,
-                careerFacts
+                careerFacts,
+                careerFormatStats
         );
     }
 
@@ -1656,7 +1881,7 @@ public class StatsService {
             List<StatsDto.PlayerLeagueCareerStats> leaguesList,
             Map<String, MatchTracker> clubTracker,
             Map<String, Team> teamsMap,
-            int totalMatches,
+            int matchesSinceIndividualStats,
             int totalGoals,
             int totalAssists,
             int bestWinStreak,
@@ -1709,11 +1934,11 @@ public class StatsService {
             ));
         }
 
-        if (totalMatches > 0) {
-            double contribPerMatch = (double) (totalGoals + totalAssists) / totalMatches;
+        if (matchesSinceIndividualStats > 0) {
+            double contribPerMatch = (double) (totalGoals + totalAssists) / matchesSinceIndividualStats;
             facts.add(new FunFact(
                     "Wkład w grę (G+A)",
-                    "Łączna liczba bramek i asyst na przestrzeni całej kariery.",
+                    "Łączna liczba bramek i asyst od 21.07.2026.",
                     "⚽",
                     List.of(
                             new FunFact.FunFactItem("Gole + Asysty", (totalGoals + totalAssists) + " pkt"),
@@ -1748,6 +1973,15 @@ public class StatsService {
         return facts;
     }
 
+    private Double computePerMatchRate(int value, int matches) {
+        if (matches <= 0) {
+            return null;
+        }
+        return BigDecimal.valueOf(value)
+                .divide(BigDecimal.valueOf(matches), 2, RoundingMode.HALF_UP)
+                .doubleValue();
+    }
+
     private double computeWinRatio(int wins, int draws, int matches) {
         if (matches <= 0) return 0.0;
         int points = wins * 3 + draws;
@@ -1764,18 +1998,32 @@ public class StatsService {
     }
 
     private static class CareerAccumulator {
-        int matches, wins, draws, losses, goals, assists, ownGoals, yellowCards, redCards;
+        int matches, matchesSinceIndividualStats, matchesSinceOwnGoalsStats;
+        int wins, draws, losses;
+        int teamGoalsScored, teamGoalsConceded, cleanSheets;
+        int goals, assists, ownGoals, yellowCards, redCards;
 
-        void add(boolean win, boolean draw, Match.PlayerStats ps) {
+        void add(boolean win, boolean draw, int scored, int conceded, Match.PlayerStats ps, LocalDateTime createdAt) {
             matches++;
             if (win) wins++;
             else if (draw) draws++;
             else losses++;
-            goals += ps.getGoals();
-            assists += ps.getAssists();
-            ownGoals += ps.getOwnGoals();
-            yellowCards += ps.getYellowCards();
-            redCards += ps.getRedCards();
+            teamGoalsScored += scored;
+            teamGoalsConceded += conceded;
+            if (conceded == 0) {
+                cleanSheets++;
+            }
+            if (StatsCutoffConstants.isIndividualStatsEligible(createdAt)) {
+                matchesSinceIndividualStats++;
+                goals += ps.getGoals();
+                assists += ps.getAssists();
+                yellowCards += ps.getYellowCards();
+                redCards += ps.getRedCards();
+            }
+            if (StatsCutoffConstants.isOwnGoalsStatsEligible(createdAt)) {
+                matchesSinceOwnGoalsStats++;
+                ownGoals += ps.getOwnGoals();
+            }
         }
     }
 
@@ -2057,12 +2305,18 @@ public class StatsService {
         String result = isWin ? "W" : (side.getGoals() == oppSide.getGoals() ? "D" : "L");
         String teamId = side.getTeamId() != null ? side.getTeamId() : "unknown"; // ZMIANA: używamy ID, a nie String name
 
+        boolean individualEligible = StatsCutoffConstants.isIndividualStatsEligible(m.getCreatedAt());
+
         if (side.getPlayers() != null) {
             for (Match.PlayerStats ps : side.getPlayers()) {
                 String pId = ps.getPlayerId();
                 formMap.computeIfAbsent(pId, k -> new ArrayList<>()).add(result);
-                goals.merge(pId, ps.getGoals(), Integer::sum); assists.merge(pId, ps.getAssists(), Integer::sum);
-                yellowCards.merge(pId, ps.getYellowCards(), Integer::sum); redCards.merge(pId, ps.getRedCards(), Integer::sum);
+                if (individualEligible) {
+                    goals.merge(pId, ps.getGoals(), Integer::sum);
+                    assists.merge(pId, ps.getAssists(), Integer::sum);
+                    yellowCards.merge(pId, ps.getYellowCards(), Integer::sum);
+                    redCards.merge(pId, ps.getRedCards(), Integer::sum);
+                }
 
                 clubPerformanceMap.computeIfAbsent(pId, k -> new HashMap<>())
                         .computeIfAbsent(teamId, k -> new MatchTracker())

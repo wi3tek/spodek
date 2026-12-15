@@ -567,3 +567,31 @@ body.theme-dark .elo-main {
   gap: 6px;
   min-width: 0;
 }
+
+.col-group-sep {
+  border-left: 2px solid var(--border-color);
+}
+
+.th-ind-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.md-since {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.table-cutoff-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 10px;
+  padding: 6px 2px 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}

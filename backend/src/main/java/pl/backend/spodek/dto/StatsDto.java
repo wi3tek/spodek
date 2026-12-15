@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public class StatsDto {
 
@@ -94,6 +95,39 @@ public class StatsDto {
 
     public record StreakMetric(int current, int best) {}
 
+    public record PlayerFormatBreakdown(
+            int matchesPlayed,
+            int wins,
+            int draws,
+            int losses,
+            int teamGoalsScored,
+            int teamGoalsConceded,
+            int cleanSheets,
+            double winRatio,
+            double winPercentage,
+            Double teamGoalsScoredPerMatch,
+            Double teamGoalsConcededPerMatch,
+            int matchesSinceIndividualStats,
+            int matchesSinceOwnGoalsStats,
+            int goals,
+            int assists,
+            int ownGoals,
+            int yellowCards,
+            int redCards,
+            int hattricks,
+            Double goalsPerMatch,
+            Double assistsPerMatch,
+            Double goalContribPerMatch,
+            Double ownGoalsPerMatch,
+            StreakMetric winStreak,
+            StreakMetric unbeatenStreak,
+            StreakMetric drawStreak,
+            StreakMetric lossStreak,
+            StreakMetric cleanSheetStreak,
+            StreakMetric scoringStreak,
+            StreakMetric braceStreak
+    ) {}
+
     public record GlobalProfileStats(
             int matchesPlayed,
             int wins,
@@ -111,7 +145,19 @@ public class StatsDto {
             StreakMetric lossStreak,
             StreakMetric cleanSheetStreak,
             StreakMetric scoringStreak,
-            StreakMetric braceStreak
+            StreakMetric braceStreak,
+            int matchesSinceIndividualStats,
+            int matchesSinceOwnGoalsStats,
+            int teamGoalsScored,
+            int teamGoalsConceded,
+            int cleanSheets,
+            Double goalsPerMatch,
+            Double assistsPerMatch,
+            Double goalContribPerMatch,
+            Double ownGoalsPerMatch,
+            Double teamGoalsScoredPerMatch,
+            Double teamGoalsConcededPerMatch,
+            Map<String, PlayerFormatBreakdown> formatStats
     ) {}
 
     public record PlayerProfileStatsResponse(
@@ -150,7 +196,19 @@ public class StatsDto {
             int matchesInFormat2v2,
             int matchesInFormat1v1,
             boolean eloProvisional2v2,
-            boolean eloProvisional1v1
+            boolean eloProvisional1v1,
+            int matchesSinceIndividualStats,
+            int matchesSinceOwnGoalsStats,
+            int teamGoalsScored,
+            int teamGoalsConceded,
+            int cleanSheets,
+            Double goalsPerMatch,
+            Double assistsPerMatch,
+            Double goalContribPerMatch,
+            Double ownGoalsPerMatch,
+            Double teamGoalsScoredPerMatch,
+            Double teamGoalsConcededPerMatch,
+            Map<String, PlayerFormatBreakdown> formatStats
     ) {}
 
     public record PlayerRecentMatchDto(
@@ -173,7 +231,8 @@ public class StatsDto {
             BigDecimal eloAfter,
             BigDecimal eloDelta,
             List<String> teammateAliases,
-            List<String> opponentAliases
+            List<String> opponentAliases,
+            String matchFormat
     ) {}
 
     public record PlayerSeasonCareerStats(
@@ -197,7 +256,19 @@ public class StatsDto {
             BigDecimal endElo,
             Integer rank,
             boolean qualified,
-            int minMatchesRequired
+            int minMatchesRequired,
+            String matchFormat,
+            int matchesSinceIndividualStats,
+            int matchesSinceOwnGoalsStats,
+            int teamGoalsScored,
+            int teamGoalsConceded,
+            int cleanSheets,
+            Double goalsPerMatch,
+            Double assistsPerMatch,
+            Double goalContribPerMatch,
+            Double ownGoalsPerMatch,
+            Double teamGoalsScoredPerMatch,
+            Double teamGoalsConcededPerMatch
     ) {}
 
     public record PlayerLeagueCareerStats(
@@ -223,7 +294,19 @@ public class StatsDto {
             int matchesInFormat2v2,
             int matchesInFormat1v1,
             boolean eloProvisional2v2,
-            boolean eloProvisional1v1
+            boolean eloProvisional1v1,
+            int matchesSinceIndividualStats,
+            int matchesSinceOwnGoalsStats,
+            int teamGoalsScored,
+            int teamGoalsConceded,
+            int cleanSheets,
+            Double goalsPerMatch,
+            Double assistsPerMatch,
+            Double goalContribPerMatch,
+            Double ownGoalsPerMatch,
+            Double teamGoalsScoredPerMatch,
+            Double teamGoalsConcededPerMatch,
+            Map<String, PlayerFormatBreakdown> formatStats
     ) {}
 
     public record PlayerCareerTotals(
@@ -242,7 +325,18 @@ public class StatsDto {
             double winPercentage,
             BigDecimal highestCurrentElo,
             int seasonTitlesCount,
-            int cupTitlesCount
+            int cupTitlesCount,
+            int matchesSinceIndividualStats,
+            int matchesSinceOwnGoalsStats,
+            int teamGoalsScored,
+            int teamGoalsConceded,
+            int cleanSheets,
+            Double goalsPerMatch,
+            Double assistsPerMatch,
+            Double goalContribPerMatch,
+            Double ownGoalsPerMatch,
+            Double teamGoalsScoredPerMatch,
+            Double teamGoalsConcededPerMatch
     ) {}
 
     public record PlayerCareerStatsResponse(
@@ -253,7 +347,8 @@ public class StatsDto {
             PlayerCareerTotals totals,
             List<PlayerLeagueCareerStats> leagues,
             List<PlayerRecentMatchDto> recentMatches,
-            List<FunFact> funFacts
+            List<FunFact> funFacts,
+            Map<String, PlayerFormatBreakdown> formatStats
     ) {}
 
     public enum MilestoneCategory {

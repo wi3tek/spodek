@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import { TeamShieldStyle } from '../models/team.model';
 
 export type CompetitionTypeFilter = 'ALL' | 'SEASON' | 'CUP';
+export type StatsMatchFormatFilter = 'ALL' | 'TWO_VS_TWO' | 'ONE_VS_ONE';
+export type MatchFormatKey = 'TWO_VS_TWO' | 'ONE_VS_ONE';
 
 export interface FunFactItem {
   label: string;
@@ -102,6 +104,39 @@ export interface StreakMetric {
   best: number;
 }
 
+export interface PlayerFormatBreakdown {
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  teamGoalsScored: number;
+  teamGoalsConceded: number;
+  cleanSheets: number;
+  winRatio: number;
+  winPercentage: number;
+  teamGoalsScoredPerMatch?: number | null;
+  teamGoalsConcededPerMatch?: number | null;
+  matchesSinceIndividualStats: number;
+  matchesSinceOwnGoalsStats: number;
+  goals: number;
+  assists: number;
+  ownGoals: number;
+  yellowCards: number;
+  redCards: number;
+  hattricks: number;
+  goalsPerMatch?: number | null;
+  assistsPerMatch?: number | null;
+  goalContribPerMatch?: number | null;
+  ownGoalsPerMatch?: number | null;
+  winStreak: StreakMetric;
+  unbeatenStreak: StreakMetric;
+  drawStreak: StreakMetric;
+  lossStreak: StreakMetric;
+  cleanSheetStreak: StreakMetric;
+  scoringStreak: StreakMetric;
+  braceStreak: StreakMetric;
+}
+
 export interface GlobalProfileStats {
   matchesPlayed: number;
   wins: number;
@@ -120,6 +155,18 @@ export interface GlobalProfileStats {
   cleanSheetStreak: StreakMetric;
   scoringStreak: StreakMetric;
   braceStreak: StreakMetric;
+  matchesSinceIndividualStats?: number;
+  matchesSinceOwnGoalsStats?: number;
+  teamGoalsScored?: number;
+  teamGoalsConceded?: number;
+  cleanSheets?: number;
+  goalsPerMatch?: number | null;
+  assistsPerMatch?: number | null;
+  goalContribPerMatch?: number | null;
+  ownGoalsPerMatch?: number | null;
+  teamGoalsScoredPerMatch?: number | null;
+  teamGoalsConcededPerMatch?: number | null;
+  formatStats?: Record<string, PlayerFormatBreakdown>;
 }
 
 export interface PlayerProfileStatsResponse {
@@ -159,6 +206,18 @@ export interface PlayerProfileStatsResponse {
   matchesInFormat1v1?: number;
   eloProvisional2v2?: boolean;
   eloProvisional1v1?: boolean;
+  matchesSinceIndividualStats?: number;
+  matchesSinceOwnGoalsStats?: number;
+  teamGoalsScored?: number;
+  teamGoalsConceded?: number;
+  cleanSheets?: number;
+  goalsPerMatch?: number | null;
+  assistsPerMatch?: number | null;
+  goalContribPerMatch?: number | null;
+  ownGoalsPerMatch?: number | null;
+  teamGoalsScoredPerMatch?: number | null;
+  teamGoalsConcededPerMatch?: number | null;
+  formatStats?: Record<string, PlayerFormatBreakdown>;
 }
 
 export interface StatsResponse {
@@ -191,6 +250,7 @@ export interface PlayerRecentMatch {
   eloDelta?: number | null;
   teammateAliases?: string[];
   opponentAliases?: string[];
+  matchFormat?: MatchFormatKey | string;
 }
 
 export interface PlayerSeasonCareerStats {
@@ -215,6 +275,18 @@ export interface PlayerSeasonCareerStats {
   rank?: number | null;
   qualified: boolean;
   minMatchesRequired: number;
+  matchFormat?: MatchFormatKey | string;
+  matchesSinceIndividualStats?: number;
+  matchesSinceOwnGoalsStats?: number;
+  teamGoalsScored?: number;
+  teamGoalsConceded?: number;
+  cleanSheets?: number;
+  goalsPerMatch?: number | null;
+  assistsPerMatch?: number | null;
+  goalContribPerMatch?: number | null;
+  ownGoalsPerMatch?: number | null;
+  teamGoalsScoredPerMatch?: number | null;
+  teamGoalsConcededPerMatch?: number | null;
 }
 
 export interface PlayerLeagueCareerStats {
@@ -241,6 +313,18 @@ export interface PlayerLeagueCareerStats {
   matchesInFormat1v1?: number;
   eloProvisional2v2?: boolean;
   eloProvisional1v1?: boolean;
+  matchesSinceIndividualStats?: number;
+  matchesSinceOwnGoalsStats?: number;
+  teamGoalsScored?: number;
+  teamGoalsConceded?: number;
+  cleanSheets?: number;
+  goalsPerMatch?: number | null;
+  assistsPerMatch?: number | null;
+  goalContribPerMatch?: number | null;
+  ownGoalsPerMatch?: number | null;
+  teamGoalsScoredPerMatch?: number | null;
+  teamGoalsConcededPerMatch?: number | null;
+  formatStats?: Record<string, PlayerFormatBreakdown>;
 }
 
 export interface PlayerCareerTotals {
@@ -260,6 +344,17 @@ export interface PlayerCareerTotals {
   highestCurrentElo: number;
   seasonTitlesCount: number;
   cupTitlesCount: number;
+  matchesSinceIndividualStats?: number;
+  matchesSinceOwnGoalsStats?: number;
+  teamGoalsScored?: number;
+  teamGoalsConceded?: number;
+  cleanSheets?: number;
+  goalsPerMatch?: number | null;
+  assistsPerMatch?: number | null;
+  goalContribPerMatch?: number | null;
+  ownGoalsPerMatch?: number | null;
+  teamGoalsScoredPerMatch?: number | null;
+  teamGoalsConcededPerMatch?: number | null;
 }
 
 export interface PlayerCareerStatsResponse {
@@ -271,6 +366,7 @@ export interface PlayerCareerStatsResponse {
   leagues: PlayerLeagueCareerStats[];
   recentMatches: PlayerRecentMatch[];
   funFacts: FunFact[];
+  formatStats?: Record<string, PlayerFormatBreakdown>;
 }
 
 export type MilestoneCategory = 'MATCHES' | 'WINS' | 'GOALS' | 'ASSISTS';
@@ -388,6 +484,7 @@ export class StatsService {
     scope: string,
     seasonCode?: string | null,
     competitionType: CompetitionTypeFilter = 'ALL',
+    matchFormat: StatsMatchFormatFilter = 'ALL',
   ): Observable<StatsResponse> {
     const encodedType = encodeURIComponent(competitionType);
     if (isReadOnly && seasonCode) {
@@ -396,8 +493,9 @@ export class StatsService {
       );
     }
     const seasonParam = seasonId ? `seasonId=${encodeURIComponent(seasonId)}&` : '';
+    const formatParam = matchFormat && matchFormat !== 'ALL' ? `&matchFormat=${encodeURIComponent(matchFormat)}` : '';
     return this.http.get<StatsResponse>(
-      `${environment.apiUrl}/stats/${encodeURIComponent(leagueId)}?${seasonParam}scope=${encodeURIComponent(scope)}&competitionType=${encodedType}`,
+      `${environment.apiUrl}/stats/${encodeURIComponent(leagueId)}?${seasonParam}scope=${encodeURIComponent(scope)}&competitionType=${encodedType}${formatParam}`,
     );
   }
 

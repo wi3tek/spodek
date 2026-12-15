@@ -15,6 +15,11 @@ import {PlayerAvatarComponent} from '../../../../shared/components/player-avatar
 import {SpodaIconComponent} from '../../../../shared/components/spoda-icon/spoda-icon.component';
 import {InfoTooltipComponent} from '../../../../shared/components/info-tooltip/info-tooltip.component';
 import {EloHowToModalComponent} from '../../../../shared/components/elo-how-to-modal/elo-how-to-modal.component';
+import {
+  PLAYER_INDIVIDUAL_STATS_SINCE,
+  PLAYER_OWN_GOALS_STATS_SINCE,
+  getStatsCutoffFootnote,
+} from '../../../../core/config/app-stats.config';
 
 
 export type GlobalTableSortKey =
@@ -44,6 +49,11 @@ export type GlobalTableSortKey =
 })
 export class LeagueGlobalTablePanelComponent {
   public readonly i18n = inject(I18nService);
+  readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
+  readonly ownGoalsStatsSince = PLAYER_OWN_GOALS_STATS_SINCE;
+  readonly cutoffFootnote = computed(() =>
+    getStatsCutoffFootnote(this.i18n.pick('pl', 'en') as 'pl' | 'en', true),
+  );
 
   leagueId = input.required<string>();
   league = input<League | null>(null);
@@ -261,6 +271,26 @@ export class LeagueGlobalTablePanelComponent {
     return this.i18n.pick(
       `Kalibracja rankingu (${fmtLabel}): ${count}/10 meczów (wyższe K=40)`,
       `Rating calibrating (${fmtLabel}): ${count}/10 matches (higher K=40)`,
+    );
+  }
+
+  formatPerMatch(value: number | undefined, matches: number | undefined): string {
+    if (!matches || matches <= 0) return '—';
+    return ((value ?? 0) / matches).toFixed(2);
+  }
+
+  individualAvgTitle(
+    labelPl: string,
+    labelEn: string,
+    value: number | undefined,
+    matches: number | undefined,
+    since: string,
+  ): string {
+    const val = value ?? 0;
+    const avg = this.formatPerMatch(val, matches);
+    return this.i18n.pick(
+      `${labelPl}: ${val} (${avg} / mecz od ${since})`,
+      `${labelEn}: ${val} (${avg} / match since ${since})`,
     );
   }
 

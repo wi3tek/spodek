@@ -78,6 +78,34 @@
   margin-bottom: 20px;
 }
 
+.section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  border-bottom: 2px dashed var(--border-color);
+  padding-bottom: 10px;
+  margin-bottom: 20px;
+
+  .section-title {
+    border-bottom: none;
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+
+  .cutoff-badge {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 3px 10px;
+    white-space: nowrap;
+  }
+}
+
 /* 1. CIEKAWOSTKI */
 .fun-facts-grid {
   display: grid;

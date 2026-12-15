@@ -22,9 +22,11 @@ import {
   FavoriteTeam,
   PlayerRelations,
   Relation,
+  StatsMatchFormatFilter,
   StatsResponse,
   StatsService,
 } from '../../core/services/stats.service';
+import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../core/config/app-stats.config';
 import { CommonService } from '../../core/services/common.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
@@ -99,6 +101,7 @@ export class StatsComponent implements OnChanges, OnDestroy {
   private router = inject(Router);
   public commonService = inject(CommonService);
   public i18n = inject(I18nService);
+  readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
 
   showPlayerProfileModal = signal(false);
 
@@ -121,6 +124,7 @@ export class StatsComponent implements OnChanges, OnDestroy {
 
   scope = signal<'SEASON' | 'ALL_TIME'>('SEASON');
   competitionType = signal<CompetitionTypeFilter>('ALL');
+  matchFormat = signal<StatsMatchFormatFilter>('ALL');
 
   selectedPlayerRelations = computed<PlayerRelations | null>(() => {
     const id = this.selectedPlayerId();
@@ -178,6 +182,9 @@ export class StatsComponent implements OnChanges, OnDestroy {
       this.isLoading.set(true);
     }
 
+    const effectiveMatchFormat: StatsMatchFormatFilter =
+      this.scope() === 'ALL_TIME' && !this.isReadOnlyMode ? this.matchFormat() : 'ALL';
+
     this.statsService
       .getStats(
         this.leagueId,
@@ -186,6 +193,7 @@ export class StatsComponent implements OnChanges, OnDestroy {
         this.scope(),
         this.seasonCode,
         this.competitionType(),
+        effectiveMatchFormat,
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -212,12 +220,21 @@ export class StatsComponent implements OnChanges, OnDestroy {
   changeScope(newScope: 'SEASON' | 'ALL_TIME'): void {
     if (this.scope() === newScope) return;
     this.scope.set(newScope);
+    if (newScope === 'SEASON') {
+      this.matchFormat.set('ALL');
+    }
     this.loadStats();
   }
 
   changeCompetitionType(newType: CompetitionTypeFilter): void {
     if (this.competitionType() === newType) return;
     this.competitionType.set(newType);
+    this.loadStats();
+  }
+
+  changeMatchFormat(newFormat: StatsMatchFormatFilter): void {
+    if (this.matchFormat() === newFormat) return;
+    this.matchFormat.set(newFormat);
     this.loadStats();
   }
 

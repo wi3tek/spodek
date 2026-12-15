@@ -19,6 +19,7 @@ import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.SeasonRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.LeagueAccessService;
+import pl.backend.spodek.service.stats.StatsCutoffConstants;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -264,7 +265,9 @@ public class LeagueGlobalTableService {
                     currentElo,
                     eloDiff,
                     matchesInFormat,
-                    eloProvisional
+                    eloProvisional,
+                    acc.matchesSinceIndividualStats,
+                    acc.matchesSinceOwnGoalsStats
             ));
         }
 
@@ -285,11 +288,19 @@ public class LeagueGlobalTableService {
     }
 
     private void accumulateMatch(Map<String, PlayerAccumulator> accMap, Match match) {
-        accumulateSide(accMap, match.getHomeSide(), match.getAwaySide());
-        accumulateSide(accMap, match.getAwaySide(), match.getHomeSide());
+        boolean individualEligible = StatsCutoffConstants.isIndividualStatsEligible(match.getCreatedAt());
+        boolean ownGoalsEligible = StatsCutoffConstants.isOwnGoalsStatsEligible(match.getCreatedAt());
+        accumulateSide(accMap, match.getHomeSide(), match.getAwaySide(), individualEligible, ownGoalsEligible);
+        accumulateSide(accMap, match.getAwaySide(), match.getHomeSide(), individualEligible, ownGoalsEligible);
     }
 
-    private void accumulateSide(Map<String, PlayerAccumulator> accMap, Match.MatchSide ownSide, Match.MatchSide oppSide) {
+    private void accumulateSide(
+            Map<String, PlayerAccumulator> accMap,
+            Match.MatchSide ownSide,
+            Match.MatchSide oppSide,
+            boolean individualEligible,
+            boolean ownGoalsEligible
+    ) {
         if (ownSide == null || oppSide == null || ownSide.getPlayers() == null) {
             return;
         }
@@ -309,13 +320,19 @@ public class LeagueGlobalTableService {
             acc.wins += win;
             acc.draws += draw;
             acc.losses += loss;
-            acc.individualGoals += ps.getGoals();
-            acc.assists += ps.getAssists();
-            acc.ownGoals += ps.getOwnGoals();
             acc.goalsScored += ownGoals;
             acc.goalsLost += oppGoals;
-            acc.yellowCards += ps.getYellowCards();
-            acc.redCards += ps.getRedCards();
+            if (individualEligible) {
+                acc.matchesSinceIndividualStats++;
+                acc.individualGoals += ps.getGoals();
+                acc.assists += ps.getAssists();
+                acc.yellowCards += ps.getYellowCards();
+                acc.redCards += ps.getRedCards();
+            }
+            if (ownGoalsEligible) {
+                acc.matchesSinceOwnGoalsStats++;
+                acc.ownGoals += ps.getOwnGoals();
+            }
         }
     }
 
@@ -363,6 +380,8 @@ public class LeagueGlobalTableService {
 
     private static final class PlayerAccumulator {
         int matchesPlayed;
+        int matchesSinceIndividualStats;
+        int matchesSinceOwnGoalsStats;
         int wins;
         int draws;
         int losses;

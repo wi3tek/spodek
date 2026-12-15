@@ -11,6 +11,11 @@ import { ToastService } from '../../../core/services/toast.service';
 import { AdminService } from '../../../core/services/admin.service';
 import { MyPlayer, MyPlayersOverview } from '../../../core/models/player.model';
 import { PlayerCareerStatsResponse, StatsService } from '../../../core/services/stats.service';
+import {
+  PLAYER_INDIVIDUAL_STATS_SINCE,
+  PLAYER_OWN_GOALS_STATS_SINCE,
+  getStatsCutoffFootnote,
+} from '../../../core/config/app-stats.config';
 import { I18nService } from '../../../core/services/i18n.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
@@ -203,7 +208,34 @@ import { ClaimsPanelComponent } from './claims-panel.component';
             @if (authService.canPlayOrOrganize()) {
               <div class="unified-stats-col">
                 @if (loadingPlayers()) {
-                  <p class="muted-text">{{ i18n.pick('Ładowanie statystyk i meczów...', 'Loading stats and matches...') }}</p>
+                  <div class="unified-stats-skeleton" aria-busy="true">
+                    <div class="unified-stats-header">
+                      <div class="spoda-skeleton spoda-skeleton--line" style="width: 170px; height: 18px;"></div>
+                      <div class="spoda-skeleton spoda-skeleton--pill" style="width: 120px; height: 30px;"></div>
+                    </div>
+                    <div class="history-summary-row">
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                    </div>
+                    <div class="history-summary-row">
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                      <div class="spoda-skeleton spoda-skeleton--card" style="height: 58px;"></div>
+                    </div>
+                    <div class="unified-recent-block unified-recent-block--loading">
+                      <div class="spoda-skeleton spoda-skeleton--line" style="width: 110px;"></div>
+                      <div class="recent-matches-skeleton">
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                      </div>
+                    </div>
+                  </div>
                 } @else if (ownPlayer(); as p) {
                   <div class="unified-stats-header">
                     <h3><app-spoda-icon name="chart" [size]="16" /> {{ i18n.pick('Kariera i ostatnie mecze', 'Career & recent matches') }}</h3>
@@ -212,19 +244,142 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                     </a>
                   </div>
 
-                  <div class="history-summary-row tabular-nums">
-                    <div><span>{{ i18n.t('season.matches') }}</span><strong>{{ p.matchesCount }}</strong></div>
-                    <div><span>{{ i18n.pick('Z/R/P', 'W/D/L') }}</span><strong>{{ p.wins }}/{{ p.draws }}/{{ p.losses }}</strong></div>
-                    <div><span>⚽ {{ i18n.pick('Gole', 'Goals') }}</span><strong>{{ p.goals }}</strong></div>
-                    <div><span>👟 {{ i18n.pick('Asysty', 'Assists') }}</span><strong>{{ p.assists }}</strong></div>
+                  <div class="stats-split-block">
+                    <span class="stats-group-caption">
+                      <app-spoda-icon name="users" [size]="13" /> {{ i18n.pick('Drużynowe', 'Team') }}
+                    </span>
+                    <div class="history-summary-row tabular-nums">
+                      <div>
+                        <span>{{ i18n.t('season.matches') }}</span>
+                        <strong>{{ p.matchesCount }}</strong>
+                      </div>
+                      <div>
+                        <span>{{ i18n.pick('Z / R / P', 'W / D / L') }}</span>
+                        <strong>{{ p.wins }}/{{ p.draws }}/{{ p.losses }}</strong>
+                        @if (historyCareer()?.totals; as ht) {
+                          <small class="summary-sub">{{ ht.winPercentage }}% {{ i18n.pick('zw.', 'win') }}</small>
+                        }
+                      </div>
+                      <div>
+                        <span>{{ i18n.pick('BZ : BS', 'GF : GA') }}</span>
+                        @if (historyCareer()?.totals; as ht) {
+                          <strong>{{ ht.teamGoalsScored ?? 0 }} : {{ ht.teamGoalsConceded ?? 0 }}</strong>
+                          <small class="summary-sub">
+                            {{ i18n.pick('śr. BZ', 'avg GF') }} {{ formatPerMatch(ht.teamGoalsScored ?? 0, ht.matchesPlayed, ht.teamGoalsScoredPerMatch) }}
+                          </small>
+                        } @else if (loadingHistory()) {
+                          <span class="spoda-skeleton spoda-skeleton--line summary-val-skeleton"></span>
+                        } @else {
+                          <strong>—</strong>
+                        }
+                      </div>
+                      <div>
+                        <span>{{ i18n.pick('Czyste konta', 'Clean sheets') }}</span>
+                        @if (historyCareer()?.totals; as ht) {
+                          <strong>{{ ht.cleanSheets ?? 0 }}</strong>
+                        } @else if (loadingHistory()) {
+                          <span class="spoda-skeleton spoda-skeleton--line summary-val-skeleton"></span>
+                        } @else {
+                          <strong>—</strong>
+                        }
+                      </div>
+                    </div>
+
+                    <span class="stats-group-caption stats-group-caption--ind">
+                      <app-spoda-icon name="football" [size]="13" />
+                      {{ i18n.pick('Indywidualne', 'Individual') }}
+                      <small>({{ i18n.pick('od', 'since') }} {{ individualStatsSince }})</small>
+                    </span>
+                    <div class="history-summary-row tabular-nums">
+                      <div>
+                        <span>{{ i18n.pick('Gole ind.', 'Ind. goals') }}</span>
+                        <strong class="summary-val-ico">
+                          {{ historyCareer()?.totals?.goals ?? p.goals }} <app-spoda-icon name="football" [size]="13" />
+                        </strong>
+                        @if (historyCareer()?.totals; as ht) {
+                          <small class="summary-sub">
+                            {{ formatPerMatch(ht.goals, ht.matchesSinceIndividualStats ?? 0, ht.goalsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}
+                          </small>
+                        }
+                      </div>
+                      <div>
+                        <span>{{ i18n.pick('Asysty', 'Assists') }}</span>
+                        <strong class="summary-val-ico">
+                          {{ historyCareer()?.totals?.assists ?? p.assists }} <app-spoda-icon name="assist" [size]="13" />
+                        </strong>
+                        @if (historyCareer()?.totals; as ht) {
+                          <small class="summary-sub">
+                            {{ formatPerMatch(ht.assists, ht.matchesSinceIndividualStats ?? 0, ht.assistsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}
+                          </small>
+                        }
+                      </div>
+                      <div>
+                        <span class="summary-val-ico">
+                          {{ i18n.pick('Kartki', 'Cards') }}
+                          <app-spoda-icon name="card-yellow" [size]="11" />/<app-spoda-icon name="card-red" [size]="11" />
+                        </span>
+                        @if (historyCareer()?.totals; as ht) {
+                          <strong>{{ ht.yellowCards }} / {{ ht.redCards }}</strong>
+                          <small class="summary-sub">
+                            {{ formatPerMatch(ht.yellowCards + ht.redCards, ht.matchesSinceIndividualStats ?? 0) }} / {{ i18n.pick('m.', 'm.') }}
+                          </small>
+                        } @else if (loadingHistory()) {
+                          <span class="spoda-skeleton spoda-skeleton--line summary-val-skeleton"></span>
+                        } @else {
+                          <strong>0 / 0</strong>
+                        }
+                      </div>
+                      <div>
+                        <span class="summary-val-ico">
+                          {{ i18n.pick('Samobóje', 'Own goals') }}
+                          <app-info-tooltip
+                            [text]="i18n.pick('Samobóje liczone są od ' + ownGoalsStatsSince + '.', 'Own goals are counted since ' + ownGoalsStatsSince + '.')"
+                            [ariaLabel]="i18n.pick('Informacja o samobójach', 'Own goals info')"
+                            [size]="12"
+                          />
+                        </span>
+                        @if (historyCareer()?.totals; as ht) {
+                          <strong>{{ ht.ownGoals }}</strong>
+                          <small class="summary-sub">
+                            {{ formatPerMatch(ht.ownGoals, ht.matchesSinceOwnGoalsStats ?? 0, ht.ownGoalsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}
+                          </small>
+                        } @else if (loadingHistory()) {
+                          <span class="spoda-skeleton spoda-skeleton--line summary-val-skeleton"></span>
+                        } @else {
+                          <strong>0</strong>
+                        }
+                      </div>
+                    </div>
+
+                    <p class="profile-cutoff-note">
+                      <app-spoda-icon name="info" [size]="13" />
+                      <span>{{ cutoffFootnote() }}</span>
+                    </p>
                   </div>
 
                   @if (p.leagues.length > 0) {
                     <div class="my-player-leagues">
                       @for (l of p.leagues; track l.leagueId) {
-                        <a class="league-pill" [routerLink]="['/league', l.leagueId]">
-                          {{ l.leagueName }} • 2v2: {{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}@if (l.eloProvisional2v2) { <app-info-tooltip [text]="i18n.pick('Kalibracja 2v2: ' + (l.matchesInFormat2v2 ?? 0) + '/10 meczów', '2v2 calibration: ' + (l.matchesInFormat2v2 ?? 0) + '/10 matches')" [size]="12" />} · 1v1: {{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}@if (l.eloProvisional1v1) { <app-info-tooltip [text]="i18n.pick('Kalibracja 1v1: ' + (l.matchesInFormat1v1 ?? 0) + '/10 meczów', '1v1 calibration: ' + (l.matchesInFormat1v1 ?? 0) + '/10 matches')" [size]="12" />} ({{ l.matchesCount }})
-                        </a>
+                        <div class="league-pill">
+                          <a class="league-pill-link" [routerLink]="['/league', l.leagueId]">{{ l.leagueName }}</a>
+                          <span class="league-pill-meta tabular-nums">
+                            • 2v2: <strong>{{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}</strong>
+                            @if (l.eloProvisional2v2) {
+                              <app-info-tooltip
+                                [text]="i18n.pick('Kalibracja 2v2: ' + (l.matchesInFormat2v2 ?? 0) + '/10 meczów', '2v2 calibration: ' + (l.matchesInFormat2v2 ?? 0) + '/10 matches')"
+                                [size]="12"
+                              />
+                            }
+                            · 1v1: <strong>{{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}</strong>
+                            @if (l.eloProvisional1v1) {
+                              <app-info-tooltip
+                                [text]="i18n.pick('Kalibracja 1v1: ' + (l.matchesInFormat1v1 ?? 0) + '/10 meczów', '1v1 calibration: ' + (l.matchesInFormat1v1 ?? 0) + '/10 matches')"
+                                [size]="12"
+                              />
+                            }
+                            ({{ l.matchesCount }})
+                          </span>
+                        </div>
                       }
                     </div>
                   } @else {
@@ -233,10 +388,16 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                     </div>
                   }
 
-                  <div class="unified-recent-block">
+                  <div class="unified-recent-block" [class.unified-recent-block--loading]="loadingHistory()">
                     <span class="picker-label">{{ i18n.pick('Ostatnie mecze', 'Recent matches') }}</span>
                     @if (loadingHistory()) {
-                      <p class="muted-text">{{ i18n.pick('Ładowanie ostatnich meczów...', 'Loading recent matches...') }}</p>
+                      <div class="recent-matches-skeleton" aria-busy="true">
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                        <div class="spoda-skeleton spoda-skeleton--line" style="height: 54px;"></div>
+                      </div>
                     } @else if (historyCareer()?.recentMatches?.length) {
                       <div class="recent-matches-list">
                         @for (m of (historyCareer()!.recentMatches | slice: 0:5); track m.matchId) {
@@ -250,7 +411,10 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                               {{ m.result === 'W' ? i18n.pick('Z', 'W') : m.result === 'D' ? i18n.pick('R', 'D') : i18n.pick('P', 'L') }}
                             </span>
                             <div class="rm-main">
-                              <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
+                              <div class="rm-title-line">
+                                <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
+                                <span class="format-badge" [class.format-badge--1v1]="is1v1(m.matchFormat)">{{ formatLabel(m.matchFormat) }}</span>
+                              </div>
                               @if ((m.teammateAliases?.length || 0) > 0 || (m.opponentAliases?.length || 0) > 0) {
                                 <small class="rm-lineup">
                                   @if ((m.teammateAliases?.length || 0) > 0) {
@@ -267,10 +431,17 @@ import { ClaimsPanelComponent } from './claims-panel.component';
                               <small>{{ m.leagueName }} • {{ m.seasonName }} • {{ m.createdAt | date: 'dd.MM.yyyy HH:mm' }}</small>
                             </div>
                             <div class="rm-stats tabular-nums">
-                              @if (m.goals > 0) { <span>⚽{{ m.goals }}</span> }
-                              @if (m.assists > 0) { <span>👟{{ m.assists }}</span> }
+                              @if (m.goals > 0) {
+                                <span class="rm-stat-chip"><app-spoda-icon name="football" [size]="13" /> {{ m.goals }}</span>
+                              }
+                              @if (m.assists > 0) {
+                                <span class="rm-stat-chip"><app-spoda-icon name="assist" [size]="13" /> {{ m.assists }}</span>
+                              }
+                              @if (m.ownGoals > 0) {
+                                <span class="rm-stat-chip rm-stat-chip--og">SB {{ m.ownGoals }}</span>
+                              }
                               @if (m.eloDelta !== null && m.eloDelta !== undefined) {
-                                <small [style.color]="m.eloDelta >= 0 ? '#16a34a' : '#dc2626'">
+                                <small [style.color]="m.eloDelta >= 0 ? 'var(--tone-green)' : 'var(--tone-red)'">
                                   {{ m.eloDelta >= 0 ? '+' : '' }}{{ m.eloDelta | number: '1.0-0' }}
                                 </small>
                               }
@@ -605,6 +776,13 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         gap: 12px;
         padding-left: 20px;
         border-left: 1px solid var(--border-color);
+        min-width: 0;
+        overflow: hidden;
+      }
+      .unified-stats-skeleton {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
       }
       .unified-stats-header {
         display: flex;
@@ -621,7 +799,56 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         gap: 6px;
         color: var(--heading-color);
       }
+      .stats-split-block {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .stats-group-caption {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--text-muted);
+
+        small {
+          font-weight: 600;
+          text-transform: none;
+          letter-spacing: 0;
+        }
+
+        &--ind {
+          margin-top: 4px;
+        }
+      }
+      .profile-cutoff-note {
+        margin: 2px 0 0;
+        padding: 7px 10px;
+        border-radius: 9px;
+        background: var(--surface-bg);
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 36%, var(--border-color));
+        color: var(--text-muted);
+        font-size: 0.74rem;
+        font-weight: 600;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        line-height: 1.38;
+      }
       .unified-recent-block {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+
+        &--loading {
+          min-height: 316px;
+        }
+      }
+      .recent-matches-skeleton {
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -852,16 +1079,22 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
+        min-width: 0;
       }
       .league-pill {
-        padding: 3px 9px;
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        max-width: 100%;
+        padding: 4px 10px;
         border-radius: 999px;
         border: 1px solid var(--border-color);
         background: var(--card-bg);
-        color: var(--heading-color);
+        color: var(--text-muted);
         font-size: 0.76rem;
-        font-weight: 700;
-        text-decoration: none;
+        font-weight: 600;
+        box-sizing: border-box;
 
         &:hover {
           border-color: var(--beer-gold);
@@ -871,19 +1104,26 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           font-weight: 600;
         }
       }
-      .elo-provisional-mark {
+      .league-pill-link {
+        color: var(--heading-color);
+        font-weight: 800;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+
+        &:hover {
+          color: var(--beer-gold);
+          text-decoration: underline;
+        }
+      }
+      .league-pill-meta {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
-        width: 13px;
-        height: 13px;
-        margin-left: 2px;
-        border-radius: 999px;
-        border: 1px solid rgba(148, 163, 184, 0.55);
-        font-size: 0.62rem;
-        font-weight: 800;
-        color: var(--text-muted);
-        vertical-align: middle;
+        flex-wrap: wrap;
+        gap: 3px;
+
+        strong {
+          color: var(--heading-color);
+        }
       }
       .my-player-actions {
         display: flex;
@@ -896,23 +1136,27 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
         gap: 8px;
 
-        div {
+        > div {
           padding: 8px 6px;
           border-radius: 10px;
           background: var(--surface-bg);
           border: 1px solid var(--border-color);
           display: flex;
           flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 2px;
           text-align: center;
           min-width: 0;
           overflow: hidden;
-          span {
-            font-size: 0.72rem;
+
+          > span:first-child {
+            font-size: 0.71rem;
             color: var(--text-muted);
             font-weight: 700;
           }
           strong {
-            font-size: clamp(0.8rem, 2.4vw, 0.96rem);
+            font-size: clamp(0.84rem, 2.4vw, 0.98rem);
             color: var(--heading-color);
             white-space: nowrap;
             overflow: hidden;
@@ -920,10 +1164,27 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           }
         }
       }
+      .summary-val-ico {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+      }
+      .summary-sub {
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      .summary-val-skeleton {
+        width: 44px;
+        height: 16px;
+        margin: 2px auto 0;
+      }
       .recent-matches-list {
         display: flex;
         flex-direction: column;
         gap: 8px;
+        min-width: 0;
       }
       .recent-match-row {
         display: flex;
@@ -933,6 +1194,7 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         border-radius: 10px;
         background: var(--surface-bg);
         border: 1px solid var(--border-color);
+        min-width: 0;
       }
       .result-badge {
         width: 26px;
@@ -977,13 +1239,63 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           opacity: 0.5;
         }
       }
+      .rm-title-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .format-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 48%, var(--border-color));
+        background: var(--beer-gold-soft);
+        color: var(--heading-color);
+        font-size: 0.67rem;
+        font-weight: 800;
+        flex-shrink: 0;
+
+        &--1v1 {
+          border-color: color-mix(in srgb, var(--tone-blue) 45%, var(--border-color));
+          background: color-mix(in srgb, var(--tone-blue) 12%, var(--surface-bg));
+        }
+      }
       .rm-stats {
         display: flex;
         align-items: center;
         gap: 6px;
+        flex-wrap: wrap;
         font-size: 0.8rem;
         font-weight: 700;
         flex-shrink: 0;
+      }
+      .rm-stat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: var(--heading-color);
+
+        &--og {
+          padding: 1px 5px;
+          border-radius: 5px;
+          background: color-mix(in srgb, var(--tone-red) 14%, transparent);
+          color: var(--tone-red);
+          font-size: 0.7rem;
+        }
+      }
+      @media (max-width: 480px) {
+        .history-summary-row {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .recent-match-row {
+          flex-wrap: wrap;
+        }
+        .rm-stats {
+          width: 100%;
+          padding-left: 36px;
+        }
       }
       .danger-desc {
         font-size: 0.9rem;
@@ -1084,6 +1396,12 @@ export class ProfileComponent implements OnInit {
   private statsService = inject(StatsService);
   public i18n = inject(I18nService);
 
+  readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
+  readonly ownGoalsStatsSince = PLAYER_OWN_GOALS_STATS_SINCE;
+  readonly cutoffFootnote = computed(() =>
+    getStatsCutoffFootnote(this.i18n.lang() === 'en' ? 'en' : 'pl', true),
+  );
+
   activeProfileTab = signal<'profile' | 'plan'>('profile');
 
   name = signal('');
@@ -1167,6 +1485,21 @@ export class ProfileComponent implements OnInit {
         this.loadingHistory.set(false);
       },
     });
+  }
+
+  is1v1(fmt?: string | null): boolean {
+    const upper = (fmt || '').toUpperCase();
+    return upper === 'ONE_VS_ONE' || upper === '1V1';
+  }
+
+  formatLabel(fmt?: string | null): string {
+    return this.is1v1(fmt) ? '1v1' : '2v2';
+  }
+
+  formatPerMatch(total: number, denom?: number, backendAvg?: number | null): string {
+    if (!denom || denom <= 0) return '—';
+    const val = backendAvg != null && Number.isFinite(backendAvg) ? backendAvg : total / denom;
+    return val.toFixed(2);
   }
 
   onClaimsChanged() {

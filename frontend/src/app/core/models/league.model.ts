@@ -113,6 +113,8 @@ export interface GlobalTableEntry {
   eloDifference: number;
   matchesInFormat?: number;
   eloProvisional?: boolean;
+  matchesSinceIndividualStats?: number;
+  matchesSinceOwnGoalsStats?: number;
 }
 
 export interface GlobalLeagueTableResponse {

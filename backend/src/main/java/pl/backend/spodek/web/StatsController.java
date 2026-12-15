@@ -23,7 +23,8 @@ public class StatsController {
             @PathVariable String leagueId,
             @RequestParam(required = false) String seasonId,
             @RequestParam(defaultValue = "SEASON") String scope,
-            @RequestParam(defaultValue = "ALL") String competitionType
+            @RequestParam(defaultValue = "ALL") String competitionType,
+            @RequestParam(defaultValue = "ALL") String matchFormat
     ) {
         accessService.assertCanViewLeague(leagueId);
         if (seasonId != null && !seasonId.isBlank()) {
@@ -34,7 +35,18 @@ public class StatsController {
         }
         String normalizedScope = "ALL_TIME".equalsIgnoreCase(scope) ? "ALL_TIME" : "SEASON";
         String normalizedCompetitionType = normalizeCompetitionType(competitionType);
-        return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId, normalizedScope, normalizedCompetitionType));
+        String normalizedMatchFormat = normalizeMatchFormat(matchFormat);
+        return ResponseEntity.ok(statsService.generateFullStats(leagueId, seasonId, normalizedScope, normalizedCompetitionType, normalizedMatchFormat));
+    }
+
+    private String normalizeMatchFormat(String matchFormat) {
+        if ("ONE_VS_ONE".equalsIgnoreCase(matchFormat) || "1V1".equalsIgnoreCase(matchFormat)) {
+            return "ONE_VS_ONE";
+        }
+        if ("TWO_VS_TWO".equalsIgnoreCase(matchFormat) || "2V2".equalsIgnoreCase(matchFormat)) {
+            return "TWO_VS_TWO";
+        }
+        return "ALL";
     }
 
     private String normalizeCompetitionType(String competitionType) {

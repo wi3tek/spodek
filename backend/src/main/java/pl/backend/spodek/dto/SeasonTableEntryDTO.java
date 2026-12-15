@@ -23,6 +23,9 @@ public class SeasonTableEntryDTO {
     private int goalsScored;
     private int goalsLost;
     private int goalDifference;
+    private int individualGoals;
+    private int matchesSinceIndividualStats;
+    private int matchesSinceOwnGoalsStats;
     private int yellowCards;
     private int redCards;
     private int assists;

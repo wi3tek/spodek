@@ -48,6 +48,35 @@
           {{ i18n.pick('CAŁA HISTORIA', 'ALL TIME') }}
         </button>
       </div>
+
+      @if (scope() === 'ALL_TIME' && !isReadOnlyMode) {
+      <div class="tabs" role="group" [attr.aria-label]="i18n.pick('Format meczów', 'Match format')">
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="matchFormat() === 'ALL'"
+          (click)="changeMatchFormat('ALL')"
+        >
+          {{ i18n.pick('WSZYSTKIE', 'ALL') }}
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="matchFormat() === 'TWO_VS_TWO'"
+          (click)="changeMatchFormat('TWO_VS_TWO')"
+        >
+          2v2
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="matchFormat() === 'ONE_VS_ONE'"
+          (click)="changeMatchFormat('ONE_VS_ONE')"
+        >
+          1v1
+        </button>
+      </div>
+      }
     </div>
   </div>
 
@@ -81,7 +110,12 @@
     }
 
     <div class="stats-section leaderboards-section">
-      <h3 class="section-title"><span aria-hidden="true">⭐ </span> {{ i18n.pick('Klasyfikacje Indywidualne', 'Individual Leaderboards') }}</h3>
+      <div class="section-title-row">
+        <h3 class="section-title"><span aria-hidden="true">⭐ </span> {{ i18n.pick('Klasyfikacje Indywidualne', 'Individual Leaderboards') }}</h3>
+        <span class="cutoff-badge">
+          {{ i18n.pick('Statystyki indywidualne od', 'Individual stats since') }} {{ individualStatsSince }}
+        </span>
+      </div>
 
       <div class="leaderboards-grid">
         <div class="leaderboard-block">

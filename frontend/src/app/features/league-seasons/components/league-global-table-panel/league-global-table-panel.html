@@ -131,37 +131,40 @@
           {{ i18n.pick('P', 'L') }}
           @if (sortKey() === 'losses') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
         </th>
-        <th (click)="toggleSort('individualGoals')" class="sortable center col-landscape" [title]="i18n.pick('Gole indywidualne', 'Individual goals')">
-          <app-spoda-icon name="football" [size]="13" />
+        <th (click)="toggleSort('goalsScored')" class="sortable center col-tablet" [title]="i18n.pick('Bramki drużyny zdobyte w meczach gracza', 'Team goals scored in player matches')">
+          {{ i18n.pick('BZ', 'GF') }}
+          @if (sortKey() === 'goalsScored') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('goalsLost')" class="sortable center col-tablet" [title]="i18n.pick('Bramki drużyny stracone w meczach gracza', 'Team goals conceded in player matches')">
+          {{ i18n.pick('BS', 'GA') }}
+          @if (sortKey() === 'goalsLost') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('goalDifference')" class="sortable center col-landscape" [title]="i18n.pick('Bilans bramkowy drużyny (+/-)', 'Team goal difference (+/-)')">
+          +/-
+          @if (sortKey() === 'goalDifference') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
+        </th>
+        <th (click)="toggleSort('individualGoals')" class="sortable center col-landscape col-group-sep" [title]="i18n.pick('Gole indywidualne (od ' + individualStatsSince + ')', 'Individual goals (since ' + individualStatsSince + ')')">
+          <span class="th-ind-wrap">
+            <app-spoda-icon name="football" [size]="13" />
+            <span>{{ i18n.pick('ind.', 'ind.') }}</span>
+          </span>
           @if (sortKey() === 'individualGoals') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
         </th>
-        <th (click)="toggleSort('assists')" class="sortable center col-landscape" [title]="i18n.pick('Asysty indywidualne', 'Individual assists')">
+        <th (click)="toggleSort('assists')" class="sortable center col-landscape" [title]="i18n.pick('Asysty indywidualne (od ' + individualStatsSince + ')', 'Individual assists (since ' + individualStatsSince + ')')">
           <app-spoda-icon name="assist" [size]="13" />
           @if (sortKey() === 'assists') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
         </th>
         @if (hasAnyOwnGoal()) {
-        <th (click)="toggleSort('ownGoals')" class="sortable center col-desktop" [title]="i18n.pick('Bramki samobójcze', 'Own goals')">
+        <th (click)="toggleSort('ownGoals')" class="sortable center col-desktop" [title]="i18n.pick('Bramki samobójcze (od ' + ownGoalsStatsSince + ')', 'Own goals (since ' + ownGoalsStatsSince + ')')">
           {{ i18n.pick('SB', 'OG') }}
           @if (sortKey() === 'ownGoals') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
         </th>
         }
-        <th (click)="toggleSort('goalsScored')" class="sortable center col-tablet" [title]="i18n.pick('Bramki zdobyte w meczach gracza', 'Team goals scored')">
-          {{ i18n.pick('BZ', 'GF') }}
-          @if (sortKey() === 'goalsScored') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
-        </th>
-        <th (click)="toggleSort('goalsLost')" class="sortable center col-tablet" [title]="i18n.pick('Bramki stracone w meczach gracza', 'Team goals conceded')">
-          {{ i18n.pick('BS', 'GA') }}
-          @if (sortKey() === 'goalsLost') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
-        </th>
-        <th (click)="toggleSort('goalDifference')" class="sortable center col-landscape" [title]="i18n.pick('Bilans bramkowy (+/-)', 'Goal difference (+/-)')">
-          +/-
-          @if (sortKey() === 'goalDifference') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
-        </th>
-        <th (click)="toggleSort('yellowCards')" class="sortable center col-desktop" [title]="i18n.pick('Żółte kartki', 'Yellow cards')">
+        <th (click)="toggleSort('yellowCards')" class="sortable center col-desktop" [title]="i18n.pick('Żółte kartki (od ' + individualStatsSince + ')', 'Yellow cards (since ' + individualStatsSince + ')')">
           <app-spoda-icon name="card-yellow" [size]="13" />
           @if (sortKey() === 'yellowCards') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
         </th>
-        <th (click)="toggleSort('redCards')" class="sortable center col-desktop" [title]="i18n.pick('Czerwone kartki', 'Red cards')">
+        <th (click)="toggleSort('redCards')" class="sortable center col-desktop" [title]="i18n.pick('Czerwone kartki (od ' + individualStatsSince + ')', 'Red cards (since ' + individualStatsSince + ')')">
           <app-spoda-icon name="card-red" [size]="13" />
           @if (sortKey() === 'redCards') { <span class="sort-arrow">{{ sortDirection() === 'asc' ? '▲' : '▼' }}</span> }
         </th>
@@ -245,11 +248,6 @@
         <td class="center col-landscape stat-win">{{ row.wins }}</td>
         <td class="center col-landscape stat-draw">{{ row.draws }}</td>
         <td class="center col-landscape stat-loss">{{ row.losses }}</td>
-        <td class="center col-landscape">{{ row.individualGoals }}</td>
-        <td class="center col-landscape">{{ row.assists }}</td>
-        @if (hasAnyOwnGoal()) {
-        <td class="center col-desktop">{{ row.ownGoals }}</td>
-        }
         <td class="center col-tablet">{{ row.goalsScored }}</td>
         <td class="center col-tablet">{{ row.goalsLost }}</td>
         <td
@@ -260,6 +258,26 @@
         >
           {{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }}
         </td>
+        <td
+          class="center col-landscape col-group-sep"
+          [title]="individualAvgTitle('Gole ind.', 'Ind. goals', row.individualGoals, row.matchesSinceIndividualStats, individualStatsSince)"
+        >
+          {{ row.individualGoals }}
+        </td>
+        <td
+          class="center col-landscape"
+          [title]="individualAvgTitle('Asysty', 'Assists', row.assists, row.matchesSinceIndividualStats, individualStatsSince)"
+        >
+          {{ row.assists }}
+        </td>
+        @if (hasAnyOwnGoal()) {
+        <td
+          class="center col-desktop"
+          [title]="individualAvgTitle('Samobóje', 'Own goals', row.ownGoals, row.matchesSinceOwnGoalsStats, ownGoalsStatsSince)"
+        >
+          {{ row.ownGoals }}
+        </td>
+        }
         <td class="center col-desktop">{{ row.yellowCards }}</td>
         <td class="center col-desktop">{{ row.redCards }}</td>
 
@@ -323,13 +341,16 @@
                 <strong class="md-val">{{ row.points }}</strong>
               </div>
               <div class="md-item">
-                <span class="md-lbl">{{ i18n.pick('Gole / Asysty', 'Goals / Assists') }}</span>
-                <strong class="md-val">{{ row.individualGoals }} / {{ row.assists }}</strong>
-              </div>
-              <div class="md-item">
-                <span class="md-lbl">{{ i18n.pick('Bramki (+/-)', 'Team Goals (+/-)') }}</span>
+                <span class="md-lbl">{{ i18n.pick('Bramki drużyny (BZ:BS)', 'Team Goals (GF:GA)') }}</span>
                 <strong class="md-val">
                   {{ row.goalsScored }}:{{ row.goalsLost }} ({{ row.goalDifference > 0 ? '+' : '' }}{{ row.goalDifference }})
+                </strong>
+              </div>
+              <div class="md-item">
+                <span class="md-lbl">{{ i18n.pick('Gole ind. / Asysty', 'Ind. Goals / Assists') }} <small class="md-since">({{ i18n.pick('od', 'since') }} {{ individualStatsSince }})</small></span>
+                <strong class="md-val">
+                  {{ row.individualGoals }} ({{ formatPerMatch(row.individualGoals, row.matchesSinceIndividualStats) }}/m) /
+                  {{ row.assists }} ({{ formatPerMatch(row.assists, row.matchesSinceIndividualStats) }}/m)
                 </strong>
               </div>
               <div class="md-item">
@@ -338,8 +359,8 @@
               </div>
               @if (row.ownGoals > 0) {
               <div class="md-item">
-                <span class="md-lbl">{{ i18n.pick('Samobóje', 'Own goals') }}</span>
-                <strong class="md-val">{{ row.ownGoals }}</strong>
+                <span class="md-lbl">{{ i18n.pick('Samobóje', 'Own goals') }} <small class="md-since">({{ i18n.pick('od', 'since') }} {{ ownGoalsStatsSince }})</small></span>
+                <strong class="md-val">{{ row.ownGoals }} ({{ formatPerMatch(row.ownGoals, row.matchesSinceOwnGoalsStats) }}/m)</strong>
               </div>
               }
             </div>
@@ -369,6 +390,11 @@
       }
       </tbody>
     </table>
+  </div>
+  <div class="table-cutoff-note">
+    <span><strong>{{ i18n.pick('BZ / BS', 'GF / GA') }}:</strong> {{ i18n.pick('bramki drużyny w meczach gracza', 'team goals in player matches') }}</span>
+    <span aria-hidden="true">•</span>
+    <span>{{ cutoffFootnote() }}</span>
   </div>
   }
 </section>

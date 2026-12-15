@@ -2,13 +2,68 @@ import { Component, HostListener, OnInit, computed, inject, input, output, signa
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
-import { PlayerCareerStatsResponse, PlayerProfileStatsResponse, StatsService } from '../../../core/services/stats.service';
+import {
+  PlayerCareerStatsResponse,
+  PlayerFormatBreakdown,
+  PlayerLeagueCareerStats,
+  PlayerProfileStatsResponse,
+  PlayerSeasonCareerStats,
+  StatsMatchFormatFilter,
+  StatsService,
+  StreakMetric,
+} from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
-import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../../core/config/app-stats.config';
+import {
+  PLAYER_INDIVIDUAL_STATS_SINCE,
+  PLAYER_OWN_GOALS_STATS_SINCE,
+  getStatsCutoffFootnote,
+} from '../../../core/config/app-stats.config';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
 import { SpodaLoaderComponent } from '../spoda-loader/spoda-loader.component';
 import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
 import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
+
+interface ModalStatsBlockView {
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  teamGoalsScored: number;
+  teamGoalsConceded: number;
+  cleanSheets: number;
+  teamGoalsScoredPerMatch: number | null;
+  matchesSinceIndividualStats: number;
+  matchesSinceOwnGoalsStats: number;
+  goals: number;
+  assists: number;
+  ownGoals: number;
+  yellowCards: number;
+  redCards: number;
+  hattricks: number;
+  goalsPerMatch: number | null;
+  assistsPerMatch: number | null;
+  goalContribPerMatch: number | null;
+  ownGoalsPerMatch: number | null;
+}
+
+interface ModalStreaksView {
+  winStreak: StreakMetric;
+  unbeatenStreak: StreakMetric;
+  scoringStreak: StreakMetric;
+  braceStreak: StreakMetric;
+  cleanSheetStreak: StreakMetric;
+  drawStreak: StreakMetric;
+  lossStreak: StreakMetric;
+}
+
+interface ModalLeagueView {
+  league: PlayerLeagueCareerStats;
+  matchesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  seasons: PlayerSeasonCareerStats[];
+}
 
 @Component({
   selector: 'app-player-profile-modal',
@@ -61,7 +116,45 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
               </div>
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div class="ppm-toolbar-row">
+              @if (showFormatFilter()) {
+                <div class="ppm-format-pills" role="group" [attr.aria-label]="i18n.pick('Filtr formatu', 'Format filter')">
+                  <button
+                    type="button"
+                    class="ppm-format-btn"
+                    [class.active]="selectedFormat() === 'ALL'"
+                    (click)="selectedFormat.set('ALL')"
+                  >
+                    {{ i18n.pick('Wszystkie', 'All') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="ppm-format-btn"
+                    [class.active]="selectedFormat() === 'TWO_VS_TWO'"
+                    (click)="selectedFormat.set('TWO_VS_TWO')"
+                  >
+                    2v2
+                  </button>
+                  <button
+                    type="button"
+                    class="ppm-format-btn"
+                    [class.active]="selectedFormat() === 'ONE_VS_ONE'"
+                    (click)="selectedFormat.set('ONE_VS_ONE')"
+                  >
+                    1v1
+                  </button>
+                </div>
+              }
+              <a
+                class="btn btn--secondary btn--sm ppm-career-link"
+                [routerLink]="['/players', p.playerId]"
+                (click)="closeOut.emit()"
+              >
+                <app-spoda-icon name="chart" [size]="14" /> {{ i18n.pick('Pełny profil kariery', 'Full career profile') }}
+              </a>
+            </div>
+
+            <div class="ppm-tabs-wrap">
               <div class="ppm-tabs" role="tablist" [attr.aria-label]="i18n.pick('Zakładki karty gracza', 'Player card tabs')">
                 <button
                   type="button"
@@ -106,85 +199,107 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
                 >
                   {{ i18n.pick('Ligi', 'Leagues') }}
                   @if (career()) {
-                    <span class="ppm-tab-count">{{ career()!.leagues.length }}</span>
+                    <span class="ppm-tab-count">{{ filteredLeagues().length }}</span>
                   }
                 </button>
               </div>
-              <a
-                class="btn btn--secondary btn--sm"
-                [routerLink]="['/players', p.playerId]"
-                (click)="closeOut.emit()"
-              >
-                <app-spoda-icon name="chart" [size]="14" /> {{ i18n.pick('Pełny profil kariery', 'Full career profile') }}
-              </a>
             </div>
 
             @if (activeTab() === 'summary') {
-            <div class="stats-kpis tabular-nums">
-              <div class="kpi-tile">
-                <small>{{ i18n.pick('Mecze w lidze', 'League matches') }}</small>
-                <strong>{{ p.matchesPlayed }}</strong>
-              </div>
-              <div class="kpi-tile">
-                <small>{{ i18n.pick('W / R / P', 'W / D / L') }}</small>
-                <strong>{{ p.wins }} / {{ p.draws }} / {{ p.losses }}</strong>
-              </div>
-              <div class="kpi-tile">
-                <small class="kpi-label-with-info">
-                  {{ i18n.pick('Gole w lidze', 'League goals') }}
-                  <button
-                    type="button"
-                    class="info-dot-btn"
-                    (click)="showSinceNote.set(!showSinceNote())"
-                    [title]="sinceNoteText()"
-                    [attr.aria-label]="sinceNoteText()"
-                  >ⓘ</button>
-                </small>
-                <strong style="display:inline-flex;align-items:center;gap:4px;">{{ p.goals }} <app-spoda-icon name="football" [size]="15" /></strong>
-              </div>
-              <div class="kpi-tile">
-                <small class="kpi-label-with-info">
-                  {{ i18n.pick('Asysty w lidze', 'League assists') }}
-                  <button
-                    type="button"
-                    class="info-dot-btn"
-                    (click)="showSinceNote.set(!showSinceNote())"
-                    [title]="sinceNoteText()"
-                    [attr.aria-label]="sinceNoteText()"
-                  >ⓘ</button>
-                </small>
-                <strong style="display:inline-flex;align-items:center;gap:4px;">{{ p.assists }} <app-spoda-icon name="assist" [size]="15" /></strong>
-              </div>
-              @if (p.hattricks > 0) {
-                <div class="kpi-tile">
-                  <small>{{ i18n.pick('Hattricki', 'Hattricks') }}</small>
-                  <strong style="display:inline-flex;align-items:center;gap:4px;">{{ p.hattricks }} <app-spoda-icon name="trophy" [size]="15" /></strong>
+              @if (leagueSummary(); as ls) {
+                <div class="section-block">
+                  <div class="ppm-subhead">
+                    <h4><app-spoda-icon name="users" [size]="14" /> {{ i18n.pick('Bilans drużynowy w lidze', 'Team record in league') }}</h4>
+                    @if (selectedFormat() !== 'ALL') {
+                      <span class="format-badge" [class.format-badge--1v1]="selectedFormat() === 'ONE_VS_ONE'">{{ formatLabel(selectedFormat()) }}</span>
+                    }
+                  </div>
+                  <div class="stats-kpis tabular-nums">
+                    <div class="kpi-tile">
+                      <small>{{ i18n.pick('Mecze', 'Matches') }}</small>
+                      <strong>{{ ls.matchesPlayed }}</strong>
+                    </div>
+                    <div class="kpi-tile">
+                      <small>{{ i18n.pick('W / R / P', 'W / D / L') }}</small>
+                      <strong>{{ ls.wins }} / {{ ls.draws }} / {{ ls.losses }}</strong>
+                      <span class="kpi-sub">{{ winPct(ls.wins, ls.matchesPlayed) }}% {{ i18n.pick('zw.', 'win') }}</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <small>{{ i18n.pick('BZ : BS', 'GF : GA') }}</small>
+                      <strong>{{ ls.teamGoalsScored }} : {{ ls.teamGoalsConceded }}</strong>
+                      <span class="kpi-sub">
+                        {{ i18n.pick('śr. BZ', 'avg GF') }} {{ formatPerMatch(ls.teamGoalsScored, ls.matchesPlayed, ls.teamGoalsScoredPerMatch) }} / {{ i18n.pick('m.', 'm.') }}
+                      </span>
+                    </div>
+                    <div class="kpi-tile">
+                      <small>{{ i18n.pick('Czyste konta', 'Clean sheets') }}</small>
+                      <strong>{{ ls.cleanSheets }}</strong>
+                    </div>
+                  </div>
                 </div>
-              }
-              @if (p.ownGoals > 0) {
-                <div class="kpi-tile">
-                  <small>{{ i18n.pick('Samobóje', 'Own goals') }}</small>
-                  <strong>{{ p.ownGoals }}</strong>
-                </div>
-              }
-              <div class="kpi-tile">
-                <small class="kpi-label-with-info">
-                  <span style="display:inline-flex;align-items:center;gap:4px;">{{ i18n.pick('Kartki', 'Cards') }} <app-spoda-icon name="card-yellow" [size]="12" />/<app-spoda-icon name="card-red" [size]="12" /></span>
-                  <button
-                    type="button"
-                    class="info-dot-btn"
-                    (click)="showSinceNote.set(!showSinceNote())"
-                    [title]="sinceNoteText()"
-                    [attr.aria-label]="sinceNoteText()"
-                  >ⓘ</button>
-                </small>
-                <strong>{{ p.yellowCards }} / {{ p.redCards }}</strong>
-              </div>
-            </div>
 
-            @if (showSinceNote()) {
-              <p class="since-footnote animate-in">ⓘ {{ sinceNoteText() }}</p>
-            }
+                <div class="section-block">
+                  <div class="ppm-subhead">
+                    <h4>
+                      <app-spoda-icon name="football" [size]="14" />
+                      {{ i18n.pick('Statystyki indywidualne', 'Individual stats') }}
+                      <app-info-tooltip
+                        [text]="individualTooltipText(ls.matchesSinceIndividualStats, ls.matchesSinceOwnGoalsStats)"
+                        [ariaLabel]="i18n.pick('Zasady liczenia statystyk indywidualnych', 'Individual stats rules')"
+                        [size]="13"
+                      />
+                    </h4>
+                    <span class="ppm-subhead-meta">{{ i18n.pick('od', 'since') }} {{ individualStatsSince }}</span>
+                  </div>
+                  <div class="stats-kpis tabular-nums">
+                    <div class="kpi-tile">
+                      <small>{{ i18n.pick('Gole ind.', 'Ind. goals') }}</small>
+                      <strong class="kpi-val-ico">{{ ls.goals }} <app-spoda-icon name="football" [size]="14" /></strong>
+                      <span class="kpi-sub">{{ formatPerMatch(ls.goals, ls.matchesSinceIndividualStats, ls.goalsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <small>{{ i18n.pick('Asysty', 'Assists') }}</small>
+                      <strong class="kpi-val-ico">{{ ls.assists }} <app-spoda-icon name="assist" [size]="14" /></strong>
+                      <span class="kpi-sub">{{ formatPerMatch(ls.assists, ls.matchesSinceIndividualStats, ls.assistsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <small>{{ i18n.pick('G + A', 'G + A') }}</small>
+                      <strong>{{ ls.goals + ls.assists }}</strong>
+                      <span class="kpi-sub">{{ formatPerMatch(ls.goals + ls.assists, ls.matchesSinceIndividualStats, ls.goalContribPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <small class="kpi-val-ico">
+                        {{ i18n.pick('Kartki', 'Cards') }}
+                        <app-spoda-icon name="card-yellow" [size]="11" />/<app-spoda-icon name="card-red" [size]="11" />
+                      </small>
+                      <strong>{{ ls.yellowCards }} / {{ ls.redCards }}</strong>
+                      <span class="kpi-sub">{{ formatPerMatch(ls.yellowCards + ls.redCards, ls.matchesSinceIndividualStats) }} / {{ i18n.pick('m.', 'm.') }}</span>
+                    </div>
+                    <div class="kpi-tile">
+                      <small class="kpi-label-with-info">
+                        {{ i18n.pick('Samobóje', 'Own goals') }}
+                        <app-info-tooltip
+                          [text]="ownGoalsTooltipText(ls.matchesSinceOwnGoalsStats)"
+                          [ariaLabel]="i18n.pick('Informacja o samobójach', 'Own goals info')"
+                          [size]="12"
+                        />
+                      </small>
+                      <strong>{{ ls.ownGoals }}</strong>
+                      <span class="kpi-sub">{{ formatPerMatch(ls.ownGoals, ls.matchesSinceOwnGoalsStats, ls.ownGoalsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
+                    </div>
+                    @if (ls.hattricks > 0) {
+                      <div class="kpi-tile">
+                        <small>{{ i18n.pick('Hattricki', 'Hattricks') }}</small>
+                        <strong class="kpi-val-ico">{{ ls.hattricks }} <app-spoda-icon name="trophy" [size]="14" /></strong>
+                      </div>
+                    }
+                  </div>
+                  <p class="since-footnote">
+                    <app-spoda-icon name="info" [size]="13" />
+                    <span>{{ cutoffFootnote() }}</span>
+                  </p>
+                </div>
+              }
 
             <div class="section-block">
               <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="clock" [size]="15" /> {{ i18n.pick('Ostatni raz w lidze', 'Last time in league') }}</h4>
@@ -220,7 +335,7 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
               </div>
             </div>
 
-            @if (p.global; as g) {
+            @if (globalSummary(); as g) {
               <div class="section-block global-divider">
                 <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Globalnie na Śpodzie (wszystkie widoczne ligi)', 'Global on Śpoda (all visible leagues)') }}</h4>
                 <div class="stats-kpis tabular-nums" style="margin-bottom: 0;">
@@ -233,13 +348,27 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
                     <strong>{{ g.wins }} / {{ g.draws }} / {{ g.losses }}</strong>
                   </div>
                   <div class="kpi-tile kpi-tile--global">
-                    <small>{{ i18n.pick('Gole (globalnie)', 'Goals (global)') }}</small>
-                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.goals }} <app-spoda-icon name="football" [size]="15" /></strong>
+                    <small>{{ i18n.pick('BZ : BS', 'GF : GA') }}</small>
+                    <strong>{{ g.teamGoalsScored }} : {{ g.teamGoalsConceded }}</strong>
+                    <span class="kpi-sub">{{ i18n.pick('śr. BZ', 'avg GF') }} {{ formatPerMatch(g.teamGoalsScored, g.matchesPlayed, g.teamGoalsScoredPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
                   </div>
                   <div class="kpi-tile kpi-tile--global">
-                    <small>{{ i18n.pick('Asysty (globalnie)', 'Assists (global)') }}</small>
-                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.assists }} <app-spoda-icon name="assist" [size]="15" /></strong>
+                    <small>{{ i18n.pick('Gole ind.', 'Ind. goals') }}</small>
+                    <strong class="kpi-val-ico">{{ g.goals }} <app-spoda-icon name="football" [size]="14" /></strong>
+                    <span class="kpi-sub">{{ formatPerMatch(g.goals, g.matchesSinceIndividualStats, g.goalsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
                   </div>
+                  <div class="kpi-tile kpi-tile--global">
+                    <small>{{ i18n.pick('Asysty', 'Assists') }}</small>
+                    <strong class="kpi-val-ico">{{ g.assists }} <app-spoda-icon name="assist" [size]="14" /></strong>
+                    <span class="kpi-sub">{{ formatPerMatch(g.assists, g.matchesSinceIndividualStats, g.assistsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
+                  </div>
+                  @if (g.ownGoals > 0) {
+                    <div class="kpi-tile kpi-tile--global">
+                      <small>{{ i18n.pick('Samobóje', 'Own goals') }}</small>
+                      <strong>{{ g.ownGoals }}</strong>
+                      <span class="kpi-sub">{{ formatPerMatch(g.ownGoals, g.matchesSinceOwnGoalsStats, g.ownGoalsPerMatch) }} / {{ i18n.pick('m.', 'm.') }}</span>
+                    </div>
+                  }
                 </div>
               </div>
             }
@@ -276,7 +405,10 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
                         {{ m.result === 'W' ? i18n.pick('Z', 'W') : m.result === 'D' ? i18n.pick('R', 'D') : i18n.pick('P', 'L') }}
                       </span>
                       <div class="ppm-match-main">
-                        <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
+                        <div class="ppm-match-title">
+                          <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
+                          <span class="format-badge" [class.format-badge--1v1]="is1v1(m.matchFormat)">{{ formatLabel(m.matchFormat) }}</span>
+                        </div>
                         @if ((m.teammateAliases?.length || 0) > 0 || (m.opponentAliases?.length || 0) > 0) {
                           <small class="ppm-match-lineup">
                             @if ((m.teammateAliases?.length || 0) > 0) {
@@ -293,10 +425,17 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
                         <small>{{ m.leagueName }} • {{ m.seasonName }} • {{ m.createdAt | date: 'dd.MM.yyyy HH:mm' }}</small>
                       </div>
                       <div class="ppm-match-stats tabular-nums">
-                        @if (m.goals > 0) { <span>⚽{{ m.goals }}</span> }
-                        @if (m.assists > 0) { <span>👟{{ m.assists }}</span> }
+                        @if (m.goals > 0) {
+                          <span class="ppm-stat-chip"><app-spoda-icon name="football" [size]="13" /> {{ m.goals }}</span>
+                        }
+                        @if (m.assists > 0) {
+                          <span class="ppm-stat-chip"><app-spoda-icon name="assist" [size]="13" /> {{ m.assists }}</span>
+                        }
+                        @if (m.ownGoals > 0) {
+                          <span class="ppm-stat-chip ppm-stat-chip--og">SB {{ m.ownGoals }}</span>
+                        }
                         @if (m.eloDelta !== null && m.eloDelta !== undefined) {
-                          <small [style.color]="m.eloDelta >= 0 ? '#16a34a' : '#dc2626'">
+                          <small [style.color]="m.eloDelta >= 0 ? 'var(--tone-green)' : 'var(--tone-red)'">
                             {{ m.eloDelta >= 0 ? '+' : '' }}{{ m.eloDelta | number: '1.0-0' }}
                           </small>
                         }
@@ -306,94 +445,97 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
                 </div>
               }
             } @else if (activeTab() === 'streaks') {
-            <div class="section-block">
-              <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="flame" [size]="15" /> {{ i18n.pick('Serie w tej lidze (bieżąca / rekord)', 'League streaks (current / record)') }}</h4>
-              <div class="streaks-grid tabular-nums">
-                <div class="streak-chip">
-                  <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>
-                  <strong>{{ p.winStreak.current }} / {{ p.winStreak.best }}</strong>
-                </div>
-                <div class="streak-chip">
-                  <span>{{ i18n.pick('Bez porażki', 'Unbeaten') }}</span>
-                  <strong>{{ p.unbeatenStreak.current }} / {{ p.unbeatenStreak.best }}</strong>
-                </div>
-                <div class="streak-chip">
-                  <span>{{ i18n.pick('Z bramką', 'Scoring') }}</span>
-                  <strong>{{ p.scoringStreak.current }} / {{ p.scoringStreak.best }}</strong>
-                </div>
-                <div class="streak-chip">
-                  <span>{{ i18n.pick('Z 2+ golami', '2+ goals') }}</span>
-                  <strong>{{ p.braceStreak.current }} / {{ p.braceStreak.best }}</strong>
-                </div>
-                <div class="streak-chip">
-                  <span>{{ i18n.pick('Czyste konta', 'Clean sheets') }}</span>
-                  <strong>{{ p.cleanSheetStreak.current }} / {{ p.cleanSheetStreak.best }}</strong>
-                </div>
-                <div class="streak-chip">
-                  <span>{{ i18n.pick('Remisy', 'Draws') }}</span>
-                  <strong>{{ p.drawStreak.current }} / {{ p.drawStreak.best }}</strong>
-                </div>
-                <div class="streak-chip">
-                  <span>{{ i18n.pick('Porażki', 'Losses') }}</span>
-                  <strong>{{ p.lossStreak.current }} / {{ p.lossStreak.best }}</strong>
+            @if (leagueStreaks(); as ls) {
+              <div class="section-block">
+                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="flame" [size]="15" /> {{ i18n.pick('Serie w tej lidze (bieżąca / rekord)', 'League streaks (current / record)') }}</h4>
+                <div class="streaks-grid tabular-nums">
+                  <div class="streak-chip">
+                    <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>
+                    <strong>{{ ls.winStreak.current }} / {{ ls.winStreak.best }}</strong>
+                  </div>
+                  <div class="streak-chip">
+                    <span>{{ i18n.pick('Bez porażki', 'Unbeaten') }}</span>
+                    <strong>{{ ls.unbeatenStreak.current }} / {{ ls.unbeatenStreak.best }}</strong>
+                  </div>
+                  <div class="streak-chip">
+                    <span>{{ i18n.pick('Z bramką', 'Scoring') }}</span>
+                    <strong>{{ ls.scoringStreak.current }} / {{ ls.scoringStreak.best }}</strong>
+                  </div>
+                  <div class="streak-chip">
+                    <span>{{ i18n.pick('Z 2+ golami', '2+ goals') }}</span>
+                    <strong>{{ ls.braceStreak.current }} / {{ ls.braceStreak.best }}</strong>
+                  </div>
+                  <div class="streak-chip">
+                    <span>{{ i18n.pick('Czyste konta', 'Clean sheets') }}</span>
+                    <strong>{{ ls.cleanSheetStreak.current }} / {{ ls.cleanSheetStreak.best }}</strong>
+                  </div>
+                  <div class="streak-chip">
+                    <span>{{ i18n.pick('Remisy', 'Draws') }}</span>
+                    <strong>{{ ls.drawStreak.current }} / {{ ls.drawStreak.best }}</strong>
+                  </div>
+                  <div class="streak-chip">
+                    <span>{{ i18n.pick('Porażki', 'Losses') }}</span>
+                    <strong>{{ ls.lossStreak.current }} / {{ ls.lossStreak.best }}</strong>
+                  </div>
                 </div>
               </div>
-            </div>
+            }
 
-            @if (p.global; as g) {
+            @if (globalStreaks(); as gs) {
               <div class="section-block global-divider">
                 <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Serie globalne (bieżąca / rekord)', 'Global streaks (current / record)') }}</h4>
                 <div class="streaks-grid tabular-nums">
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Zwycięstwa', 'Wins') }}</span>
-                    <strong>{{ g.winStreak.current }} / {{ g.winStreak.best }}</strong>
+                    <strong>{{ gs.winStreak.current }} / {{ gs.winStreak.best }}</strong>
                   </div>
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Bez porażki', 'Unbeaten') }}</span>
-                    <strong>{{ g.unbeatenStreak.current }} / {{ g.unbeatenStreak.best }}</strong>
+                    <strong>{{ gs.unbeatenStreak.current }} / {{ gs.unbeatenStreak.best }}</strong>
                   </div>
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Z bramką', 'Scoring') }}</span>
-                    <strong>{{ g.scoringStreak.current }} / {{ g.scoringStreak.best }}</strong>
+                    <strong>{{ gs.scoringStreak.current }} / {{ gs.scoringStreak.best }}</strong>
                   </div>
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Z 2+ golami', '2+ goals') }}</span>
-                    <strong>{{ g.braceStreak.current }} / {{ g.braceStreak.best }}</strong>
+                    <strong>{{ gs.braceStreak.current }} / {{ gs.braceStreak.best }}</strong>
                   </div>
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Czyste konta', 'Clean sheets') }}</span>
-                    <strong>{{ g.cleanSheetStreak.current }} / {{ g.cleanSheetStreak.best }}</strong>
+                    <strong>{{ gs.cleanSheetStreak.current }} / {{ gs.cleanSheetStreak.best }}</strong>
                   </div>
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Remisy', 'Draws') }}</span>
-                    <strong>{{ g.drawStreak.current }} / {{ g.drawStreak.best }}</strong>
+                    <strong>{{ gs.drawStreak.current }} / {{ gs.drawStreak.best }}</strong>
                   </div>
                   <div class="streak-chip streak-chip--global">
                     <span>{{ i18n.pick('Porażki', 'Losses') }}</span>
-                    <strong>{{ g.lossStreak.current }} / {{ g.lossStreak.best }}</strong>
+                    <strong>{{ gs.lossStreak.current }} / {{ gs.lossStreak.best }}</strong>
                   </div>
                 </div>
               </div>
             }
             } @else if (activeTab() === 'leagues') {
-              @if (career()?.leagues?.length) {
+              @if (filteredLeagues().length) {
                 <div class="ppm-leagues-list">
-                  @for (l of career()!.leagues; track l.leagueId) {
+                  @for (item of filteredLeagues(); track item.league.leagueId) {
                     <div class="ppm-league-card">
                       <div class="ppm-league-head">
-                        <a class="ppm-league-link" [routerLink]="['/league', l.leagueId]" (click)="closeOut.emit()">
-                          {{ l.leagueName }}
+                        <a class="ppm-league-link" [routerLink]="['/league', item.league.leagueId]" (click)="closeOut.emit()">
+                          {{ item.league.leagueName }}
                         </a>
                         <span class="ppm-league-stats tabular-nums">
-                          {{ l.matchesPlayed }} {{ i18n.pick('m.', 'm.') }} · {{ l.wins }}/{{ l.draws }}/{{ l.losses }} ·
-                          ELO 2v2: <strong>{{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}</strong> ·
-                          1v1: <strong>{{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}</strong>
+                          {{ item.matchesPlayed }} {{ i18n.pick('m.', 'm.') }} · {{ item.wins }}/{{ item.draws }}/{{ item.losses }} ·
+                          ELO 2v2: <strong>{{ (item.league.currentElo2v2 ?? item.league.currentElo) | number: '1.0-0' }}</strong> ·
+                          1v1: <strong>{{ (item.league.currentElo1v1 ?? 1000) | number: '1.0-0' }}</strong>
                         </span>
                       </div>
-                      @if (l.seasons.length > 0) {
+                      @if (item.seasons.length > 0) {
                         <div class="ppm-seasons-pills">
-                          @for (s of l.seasons; track s.seasonId) {
+                          @for (s of item.seasons; track s.seasonId) {
                             <a class="ppm-season-pill" [routerLink]="['/season', s.seasonId]" (click)="closeOut.emit()">
+                              <span class="format-badge format-badge--tiny" [class.format-badge--1v1]="is1v1(s.matchFormat)">{{ formatLabel(s.matchFormat) }}</span>
                               {{ s.seasonName }} ({{ s.wins }}/{{ s.draws }}/{{ s.losses }})
                             </a>
                           }
@@ -423,7 +565,7 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         border-radius: 12px;
         background: var(--surface-bg);
         border: 1px solid var(--border-color);
-        margin-bottom: 14px;
+        margin-bottom: 10px;
       }
       .profile-elo-pill {
         display: flex;
@@ -442,135 +584,76 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         align-items: center;
         gap: 4px;
       }
-      .stats-kpis {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-        gap: 8px;
-        margin-bottom: 16px;
-      }
-      .kpi-tile {
-        background: var(--surface-bg);
-        border: 1px solid var(--border-color);
-        border-radius: 10px;
-        padding: 10px;
+      .ppm-toolbar-row {
         display: flex;
-        flex-direction: column;
-        gap: 3px;
-      }
-      .kpi-tile small {
-        font-size: 0.74rem;
-        color: var(--text-muted);
-        font-weight: 600;
-      }
-      .kpi-tile strong {
-        font-size: 1.05rem;
-        color: var(--heading-color);
-      }
-      .section-block {
-        margin-bottom: 14px;
-      }
-      .section-block h4 {
-        margin: 0 0 8px;
-        font-size: 0.9rem;
-        color: var(--heading-color);
-      }
-      .events-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 6px;
-      }
-      .event-row {
-        display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
         gap: 8px;
-        padding: 7px 10px;
-        border-radius: 8px;
-        background: var(--surface-bg);
-        border: 1px solid var(--border-color);
-        font-size: 0.82rem;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
       }
-      .event-row span {
-        color: var(--text-muted);
-      }
-      .event-row strong {
-        color: var(--text-dark);
-      }
-      .streaks-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-        gap: 8px;
-      }
-      .streak-chip {
-        padding: 8px 10px;
-        border-radius: 8px;
-        background: var(--surface-bg);
-        border: 1px solid var(--border-color);
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      .streak-chip span {
-        font-size: 0.75rem;
-        color: var(--text-muted);
-      }
-      .streak-chip strong {
-        font-size: 0.95rem;
-        color: var(--heading-color);
-      }
-      .kpi-label-with-info {
+      .ppm-format-pills {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 3px;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
       }
-      .info-dot-btn {
+      .ppm-format-btn {
+        padding: 4px 10px;
+        border-radius: 999px;
         border: none;
         background: transparent;
-        color: var(--beer-gold);
-        font-size: 0.78rem;
-        font-weight: 800;
-        padding: 0 2px;
-        line-height: 1;
+        color: var(--text-muted);
+        font-size: 0.75rem;
+        font-weight: 700;
         cursor: pointer;
+
+        &.active {
+          background: var(--beer-gold-soft);
+          color: var(--heading-color);
+          box-shadow: inset 0 0 0 1px var(--beer-gold);
+        }
       }
-      .since-footnote {
-        margin: -8px 0 14px;
-        padding: 7px 10px;
-        border-radius: 8px;
-        background: var(--beer-gold-soft);
-        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
-        font-size: 0.78rem;
-        color: var(--heading-color);
+      .ppm-career-link {
+        margin-left: auto;
       }
-      .global-divider {
-        margin-top: 16px;
-        padding-top: 14px;
-        border-top: 1px dashed var(--border-color);
-      }
-      .kpi-tile--global,
-      .streak-chip--global {
-        border-color: color-mix(in srgb, var(--beer-gold) 35%, var(--border-color));
+      .ppm-tabs-wrap {
+        width: 100%;
+        margin-bottom: 14px;
       }
       .ppm-tabs {
-        display: inline-flex;
-        flex-wrap: wrap;
+        display: flex;
+        align-items: center;
         gap: 4px;
+        width: 100%;
+        box-sizing: border-box;
         padding: 3px;
         border-radius: 10px;
         background: var(--surface-bg);
         border: 1px solid var(--border-color);
+        overflow-x: auto;
+        scrollbar-width: none;
+        &::-webkit-scrollbar {
+          display: none;
+        }
       }
       .ppm-tab-btn {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 5px;
-        padding: 5px 10px;
+        flex: 1 0 auto;
+        padding: 6px 10px;
         border: none;
         border-radius: 7px;
         background: transparent;
         color: var(--text-muted);
         font-size: 0.78rem;
         font-weight: 700;
+        white-space: nowrap;
         cursor: pointer;
       }
       .ppm-tab-btn.active {
@@ -583,6 +666,149 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         border-radius: 999px;
         background: var(--beer-gold-soft);
         font-size: 0.7rem;
+      }
+      .ppm-subhead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+
+        h4 {
+          margin: 0;
+          font-size: 0.86rem;
+          color: var(--heading-color);
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+      }
+      .ppm-subhead-meta {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      .stats-kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .kpi-tile {
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        padding: 9px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+      .kpi-tile small {
+        font-size: 0.71rem;
+        color: var(--text-muted);
+        font-weight: 700;
+      }
+      .kpi-tile strong {
+        font-size: 1.02rem;
+        color: var(--heading-color);
+        overflow-wrap: anywhere;
+      }
+      .kpi-val-ico {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .kpi-sub {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      .section-block {
+        margin-bottom: 14px;
+        min-width: 0;
+      }
+      .section-block h4 {
+        margin: 0 0 8px;
+        font-size: 0.88rem;
+        color: var(--heading-color);
+      }
+      .events-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 6px;
+      }
+      .event-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        font-size: 0.8rem;
+        min-width: 0;
+      }
+      .event-row span {
+        color: var(--text-muted);
+        min-width: 0;
+      }
+      .event-row strong {
+        color: var(--text-dark);
+        text-align: right;
+        flex-shrink: 0;
+      }
+      .streaks-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+        gap: 8px;
+      }
+      .streak-chip {
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .streak-chip span {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+      }
+      .streak-chip strong {
+        font-size: 0.95rem;
+        color: var(--heading-color);
+      }
+      .kpi-label-with-info {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .since-footnote {
+        margin: 8px 0 0;
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: var(--surface-bg);
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 40%, var(--border-color));
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        line-height: 1.38;
+      }
+      .global-divider {
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px dashed var(--border-color);
+      }
+      .kpi-tile--global,
+      .streak-chip--global {
+        border-color: color-mix(in srgb, var(--beer-gold) 35%, var(--border-color));
       }
       .ppm-scope-bar {
         display: inline-flex;
@@ -609,6 +835,8 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         display: flex;
         flex-direction: column;
         gap: 8px;
+        min-width: 0;
+        overflow-x: hidden;
       }
       .ppm-match-row {
         display: flex;
@@ -618,6 +846,7 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         border-radius: 10px;
         background: var(--surface-bg);
         border: 1px solid var(--border-color);
+        min-width: 0;
       }
       .ppm-res-badge {
         width: 24px;
@@ -643,6 +872,12 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         strong { font-size: 0.84rem; color: var(--text-dark); overflow-wrap: anywhere; }
         small { font-size: 0.73rem; color: var(--text-muted); overflow-wrap: anywhere; }
       }
+      .ppm-match-title {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
       .ppm-match-lineup {
         display: flex;
         flex-wrap: wrap;
@@ -654,9 +889,46 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         display: flex;
         align-items: center;
         gap: 6px;
+        flex-wrap: wrap;
         font-size: 0.78rem;
         font-weight: 700;
         flex-shrink: 0;
+      }
+      .ppm-stat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        color: var(--heading-color);
+
+        &--og {
+          padding: 1px 5px;
+          border-radius: 5px;
+          background: color-mix(in srgb, var(--tone-red) 14%, transparent);
+          color: var(--tone-red);
+          font-size: 0.7rem;
+        }
+      }
+      .format-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 48%, var(--border-color));
+        background: var(--beer-gold-soft);
+        color: var(--heading-color);
+        font-size: 0.67rem;
+        font-weight: 800;
+        flex-shrink: 0;
+
+        &--1v1 {
+          border-color: color-mix(in srgb, var(--tone-blue) 45%, var(--border-color));
+          background: color-mix(in srgb, var(--tone-blue) 12%, var(--surface-bg));
+        }
+
+        &--tiny {
+          font-size: 0.63rem;
+          padding: 0 5px;
+        }
       }
       .ppm-league-card {
         padding: 10px 12px;
@@ -666,6 +938,8 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         display: flex;
         flex-direction: column;
         gap: 8px;
+        min-width: 0;
+        overflow: hidden;
       }
       .ppm-league-head {
         display: flex;
@@ -673,23 +947,31 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         align-items: center;
         gap: 8px;
         flex-wrap: wrap;
+        min-width: 0;
       }
       .ppm-league-link {
         font-weight: 800;
         color: var(--heading-color);
         text-decoration: none;
+        overflow-wrap: anywhere;
         &:hover { text-decoration: underline; }
       }
       .ppm-league-stats {
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         color: var(--text-muted);
+        overflow-wrap: anywhere;
       }
       .ppm-seasons-pills {
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
+        min-width: 0;
       }
       .ppm-season-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        max-width: 100%;
         padding: 3px 9px;
         border-radius: 999px;
         border: 1px solid var(--border-color);
@@ -698,12 +980,34 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
         font-size: 0.74rem;
         font-weight: 600;
         text-decoration: none;
+        overflow-wrap: anywhere;
         &:hover { border-color: var(--beer-gold); }
       }
       .ppm-empty {
         color: var(--text-muted);
         font-size: 0.86rem;
         margin: 8px 0;
+      }
+      @media (max-width: 440px) {
+        .ppm-career-link {
+          width: 100%;
+          justify-content: center;
+          margin-left: 0;
+        }
+        .ppm-tab-btn {
+          padding: 6px 8px;
+          font-size: 0.74rem;
+        }
+        .events-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .ppm-match-row {
+          flex-wrap: wrap;
+        }
+        .ppm-match-stats {
+          width: 100%;
+          padding-left: 34px;
+        }
       }
     `,
   ],
@@ -717,25 +1021,228 @@ export class PlayerProfileModalComponent implements OnInit {
   closeOut = output<void>();
 
   readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
-  showSinceNote = signal(false);
+  readonly ownGoalsStatsSince = PLAYER_OWN_GOALS_STATS_SINCE;
   loading = signal(true);
   error = signal<string | null>(null);
   profile = signal<PlayerProfileStatsResponse | null>(null);
   career = signal<PlayerCareerStatsResponse | null>(null);
   activeTab = signal<'summary' | 'matches' | 'streaks' | 'leagues'>('summary');
+  selectedFormat = signal<StatsMatchFormatFilter>('ALL');
   matchesScope = signal<'league' | 'all'>('league');
+
+  readonly cutoffFootnote = computed(() =>
+    getStatsCutoffFootnote(this.i18n.lang() === 'en' ? 'en' : 'pl', true),
+  );
+
+  readonly has2v2 = computed(() => {
+    const p = this.profile();
+    if (!p) return false;
+    return (p.matchesInFormat2v2 ?? 0) > 0 || (p.formatStats?.['TWO_VS_TWO']?.matchesPlayed ?? 0) > 0 || (p.global?.formatStats?.['TWO_VS_TWO']?.matchesPlayed ?? 0) > 0;
+  });
+
+  readonly has1v1 = computed(() => {
+    const p = this.profile();
+    if (!p) return false;
+    return (p.matchesInFormat1v1 ?? 0) > 0 || (p.formatStats?.['ONE_VS_ONE']?.matchesPlayed ?? 0) > 0 || (p.global?.formatStats?.['ONE_VS_ONE']?.matchesPlayed ?? 0) > 0;
+  });
+
+  readonly showFormatFilter = computed(() => this.has2v2() && this.has1v1());
+
+  readonly leagueSummary = computed<ModalStatsBlockView | null>(() => {
+    const p = this.profile();
+    if (!p) return null;
+    const fmt = this.selectedFormat();
+    if (fmt === 'ALL') {
+      return this.toStatsBlock(p);
+    }
+    return this.fromBreakdown(p.formatStats?.[fmt]);
+  });
+
+  readonly globalSummary = computed<ModalStatsBlockView | null>(() => {
+    const g = this.profile()?.global;
+    if (!g) return null;
+    const fmt = this.selectedFormat();
+    if (fmt === 'ALL') {
+      return this.toStatsBlock(g);
+    }
+    return this.fromBreakdown(g.formatStats?.[fmt]);
+  });
+
+  readonly leagueStreaks = computed<ModalStreaksView | null>(() => {
+    const p = this.profile();
+    if (!p) return null;
+    const fmt = this.selectedFormat();
+    if (fmt === 'ALL') return p;
+    return this.toStreaksView(p.formatStats?.[fmt]);
+  });
+
+  readonly globalStreaks = computed<ModalStreaksView | null>(() => {
+    const g = this.profile()?.global;
+    if (!g) return null;
+    const fmt = this.selectedFormat();
+    if (fmt === 'ALL') return g;
+    return this.toStreaksView(g.formatStats?.[fmt]);
+  });
 
   filteredRecentMatches = computed(() => {
     const list = this.career()?.recentMatches ?? [];
-    return this.matchesScope() === 'league'
-      ? list.filter((m) => m.leagueId === this.leagueId())
-      : list;
+    const byLeague =
+      this.matchesScope() === 'league'
+        ? list.filter((m) => m.leagueId === this.leagueId())
+        : list;
+    const fmt = this.selectedFormat();
+    if (fmt === 'ALL') return byLeague;
+    return byLeague.filter((m) => this.normalizeFormat(m.matchFormat) === fmt);
   });
 
-  sinceNoteText(): string {
+  filteredLeagues = computed<ModalLeagueView[]>(() => {
+    const leagues = this.career()?.leagues ?? [];
+    const fmt = this.selectedFormat();
+    if (fmt === 'ALL') {
+      return leagues.map((l) => ({
+        league: l,
+        matchesPlayed: l.matchesPlayed,
+        wins: l.wins,
+        draws: l.draws,
+        losses: l.losses,
+        seasons: l.seasons,
+      }));
+    }
+    return leagues
+      .map((l) => {
+        const b = l.formatStats?.[fmt];
+        const seasons = l.seasons.filter((s) => this.normalizeFormat(s.matchFormat) === fmt);
+        return {
+          league: l,
+          matchesPlayed: b?.matchesPlayed ?? 0,
+          wins: b?.wins ?? 0,
+          draws: b?.draws ?? 0,
+          losses: b?.losses ?? 0,
+          seasons,
+        };
+      })
+      .filter((item) => item.matchesPlayed > 0 || item.seasons.length > 0);
+  });
+
+  private toStatsBlock(src: {
+    matchesPlayed: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    teamGoalsScored?: number;
+    teamGoalsConceded?: number;
+    cleanSheets?: number;
+    teamGoalsScoredPerMatch?: number | null;
+    matchesSinceIndividualStats?: number;
+    matchesSinceOwnGoalsStats?: number;
+    goals: number;
+    assists: number;
+    ownGoals: number;
+    yellowCards: number;
+    redCards: number;
+    hattricks: number;
+    goalsPerMatch?: number | null;
+    assistsPerMatch?: number | null;
+    goalContribPerMatch?: number | null;
+    ownGoalsPerMatch?: number | null;
+  }): ModalStatsBlockView {
+    return {
+      matchesPlayed: src.matchesPlayed,
+      wins: src.wins,
+      draws: src.draws,
+      losses: src.losses,
+      teamGoalsScored: src.teamGoalsScored ?? 0,
+      teamGoalsConceded: src.teamGoalsConceded ?? 0,
+      cleanSheets: src.cleanSheets ?? 0,
+      teamGoalsScoredPerMatch: src.teamGoalsScoredPerMatch ?? null,
+      matchesSinceIndividualStats: src.matchesSinceIndividualStats ?? 0,
+      matchesSinceOwnGoalsStats: src.matchesSinceOwnGoalsStats ?? 0,
+      goals: src.goals,
+      assists: src.assists,
+      ownGoals: src.ownGoals,
+      yellowCards: src.yellowCards,
+      redCards: src.redCards,
+      hattricks: src.hattricks,
+      goalsPerMatch: src.goalsPerMatch ?? null,
+      assistsPerMatch: src.assistsPerMatch ?? null,
+      goalContribPerMatch: src.goalContribPerMatch ?? null,
+      ownGoalsPerMatch: src.ownGoalsPerMatch ?? null,
+    };
+  }
+
+  private fromBreakdown(b?: PlayerFormatBreakdown): ModalStatsBlockView {
+    return {
+      matchesPlayed: b?.matchesPlayed ?? 0,
+      wins: b?.wins ?? 0,
+      draws: b?.draws ?? 0,
+      losses: b?.losses ?? 0,
+      teamGoalsScored: b?.teamGoalsScored ?? 0,
+      teamGoalsConceded: b?.teamGoalsConceded ?? 0,
+      cleanSheets: b?.cleanSheets ?? 0,
+      teamGoalsScoredPerMatch: b?.teamGoalsScoredPerMatch ?? null,
+      matchesSinceIndividualStats: b?.matchesSinceIndividualStats ?? 0,
+      matchesSinceOwnGoalsStats: b?.matchesSinceOwnGoalsStats ?? 0,
+      goals: b?.goals ?? 0,
+      assists: b?.assists ?? 0,
+      ownGoals: b?.ownGoals ?? 0,
+      yellowCards: b?.yellowCards ?? 0,
+      redCards: b?.redCards ?? 0,
+      hattricks: b?.hattricks ?? 0,
+      goalsPerMatch: b?.goalsPerMatch ?? null,
+      assistsPerMatch: b?.assistsPerMatch ?? null,
+      goalContribPerMatch: b?.goalContribPerMatch ?? null,
+      ownGoalsPerMatch: b?.ownGoalsPerMatch ?? null,
+    };
+  }
+
+  private toStreaksView(b?: PlayerFormatBreakdown): ModalStreaksView {
+    const empty: StreakMetric = { current: 0, best: 0 };
+    return {
+      winStreak: b?.winStreak ?? empty,
+      unbeatenStreak: b?.unbeatenStreak ?? empty,
+      scoringStreak: b?.scoringStreak ?? empty,
+      braceStreak: b?.braceStreak ?? empty,
+      cleanSheetStreak: b?.cleanSheetStreak ?? empty,
+      drawStreak: b?.drawStreak ?? empty,
+      lossStreak: b?.lossStreak ?? empty,
+    };
+  }
+
+  normalizeFormat(fmt?: string | null): 'TWO_VS_TWO' | 'ONE_VS_ONE' {
+    const upper = (fmt || '').toUpperCase();
+    return upper === 'ONE_VS_ONE' || upper === '1V1' ? 'ONE_VS_ONE' : 'TWO_VS_TWO';
+  }
+
+  is1v1(fmt?: string | null): boolean {
+    return this.normalizeFormat(fmt) === 'ONE_VS_ONE';
+  }
+
+  formatLabel(fmt?: string | null): string {
+    return this.is1v1(fmt) ? '1v1' : '2v2';
+  }
+
+  winPct(wins: number, matches: number): number {
+    if (!matches || matches <= 0) return 0;
+    return Math.round((wins / matches) * 100);
+  }
+
+  formatPerMatch(total: number, denom?: number, backendAvg?: number | null): string {
+    if (!denom || denom <= 0) return '—';
+    const val = backendAvg != null && Number.isFinite(backendAvg) ? backendAvg : total / denom;
+    return val.toFixed(2);
+  }
+
+  individualTooltipText(matchesSinceInd: number, matchesSinceOg: number): string {
     return this.i18n.pick(
-      `Wszystkie indywidualne statystyki gracza (gole, asysty, kartki, serie itd.) są zliczane od daty ${this.individualStatsSince}.`,
-      `All individual player statistics (goals, assists, cards, streaks, etc.) have been tracked since ${this.individualStatsSince}.`,
+      `Gole ind., asysty i kartki liczone od ${this.individualStatsSince} (${matchesSinceInd} m.). Samobóje liczone od ${this.ownGoalsStatsSince} (${matchesSinceOg} m.).`,
+      `Ind. goals, assists, and cards tracked since ${this.individualStatsSince} (${matchesSinceInd} m.). Own goals tracked since ${this.ownGoalsStatsSince} (${matchesSinceOg} m.).`,
+    );
+  }
+
+  ownGoalsTooltipText(matchesSinceOg: number): string {
+    return this.i18n.pick(
+      `Samobóje liczone od ${this.ownGoalsStatsSince} (${matchesSinceOg} m.).`,
+      `Own goals tracked since ${this.ownGoalsStatsSince} (${matchesSinceOg} m.).`,
     );
   }
 
