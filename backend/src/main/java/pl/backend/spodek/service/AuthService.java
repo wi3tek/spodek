@@ -20,7 +20,9 @@ import pl.backend.spodek.dto.LoginRequest;
 import pl.backend.spodek.dto.LoginResponse;
 import pl.backend.spodek.dto.OnboardingRequest;
 import pl.backend.spodek.model.AppUser;
+import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.RefreshToken;
+import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.RefreshTokenRepository;
 import pl.backend.spodek.repository.UserRepository;
 import pl.backend.spodek.security.GoogleTokenVerifierService;
@@ -55,6 +57,7 @@ public class AuthService {
     private final GoogleTokenVerifierService googleTokenVerifierService;
     private final CacheManager cacheManager;
     private final AliasPolicyService aliasPolicyService;
+    private final PlayerRepository playerRepository;
     private final LeagueAccessService leagueAccessService;
     private final AppSettingsService appSettingsService;
 
@@ -156,7 +159,8 @@ public class AuthService {
                 .orElseGet(() -> createGoogleUser(googleUser, shouldBeAdmin));
 
         evictUserDetailsCache(user);
-        return issueSession(user, response);
+        String oneTimeGivenName = !user.isOnboardingDone() ? googleUser.givenName() : null;
+        return issueSession(user, oneTimeGivenName, response);
     }
 
     public LoginResponse refreshSession(String rawRefreshToken, HttpServletResponse response) {
@@ -225,6 +229,20 @@ public class AuthService {
      */
     public LoginResponse completeOnboarding(OnboardingRequest request, HttpServletResponse response) {
         AppUser user = leagueAccessService.getCurrentUser();
+        String nickname = aliasPolicyService.validateAlias(request.nickname());
+        if (nickname.length() < 2) {
+            throw new IllegalArgumentException("Nick musi mieć co najmniej 2 znaki.");
+        }
+        aliasPolicyService.assertGlobalAliasFree(nickname, user.getId());
+
+        Player player = playerRepository.findFirstByUserId(user.getId()).orElseGet(() -> {
+            Player created = new Player();
+            created.setUserId(user.getId());
+            created.setImageUrl(user.getAvatarUrl());
+            return created;
+        });
+        aliasPolicyService.changeGlobalAlias(user, player, nickname);
+
         user.setOnboardingCompleted(true);
         if (user.hasLegacyPlayerRole() || user.getRole() == null || user.getRole().isBlank()) {
             user.setRole(AppUser.ROLE_USER);
@@ -236,6 +254,10 @@ public class AuthService {
     }
 
     public LoginResponse issueSession(AppUser user, HttpServletResponse response) {
+        return issueSession(user, null, response);
+    }
+
+    public LoginResponse issueSession(AppUser user, String givenName, HttpServletResponse response) {
         String accessToken = jwtService.generateToken(user);
         String rawRefresh = createAndSaveRefreshToken(user.getId());
         setRefreshCookie(response, rawRefresh, Duration.ofMillis(refreshExpirationMs));
@@ -245,6 +267,7 @@ public class AuthService {
                 user.getId(),
                 user.getEmail(),
                 user.getName(),
+                givenName,
                 user.getEffectiveRole(),
                 user.getEffectivePlan(),
                 user.isOnboardingDone(),
@@ -291,10 +314,10 @@ public class AuthService {
     }
 
     private AppUser createGoogleUser(GoogleTokenVerifierService.GoogleUserInfo googleUser, boolean shouldBeAdmin) {
-        String uniqueName = resolveUniqueName(googleUser.name(), googleUser.email());
+        String tempTechnicalName = generateTechnicalName();
         AppUser user = AppUser.builder()
                 .email(googleUser.email())
-                .name(uniqueName)
+                .name(tempTechnicalName)
                 .role(shouldBeAdmin ? AppUser.ROLE_ADMIN : AppUser.ROLE_USER)
                 .plan(shouldBeAdmin ? AppUser.PLAN_PRO : AppUser.PLAN_FREE)
                 .onboardingCompleted(shouldBeAdmin)
@@ -307,13 +330,11 @@ public class AuthService {
         return userRepository.save(user);
     }
 
-    private String resolveUniqueName(String googleName, String email) {
-        String base = (googleName != null && !googleName.isBlank())
-                ? googleName.trim()
-                : email.substring(0, email.indexOf('@') > 0 ? email.indexOf('@') : email.length());
-
-        // Nazwa konta = przyszły alias gracza: ≤ 40 znaków, unikalna globalnie (konta + profile)
-        return aliasPolicyService.resolveUniqueAlias(base, null);
+    private String generateTechnicalName() {
+        byte[] bytes = new byte[4];
+        secureRandom.nextBytes(bytes);
+        String code = HexFormat.of().formatHex(bytes);
+        return aliasPolicyService.resolveUniqueAlias("Gracz#" + code, null);
     }
 
     private boolean isPredefinedAdmin(String email) {

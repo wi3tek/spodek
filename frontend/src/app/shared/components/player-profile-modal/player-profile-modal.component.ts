@@ -1,7 +1,8 @@
-import { Component, HostListener, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { PlayerProfileStatsResponse, StatsService } from '../../../core/services/stats.service';
+import { catchError, forkJoin, of } from 'rxjs';
+import { PlayerCareerStatsResponse, PlayerProfileStatsResponse, StatsService } from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { PLAYER_INDIVIDUAL_STATS_SINCE } from '../../../core/config/app-stats.config';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
@@ -61,18 +62,64 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
             </div>
 
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
-              <h4 style="margin: 0; font-size: 0.92rem; color: var(--heading-color); display: inline-flex; align-items: center; gap: 6px;">
-                <app-spoda-icon name="stadium" [size]="16" /> {{ i18n.pick('Statystyki w tej lidze', 'Stats in this league') }}
-              </h4>
+              <div class="ppm-tabs" role="tablist" [attr.aria-label]="i18n.pick('Zakładki karty gracza', 'Player card tabs')">
+                <button
+                  type="button"
+                  role="tab"
+                  class="ppm-tab-btn"
+                  [class.active]="activeTab() === 'summary'"
+                  [attr.aria-selected]="activeTab() === 'summary'"
+                  (click)="activeTab.set('summary')"
+                >
+                  {{ i18n.pick('Podsumowanie', 'Summary') }}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ppm-tab-btn"
+                  [class.active]="activeTab() === 'matches'"
+                  [attr.aria-selected]="activeTab() === 'matches'"
+                  (click)="activeTab.set('matches')"
+                >
+                  {{ i18n.pick('Mecze', 'Matches') }}
+                  @if (career()) {
+                    <span class="ppm-tab-count">{{ filteredRecentMatches().length }}</span>
+                  }
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ppm-tab-btn"
+                  [class.active]="activeTab() === 'streaks'"
+                  [attr.aria-selected]="activeTab() === 'streaks'"
+                  (click)="activeTab.set('streaks')"
+                >
+                  {{ i18n.pick('Serie', 'Streaks') }}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="ppm-tab-btn"
+                  [class.active]="activeTab() === 'leagues'"
+                  [attr.aria-selected]="activeTab() === 'leagues'"
+                  (click)="activeTab.set('leagues')"
+                >
+                  {{ i18n.pick('Ligi', 'Leagues') }}
+                  @if (career()) {
+                    <span class="ppm-tab-count">{{ career()!.leagues.length }}</span>
+                  }
+                </button>
+              </div>
               <a
                 class="btn btn--secondary btn--sm"
                 [routerLink]="['/players', p.playerId]"
                 (click)="closeOut.emit()"
               >
-                <app-spoda-icon name="chart" [size]="14" /> {{ i18n.pick('Pełne statystyki kariery', 'Full career stats') }}
+                <app-spoda-icon name="chart" [size]="14" /> {{ i18n.pick('Pełny profil kariery', 'Full career profile') }}
               </a>
             </div>
 
+            @if (activeTab() === 'summary') {
             <div class="stats-kpis tabular-nums">
               <div class="kpi-tile">
                 <small>{{ i18n.pick('Mecze w lidze', 'League matches') }}</small>
@@ -173,6 +220,92 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
               </div>
             </div>
 
+            @if (p.global; as g) {
+              <div class="section-block global-divider">
+                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Globalnie na Śpodzie (wszystkie widoczne ligi)', 'Global on Śpoda (all visible leagues)') }}</h4>
+                <div class="stats-kpis tabular-nums" style="margin-bottom: 0;">
+                  <div class="kpi-tile kpi-tile--global">
+                    <small>{{ i18n.pick('Mecze (globalnie)', 'Matches (global)') }}</small>
+                    <strong>{{ g.matchesPlayed }}</strong>
+                  </div>
+                  <div class="kpi-tile kpi-tile--global">
+                    <small>{{ i18n.pick('W / R / P', 'W / D / L') }}</small>
+                    <strong>{{ g.wins }} / {{ g.draws }} / {{ g.losses }}</strong>
+                  </div>
+                  <div class="kpi-tile kpi-tile--global">
+                    <small>{{ i18n.pick('Gole (globalnie)', 'Goals (global)') }}</small>
+                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.goals }} <app-spoda-icon name="football" [size]="15" /></strong>
+                  </div>
+                  <div class="kpi-tile kpi-tile--global">
+                    <small>{{ i18n.pick('Asysty (globalnie)', 'Assists (global)') }}</small>
+                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.assists }} <app-spoda-icon name="assist" [size]="15" /></strong>
+                  </div>
+                </div>
+              </div>
+            }
+            } @else if (activeTab() === 'matches') {
+              @if ((career()?.leagues?.length ?? 0) > 1) {
+                <div class="ppm-scope-bar">
+                  <button
+                    type="button"
+                    class="ppm-scope-btn"
+                    [class.active]="matchesScope() === 'league'"
+                    (click)="matchesScope.set('league')"
+                  >{{ i18n.pick('Ta liga', 'This league') }}</button>
+                  <button
+                    type="button"
+                    class="ppm-scope-btn"
+                    [class.active]="matchesScope() === 'all'"
+                    (click)="matchesScope.set('all')"
+                  >{{ i18n.pick('Wszystkie ligi', 'All leagues') }}</button>
+                </div>
+              }
+
+              @if (filteredRecentMatches().length === 0) {
+                <p class="ppm-empty">{{ i18n.pick('Brak zakończonych meczów do wyświetlenia.', 'No finished matches to display.') }}</p>
+              } @else {
+                <div class="ppm-matches-list">
+                  @for (m of filteredRecentMatches(); track m.matchId) {
+                    <div class="ppm-match-row">
+                      <span
+                        class="ppm-res-badge"
+                        [class.res-w]="m.result === 'W'"
+                        [class.res-d]="m.result === 'D'"
+                        [class.res-l]="m.result === 'L'"
+                      >
+                        {{ m.result === 'W' ? i18n.pick('Z', 'W') : m.result === 'D' ? i18n.pick('R', 'D') : i18n.pick('P', 'L') }}
+                      </span>
+                      <div class="ppm-match-main">
+                        <strong>{{ m.playerTeamName }} {{ m.scoredGoals }}:{{ m.concededGoals }} {{ m.opponentTeamName }}</strong>
+                        @if ((m.teammateAliases?.length || 0) > 0 || (m.opponentAliases?.length || 0) > 0) {
+                          <small class="ppm-match-lineup">
+                            @if ((m.teammateAliases?.length || 0) > 0) {
+                              <span>{{ i18n.pick('z:', 'w/') }} {{ m.teammateAliases!.join(', ') }}</span>
+                            }
+                            @if ((m.teammateAliases?.length || 0) > 0 && (m.opponentAliases?.length || 0) > 0) {
+                              <span>·</span>
+                            }
+                            @if ((m.opponentAliases?.length || 0) > 0) {
+                              <span>vs {{ m.opponentAliases!.join(', ') }}</span>
+                            }
+                          </small>
+                        }
+                        <small>{{ m.leagueName }} • {{ m.seasonName }} • {{ m.createdAt | date: 'dd.MM.yyyy HH:mm' }}</small>
+                      </div>
+                      <div class="ppm-match-stats tabular-nums">
+                        @if (m.goals > 0) { <span>⚽{{ m.goals }}</span> }
+                        @if (m.assists > 0) { <span>👟{{ m.assists }}</span> }
+                        @if (m.eloDelta !== null && m.eloDelta !== undefined) {
+                          <small [style.color]="m.eloDelta >= 0 ? '#16a34a' : '#dc2626'">
+                            {{ m.eloDelta >= 0 ? '+' : '' }}{{ m.eloDelta | number: '1.0-0' }}
+                          </small>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            } @else if (activeTab() === 'streaks') {
             <div class="section-block">
               <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="flame" [size]="15" /> {{ i18n.pick('Serie w tej lidze (bieżąca / rekord)', 'League streaks (current / record)') }}</h4>
               <div class="streaks-grid tabular-nums">
@@ -209,26 +342,6 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
 
             @if (p.global; as g) {
               <div class="section-block global-divider">
-                <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Globalnie na Śpodzie (wszystkie widoczne ligi)', 'Global on Śpoda (all visible leagues)') }}</h4>
-                <div class="stats-kpis tabular-nums" style="margin-bottom: 12px;">
-                  <div class="kpi-tile kpi-tile--global">
-                    <small>{{ i18n.pick('Mecze (globalnie)', 'Matches (global)') }}</small>
-                    <strong>{{ g.matchesPlayed }}</strong>
-                  </div>
-                  <div class="kpi-tile kpi-tile--global">
-                    <small>{{ i18n.pick('W / R / P', 'W / D / L') }}</small>
-                    <strong>{{ g.wins }} / {{ g.draws }} / {{ g.losses }}</strong>
-                  </div>
-                  <div class="kpi-tile kpi-tile--global">
-                    <small>{{ i18n.pick('Gole (globalnie)', 'Goals (global)') }}</small>
-                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.goals }} <app-spoda-icon name="football" [size]="15" /></strong>
-                  </div>
-                  <div class="kpi-tile kpi-tile--global">
-                    <small>{{ i18n.pick('Asysty (globalnie)', 'Assists (global)') }}</small>
-                    <strong style="display:inline-flex;align-items:center;gap:4px;">{{ g.assists }} <app-spoda-icon name="assist" [size]="15" /></strong>
-                  </div>
-                </div>
-
                 <h4 style="display:inline-flex;align-items:center;gap:6px;"><app-spoda-icon name="globe" [size]="15" /> {{ i18n.pick('Serie globalne (bieżąca / rekord)', 'Global streaks (current / record)') }}</h4>
                 <div class="streaks-grid tabular-nums">
                   <div class="streak-chip streak-chip--global">
@@ -261,6 +374,37 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
                   </div>
                 </div>
               </div>
+            }
+            } @else if (activeTab() === 'leagues') {
+              @if (career()?.leagues?.length) {
+                <div class="ppm-leagues-list">
+                  @for (l of career()!.leagues; track l.leagueId) {
+                    <div class="ppm-league-card">
+                      <div class="ppm-league-head">
+                        <a class="ppm-league-link" [routerLink]="['/league', l.leagueId]" (click)="closeOut.emit()">
+                          {{ l.leagueName }}
+                        </a>
+                        <span class="ppm-league-stats tabular-nums">
+                          {{ l.matchesPlayed }} {{ i18n.pick('m.', 'm.') }} · {{ l.wins }}/{{ l.draws }}/{{ l.losses }} ·
+                          ELO 2v2: <strong>{{ (l.currentElo2v2 ?? l.currentElo) | number: '1.0-0' }}</strong> ·
+                          1v1: <strong>{{ (l.currentElo1v1 ?? 1000) | number: '1.0-0' }}</strong>
+                        </span>
+                      </div>
+                      @if (l.seasons.length > 0) {
+                        <div class="ppm-seasons-pills">
+                          @for (s of l.seasons; track s.seasonId) {
+                            <a class="ppm-season-pill" [routerLink]="['/season', s.seasonId]" (click)="closeOut.emit()">
+                              {{ s.seasonName }} ({{ s.wins }}/{{ s.draws }}/{{ s.losses }})
+                            </a>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="ppm-empty">{{ i18n.pick('Brak rozegranych meczów w widocznych ligach.', 'No matches played in visible leagues yet.') }}</p>
+              }
             }
           }
         </div>
@@ -407,6 +551,160 @@ import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
       .streak-chip--global {
         border-color: color-mix(in srgb, var(--beer-gold) 35%, var(--border-color));
       }
+      .ppm-tabs {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+      }
+      .ppm-tab-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .ppm-tab-btn.active {
+        background: var(--card-bg);
+        color: var(--heading-color);
+        box-shadow: var(--shadow-sm);
+      }
+      .ppm-tab-count {
+        padding: 0 5px;
+        border-radius: 999px;
+        background: var(--beer-gold-soft);
+        font-size: 0.7rem;
+      }
+      .ppm-scope-bar {
+        display: inline-flex;
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+      .ppm-scope-btn {
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border-color);
+        background: var(--surface-bg);
+        color: var(--text-muted);
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .ppm-scope-btn.active {
+        border-color: var(--beer-gold);
+        background: var(--beer-gold-soft);
+        color: var(--heading-color);
+      }
+      .ppm-matches-list,
+      .ppm-leagues-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .ppm-match-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+      }
+      .ppm-res-badge {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 0.75rem;
+        color: #fff;
+        flex-shrink: 0;
+        &.res-w { background: #16a34a; }
+        &.res-d { background: #64748b; }
+        &.res-l { background: #dc2626; }
+      }
+      .ppm-match-main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        strong { font-size: 0.84rem; color: var(--text-dark); overflow-wrap: anywhere; }
+        small { font-size: 0.73rem; color: var(--text-muted); overflow-wrap: anywhere; }
+      }
+      .ppm-match-lineup {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        color: var(--heading-color) !important;
+        font-weight: 600;
+      }
+      .ppm-match-stats {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+      .ppm-league-card {
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .ppm-league-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .ppm-league-link {
+        font-weight: 800;
+        color: var(--heading-color);
+        text-decoration: none;
+        &:hover { text-decoration: underline; }
+      }
+      .ppm-league-stats {
+        font-size: 0.78rem;
+        color: var(--text-muted);
+      }
+      .ppm-seasons-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .ppm-season-pill {
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--border-color);
+        background: var(--card-bg);
+        color: var(--text-dark);
+        font-size: 0.74rem;
+        font-weight: 600;
+        text-decoration: none;
+        &:hover { border-color: var(--beer-gold); }
+      }
+      .ppm-empty {
+        color: var(--text-muted);
+        font-size: 0.86rem;
+        margin: 8px 0;
+      }
     `,
   ],
 })
@@ -423,6 +721,16 @@ export class PlayerProfileModalComponent implements OnInit {
   loading = signal(true);
   error = signal<string | null>(null);
   profile = signal<PlayerProfileStatsResponse | null>(null);
+  career = signal<PlayerCareerStatsResponse | null>(null);
+  activeTab = signal<'summary' | 'matches' | 'streaks' | 'leagues'>('summary');
+  matchesScope = signal<'league' | 'all'>('league');
+
+  filteredRecentMatches = computed(() => {
+    const list = this.career()?.recentMatches ?? [];
+    return this.matchesScope() === 'league'
+      ? list.filter((m) => m.leagueId === this.leagueId())
+      : list;
+  });
 
   sinceNoteText(): string {
     return this.i18n.pick(
@@ -450,9 +758,15 @@ export class PlayerProfileModalComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.statsService.getPlayerProfileStats(this.leagueId(), this.playerId()).subscribe({
-      next: (data) => {
-        this.profile.set(data);
+    forkJoin({
+      profile: this.statsService.getPlayerProfileStats(this.leagueId(), this.playerId()),
+      career: this.statsService
+        .getPlayerCareerStats(this.playerId())
+        .pipe(catchError(() => of(null))),
+    }).subscribe({
+      next: ({ profile, career }) => {
+        this.profile.set(profile);
+        this.career.set(career);
         this.loading.set(false);
       },
       error: (err) => {

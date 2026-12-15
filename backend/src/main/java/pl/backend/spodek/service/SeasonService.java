@@ -211,6 +211,7 @@ public class SeasonService {
         } else {
             season.setCupConfig(null);
             season.setMatchFormat(LeagueMatchFormat.fromString(season.getMatchFormat()).name());
+            season.setTableSortBy(normalizeSeasonTableSortBy(season.getTableSortBy()));
         }
         season.setName(InputSanitizer.trimBounded(season.getName(), "Nazwa sezonu", 80, true));
         season.setImage(InputSanitizer.normalizeHttpUrl(season.getImage(), "URL tła sezonu", 1024));
@@ -257,6 +258,9 @@ public class SeasonService {
                     existing.setLogoUrl(InputSanitizer.normalizeHttpUrl(season.getLogoUrl(), "URL loga sezonu", 1024));
                     if (season.getMatchmakingMode() != null) {
                         existing.setMatchmakingMode(normalizeMatchmakingMode(season.getMatchmakingMode()));
+                    }
+                    if (!Season.COMPETITION_TYPE_CUP.equals(effectiveType) && season.getTableSortBy() != null) {
+                        existing.setTableSortBy(normalizeSeasonTableSortBy(season.getTableSortBy()));
                     }
                     if (season.getEditorUserIds() != null) {
                         existing.setEditorUserIds(normalizeAndValidateEditors(
@@ -714,9 +718,12 @@ public class SeasonService {
 
         int minMatchesRequired = resolveMinMatchesRequired(season);
         boolean seasonFinished = season != null && Season.STATUS_FINISHED.equalsIgnoreCase(season.getStatus());
-        String sortBy = (season != null && season.isCup() && season.getCupConfig() != null)
-                ? season.getCupConfig().getPlayerTableSortBy()
-                : null;
+        String sortBy = null;
+        if (season != null) {
+            sortBy = (season.isCup() && season.getCupConfig() != null)
+                    ? season.getCupConfig().getPlayerTableSortBy()
+                    : season.getEffectiveTableSortBy();
+        }
 
         String leagueId = matches.get(0).getLeagueId();
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
@@ -1369,6 +1376,15 @@ public class SeasonService {
             return upper;
         }
         return Season.CupConfig.SORT_BY_ELO;
+    }
+
+    private String normalizeSeasonTableSortBy(String raw) {
+        if (raw == null || raw.isBlank()) return Season.CupConfig.SORT_BY_WIN_RATIO;
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        if (Season.CupConfig.SORT_BY_POINTS.equals(upper) || Season.CupConfig.SORT_BY_ELO.equals(upper)) {
+            return upper;
+        }
+        return Season.CupConfig.SORT_BY_WIN_RATIO;
     }
 
     private boolean haveCupRulesChanged(

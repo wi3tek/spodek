@@ -125,6 +125,30 @@
             }
           </div>
 
+          <div class="spoda-field">
+            <label class="spoda-label season-label-with-tip" for="seasonFormTableSortSelect">
+              <span>{{ i18n.pick('Sortowanie tabeli', 'Table sorting') }}</span>
+              <app-info-tooltip
+                [text]="i18n.pick(
+                  'Określa główne kryterium kolejności w tabeli sezonu: współczynnik punktów na mecz (WSP.W), suma punktów (PKT) lub ranking ELO.',
+                  'Determines the primary standings order: points per match (WIN RATIO), total points (PTS), or ELO rating.'
+                )"
+              />
+            </label>
+            <select
+              id="seasonFormTableSortSelect"
+              class="spoda-control"
+              name="seasonTableSortBy"
+              [ngModel]="tableSortBy()"
+              (ngModelChange)="tableSortBy.set($event)"
+              [disabled]="isFinished()"
+            >
+              <option value="WIN_RATIO">{{ i18n.pick('WSP.W — Skuteczność (domyślnie)', 'WIN RATIO — Points/match (default)') }}</option>
+              <option value="POINTS">{{ i18n.pick('PKT — Suma punktów', 'POINTS — Total points') }}</option>
+              <option value="ELO">{{ i18n.pick('ELO — Ranking ELO', 'ELO — ELO rating') }}</option>
+            </select>
+          </div>
+
           @if (isFinished()) {
           <div class="spoda-field">
             <label class="spoda-label" for="seasonFormEndDateInput">{{ i18n.pick('Data zakończenia', 'End date') }}</label>

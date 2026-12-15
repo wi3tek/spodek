@@ -23,6 +23,7 @@ export interface AuthResponse {
   userId: string;
   email: string;
   name: string;
+  givenName?: string | null;
   role: string;
   plan: 'FREE' | 'PRO';
   onboardingCompleted: boolean;
@@ -32,6 +33,7 @@ export interface AuthResponse {
 }
 
 export interface OnboardingPayload {
+  nickname: string;
   playedBefore?: boolean;
   requestedPlayerAlias?: string;
   description?: string;
@@ -97,6 +99,7 @@ export class AuthService implements OnDestroy {
   public userId = signal<string | null>(null);
   public userEmail = signal<string | null>(null);
   public userName = signal<string | null>(null);
+  public welcomeGivenName = signal<string | null>(null);
   public userRole = signal<string | null>(null);
   public userPlan = signal<'FREE' | 'PRO'>('FREE');
   public onboardingCompleted = signal<boolean>(true);
@@ -336,6 +339,11 @@ export class AuthService implements OnDestroy {
     this.userId.set(res.userId ?? null);
     this.userEmail.set(res.email);
     this.userName.set(res.name);
+    if (res.onboardingCompleted) {
+      this.welcomeGivenName.set(null);
+    } else if (res.givenName && res.givenName.trim()) {
+      this.welcomeGivenName.set(res.givenName.trim());
+    }
     const normalizedRole = res.role === 'ROLE_PLAYER' ? 'ROLE_USER' : res.role || 'ROLE_USER';
     this.userRole.set(normalizedRole);
     this.userPlan.set(res.plan === 'PRO' ? 'PRO' : 'FREE');
@@ -483,6 +491,7 @@ export class AuthService implements OnDestroy {
     this.userId.set(null);
     this.userEmail.set(null);
     this.userName.set(null);
+    this.welcomeGivenName.set(null);
     this.userRole.set(null);
     this.userPlan.set('FREE');
     this.onboardingCompleted.set(true);

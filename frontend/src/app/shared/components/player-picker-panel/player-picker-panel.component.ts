@@ -59,7 +59,8 @@ export class PlayerPickerPanelComponent {
     return list.filter((p) => {
       const alias = (p.alias || '').toLowerCase();
       const leagueAlias = (p.leagueAlias || '').toLowerCase();
-      return alias.includes(q) || leagueAlias.includes(q);
+      const globalAlias = (p.globalAlias || '').toLowerCase();
+      return alias.includes(q) || leagueAlias.includes(q) || globalAlias.includes(q);
     });
   });
 

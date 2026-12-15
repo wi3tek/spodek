@@ -44,14 +44,19 @@ public class GoogleTokenVerifierService {
 
             String sub = jwt.getSubject();
             String email = jwt.getClaimAsString("email");
-            String name = jwt.getClaimAsString("name");
+            String givenName = jwt.getClaimAsString("given_name");
             String picture = jwt.getClaimAsString("picture");
 
             if (sub == null || sub.isBlank() || email == null || email.isBlank()) {
                 throw new IllegalArgumentException("Brak wymaganych danych użytkownika w tokenie Google.");
             }
 
-            return new GoogleUserInfo(sub, email.trim().toLowerCase(), name, picture);
+            String normalizedEmail = email.trim().toLowerCase();
+            String safeGivenName = (givenName != null && !givenName.isBlank())
+                    ? givenName.trim()
+                    : normalizedEmail.substring(0, normalizedEmail.indexOf('@') > 0 ? normalizedEmail.indexOf('@') : normalizedEmail.length());
+
+            return new GoogleUserInfo(sub, normalizedEmail, safeGivenName, picture);
         } catch (JwtException ex) {
             throw new IllegalArgumentException("Nieprawidłowy lub wygasły token Google.");
         }
@@ -71,5 +76,5 @@ public class GoogleTokenVerifierService {
         return decoder;
     }
 
-    public record GoogleUserInfo(String sub, String email, String name, String pictureUrl) {}
+    public record GoogleUserInfo(String sub, String email, String givenName, String pictureUrl) {}
 }

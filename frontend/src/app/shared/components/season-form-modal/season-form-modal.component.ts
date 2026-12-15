@@ -11,8 +11,9 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { League, LeagueMatchFormat } from '../../../core/models/league.model';
-import { Season } from '../../../core/models/season.model';
+import { Season, SeasonTableSortBy } from '../../../core/models/season.model';
 import { CommonService } from '../../../core/services/common.service';
+import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { EditorCandidate, SeasonService } from '../../../core/services/season.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -29,6 +30,7 @@ import { SpodaIconComponent } from '../spoda-icon/spoda-icon.component';
 export class SeasonFormModalComponent implements OnInit {
   private seasonService = inject(SeasonService);
   private toast = inject(ToastService);
+  private confirmDialog = inject(ConfirmDialogService);
   public commonService = inject(CommonService);
   public i18n = inject(I18nService);
 
@@ -47,6 +49,8 @@ export class SeasonFormModalComponent implements OnInit {
 
   name = signal('');
   matchFormat = signal<LeagueMatchFormat>('TWO_VS_TWO');
+  tableSortBy = signal<SeasonTableSortBy>('WIN_RATIO');
+  private initialTableSortBy = signal<SeasonTableSortBy>('WIN_RATIO');
   minPlayerMatchAmount = signal<number | string>(10);
   logoUrl = signal('');
   uniqueTeams = signal(true);
@@ -69,6 +73,10 @@ export class SeasonFormModalComponent implements OnInit {
     if (current) {
       this.name.set(current.name ?? '');
       this.matchFormat.set(current.matchFormat === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO');
+      const resolvedSort: SeasonTableSortBy =
+        current.tableSortBy === 'POINTS' || current.tableSortBy === 'ELO' ? current.tableSortBy : 'WIN_RATIO';
+      this.tableSortBy.set(resolvedSort);
+      this.initialTableSortBy.set(resolvedSort);
       this.minPlayerMatchAmount.set(current.minPlayerMatchAmount ?? 0);
       this.logoUrl.set((current.logoUrl || current.image || '').trim());
       this.uniqueTeams.set(current.uniqueTeams ?? true);
@@ -138,7 +146,7 @@ export class SeasonFormModalComponent implements OnInit {
     }
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     if (this.saving() || this.deleting()) return;
 
     const trimmedName = this.name().trim();
@@ -168,8 +176,22 @@ export class SeasonFormModalComponent implements OnInit {
       return;
     }
 
-    this.saving.set(true);
     const current = this.season();
+
+    if (current?.id && current.hasPlayedMatches && this.tableSortBy() !== this.initialTableSortBy()) {
+      const confirmed = await this.confirmDialog.confirm({
+        title: this.i18n.pick('Zmiana sortowania tabeli', 'Change table sorting'),
+        message: this.i18n.pick(
+          'Zmiana kryterium natychmiast przeliczy kolejność miejsc w tabeli sezonu.',
+          'Changing the sorting criterion will immediately recalculate the season standings order.',
+        ),
+        confirmText: this.i18n.pick('Zmień i zapisz', 'Change & save'),
+        variant: 'primary',
+      });
+      if (!confirmed) return;
+    }
+
+    this.saving.set(true);
 
     if (current?.id) {
       const payload: Season = {
@@ -180,6 +202,7 @@ export class SeasonFormModalComponent implements OnInit {
         image: unifiedLogo,
         uniqueTeams: this.uniqueTeams(),
         matchFormat: this.matchFormat(),
+        tableSortBy: this.tableSortBy(),
         status: this.status(),
         endDate: this.endDate() as unknown as string,
         editorUserIds: this.editorUserIds(),
@@ -209,6 +232,7 @@ export class SeasonFormModalComponent implements OnInit {
       minPlayerMatchAmount: minMatches,
       uniqueTeams: this.uniqueTeams(),
       matchFormat: this.matchFormat(),
+      tableSortBy: this.tableSortBy(),
       matchmakingMode: 'FAIR_MIX',
       status: 'ACTIVE',
     };

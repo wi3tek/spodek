@@ -881,7 +881,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
       .updateAttendance(this.seasonId(), this.activeMatchweek(), this.presentPlayerIds())
       .subscribe({
         next: () => {
-          if (this.presentPlayerIds().length >= 4) this.generateSuggestions();
+          if (this.presentPlayerIds().length >= this.minPlayersForSuggestions()) this.generateSuggestions();
           else this.allSuggestedMatches.set([]);
         },
       });

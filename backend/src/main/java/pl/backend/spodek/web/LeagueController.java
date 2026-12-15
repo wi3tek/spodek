@@ -139,6 +139,27 @@ public class LeagueController {
         return leagueService.unhideLeague(leagueId);
     }
 
+    @GetMapping("/{leagueId}/my-alias")
+    public LeaguePlayerAliasService.MyLeagueAliasInfo getMyLeagueAlias(@PathVariable String leagueId) {
+        return leaguePlayerAliasService.getMyAlias(accessService.getCurrentUser(), leagueId);
+    }
+
+    @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
+    @PutMapping("/{leagueId}/my-alias")
+    public LeaguePlayerAliasService.MyLeagueAliasInfo setMyLeagueAlias(
+            @PathVariable String leagueId,
+            @Valid @RequestBody LeaguePlayerAliasRequest request
+    ) {
+        return leaguePlayerAliasService.setMyAlias(accessService.getCurrentUser(), leagueId, request.leagueAlias());
+    }
+
+    @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
+    @DeleteMapping("/{leagueId}/my-alias")
+    public ResponseEntity<Void> removeMyLeagueAlias(@PathVariable String leagueId) {
+        leaguePlayerAliasService.removeMyAlias(accessService.getCurrentUser(), leagueId);
+        return ResponseEntity.noContent().build();
+    }
+
     @CacheEvict(value = "leagueGlobalTable", key = "#leagueId")
     @PutMapping("/{leagueId}/players/{playerId}/alias")
     public Map<String, String> setLeaguePlayerAlias(

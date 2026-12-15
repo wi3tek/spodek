@@ -5,6 +5,7 @@ import {
   League,
   LeagueAddablePlayer,
   LeaguePlayerEntry,
+  MyLeagueAliasInfo,
   PagedResponse,
   SharedLeaguePreview,
 } from '../models/league.model';
@@ -184,6 +185,25 @@ export class LeagueService {
     return this.http.put<Record<string, string>>(
       `${this.apiUrl}/${leagueId}/team-aliases/${teamId}`,
       { alias },
+    );
+  }
+
+  getMyLeagueAlias(leagueId: string): Observable<MyLeagueAliasInfo> {
+    return this.http.get<MyLeagueAliasInfo>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/my-alias`,
+    );
+  }
+
+  setMyLeagueAlias(leagueId: string, leagueAlias: string): Observable<MyLeagueAliasInfo> {
+    return this.http.put<MyLeagueAliasInfo>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/my-alias`,
+      { leagueAlias },
+    );
+  }
+
+  removeMyLeagueAlias(leagueId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.apiUrl}/${encodeURIComponent(leagueId)}/my-alias`,
     );
   }
 }

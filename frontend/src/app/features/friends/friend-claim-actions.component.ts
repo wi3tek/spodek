@@ -1,5 +1,6 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { PlayerClaimService } from '../../core/services/player-claim.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -34,10 +35,56 @@ import { ManagedGuest } from '../../core/models/player-claim.model';
           <ul class="fca-list">
             @for (g of guests(); track g.id) {
               <li>
-                <span>{{ g.alias }} <small>({{ g.matchesCount }} {{ i18n.pick('meczów', 'matches') }})</small></span>
-                <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="send(g)">
-                  {{ mode() === 'push' ? i18n.pick('Zaproś do przejęcia', 'Invite to claim') : i18n.pick('To ja – poproś o przejęcie', 'That is me – request claim') }}
-                </button>
+                <div class="fca-row">
+                  <span>{{ g.alias }} <small>({{ g.matchesCount }} {{ i18n.pick('meczów', 'matches') }})</small></span>
+                  @if (mode() === 'push') {
+                    <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="sendPush(g)">
+                      {{ i18n.pick('Zaproś do przejęcia', 'Invite to claim') }}
+                    </button>
+                  } @else {
+                    <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="startPull(g)">
+                      {{ i18n.pick('To ja – poproś o przejęcie', 'That is me – request claim') }}
+                    </button>
+                  }
+                </div>
+                @if (mode() === 'pull' && pendingPullGuest()?.id === g.id) {
+                  <div class="fca-pull-choice">
+                    <label class="fca-radio">
+                      <input
+                        type="radio"
+                        name="pullAliasChoice"
+                        value="guest"
+                        [checked]="pullNameChoice() === 'guest'"
+                        (change)="pullNameChoice.set('guest')"
+                      />
+                      <span>
+                        {{ i18n.pick('Przejmij nazwę gościa (zalecane):', 'Keep guest name (recommended):') }}
+                        <strong>{{ g.alias }}</strong>
+                      </span>
+                    </label>
+                    <label class="fca-radio">
+                      <input
+                        type="radio"
+                        name="pullAliasChoice"
+                        value="claimant"
+                        [checked]="pullNameChoice() === 'claimant'"
+                        (change)="pullNameChoice.set('claimant')"
+                      />
+                      <span>
+                        {{ i18n.pick('Zostań przy mojej obecnej nazwie:', 'Keep my current name:') }}
+                        <strong>{{ auth.userName() }}</strong>
+                      </span>
+                    </label>
+                    <div class="fca-pull-actions">
+                      <button type="button" class="btn btn--secondary btn--sm" [disabled]="busy()" (click)="pendingPullGuest.set(null)">
+                        {{ i18n.t('common.cancel') }}
+                      </button>
+                      <button type="button" class="btn btn--primary btn--sm" [disabled]="busy()" (click)="confirmPull(g)">
+                        {{ i18n.pick('Wyślij prośbę', 'Send request') }}
+                      </button>
+                    </div>
+                  </div>
+                }
               </li>
             }
           </ul>
@@ -49,12 +96,17 @@ import { ManagedGuest } from '../../core/models/player-claim.model';
     .fca { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
     .fca-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
     .fca-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-    .fca-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fca-list li { display: flex; flex-direction: column; gap: 6px; }
+    .fca-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fca-pull-choice { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: var(--surface-bg); border: 1px solid var(--border-color); font-size: .82rem; }
+    .fca-radio { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .fca-pull-actions { display: flex; justify-content: flex-end; gap: 6px; }
     .fca-muted { margin: 0; font-size: .85rem; opacity: .7; }
   `],
 })
 export class FriendClaimActionsComponent {
   readonly i18n = inject(I18nService);
+  readonly auth = inject(AuthService);
   private readonly claims = inject(PlayerClaimService);
   private readonly toast = inject(ToastService);
 
@@ -64,13 +116,17 @@ export class FriendClaimActionsComponent {
   readonly guests = signal<ManagedGuest[]>([]);
   readonly loading = signal(false);
   readonly busy = signal(false);
+  readonly pendingPullGuest = signal<ManagedGuest | null>(null);
+  readonly pullNameChoice = signal<'guest' | 'claimant'>('guest');
 
   toggle(next: 'push' | 'pull'): void {
     if (this.mode() === next) {
       this.mode.set(null);
+      this.pendingPullGuest.set(null);
       return;
     }
     this.mode.set(next);
+    this.pendingPullGuest.set(null);
     this.guests.set([]);
     this.loading.set(true);
     const source = next === 'push' ? this.claims.getManagedGuests() : this.claims.getFriendGuests(this.friendUserId());
@@ -83,14 +139,28 @@ export class FriendClaimActionsComponent {
     });
   }
 
-  send(guest: ManagedGuest): void {
+  sendPush(guest: ManagedGuest): void {
+    this.submit(this.claims.pushClaim(guest.id, this.friendUserId()));
+  }
+
+  startPull(guest: ManagedGuest): void {
+    this.pullNameChoice.set('guest');
+    this.pendingPullGuest.set(guest);
+  }
+
+  confirmPull(guest: ManagedGuest): void {
+    const chosenAlias = this.pullNameChoice() === 'claimant'
+      ? (this.auth.userName() || guest.alias)
+      : guest.alias;
+    this.submit(this.claims.pullClaim(guest.id, chosenAlias));
+  }
+
+  private submit(request: ReturnType<PlayerClaimService['pullClaim']>): void {
     this.busy.set(true);
-    const request = this.mode() === 'push'
-      ? this.claims.pushClaim(guest.id, this.friendUserId())
-      : this.claims.pullClaim(guest.id);
     request.subscribe({
       next: () => {
         this.busy.set(false);
+        this.pendingPullGuest.set(null);
         this.mode.set(null);
         this.toast.show(this.i18n.pick('Prośba wysłana (ważna 7 dni)', 'Request sent (valid for 7 days)'), 'success');
       },

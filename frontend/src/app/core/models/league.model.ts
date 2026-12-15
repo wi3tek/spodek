@@ -50,6 +50,14 @@ export interface LeaguePlayerEntry {
   verifiedAccount?: boolean;
   managedByAlias?: string | null;
   inheritedGuest?: boolean;
+  globalAlias?: string | null;
+}
+
+export interface MyLeagueAliasInfo {
+  playerId: string;
+  globalAlias: string;
+  leagueAlias?: string | null;
+  effectiveAlias: string;
 }
 
 export interface LeagueAddablePlayer {

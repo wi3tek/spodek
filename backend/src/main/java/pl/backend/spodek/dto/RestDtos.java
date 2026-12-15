@@ -140,7 +140,8 @@ public final class RestDtos {
             @Size(max = 100) Set<String> editorUserIds,
             @Size(max = 20) String competitionType,
             @Valid CupConfigDto cupConfig,
-            @Size(max = 20) String matchFormat
+            @Size(max = 20) String matchFormat,
+            @Size(max = 20) String tableSortBy
     ) {}
 
     public record SeasonResponse(
@@ -163,6 +164,7 @@ public final class RestDtos {
             LocalDateTime lastMatchAt,
             String competitionType,
             String matchFormat,
+            String tableSortBy,
             CupConfigDto cupConfig,
             boolean hasPlayedMatches,
             String cupChampionName,

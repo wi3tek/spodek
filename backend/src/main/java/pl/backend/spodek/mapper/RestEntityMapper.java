@@ -33,6 +33,7 @@ public interface RestEntityMapper {
     @Mapping(target = "matchmakingMode", expression = "java(season.getEffectiveMatchmakingMode())")
     @Mapping(target = "competitionType", expression = "java(season.getEffectiveCompetitionType())")
     @Mapping(target = "matchFormat", expression = "java(season.getEffectiveMatchFormat().name())")
+    @Mapping(target = "tableSortBy", expression = "java(season.getEffectiveTableSortBy())")
     @Mapping(target = "hasPlayedMatches", constant = "false")
     @Mapping(target = "cupChampionName", ignore = true)
     @Mapping(target = "cupPlayerChampionId", ignore = true)

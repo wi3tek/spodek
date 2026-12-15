@@ -73,8 +73,13 @@ public class CommentaryInsightsService {
                 : homeIds.size() + "v" + awayIds.size();
 
         Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
+        boolean isolateByFormat = "1v1".equals(format) || "2v2".equals(format);
+        int expectedSideSize = homeIds.size();
         List<Match> finishedMatches = matchRepository.findByLeagueIdAndFinished(leagueId, true).stream()
                 .filter(Match::isFinished)
+                .filter(m -> !isolateByFormat
+                        || (extractSidePlayerIds(m.getHomeSide()).size() == expectedSideSize
+                        && extractSidePlayerIds(m.getAwaySide()).size() == expectedSideSize))
                 .sorted(Comparator
                         .comparing(Match::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(Match::getId, Comparator.nullsLast(Comparator.naturalOrder())))

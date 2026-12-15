@@ -12,8 +12,14 @@ public record MatchContext(
         Map<String, PlayerContext> contextMap,
         String matchmakingMode
 ) {
+    public boolean isOneVsOne() {
+        return home2 == null && away2 == null;
+    }
+
     public List<PlayerContext> getAllPlayers() {
-        return List.of(home1, home2, away1, away2);
+        return isOneVsOne()
+                ? List.of(home1, away1)
+                : List.of(home1, home2, away1, away2);
     }
 
     public String getEffectiveMode() {

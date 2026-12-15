@@ -46,8 +46,8 @@ public class PlayerClaimController {
     }
 
     @PostMapping("/{id}/swap")
-    public ClaimResponse swap(@PathVariable String id) {
-        return claimService.swap(id);
+    public ClaimResponse swap(@PathVariable String id, @Valid @RequestBody(required = false) AcceptClaimRequest request) {
+        return claimService.swap(id, request != null ? request.chosenAlias() : null);
     }
 
     @PostMapping("/{id}/reject")

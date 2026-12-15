@@ -179,7 +179,7 @@ interface UnmatchedCsvRow {
   searchQuery: string;
 }
 
-type CupWizardStep = 'basics' | 'pool' | 'rules' | 'allocation';
+type CupWizardStep = 'basics' | 'pool' | 'pairing' | 'rules' | 'allocation';
 type CupAllocationMethod = 'MANUAL' | 'RANDOM' | 'POTS';
 type CupPotSortCriterion = 'SOURCE_RANK' | 'WIN_RATIO' | 'ELO';
 type PlayerImportSource = 'LEAGUE' | 'SEASON' | 'CUP';
@@ -301,14 +301,34 @@ export class CupFormModalComponent implements OnInit {
   readonly poolNeedsWarningBadge = computed<boolean>(() => {
     const target = this.targetParticipantsCount();
     if (target === null) return false;
-    return this.totalPoolCount() !== target && !this.poolSizeConfirmed();
+    const currentUnits = this.isTwoVsTwoParticipants() ? this.expectedPairsCount() : this.totalPoolCount();
+    return currentUnits !== target && !this.poolSizeConfirmed();
   });
 
   readonly canProceedFromBasics = computed(() => this.name().trim().length > 0);
 
   readonly canProceedFromPool = computed(() => {
+    if (this.isTwoVsTwoParticipants()) {
+      const count = this.selectedSinglePlayerIds().length;
+      if (count < 4 || count % 2 !== 0) return false;
+      const target = this.targetParticipantsCount();
+      if (target !== null && count !== target * 2) return false;
+      return true;
+    }
     if (this.poolEntries().length < 2) return false;
     if (this.targetParticipantsCount() !== null && !this.isPoolComplete()) return false;
+    return true;
+  });
+
+  readonly canProceedFromPairing = computed(() => {
+    if (!this.isTwoVsTwoParticipants()) return true;
+    const expectedPairs = this.expectedPairsCount();
+    if (expectedPairs < 2) return false;
+    if (this.unpairedPlayerIds().length > 0) return false;
+    if (this.poolEntries().length !== expectedPairs) return false;
+    if (this.poolEntries().some((e) => (e.playerIds?.length ?? 0) !== 2)) return false;
+    const target = this.targetParticipantsCount();
+    if (target !== null && this.poolEntries().length !== target) return false;
     return true;
   });
 
@@ -399,6 +419,10 @@ export class CupFormModalComponent implements OnInit {
 
   // KROK 2: Wspólna pula uczestników
   poolEntries = signal<CupEntry[]>([]);
+  selectedSinglePlayerIds = signal<string[]>([]);
+  candidateMetricsByPlayerId = signal<Record<string, ImportedPlayerCandidate>>({});
+  draggedPairingPlayerId = signal<string | null>(null);
+  dragOverPairingPlayerId = signal<string | null>(null);
   poolTeamSearchQuery = signal('');
   poolTeamCategory = signal<TeamCategoryFilter>('ALL');
   poolTeamCountry = signal<string>('ALL');
@@ -553,6 +577,30 @@ export class CupFormModalComponent implements OnInit {
     if (fmt === 'TWO_VS_TWO') return 2;
     return Math.max(1, this.league()?.maxPlayersPerSide ?? 2);
   });
+
+  readonly isTwoVsTwoParticipants = computed<boolean>(
+    () => this.bracketMode() === 'PARTICIPANTS' && this.cupMatchFormat() === 'TWO_VS_TWO',
+  );
+
+  readonly pairedPlayerIds = computed<Set<string>>(() => {
+    const ids = new Set<string>();
+    for (const e of this.poolEntries()) {
+      for (const pid of e.playerIds ?? []) {
+        if (pid) ids.add(pid);
+      }
+    }
+    return ids;
+  });
+
+  readonly unpairedPlayerIds = computed<string[]>(() => {
+    if (!this.isTwoVsTwoParticipants()) return [];
+    const paired = this.pairedPlayerIds();
+    return this.selectedSinglePlayerIds().filter((id) => !paired.has(id));
+  });
+
+  readonly expectedPairsCount = computed<number>(() =>
+    Math.floor(this.selectedSinglePlayerIds().length / 2),
+  );
 
   readonly addedTeamIds = computed<Set<string>>(() => {
     const ids = new Set<string>();
@@ -886,11 +934,26 @@ export class CupFormModalComponent implements OnInit {
       }
       return;
     }
-    if (!this.isEdit() && (step === 'rules' || step === 'allocation') && !this.canProceedFromPool()) {
+    if (!this.isEdit() && (step === 'pairing' || step === 'rules' || step === 'allocation') && !this.canProceedFromPool()) {
+      this.toast.show(
+        this.isTwoVsTwoParticipants()
+          ? this.i18n.pick(
+              'Wybierz parzystą liczbę graczy (min. 4) przed przejściem dalej.',
+              'Select an even number of players (min. 4) before continuing.',
+            )
+          : this.i18n.pick(
+              'Uzupełnij pulę uczestników (min. 2) przed przejściem dalej.',
+              'Complete participant pool (min. 2) before continuing.',
+            ),
+        'error',
+      );
+      return;
+    }
+    if (!this.isEdit() && this.isTwoVsTwoParticipants() && (step === 'rules' || step === 'allocation') && !this.canProceedFromPairing()) {
       this.toast.show(
         this.i18n.pick(
-          'Uzupełnij pulę uczestników (min. 2) przed przejściem dalej.',
-          'Complete participant pool (min. 2) before continuing.',
+          'Połącz wszystkich wybranych graczy w stałe pary 2v2 przed przejściem dalej.',
+          'Pair all selected players into fixed 2v2 duos before continuing.',
         ),
         'error',
       );
@@ -921,6 +984,8 @@ export class CupFormModalComponent implements OnInit {
     if (current === 'allocation') {
       this.activeSection.set('rules');
     } else if (current === 'rules') {
+      this.activeSection.set(this.isTwoVsTwoParticipants() ? 'pairing' : 'pool');
+    } else if (current === 'pairing') {
       this.activeSection.set('pool');
     } else if (current === 'pool') {
       this.activeSection.set('basics');
@@ -933,6 +998,8 @@ export class CupFormModalComponent implements OnInit {
     if (current === 'basics') {
       this.goToStep('pool');
     } else if (current === 'pool') {
+      this.goToStep(this.isTwoVsTwoParticipants() ? 'pairing' : 'rules');
+    } else if (current === 'pairing') {
       this.goToStep('rules');
     } else if (current === 'rules') {
       this.goToStep('allocation');
@@ -1041,6 +1108,13 @@ export class CupFormModalComponent implements OnInit {
       this.poolEntries.set(pooled);
       const sumSizes = clonedGroups.reduce((sum, g) => sum + (g.maxSize || 0), 0);
       this.plannedParticipantsCount.set(sumSizes > 0 ? sumSizes : cfg.knockoutTargetSize || 16);
+    }
+
+    if (this.isTwoVsTwoParticipants()) {
+      const singleIds = Array.from(
+        new Set(this.poolEntries().flatMap((e) => e.playerIds ?? []).filter(Boolean)),
+      );
+      this.selectedSinglePlayerIds.set(singleIds);
     }
   }
 
@@ -1177,7 +1251,9 @@ export class CupFormModalComponent implements OnInit {
   }
 
   confirmCurrentPoolCount(): void {
-    const count = Math.max(2, this.poolEntries().length);
+    const count = this.isTwoVsTwoParticipants()
+      ? Math.max(2, this.expectedPairsCount() || this.poolEntries().length)
+      : Math.max(2, this.poolEntries().length);
     this.targetParticipantsCount.set(null);
     this.poolSizeConfirmed.set(true);
     this.plannedParticipantsCount.set(count);
@@ -1243,16 +1319,57 @@ export class CupFormModalComponent implements OnInit {
   }
 
   onCupMatchFormatChange(format: LeagueMatchFormat): void {
-    this.cupMatchFormat.set(format === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO');
+    if (this.isStructureLocked()) return;
+    const nextFormat: LeagueMatchFormat = format === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO';
+    if (this.cupMatchFormat() === nextFormat) return;
+
+    this.cupMatchFormat.set(nextFormat);
     this.pendingPairPlayerIds.set([]);
     this.playerEloById.set({});
+
+    if (this.bracketMode() === 'PARTICIPANTS') {
+      if (nextFormat === 'TWO_VS_TWO') {
+        const existingPlayerIds = Array.from(
+          new Set(this.poolEntries().flatMap((e) => e.playerIds ?? []).filter(Boolean)),
+        );
+        this.selectedSinglePlayerIds.set(existingPlayerIds);
+        this.poolEntries.set([]);
+        this.potByEntryId.set({});
+        this.drawnPots.set([]);
+      } else {
+        this.selectedSinglePlayerIds.set([]);
+        if (this.poolEntries().some((e) => (e.playerIds?.length ?? 0) !== 1)) {
+          this.clearPool();
+        }
+      }
+      if (this.activeSection() === 'pairing') {
+        this.activeSection.set('pool');
+      }
+    }
   }
 
-  onBracketModeChange(mode: CupBracketMode): void {
+  async onBracketModeChange(mode: CupBracketMode): Promise<void> {
+    if (this.isStructureLocked() || this.bracketMode() === mode) return;
+    if (this.poolEntries().length > 0 || this.selectedSinglePlayerIds().length > 0) {
+      const confirmed = await this.confirmDialog.confirm({
+        title: this.i18n.pick('Zmiana kategorii turnieju', 'Change tournament category'),
+        message: this.i18n.pick(
+          'Zmiana kategorii turnieju wyczyści obecną listę wybranych uczestników/drużyn z Kroku 2. Kontynuować?',
+          'Changing the tournament category will clear the current list of selected participants/teams from Step 2. Continue?',
+        ),
+        confirmText: this.i18n.pick('Zmień i wyczyść listę', 'Change & clear list'),
+        variant: 'danger',
+      });
+      if (!confirmed) return;
+      this.clearPool();
+    }
     this.bracketMode.set(mode);
     this.playerTableEnabled.set(mode === 'CLUB_TEAMS');
     this.pendingPairPlayerIds.set([]);
     this.importCandidates.set([]);
+    if (this.activeSection() === 'pairing') {
+      this.activeSection.set('pool');
+    }
   }
 
   onKnockoutTargetSizeChange(rawSize: number | string): void {
@@ -1754,6 +1871,13 @@ export class CupFormModalComponent implements OnInit {
   }
 
   importCandidateToPool(candidate: ImportedPlayerCandidate): void {
+    this.candidateMetricsByPlayerId.update((map) => ({ ...map, [candidate.playerId]: candidate }));
+
+    if (this.isTwoVsTwoParticipants()) {
+      this.toggleSinglePlayerInPool(candidate.playerId, true);
+      return;
+    }
+
     if (this.assignedPlayerIds().has(candidate.playerId)) return;
 
     if (this.playersPerSide() === 1) {
@@ -1785,6 +1909,34 @@ export class CupFormModalComponent implements OnInit {
   }
 
   importAllCandidatesToPool(): void {
+    const metricsPatch: Record<string, ImportedPlayerCandidate> = {};
+    for (const c of this.importCandidates()) {
+      metricsPatch[c.playerId] = c;
+    }
+    this.candidateMetricsByPlayerId.update((map) => ({ ...map, ...metricsPatch }));
+
+    if (this.isTwoVsTwoParticipants()) {
+      const selected = new Set(this.selectedSinglePlayerIds());
+      const available = this.importCandidates().filter((c) => !selected.has(c.playerId));
+      if (available.length === 0) return;
+      const targetLimit = this.targetParticipantsCount() !== null ? this.targetParticipantsCount()! * 2 : null;
+      const addedIds: string[] = [];
+      for (const c of available) {
+        if (targetLimit !== null && selected.size + addedIds.length >= targetLimit) break;
+        addedIds.push(c.playerId);
+      }
+      if (addedIds.length > 0) {
+        this.selectedSinglePlayerIds.update((list) => [...list, ...addedIds]);
+        this.toast.show(
+          this.i18n.pick(
+            `Dodano ${addedIds.length} graczy do puli.`,
+            `Added ${addedIds.length} players to pool.`,
+          ),
+        );
+      }
+      return;
+    }
+
     const available = this.importCandidates().filter((c) => !this.assignedPlayerIds().has(c.playerId));
     if (available.length === 0) return;
 
@@ -1865,6 +2017,7 @@ export class CupFormModalComponent implements OnInit {
 
   clearPool(): void {
     this.activePlayerPickerEntryId.set(null);
+    this.selectedSinglePlayerIds.set([]);
     this.poolEntries.set([]);
     this.pendingPairPlayerIds.set([]);
     this.potByEntryId.set({});
@@ -1872,6 +2025,169 @@ export class CupFormModalComponent implements OnInit {
     this.drawWarning.set(null);
     this.unmatchedRows.set([]);
     this.resetAllocation();
+  }
+
+  // ==================== KROK 2 & 3 (2v2): POJEDYNCZY GRACZE I PAROWANIE ====================
+
+  toggleSinglePlayerInPool(playerId: string, selected: boolean): void {
+    if (!playerId) return;
+    if (selected) {
+      if (this.selectedSinglePlayerIds().includes(playerId)) return;
+      const target = this.targetParticipantsCount();
+      if (target !== null && this.selectedSinglePlayerIds().length >= target * 2) {
+        this.toast.show(
+          this.i18n.pick(
+            `Osiągnięto limit graczy wymuszony przez szablon (${target * 2}).`,
+            `Reached template player limit (${target * 2}).`,
+          ),
+          'error',
+        );
+        return;
+      }
+      this.selectedSinglePlayerIds.update((list) => [...list, playerId]);
+    } else {
+      this.removeSinglePlayerFromPool(playerId);
+    }
+  }
+
+  removeSinglePlayerFromPool(playerId: string): void {
+    this.selectedSinglePlayerIds.update((list) => list.filter((id) => id !== playerId));
+    this.pendingPairPlayerIds.update((list) => list.filter((id) => id !== playerId));
+    const affectedPairs = this.poolEntries().filter((e) => (e.playerIds ?? []).includes(playerId));
+    for (const pair of affectedPairs) {
+      this.removePoolEntry(pair.entryId);
+    }
+  }
+
+  private buildPairCupEntry(p1Id: string, p2Id: string, groupOrder: number): CupEntry {
+    const metricsMap = this.candidateMetricsByPlayerId();
+    const byId = new Map(this.importCandidates().map((c) => [c.playerId, c]));
+    const m1 = metricsMap[p1Id] ?? byId.get(p1Id);
+    const m2 = metricsMap[p2Id] ?? byId.get(p2Id);
+
+    const avgOrNull = (v1?: number | null, v2?: number | null): number | null => {
+      if (v1 == null && v2 == null) return null;
+      if (v1 != null && v2 != null) return Number(((v1 + v2) / 2).toFixed(2));
+      return v1 ?? v2 ?? null;
+    };
+
+    return {
+      entryId: this.generateEntryId(),
+      teamId: null,
+      displayName: `${this.getPlayerAliasById(p1Id)} / ${this.getPlayerAliasById(p2Id)}`,
+      playerIds: [p1Id, p2Id],
+      seed: null,
+      groupOrder,
+      sourceRank: avgOrNull(m1?.sourceRank, m2?.sourceRank),
+      sourceWinRatio: avgOrNull(m1?.sourceWinRatio, m2?.sourceWinRatio),
+      sourcePoints: avgOrNull(m1?.sourcePoints, m2?.sourcePoints),
+    };
+  }
+
+  onPairingPlayerClick(playerId: string): void {
+    if (this.pairedPlayerIds().has(playerId)) return;
+    const current = this.pendingPairPlayerIds();
+    if (current.includes(playerId)) {
+      this.pendingPairPlayerIds.set(current.filter((id) => id !== playerId));
+      return;
+    }
+    if (current.length === 0) {
+      this.pendingPairPlayerIds.set([playerId]);
+      return;
+    }
+    this.pairTwoPlayers(current[0], playerId);
+    this.pendingPairPlayerIds.set([]);
+  }
+
+  onPairingDragStart(event: DragEvent, playerId: string): void {
+    this.draggedPairingPlayerId.set(playerId);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', playerId);
+    }
+  }
+
+  onPairingChipDragOver(event: DragEvent, targetPlayerId: string): void {
+    const dragged = this.draggedPairingPlayerId();
+    if (!dragged || dragged === targetPlayerId) return;
+    event.preventDefault();
+    this.dragOverPairingPlayerId.set(targetPlayerId);
+  }
+
+  onPairingChipDrop(event: DragEvent, targetPlayerId: string): void {
+    event.preventDefault();
+    const dragged = this.draggedPairingPlayerId() || event.dataTransfer?.getData('text/plain') || '';
+    this.draggedPairingPlayerId.set(null);
+    this.dragOverPairingPlayerId.set(null);
+    if (!dragged || dragged === targetPlayerId) return;
+    if (this.pairedPlayerIds().has(dragged) || this.pairedPlayerIds().has(targetPlayerId)) return;
+    this.pairTwoPlayers(dragged, targetPlayerId);
+    this.pendingPairPlayerIds.set([]);
+  }
+
+  pairTwoPlayers(p1Id: string, p2Id: string): void {
+    if (!p1Id || !p2Id || p1Id === p2Id) return;
+    if (this.pairedPlayerIds().has(p1Id) || this.pairedPlayerIds().has(p2Id)) return;
+    const entry = this.buildPairCupEntry(p1Id, p2Id, this.poolEntries().length + 1);
+    this.poolEntries.update((list) => [...list, entry]);
+  }
+
+  breakPairEntry(entryId: string): void {
+    this.removePoolEntry(entryId);
+  }
+
+  clearAllPairs(): void {
+    this.poolEntries.set([]);
+    this.pendingPairPlayerIds.set([]);
+    this.potByEntryId.set({});
+    this.drawnPots.set([]);
+    this.drawWarning.set(null);
+    this.resetAllocation();
+  }
+
+  pairAllRandomly(): void {
+    const players = this.shuffleArray([...this.selectedSinglePlayerIds()]);
+    if (players.length < 4 || players.length % 2 !== 0) return;
+
+    this.clearAllPairs();
+    const nextPairs: CupEntry[] = [];
+    for (let i = 0; i + 1 < players.length; i += 2) {
+      nextPairs.push(this.buildPairCupEntry(players[i], players[i + 1], nextPairs.length + 1));
+    }
+    this.poolEntries.set(nextPairs);
+    this.toast.show(
+      this.i18n.pick(
+        `Wylosowano ${nextPairs.length} par 2v2.`,
+        `Randomly paired ${nextPairs.length} 2v2 duos.`,
+      ),
+    );
+  }
+
+  pairByEloBuckets(): void {
+    const players = [...this.selectedSinglePlayerIds()];
+    if (players.length < 4 || players.length % 2 !== 0) return;
+
+    this.ensurePlayerEloLoaded((eloMap) => {
+      const sorted = [...players].sort((a, b) => (eloMap[b] ?? 1000) - (eloMap[a] ?? 1000));
+      const half = sorted.length / 2;
+      const strongBucket = sorted.slice(0, half);
+      const weakBucket = sorted.slice(half);
+
+      this.clearAllPairs();
+      const nextPairs: CupEntry[] = [];
+      for (let i = 0; i < half; i++) {
+        const strongId = strongBucket[i];
+        const weakId = weakBucket[half - 1 - i];
+        nextPairs.push(this.buildPairCupEntry(strongId, weakId, nextPairs.length + 1));
+      }
+      this.poolEntries.set(nextPairs);
+      this.toast.show(
+        this.i18n.pick(
+          `Utworzono ${nextPairs.length} zbalansowanych par wg koszyków ELO.`,
+          `Created ${nextPairs.length} balanced duos by ELO buckets.`,
+        ),
+      );
+    });
   }
 
   excludedPlayerIdsForEntry(entryId: string): string[] {
@@ -3098,6 +3414,19 @@ export class CupFormModalComponent implements OnInit {
     }
 
     const isPreDraw = this.liveDrawPending() && this.stageStructure() !== 'SWISS_PLUS_BRACKET';
+    if (this.isTwoVsTwoParticipants()) {
+      if (!this.canProceedFromPool()) {
+        errors.entries = this.i18n.pick(
+          'Wybierz parzystą liczbę graczy (min. 4) w Kroku 2.',
+          'Select an even number of players (min. 4) in Step 2.',
+        );
+      } else if (!this.canProceedFromPairing()) {
+        errors.entries = this.i18n.pick(
+          'Połącz wszystkich wybranych graczy w stałe pary 2v2 w Kroku Parowanie.',
+          'Pair all selected players into fixed 2v2 duos in the Pairing step.',
+        );
+      }
+    }
     const plan = this.qualificationPlan();
     let qualificationErrorInRules = false;
     if (this.stageStructure() === 'BRACKET_ONLY') {
@@ -3137,6 +3466,8 @@ export class CupFormModalComponent implements OnInit {
         this.activeSection.set('basics');
       } else if (!this.canProceedFromPool() || this.poolNeedsWarningBadge()) {
         this.activeSection.set('pool');
+      } else if (this.isTwoVsTwoParticipants() && !this.canProceedFromPairing()) {
+        this.activeSection.set('pairing');
       } else if (qualificationErrorInRules) {
         this.activeSection.set('rules');
       } else {

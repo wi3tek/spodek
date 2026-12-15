@@ -21,6 +21,9 @@ public class StreakRule implements MatchScoringRule {
                 case 2 -> context.away1();
                 default -> context.away2();
             };
+            if (p == null) {
+                continue;
+            }
             int played = p.getConsecutivePlayed();
             if (played == 1) penalty += s.getPlayedConsecutive().getLevel1();
             else if (played == 2) penalty += s.getPlayedConsecutive().getLevel2();

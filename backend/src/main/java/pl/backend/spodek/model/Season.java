@@ -57,6 +57,7 @@ public class Season extends BaseDocument {
 
     private String competitionType = COMPETITION_TYPE_SEASON; // "SEASON" | "CUP"
     private String matchFormat = LeagueMatchFormat.DEFAULT.name(); // "ONE_VS_ONE" | "TWO_VS_TWO"
+    private String tableSortBy = CupConfig.SORT_BY_WIN_RATIO; // "WIN_RATIO" | "POINTS" | "ELO"
     private CupConfig cupConfig;
 
     @Indexed
@@ -101,6 +102,12 @@ public class Season extends BaseDocument {
         if (MATCHMAKING_ROTATION_ONLY.equalsIgnoreCase(matchmakingMode)) return MATCHMAKING_ROTATION_ONLY;
         if (MATCHMAKING_BALANCED_ELO.equalsIgnoreCase(matchmakingMode)) return MATCHMAKING_BALANCED_ELO;
         return MATCHMAKING_FAIR_MIX;
+    }
+
+    public String getEffectiveTableSortBy() {
+        if (CupConfig.SORT_BY_POINTS.equalsIgnoreCase(tableSortBy)) return CupConfig.SORT_BY_POINTS;
+        if (CupConfig.SORT_BY_ELO.equalsIgnoreCase(tableSortBy)) return CupConfig.SORT_BY_ELO;
+        return CupConfig.SORT_BY_WIN_RATIO;
     }
 
     public Set<String> getEditorUserIdsSafe() {

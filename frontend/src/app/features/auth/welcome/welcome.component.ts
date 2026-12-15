@@ -15,31 +15,67 @@ import { I18nService } from '../../../core/services/i18n.service';
       <div class="welcome-card">
         <div class="welcome-header">
           <img src="/logo.png" alt="ŚPODA•FC" class="logo" />
-          <h1>{{ i18n.pick('Witaj w ŚPODA•FC,', 'Welcome to ŚPODA•FC,') }} {{ authService.userName() || i18n.pick('Graczu', 'Player') }}!</h1>
+          <h1>{{ i18n.pick('Witamy oficjalnie', 'Welcome officially') }}</h1>
           <p class="subtitle">
-            {{ i18n.pick(
-              'Twoje konto jest gotowe do gry. Oto najważniejsze informacje na start:',
-              'Your account is ready to play. Here is what you get to start:'
-            ) }}
+            {{ i18n.pick('Oficjalnie witamy w Śpoda•FC,', 'Officially welcome to Śpoda•FC,') }}
+            {{ authService.welcomeGivenName() || i18n.pick('Graczu', 'Player') }}!
           </p>
         </div>
 
+        <div class="nickname-section">
+          <label for="welcome-nickname">
+            {{ i18n.pick('Wybierz unikalny nick w aplikacji', 'Choose your unique in-app nickname') }}
+          </label>
+          <p class="privacy-note">
+            {{ i18n.pick(
+              'Ze względów prywatności nie korzystamy z Twojego nazwiska z Google. Wybierz unikalny nick widoczny w tabelach i meczach (możesz go później zmienić w profilu).',
+              'For privacy reasons, we do not use your Google last name. Choose a unique nickname shown in tables and matches (you can change it later in your profile).'
+            ) }}
+          </p>
+          <input
+            id="welcome-nickname"
+            type="text"
+            maxlength="40"
+            autocomplete="off"
+            [placeholder]="i18n.pick('np. KrólKanapy, Lewy99...', 'e.g. SofaKing, Striker99...')"
+            [ngModel]="nickname()"
+            (ngModelChange)="onNicknameChange($event)"
+            [class.spoda-control--error]="!!nicknameError()"
+            (keyup.enter)="submit()"
+          />
+          @if (nicknameError()) {
+            <span class="spoda-field-error">{{ nicknameError() }}</span>
+          }
+        </div>
+
         <div class="new-player-info">
-            <p>
+          <p class="info-heading">
+            {{ i18n.pick('Co dzieje się po zatwierdzeniu?', 'What happens after confirmation?') }}
+          </p>
+          <ul class="intro-list">
+            <li>
               @if (i18n.lang() === 'en') {
-                You immediately receive the <strong>Player</strong> role (FREE Account: your own player profile, playing in leagues, stats &amp; friends).
+                <strong>1:1 Player account:</strong> your own player profile is created with the <strong>Player</strong> role (FREE account).
               } @else {
-                Dostaniesz od razu rolę <strong>Gracz</strong> (Konto FREE: własny profil gracza, gra w ligach, statystyki i znajomi).
+                <strong>Konto gracza 1:1:</strong> utworzymy Twój własny profil gracza z rolą <strong>Gracz</strong> (konto FREE).
               }
-            </p>
-            <p class="muted">
+            </li>
+            <li>
               @if (i18n.lang() === 'en') {
-                Played before as a couch guest? Ask your friend (the guest’s manager) to transfer that profile to your account in the app (<strong>Friends</strong> / <strong>Profile</strong>).
+                <strong>Ready for leagues:</strong> join leagues, track match history, ELO rating, stats &amp; friends.
               } @else {
-                Grałeś wcześniej jako gość na kanapie? Poproś znajomego (opiekuna gościa) o przekazanie tego profilu na Twoje konto w aplikacji (<strong>Znajomi</strong> / <strong>Profil</strong>).
+                <strong>Gra w ligach:</strong> możesz dołączać do lig, zbierać statystyki, historię meczów i zapraszać znajomych.
               }
-            </p>
-          </div>
+            </li>
+            <li>
+              @if (i18n.lang() === 'en') {
+                <strong>Claim a couch guest:</strong> played before as a guest? Ask your friend (the guest’s manager) to transfer that profile in <strong>Friends</strong> / <strong>Profile</strong>.
+              } @else {
+                <strong>Przejęcie gościa kanapowego:</strong> grałeś wcześniej u znajomego? Poproś opiekuna gościa o przekazanie profilu w zakładce <strong>Znajomi</strong> / <strong>Profil</strong>.
+              }
+            </li>
+          </ul>
+        </div>
 
         @if (errorMsg()) {
           <div class="error-box">{{ errorMsg() }}</div>
@@ -48,7 +84,7 @@ import { I18nService } from '../../../core/services/i18n.service';
         <div class="actions">
           <button
             class="btn-submit"
-            [disabled]="isSubmitting()"
+            [disabled]="isSubmitting() || nickname().trim().length < 2"
             (click)="submit()"
           >
             {{
@@ -97,7 +133,36 @@ import { I18nService } from '../../../core/services/i18n.service';
       .subtitle {
         margin: 0;
         color: var(--text-muted);
-        font-size: 0.95rem;
+        font-size: 0.96rem;
+        font-weight: 600;
+      }
+      .nickname-section {
+        margin-top: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .privacy-note {
+        margin: 0 0 4px;
+        font-size: 0.84rem;
+        color: var(--text-muted);
+        line-height: 1.45;
+      }
+      .info-heading {
+        margin: 0;
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--text-dark);
+      }
+      .intro-list {
+        margin: 4px 0 0;
+        padding-left: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 0.86rem;
+        color: var(--text-muted);
+        line-height: 1.45;
       }
       .switch-card {
         display: flex;
@@ -213,6 +278,8 @@ export class WelcomeComponent implements OnInit {
   private headerService = inject(HeaderService);
   private router = inject(Router);
 
+  nickname = signal('');
+  nicknameError = signal<string | null>(null);
   isSubmitting = signal(false);
   errorMsg = signal<string | null>(null);
 
@@ -223,14 +290,45 @@ export class WelcomeComponent implements OnInit {
     }
   }
 
+  onNicknameChange(value: string) {
+    this.nickname.set(value);
+    if (this.nicknameError()) {
+      this.nicknameError.set(null);
+    }
+  }
+
   submit() {
     this.errorMsg.set(null);
+    this.nicknameError.set(null);
+
+    const trimmed = this.nickname().trim();
+    if (trimmed.length < 2) {
+      this.nicknameError.set(this.i18n.pick('Nick musi mieć co najmniej 2 znaki.', 'Nickname must be at least 2 characters.'));
+      return;
+    }
+    if (trimmed.length > 40) {
+      this.nicknameError.set(this.i18n.pick('Nick może mieć maksymalnie 40 znaków.', 'Nickname can be at most 40 characters.'));
+      return;
+    }
+
     this.isSubmitting.set(true);
-    this.authService.completeOnboarding({}).subscribe({
+    this.authService.completeOnboarding({ nickname: trimmed }).subscribe({
       next: () => this.isSubmitting.set(false),
       error: (err) => {
         this.isSubmitting.set(false);
-        this.errorMsg.set(err?.error?.message || this.i18n.pick('Nie udało się zapisać ustawień startowych.', 'Failed to save onboarding settings.'));
+        const msg = err?.error?.message;
+        const code = err?.error?.code;
+        if (err?.status === 409 || code === 'ALIAS_TAKEN') {
+          this.nicknameError.set(
+            msg || this.i18n.pick('Ten nick jest już zajęty — wybierz inny.', 'This nickname is already taken — choose another.'),
+          );
+          return;
+        }
+        if (err?.status === 400 && msg) {
+          this.nicknameError.set(msg);
+          return;
+        }
+        this.errorMsg.set(msg || this.i18n.pick('Nie udało się zapisać ustawień startowych.', 'Failed to save onboarding settings.'));
       },
     });
   }

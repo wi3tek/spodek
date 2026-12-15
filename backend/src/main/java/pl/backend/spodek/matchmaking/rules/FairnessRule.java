@@ -17,10 +17,9 @@ public class FairnessRule implements MatchScoringRule {
         PlayerContext h2 = context.home2();
         PlayerContext a1 = context.away1();
         PlayerContext a2 = context.away2();
-        int maxPitchPlayed = Math.max(
-                Math.max(h1.getTotalPlayed(), h2.getTotalPlayed()),
-                Math.max(a1.getTotalPlayed(), a2.getTotalPlayed())
-        );
+        int maxPitchPlayed = Math.max(h1.getTotalPlayed(), a1.getTotalPlayed());
+        if (h2 != null) maxPitchPlayed = Math.max(maxPitchPlayed, h2.getTotalPlayed());
+        if (a2 != null) maxPitchPlayed = Math.max(maxPitchPlayed, a2.getTotalPlayed());
 
         List<String> benchIds = context.benchIds();
         if (benchIds.isEmpty()) {

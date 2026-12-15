@@ -8,6 +8,7 @@ export type CupStageStructure = 'BRACKET_ONLY' | 'GROUPS_PLUS_BRACKET' | 'SWISS_
 export type CupGroupTieBreaker = 'UEFA_H2H_FIRST' | 'FIFA_GD_FIRST';
 export type CupCrossGroupRankingMethod = 'UEFA_DROP_LAST' | 'PPG';
 export type CupPlayerTableSortBy = 'ELO' | 'WIN_RATIO' | 'POINTS';
+export type SeasonTableSortBy = 'WIN_RATIO' | 'POINTS' | 'ELO';
 export type CupDrawStatus = 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
 
 export interface CupDrawEventDto {
@@ -123,6 +124,7 @@ export interface Season {
   cupPlayerChampionId?: string | null;
   cupPlayerChampionAlias?: string | null;
   matchFormat?: LeagueMatchFormat;
+  tableSortBy?: SeasonTableSortBy | string;
 }
 
 export interface CupStandingRow {

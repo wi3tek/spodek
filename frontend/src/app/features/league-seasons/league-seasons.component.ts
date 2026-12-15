@@ -7,7 +7,7 @@ import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {EditorCandidate, SeasonService} from '../../core/services/season.service';
 import {Season} from '../../core/models/season.model';
-import {GlobalLeagueTableResponse, League, LeagueMatchFormat, LeaguePlayerEntry} from '../../core/models/league.model';
+import {GlobalLeagueTableResponse, League, LeagueMatchFormat, LeaguePlayerEntry, MyLeagueAliasInfo} from '../../core/models/league.model';
 import {Player} from '../../core/models/player.model';
 import {AdminService} from '../../core/services/admin.service';
 import {PlayerModalComponent} from '../admin/player-modal/player-modal.component';
@@ -28,7 +28,6 @@ import {AddPlayerModalComponent} from '../../shared/components/add-player-modal/
 import {PlayerProfileModalComponent} from '../../shared/components/player-profile-modal/player-profile-modal.component';
 import {LeagueGlobalTablePanelComponent} from './components/league-global-table-panel/league-global-table-panel';
 import {QRCodeComponent} from 'angularx-qrcode';
-import {InfoTooltipComponent} from '../../shared/components/info-tooltip/info-tooltip.component';
 
 @Component({
   selector: 'app-league-seasons',
@@ -47,7 +46,6 @@ import {InfoTooltipComponent} from '../../shared/components/info-tooltip/info-to
     LeagueGlobalTablePanelComponent,
     PlayerProfileModalComponent,
     QRCodeComponent,
-    InfoTooltipComponent,
   ],
   templateUrl: './league-seasons.component.html',
   styleUrls: ['./league-seasons.component.scss'],
@@ -71,6 +69,12 @@ export class LeagueSeasonsComponent implements OnInit {
   aliasEditId = signal<string | null>(null);
   aliasDraft = signal('');
   aliasSaving = signal(false);
+
+  myLeagueAliasInfo = signal<MyLeagueAliasInfo | null>(null);
+  showMyAliasModal = signal(false);
+  myAliasDraft = signal('');
+  myAliasSaving = signal(false);
+  myAliasError = signal<string | null>(null);
 
   readonly playersPageSize = 10;
 
@@ -146,6 +150,7 @@ export class LeagueSeasonsComponent implements OnInit {
   showLeagueEditModal = signal(false);
   showShareLeagueModal = signal(false);
   showLeagueActionsMenu = signal(false);
+  activeMastheadTooltip = signal<'visibility' | 'seasons' | null>(null);
   isLoadingSeasons = signal(true);
   isLoadingPlayers = signal(true);
 
@@ -174,10 +179,32 @@ export class LeagueSeasonsComponent implements OnInit {
     );
   }
 
+  seasonsBreakdown = computed(() => {
+    const all = this.seasons();
+    const activeSeasons = all.filter((s) => s.competitionType !== 'CUP' && s.status === 'ACTIVE').length;
+    const finishedSeasons = all.filter((s) => s.competitionType !== 'CUP' && s.status === 'FINISHED').length;
+    const cups = all.filter((s) => s.competitionType === 'CUP').length;
+    return {
+      activeSeasons,
+      finishedSeasons,
+      cups,
+      total: all.length,
+      limit: this.league()?.maxSeasonsPerLeague ?? null,
+    };
+  });
+
+  toggleMastheadTooltip(kind: 'visibility' | 'seasons', event: Event) {
+    event.stopPropagation();
+    this.activeMastheadTooltip.update((curr) => (curr === kind ? null : kind));
+  }
+
   @HostListener('document:click')
   onDocumentClick() {
     if (this.showLeagueActionsMenu()) {
       this.showLeagueActionsMenu.set(false);
+    }
+    if (this.activeMastheadTooltip()) {
+      this.activeMastheadTooltip.set(null);
     }
     if (this.openPlayerMenuId()) {
       this.openPlayerMenuId.set(null);
@@ -188,6 +215,9 @@ export class LeagueSeasonsComponent implements OnInit {
   onKeydownHandler() {
     if (this.showLeagueActionsMenu()) {
       this.showLeagueActionsMenu.set(false);
+    }
+    if (this.activeMastheadTooltip()) {
+      this.activeMastheadTooltip.set(null);
     }
     if (this.showCupModal()) {
       this.closeCupModal();
@@ -203,6 +233,9 @@ export class LeagueSeasonsComponent implements OnInit {
     }
     if (this.selectedProfilePlayerId()) {
       this.selectedProfilePlayerId.set(null);
+    }
+    if (this.showMyAliasModal()) {
+      this.closeMyAliasModal();
     }
   }
 
@@ -311,6 +344,11 @@ export class LeagueSeasonsComponent implements OnInit {
                 this.editorCandidates.set(list.filter((u) => u.id !== l.ownerId));
               }
             });
+        }
+        if (l.member && this.authService.canPlayOrOrganize()) {
+          this.loadMyLeagueAlias(id);
+        } else {
+          this.myLeagueAliasInfo.set(null);
         }
       });
 
@@ -697,6 +735,89 @@ export class LeagueSeasonsComponent implements OnInit {
       return this.i18n.pick(`Gość • opiekun: ${p.managedByAlias}`, `Guest • manager: ${p.managedByAlias}`);
     }
     return this.i18n.pick('Gość • bez opiekuna', 'Guest • no manager');
+  }
+
+  loadMyLeagueAlias(leagueId: string) {
+    this.leagueService
+      .getMyLeagueAlias(leagueId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (info) => {
+          if (this.leagueId() === leagueId) {
+            this.myLeagueAliasInfo.set(info);
+          }
+        },
+        error: () => {
+          if (this.leagueId() === leagueId) {
+            this.myLeagueAliasInfo.set(null);
+          }
+        },
+      });
+  }
+
+  openMyAliasModal() {
+    const info = this.myLeagueAliasInfo();
+    this.myAliasError.set(null);
+    this.myAliasDraft.set(info?.leagueAlias ?? '');
+    this.showMyAliasModal.set(true);
+  }
+
+  closeMyAliasModal() {
+    this.showMyAliasModal.set(false);
+    this.myAliasError.set(null);
+  }
+
+  saveMyLeagueAlias() {
+    const leagueId = this.leagueId();
+    if (!leagueId || this.myAliasSaving()) return;
+    const trimmed = this.myAliasDraft().trim();
+    if (!trimmed) {
+      this.removeMyLeagueAlias();
+      return;
+    }
+    this.myAliasSaving.set(true);
+    this.myAliasError.set(null);
+    this.leagueService.setMyLeagueAlias(leagueId, trimmed).subscribe({
+      next: (info) => {
+        this.myAliasSaving.set(false);
+        this.myLeagueAliasInfo.set(info);
+        this.closeMyAliasModal();
+        this.toast.show(this.i18n.pick('Zapisano Twój alias w tej lidze', 'Saved your alias in this league'));
+        this.loadLeaguePlayers(leagueId, this.playersPage());
+        this.invalidateGlobalTable();
+      },
+      error: (err) => {
+        this.myAliasSaving.set(false);
+        this.myAliasError.set(
+          err?.error?.code === 'ALIAS_TAKEN'
+            ? this.i18n.pick('Ten alias jest już zajęty w tej lidze.', 'This alias is already taken in this league.')
+            : err?.error?.message || this.i18n.pick('Nie udało się zapisać aliasu.', 'Failed to save alias.'),
+        );
+      },
+    });
+  }
+
+  removeMyLeagueAlias() {
+    const leagueId = this.leagueId();
+    if (!leagueId || this.myAliasSaving()) return;
+    this.myAliasSaving.set(true);
+    this.myAliasError.set(null);
+    this.leagueService.removeMyLeagueAlias(leagueId).subscribe({
+      next: () => {
+        this.myAliasSaving.set(false);
+        this.closeMyAliasModal();
+        this.loadMyLeagueAlias(leagueId);
+        this.toast.show(this.i18n.pick('Przywrócono globalną nazwę w tej lidze', 'Restored global name in this league'));
+        this.loadLeaguePlayers(leagueId, this.playersPage());
+        this.invalidateGlobalTable();
+      },
+      error: (err) => {
+        this.myAliasSaving.set(false);
+        this.myAliasError.set(
+          err?.error?.message || this.i18n.pick('Nie można usunąć aliasu.', 'Cannot remove alias.'),
+        );
+      },
+    });
   }
 
   startAliasEdit(player: LeaguePlayerEntry) {

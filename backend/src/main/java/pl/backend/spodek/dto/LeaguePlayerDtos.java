@@ -23,7 +23,8 @@ public final class LeaguePlayerDtos {
             boolean canEditLeagueAlias,
             boolean verifiedAccount,
             String managedByAlias,
-            boolean inheritedGuest
+            boolean inheritedGuest,
+            String globalAlias
     ) {}
 
     public record LeagueAddablePlayerDto(

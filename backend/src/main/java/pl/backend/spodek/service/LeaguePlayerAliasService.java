@@ -87,12 +87,48 @@ public class LeaguePlayerAliasService {
         return result;
     }
 
+    public record MyLeagueAliasInfo(
+            String playerId,
+            String globalAlias,
+            String leagueAlias,
+            String effectiveAlias
+    ) {}
+
+    public MyLeagueAliasInfo getMyAlias(AppUser user, String leagueId) {
+        Player player = authorizeParticipant(user, leagueId);
+        String leagueAlias = aliasRepository.findByLeagueIdAndPlayerId(leagueId, player.getId())
+                .map(LeaguePlayerAlias::getLeagueAlias)
+                .filter(a -> !a.isBlank())
+                .orElse(null);
+        String effective = leagueAlias != null ? leagueAlias : player.getAlias();
+        return new MyLeagueAliasInfo(player.getId(), player.getAlias(), leagueAlias, effective);
+    }
+
+    public MyLeagueAliasInfo setMyAlias(AppUser user, String leagueId, String rawAlias) {
+        Player player = authorizeParticipant(user, leagueId);
+        String effective = applyAlias(leagueId, player, rawAlias);
+        String leagueAlias = effective.equals(player.getAlias())
+                ? aliasRepository.findByLeagueIdAndPlayerId(leagueId, player.getId())
+                        .map(LeaguePlayerAlias::getLeagueAlias).orElse(null)
+                : effective;
+        return new MyLeagueAliasInfo(player.getId(), player.getAlias(), leagueAlias, effective);
+    }
+
+    public void removeMyAlias(AppUser user, String leagueId) {
+        Player player = authorizeParticipant(user, leagueId);
+        clearAlias(leagueId, player.getId());
+    }
+
     public String setAlias(AppUser user, String leagueId, String playerId, String rawAlias) {
         Player player = authorize(user, leagueId, playerId);
+        return applyAlias(leagueId, player, rawAlias);
+    }
+
+    private String applyAlias(String leagueId, Player player, String rawAlias) {
+        String playerId = player.getId();
         String alias = InputSanitizer.trimBounded(rawAlias, "Alias w lidze", MAX_ALIAS_LENGTH, false);
         if (alias == null) {
-            aliasRepository.deleteByLeagueIdAndPlayerId(leagueId, playerId);
-            evictAliasCaches(leagueId, playerId);
+            clearAlias(leagueId, playerId);
             return player.getAlias();
         }
         assertUniqueInLeague(leagueId, playerId, alias);
@@ -128,6 +164,10 @@ public class LeaguePlayerAliasService {
 
     public void removeAlias(AppUser user, String leagueId, String playerId) {
         authorize(user, leagueId, playerId);
+        clearAlias(leagueId, playerId);
+    }
+
+    private void clearAlias(String leagueId, String playerId) {
         aliasRepository.deleteByLeagueIdAndPlayerId(leagueId, playerId);
         evictAliasCaches(leagueId, playerId);
     }
@@ -162,6 +202,19 @@ public class LeaguePlayerAliasService {
         if (cacheEvictionService != null) {
             cacheEvictionService.evictForLeaguePlayerAlias(leagueId, playerId);
         }
+    }
+
+    private Player authorizeParticipant(AppUser user, String leagueId) {
+        if (user == null || user.getId() == null || !accessService.canPlayOrOrganize(user)) {
+            throw new AccessDeniedException("Brak uprawnień do zmiany aliasu w lidze");
+        }
+        accessService.assertCanViewLeague(user, leagueId);
+        Player ownPlayer = playerRepository.findFirstByUserId(user.getId())
+                .orElseThrow(() -> new IllegalStateException("Nie posiadasz jeszcze profilu gracza."));
+        if (!accessService.getMemberLeagueIds(user.getId()).contains(leagueId)) {
+            throw new AccessDeniedException("Własny alias ligowy mogą ustawiać wyłącznie uczestnicy tej ligi");
+        }
+        return ownPlayer;
     }
 
     private Player authorize(AppUser user, String leagueId, String playerId) {

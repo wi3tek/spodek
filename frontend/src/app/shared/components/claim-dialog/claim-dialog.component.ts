@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
@@ -54,21 +54,96 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
               'Uwaga: scalenie profili jest NIEODWRACALNE. Historia meczów, statystyki i ELO zostaną połączone w jeden profil, a profil gościa zostanie usunięty. Nie da się tego cofnąć (7-dniowe cofnięcie działa tylko przy zwykłym przypisaniu bez scalania).',
               'Warning: merging profiles is IRREVERSIBLE. Match history, stats and ELO will be combined into one profile and the guest profile will be deleted. This cannot be undone (the 7-day undo only works for a plain link without a merge).') }}
           </div>
+        }
 
-          @if (iAmClaimant() && aliasConflict()) {
-            <label class="cd-field">
-              <span>{{ i18n.pick('Ten alias jest już zajęty – wybierz nowy:', 'This alias is taken – choose a new one:') }}</span>
-              <input type="text" maxlength="40" [ngModel]="alias()" (ngModelChange)="alias.set($event)" />
-              <small>{{ i18n.pick('W dotychczasowych ligach nadal będziesz widoczny pod starym aliasem.', 'In existing leagues you will still appear under the old alias.') }}</small>
-            </label>
-          }
+        @if (showNameChoice()) {
+          <fieldset class="cd-choice-group">
+            <legend>{{ i18n.pick('Wybierz docelową nazwę profilu (globalnie)', 'Choose target global profile name') }}</legend>
 
-          @if (canAccept()) {
-            <label class="cd-confirm">
-              <input type="checkbox" [ngModel]="understood()" (ngModelChange)="understood.set($event)" />
-              {{ i18n.pick('Rozumiem, że tej operacji nie można cofnąć.', 'I understand this cannot be undone.') }}
+            <label class="cd-radio-card" [class.selected]="nameChoice() === 'guest'">
+              <input
+                type="radio"
+                name="claimNameChoice"
+                value="guest"
+                [checked]="nameChoice() === 'guest'"
+                (change)="selectMode('guest')"
+              />
+              <div class="cd-radio-body">
+                <div class="cd-radio-title">
+                  <strong>{{ i18n.pick('Przejmij dotychczasowy alias profilu', 'Keep guest profile alias') }}</strong>
+                  <span class="cd-rec-badge">{{ i18n.pick('Zalecane', 'Recommended') }}</span>
+                </div>
+                <small>{{ i18n.pick('Twoja globalna nazwa konta i gracza zmieni się na wybrany alias gościa.', 'Your global account and player name will update to the selected guest alias.') }}</small>
+
+                @if (nameChoice() === 'guest') {
+                  @if (guestAliasCandidates().length > 1) {
+                    <div class="cd-alias-chips" (click)="$event.stopPropagation()">
+                      @for (cand of guestAliasCandidates(); track cand) {
+                        <button
+                          type="button"
+                          class="cd-alias-chip"
+                          [class.active]="effectiveSelectedGuestAlias() === cand"
+                          (click)="pickGuestAlias(cand)"
+                        >
+                          {{ cand }}
+                          @if (cand === guestBaseAlias()) {
+                            <small>({{ i18n.pick('bazowy', 'base') }})</small>
+                          } @else {
+                            <small>({{ i18n.pick('ligowy', 'league') }})</small>
+                          }
+                        </button>
+                      }
+                    </div>
+                  } @else if (guestBaseAlias()) {
+                    <div class="cd-selected-pill">{{ guestBaseAlias() }}</div>
+                  }
+                }
+              </div>
             </label>
-          }
+
+            <label class="cd-radio-card" [class.selected]="nameChoice() === 'claimant'">
+              <input
+                type="radio"
+                name="claimNameChoice"
+                value="claimant"
+                [checked]="nameChoice() === 'claimant'"
+                (change)="selectMode('claimant')"
+              />
+              <div class="cd-radio-body">
+                <strong>{{ i18n.pick('Zostań przy obecnej nazwie z rejestracji', 'Keep current account name') }}</strong>
+                <small>
+                  {{ i18n.pick('Obecna nazwa:', 'Current name:') }} <strong>{{ current().claimantName }}</strong> ·
+                  {{ i18n.pick('w ligach gościa zachowana zostanie jego dotychczasowa nazwa.', 'in the guest’s leagues their previous name will be preserved.') }}
+                </small>
+              </div>
+            </label>
+          </fieldset>
+        } @else if (canAccept() && !iAmClaimant()) {
+          <div class="cd-readonly-name">
+            {{ i18n.pick('Docelowa nazwa konta po przejęciu:', 'Target account name after claim:') }}
+            <strong>{{ current().chosenAlias || guestBaseAlias() }}</strong>
+          </div>
+        }
+
+        @if (iAmClaimant() && aliasConflict()) {
+          <label class="cd-field">
+            <span>{{ i18n.pick('Wybrana nazwa jest już zajęta przez inne konto – podaj inną:', 'Selected name is already taken by another account – enter another:') }}</span>
+            <input
+              type="text"
+              class="spoda-control spoda-control--error"
+              maxlength="40"
+              [ngModel]="customConflictAlias()"
+              (ngModelChange)="customConflictAlias.set($event)"
+            />
+            <small>{{ i18n.pick('Historyczne aliasy gościa w jego dotychczasowych ligach zostaną bezpiecznie zachowane.', 'Historical guest aliases in existing leagues will be safely preserved.') }}</small>
+          </label>
+        }
+
+        @if (!blocked() && canAccept()) {
+          <label class="cd-confirm">
+            <input type="checkbox" [ngModel]="understood()" (ngModelChange)="understood.set($event)" />
+            {{ i18n.pick('Rozumiem, że tej operacji nie można cofnąć.', 'I understand this cannot be undone.') }}
+          </label>
         }
 
         @if (error()) {
@@ -85,11 +160,21 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
             </button>
           }
           @if (blocked() && iAmClaimant()) {
-            <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="swap()">
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="busy() || !resolvedChosenAlias()"
+              (click)="swap()"
+            >
               {{ i18n.pick('Zamień profile', 'Swap profiles') }}
             </button>
           } @else if (canAccept()) {
-            <button type="button" class="btn btn--primary" [disabled]="busy() || !understood()" (click)="accept()">
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="busy() || !understood() || (iAmClaimant() && !resolvedChosenAlias())"
+              (click)="accept()"
+            >
               {{ i18n.pick('Zaakceptuj i przejmij', 'Accept and claim') }}
             </button>
           }
@@ -99,20 +184,35 @@ import { PlayerClaim } from '../../../core/models/player-claim.model';
   `,
   styles: [`
     .cd-overlay { position: fixed; inset: 0; background: rgba(15,10,6,.58); backdrop-filter: blur(4px); z-index: 12000; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .cd-card { width: min(520px, 100%); max-height: 90vh; overflow: auto; background: var(--card-bg); color: var(--text-dark); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 20px; }
+    .cd-card { width: min(540px, 100%); max-height: 90vh; overflow: auto; background: var(--card-bg); color: var(--text-dark); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 20px; }
     .cd-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
     .cd-head h3 { margin: 0; font-size: 1.05rem; color: var(--heading-color); }
     .cd-meta { margin: 0 0 12px; font-size: .85rem; color: var(--text-muted); }
     .cd-warning { padding: 10px 12px; border-radius: 8px; background: rgba(255,170,60,.15); font-size: .88rem; line-height: 1.5; margin-bottom: 12px; }
     .cd-warning--danger { background: rgba(255,80,80,.15); border: 1px solid rgba(255,80,80,.4); }
     .cd-options { margin: 0 0 12px; padding-left: 18px; font-size: .88rem; line-height: 1.5; }
+    .cd-choice-group { border: 1px solid var(--border-color); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface-bg); }
+    .cd-choice-group legend { padding: 0 6px; font-size: .82rem; font-weight: 700; color: var(--heading-color); }
+    .cd-radio-card { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--card-bg); cursor: pointer; }
+    .cd-radio-card.selected { border-color: var(--beer-gold); background: var(--beer-gold-soft); }
+    .cd-radio-card input[type="radio"] { margin-top: 3px; flex-shrink: 0; }
+    .cd-radio-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; font-size: .86rem; }
+    .cd-radio-body small { color: var(--text-muted); line-height: 1.35; }
+    .cd-radio-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .cd-rec-badge { font-size: .7rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--beer-gold); color: #1f140a; }
+    .cd-alias-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .cd-alias-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--surface-bg); color: var(--text-dark); font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .cd-alias-chip.active { border-color: var(--beer-gold); background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--beer-gold); }
+    .cd-alias-chip small { font-weight: 500; opacity: .7; }
+    .cd-selected-pill { display: inline-flex; align-self: flex-start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--card-bg); border: 1px solid var(--beer-gold); font-size: .82rem; font-weight: 700; }
+    .cd-readonly-name { padding: 9px 12px; border-radius: 8px; background: var(--surface-bg); border: 1px solid var(--border-color); font-size: .86rem; margin-bottom: 12px; }
     .cd-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: .88rem; }
     .cd-field input { padding: 8px; }
     .cd-confirm { display: flex; gap: 8px; align-items: center; font-size: .88rem; margin-bottom: 12px; }
     .cd-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
   `],
 })
-export class ClaimDialogComponent {
+export class ClaimDialogComponent implements OnInit {
   readonly i18n = inject(I18nService);
   private readonly claims = inject(PlayerClaimService);
   private readonly auth = inject(AuthService);
@@ -127,7 +227,9 @@ export class ClaimDialogComponent {
   readonly error = signal('');
   readonly understood = signal(false);
   readonly aliasConflict = signal(false);
-  readonly alias = signal('');
+  readonly nameChoice = signal<'guest' | 'claimant'>('guest');
+  readonly selectedGuestAlias = signal('');
+  readonly customConflictAlias = signal('');
   private changed = false;
 
   readonly blocked = computed(() => this.current().status === 'BLOCKED');
@@ -139,6 +241,71 @@ export class ClaimDialogComponent {
     return receiver === this.auth.userId();
   });
   readonly canReject = computed(() => this.canAccept() || (this.blocked() && this.iAmClaimant()));
+  readonly showNameChoice = computed(
+    () => this.iAmClaimant() && (this.canAccept() || this.blocked()),
+  );
+
+  readonly guestBaseAlias = computed(() =>
+    (this.current().guestBaseAlias || this.current().playerAlias || '').trim(),
+  );
+
+  readonly guestAliasCandidates = computed(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const push = (raw?: string | null) => {
+      const trimmed = (raw ?? '').trim();
+      if (!trimmed) return;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(trimmed);
+      }
+    };
+    push(this.guestBaseAlias());
+    for (const a of this.current().guestLeagueAliases ?? []) {
+      push(a);
+    }
+    return list;
+  });
+
+  readonly effectiveSelectedGuestAlias = computed(
+    () => this.selectedGuestAlias() || this.guestAliasCandidates()[0] || '',
+  );
+
+  readonly resolvedChosenAlias = computed(() => {
+    if (this.aliasConflict()) {
+      return this.customConflictAlias().trim();
+    }
+    if (this.nameChoice() === 'claimant') {
+      return (this.current().claimantName || '').trim();
+    }
+    return this.effectiveSelectedGuestAlias();
+  });
+
+  ngOnInit(): void {
+    const c = this.claim();
+    const preset = (c.chosenAlias ?? '').trim();
+    const claimant = (c.claimantName ?? '').trim();
+    if (preset && claimant && preset.toLowerCase() === claimant.toLowerCase() && preset.toLowerCase() !== this.guestBaseAlias().toLowerCase()) {
+      this.nameChoice.set('claimant');
+    } else if (preset) {
+      this.nameChoice.set('guest');
+      this.selectedGuestAlias.set(preset);
+    }
+  }
+
+  selectMode(mode: 'guest' | 'claimant'): void {
+    this.nameChoice.set(mode);
+    this.aliasConflict.set(false);
+    this.error.set('');
+  }
+
+  pickGuestAlias(alias: string): void {
+    this.nameChoice.set('guest');
+    this.selectedGuestAlias.set(alias);
+    this.aliasConflict.set(false);
+    this.error.set('');
+  }
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
@@ -150,11 +317,13 @@ export class ClaimDialogComponent {
   }
 
   accept(): void {
-    this.run(this.claims.acceptClaim(this.current().id, this.alias().trim() || undefined));
+    const chosen = this.iAmClaimant() ? (this.resolvedChosenAlias() || undefined) : undefined;
+    this.run(this.claims.acceptClaim(this.current().id, chosen));
   }
 
   swap(): void {
-    this.run(this.claims.swapClaim(this.current().id));
+    const chosen = this.resolvedChosenAlias() || undefined;
+    this.run(this.claims.swapClaim(this.current().id, chosen));
   }
 
   reject(): void {
@@ -172,6 +341,9 @@ export class ClaimDialogComponent {
         if (res.status === 'BLOCKED') {
           return;
         }
+        if (res.status === 'ACCEPTED' && this.iAmClaimant()) {
+          this.auth.trySilentRefresh().subscribe();
+        }
         this.toast.show(
           res.status === 'ACCEPTED'
             ? this.i18n.pick('Profil przejęty', 'Profile claimed')
@@ -184,6 +356,9 @@ export class ClaimDialogComponent {
         this.busy.set(false);
         if (err?.error?.code === 'ALIAS_TAKEN') {
           this.aliasConflict.set(true);
+          if (!this.customConflictAlias().trim()) {
+            this.customConflictAlias.set(this.effectiveSelectedGuestAlias());
+          }
         }
         this.error.set(err?.error?.message ?? this.i18n.pick('Operacja nie powiodła się', 'Operation failed'));
       },

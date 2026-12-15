@@ -84,6 +84,17 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
     padding: 8px 10px;
+
+    &.cup-stepper--5 {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      padding: 8px 8px;
+
+      .cup-step-btn {
+        font-size: 0.65rem;
+        padding: 4px 2px;
+      }
+    }
   }
 }
 
@@ -1496,22 +1507,60 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .cup-uefa-toolbar-group {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: wrap;
 
-  @media (max-width: 560px) {
+  @media (max-width: 640px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
     width: 100%;
 
+    .cup-size-label {
+      grid-column: 1 / -1;
+      justify-content: space-between;
+    }
+
     .btn {
-      flex: 1 1 auto;
+      width: 100%;
+      min-height: 36px;
       justify-content: center;
+      text-align: center;
+    }
+
+    &--draw .btn:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.cup-uefa-criterion-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+
+  @media (max-width: 640px) {
+    grid-column: 1 / -1;
+    display: flex;
+    width: 100%;
+
+    .cup-pot-criterion-select {
+      flex: 1 1 auto;
+      min-width: 0;
+      max-width: none;
     }
   }
 }
@@ -1537,10 +1586,10 @@
     max-height: 240px;
   }
 
-  @media (max-width: 440px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    max-height: 215px;
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    max-height: 300px;
   }
 }
 
@@ -1670,8 +1719,13 @@
   white-space: nowrap;
   max-width: 112px;
 
-  @media (max-width: 440px) {
-    max-width: 78px;
+  @media (max-width: 520px) {
+    max-width: none;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: unset;
+    word-break: break-word;
+    line-height: 1.25;
   }
 }
 
@@ -2301,6 +2355,151 @@
   &:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+}
+
+/* ==================== KROK 3 (2v2): PAROWANIE GRACZY ==================== */
+
+.cup-pairing-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cup-pairing-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+
+  @media (max-width: 640px) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.cup-pairing-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+
+  @media (max-width: 640px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .btn {
+      width: 100%;
+      min-height: 36px;
+      justify-content: center;
+    }
+
+    .btn:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.cup-pairing-unpaired-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--beer-gold) 48%, var(--border-color));
+  background: color-mix(in srgb, var(--beer-gold) 5%, var(--surface-bg));
+}
+
+.cup-pairing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cup-pairing-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--heading-color);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+
+  &:hover {
+    border-color: var(--beer-gold);
+    transform: translateY(-1px);
+  }
+
+  &.active {
+    background: color-mix(in srgb, var(--beer-gold) 20%, var(--card-bg));
+    border-color: var(--beer-gold);
+    box-shadow: 0 0 0 1px var(--beer-gold);
+  }
+}
+
+.cup-pairing-elo-badge {
+  font-size: 0.69rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--surface-bg);
+}
+
+.cup-pairing-pairs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cup-pairing-pair-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+
+  &--dragover {
+    border-color: #3b82f6;
+    background: color-mix(in srgb, #3b82f6 8%, var(--card-bg));
+  }
+}
+
+.cup-pairing-pair-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cup-pairing-pair-names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-size: 0.84rem;
+    color: var(--heading-color);
+    word-break: break-word;
   }
 }
 

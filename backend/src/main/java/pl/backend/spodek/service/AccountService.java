@@ -96,6 +96,7 @@ public class AccountService {
         if (ownPlayer != null) {
             // Nazwa profilu = alias gracza: jedna ścieżka, jedna walidacja (max 40, unikalność globalna)
             currentUser.setAvatarUrl(normalizedAvatar);
+            ownPlayer.setImageUrl(normalizedAvatar);
             aliasPolicyService.changeGlobalAlias(currentUser, ownPlayer, request.name());
         } else {
             String newName = InputSanitizer.trimBounded(request.name(), "Nazwa profilu", 60, true);

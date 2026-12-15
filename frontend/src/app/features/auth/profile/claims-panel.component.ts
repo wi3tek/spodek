@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
@@ -107,6 +107,7 @@ export class ClaimsPanelComponent implements OnInit {
   readonly undoable = signal<UndoableClaim[]>([]);
   readonly dialogClaim = signal<PlayerClaim | null>(null);
   readonly busyId = signal<string | null>(null);
+  readonly changed = output<void>();
 
   readonly actionable = computed(() => {
     const me = this.auth.userId();
@@ -139,13 +140,16 @@ export class ClaimsPanelComponent implements OnInit {
 
   onDialogClosed(changed: boolean): void {
     this.dialogClaim.set(null);
-    if (changed) this.reload();
+    if (changed) {
+      this.reload();
+      this.changed.emit();
+    }
   }
 
   cancel(claim: PlayerClaim): void {
     this.busyId.set(claim.id);
     this.claimService.cancelClaim(claim.id).subscribe({
-      next: () => { this.busyId.set(null); this.reload(); },
+      next: () => { this.busyId.set(null); this.reload(); this.changed.emit(); },
       error: (err) => this.fail(err),
     });
   }
@@ -168,6 +172,7 @@ export class ClaimsPanelComponent implements OnInit {
         this.busyId.set(null);
         this.toast.show(this.i18n.pick('Przypisanie cofnięte', 'Assignment undone'), 'success');
         this.reload();
+        this.changed.emit();
       },
       error: (err) => this.fail(err),
     });

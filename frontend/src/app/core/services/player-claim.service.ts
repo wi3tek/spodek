@@ -46,8 +46,8 @@ export class PlayerClaimService {
     return this.http.post<PlayerClaim>(`${this.claimsUrl}/${claimId}/accept`, { chosenAlias });
   }
 
-  swapClaim(claimId: string): Observable<PlayerClaim> {
-    return this.http.post<PlayerClaim>(`${this.claimsUrl}/${claimId}/swap`, {});
+  swapClaim(claimId: string, chosenAlias?: string): Observable<PlayerClaim> {
+    return this.http.post<PlayerClaim>(`${this.claimsUrl}/${claimId}/swap`, chosenAlias ? { chosenAlias } : {});
   }
 
   rejectClaim(claimId: string): Observable<PlayerClaim> {

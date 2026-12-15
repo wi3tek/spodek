@@ -241,6 +241,50 @@ export class SeasonComponent implements OnInit, OnDestroy {
     }
     return s?.matchFormat ?? 'TWO_VS_TWO';
   });
+
+  dailyMatchesUsagePercent = computed(() => {
+    const max = this.league()?.maxMatchesPerDay;
+    if (!max || max <= 0) return 0;
+    const today = this.league()?.todayMatchesCount ?? 0;
+    return Math.round((today / max) * 100);
+  });
+
+  isDailyMatchLimitNear = computed(() => this.dailyMatchesUsagePercent() >= 80);
+
+  seasonEditorsNames = computed(() => {
+    const ids: string[] = this.season()?.editorUserIds ?? [];
+    if (ids.length === 0) return [];
+    const candidates = this.editorCandidates();
+    return ids.map((id) => candidates.find((c) => c.id === id)?.name).filter((n): n is string => Boolean(n));
+  });
+
+  cupStructureLabel = computed(() => {
+    const stage = this.season()?.cupConfig?.stageStructure;
+    if (stage === 'GROUPS_PLUS_BRACKET') {
+      return this.i18n.pick('Faza grupowa + Drabinka pucharowa', 'Group Stage + Knockout Bracket');
+    }
+    if (stage === 'SWISS_PLUS_BRACKET') {
+      return this.i18n.pick('Faza ligowa (Swiss) + Drabinka pucharowa', 'League Phase (Swiss) + Knockout Bracket');
+    }
+    return this.i18n.pick('Tylko drabinka pucharowa', 'Knockout Bracket only');
+  });
+
+  cupTieBreakerLabel = computed(() => {
+    const tb = this.season()?.cupConfig?.groupTieBreaker;
+    if (tb === 'FIFA_GD_FIRST') {
+      return this.i18n.pick('Bilans bramek (FIFA) przed meczami bezpośrednimi', 'Goal difference (FIFA) before H2H');
+    }
+    return this.i18n.pick('Mecze bezpośrednie (UEFA H2H) przed bilansem bramek', 'Head-to-head (UEFA H2H) before goal difference');
+  });
+
+  tableSortMethodLabel = computed(() => {
+    const sortBy = this.isCup()
+      ? this.season()?.cupConfig?.playerTableSortBy
+      : this.season()?.tableSortBy;
+    if (sortBy === 'ELO') return this.i18n.pick('Ranking ELO', 'ELO Rating');
+    if (sortBy === 'POINTS') return this.i18n.pick('Suma punktów (PKT)', 'Total points (PTS)');
+    return this.i18n.pick('Współczynnik punktów na mecz (WSP.W)', 'Points per match (WIN RATIO)');
+  });
   nextScheduleFixtureKey = computed(() => {
     const nf = this.cupSchedule()?.nextFixture;
     if (!nf) return null;
@@ -1726,6 +1770,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.showSeasonEditModal.set(false);
     this.season.set(saved);
     this.toast.show(this.i18n.pick('Zapisano ustawienia sezonu', 'Season settings saved'));
+    if (saved.id) {
+      this.loadSeasonData(saved.id);
+    }
   }
 
   onCupEdited(saved: Season) {

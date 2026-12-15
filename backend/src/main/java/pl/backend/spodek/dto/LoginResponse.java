@@ -7,6 +7,7 @@ public record LoginResponse(
         String userId,
         String email,
         String name,
+        String givenName,
         String role,
         String plan,
         boolean onboardingCompleted,

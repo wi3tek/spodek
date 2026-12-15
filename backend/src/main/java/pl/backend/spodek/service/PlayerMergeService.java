@@ -7,6 +7,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
+import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Matchweek;
 import pl.backend.spodek.model.Player;
@@ -16,6 +17,7 @@ import pl.backend.spodek.model.SupportThread;
 import pl.backend.spodek.rating.service.RatingHistoryService;
 import pl.backend.spodek.repository.MatchRepository;
 import pl.backend.spodek.repository.PlayerRepository;
+import pl.backend.spodek.repository.UserRepository;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -41,6 +43,7 @@ public class PlayerMergeService {
 
     private final PlayerRepository playerRepository;
     private final MatchRepository matchRepository;
+    private final UserRepository userRepository;
     private final MongoTemplate mongoTemplate;
     private final RatingHistoryService ratingHistoryService;
     private final PlayerLinkService playerLinkService;
@@ -80,6 +83,7 @@ public class PlayerMergeService {
             return new MergeDecision(null, b.getId(), Map.of());
         }
 
+        assertAliasAvailable(a, b.getId(), userId, chosenAlias);
         Map<String, LocalDateTime> recalcFrom = sharedLeagueRecalcStart(matchesA, matchesB);
         String resolution = recalcFrom.isEmpty()
                 ? PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT
@@ -108,7 +112,7 @@ public class PlayerMergeService {
                 linkClaimant(playerAId, userId, chosenAlias);
             }
             case PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT, PlayerClaimRequest.RESOLUTION_MERGED_RECALC ->
-                    mergeIntoExisting(playerAId, playerBId, recalcFrom);
+                    mergeIntoExisting(playerAId, playerBId, recalcFrom, userId, chosenAlias);
             case PlayerClaimRequest.RESOLUTION_SWAPPED -> {
                 demoteExisting(playerBId, userId);
                 linkClaimant(playerAId, userId, chosenAlias);
@@ -124,15 +128,18 @@ public class PlayerMergeService {
         if (userId.equals(a.getUserId())) {
             return;
         }
+        AppUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("Konto przejmującego nie istnieje."));
         String oldAlias = a.getAlias();
-        if (chosenAlias != null && !chosenAlias.isBlank() && !chosenAlias.trim().equals(oldAlias)) {
+        String targetAlias = (chosenAlias != null && !chosenAlias.isBlank())
+                ? aliasPolicyService.validateAlias(chosenAlias)
+                : aliasPolicyService.validateAlias(oldAlias);
+        if (oldAlias != null && !oldAlias.isBlank() && !targetAlias.equals(oldAlias)) {
             // w ligach, w których gość już grał, zostaje dotychczasowa nazwa
             leaguePlayerAliasService.preserveAlias(a.getId(), oldAlias);
-            a.setAlias(chosenAlias.trim());
         }
-        a.syncAliasNormalized();
-        // AppUser.name pozostaje nazwą konta użytkownika – alias gościa nie nadpisuje go
-        playerLinkService.linkToUser(a, userId, "CLAIM");
+        Player linked = playerLinkService.linkToUser(a, userId, "CLAIM");
+        aliasPolicyService.changeGlobalAlias(user, linked, targetAlias);
     }
 
     private void removeEmptyProfile(String playerAId, String playerBId) {
@@ -152,14 +159,42 @@ public class PlayerMergeService {
         });
     }
 
-    private void mergeIntoExisting(String playerAId, String playerBId, Map<String, LocalDateTime> recalcFrom) {
+    private void mergeIntoExisting(String playerAId, String playerBId, Map<String, LocalDateTime> recalcFrom,
+                                   String userId, String chosenAlias) {
+        Player a = playerRepository.findById(playerAId).orElse(null);
+        Player b = playerRepository.findById(playerBId)
+                .orElseThrow(() -> new IllegalStateException("Docelowy profil konta nie istnieje."));
+        AppUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("Konto przejmującego nie istnieje."));
+
+        String oldGuestAlias = a != null ? a.getAlias() : null;
+        String oldUserAlias = b.getAlias();
+        String targetAlias = (chosenAlias != null && !chosenAlias.isBlank())
+                ? aliasPolicyService.validateAlias(chosenAlias)
+                : aliasPolicyService.validateAlias(oldUserAlias != null ? oldUserAlias : oldGuestAlias);
+
+        if (a != null && oldGuestAlias != null && !oldGuestAlias.isBlank() && !targetAlias.equals(oldGuestAlias)) {
+            leaguePlayerAliasService.preserveAlias(playerAId, oldGuestAlias);
+        }
+        if (oldUserAlias != null && !oldUserAlias.isBlank() && !targetAlias.equals(oldUserAlias)) {
+            leaguePlayerAliasService.preserveAlias(playerBId, oldUserAlias);
+        }
+
+        if ((b.getImageUrl() == null || b.getImageUrl().isBlank()) && a != null && a.getImageUrl() != null) {
+            b.setImageUrl(a.getImageUrl());
+            playerRepository.save(b);
+        }
+
         remapReferences(playerAId, playerBId);
         if (recalcFrom != null) {
             recalcFrom.forEach(ratingHistoryService::recalculateHistoryFromMatch);
         }
-        playerRepository.findById(playerAId).ifPresent(playerRepository::delete);
-        log.info("🔀 Scalono profil {} z {} (przeliczone ligi: {})", playerAId, playerBId,
-                recalcFrom == null ? 0 : recalcFrom.size());
+        if (a != null) {
+            playerRepository.delete(a);
+        }
+        aliasPolicyService.changeGlobalAlias(user, b, targetAlias);
+        log.info("🔀 Scalono profil {} z {} (alias: {}, przeliczone ligi: {})", playerAId, playerBId,
+                targetAlias, recalcFrom == null ? 0 : recalcFrom.size());
     }
 
     private void demoteExisting(String playerBId, String userId) {

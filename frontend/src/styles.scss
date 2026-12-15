@@ -431,6 +431,30 @@ app-header {
       }
     }
   }
+
+  &.masthead-card--corner-gear {
+    position: relative;
+
+    .masthead-main {
+      padding-right: 46px;
+    }
+
+    .masthead-actions--corner {
+      position: absolute;
+      top: clamp(12px, 2.2vw, 18px);
+      right: clamp(12px, 2.2vw, 18px);
+      width: auto;
+      padding-top: 0;
+      border-top: none;
+      z-index: 15;
+
+      .spoda-gear-dropdown {
+        left: auto;
+        right: 0;
+        max-width: calc(100vw - 32px);
+      }
+    }
+  }
 }
 
 .btn-glass {

@@ -49,17 +49,24 @@
       }
 
       @if (isEloColumnVisible()) {
-      <button
-        type="button"
-        class="provisional-toggle-btn"
-        [class.active]="hideProvisionalElo()"
-        [attr.aria-pressed]="hideProvisionalElo()"
-        (click)="toggleHideProvisionalElo()"
-        [title]="i18n.pick('Ukryj graczy z niepewnym ELO (poniżej 10 meczów w formacie)', 'Hide players with provisional ELO (fewer than 10 matches in format)')"
-      >
-        <app-spoda-icon name="eye" [size]="14" />
-        <span>{{ i18n.pick('Ukryj niepewne ELO', 'Hide provisional ELO') }}</span>
-      </button>
+      <div class="provisional-filter-wrap" style="display: inline-flex; align-items: center; gap: 6px;">
+        <button
+          type="button"
+          class="provisional-toggle-btn"
+          [class.active]="hideProvisionalElo()"
+          [attr.aria-pressed]="hideProvisionalElo()"
+          (click)="toggleHideProvisionalElo()"
+          [title]="i18n.pick('Ukryj graczy ze wstępnym ELO (poniżej 10 meczów w formacie)', 'Hide players with provisional ELO (fewer than 10 matches in format)')"
+        >
+          <app-spoda-icon [name]="hideProvisionalElo() ? 'eye-off' : 'eye'" [size]="14" />
+          <span>{{ i18n.pick('Ukryj wstępne ELO', 'Hide provisional ELO') }}</span>
+        </button>
+        <app-info-tooltip
+          [text]="i18n.pick('ELO wstępne (< 10 meczów w formacie) — w trakcie kalibracji, wynik kolejnego meczu mocniej wpływa na ranking.', 'Provisional ELO (< 10 matches in format) — calibrating, next match result has a stronger impact on rating.')"
+          [ariaLabel]="i18n.pick('Co to jest ELO wstępne?', 'What is provisional ELO?')"
+          [size]="16"
+        />
+      </div>
       }
 
       @if (hiddenPlayersList().length > 0) {
@@ -92,7 +99,7 @@
       @if (hiddenPlayersList().length > 0 && activeRawRows().length === hiddenPlayersList().length) {
         {{ i18n.pick('Wszyscy gracze zostali ukryci z widoku tabeli. Kliknij „Ukryci” w prawym górnym rogu, aby ich przywrócić.', 'All players are hidden from this table view. Click “Hidden” in the top-right corner to restore them.') }}
       } @else if (hideProvisionalElo() && activeRawRows().length > 0) {
-        {{ i18n.pick('Brak graczy z potwierdzonym ELO (min. 10 meczów w tym formacie). Wyłącz filtr „Ukryj niepewne ELO”, aby zobaczyć wszystkich.', 'No players with established ELO (min. 10 matches in this format). Disable “Hide provisional ELO” to see everyone.') }}
+        {{ i18n.pick('Brak graczy z potwierdzonym ELO (min. 10 meczów w tym formacie). Wyłącz filtr „Ukryj wstępne ELO”, aby zobaczyć wszystkich.', 'No players with established ELO (min. 10 matches in this format). Disable “Hide provisional ELO” to see everyone.') }}
       } @else {
         {{ i18n.pick('Brak graczy do wyświetlenia w tej lidze.', 'No players to display in this league.') }}
       }
@@ -293,7 +300,7 @@
             [title]="i18n.pick('Ukryj gracza z widoku tabeli', 'Hide player from table view')"
             [attr.aria-label]="i18n.pick('Ukryj gracza', 'Hide player')"
           >
-            <app-spoda-icon name="x" [size]="13" />
+            <app-spoda-icon name="eye-off" [size]="14" />
           </button>
         </td>
       </tr>
@@ -351,7 +358,7 @@
                 class="btn btn--secondary btn--sm"
                 (click)="hidePlayer(row.playerId)"
               >
-                <app-spoda-icon name="x" [size]="14" />
+                <app-spoda-icon name="eye-off" [size]="14" />
                 {{ i18n.pick('Ukryj z tabeli', 'Hide from table') }}
               </button>
             </div>

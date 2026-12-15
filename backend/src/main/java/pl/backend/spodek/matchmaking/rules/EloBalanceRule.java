@@ -20,8 +20,10 @@ public class EloBalanceRule implements MatchScoringRule {
             return new RuleResult(0, null);
         }
 
-        double homeElo = ctx.home1().getElo().doubleValue() + ctx.home2().getElo().doubleValue();
-        double awayElo = ctx.away1().getElo().doubleValue() + ctx.away2().getElo().doubleValue();
+        double homeElo = ctx.home1().getElo().doubleValue()
+                + (ctx.home2() != null ? ctx.home2().getElo().doubleValue() : 0.0);
+        double awayElo = ctx.away1().getElo().doubleValue()
+                + (ctx.away2() != null ? ctx.away2().getElo().doubleValue() : 0.0);
         double eloDiff = Math.abs(homeElo - awayElo);
 
         // W trybie FAIR_MIX obowiązuje strefa tolerancji ELO (np. 150 pkt), by nie blokować silnych duetów

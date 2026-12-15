@@ -90,7 +90,7 @@ public class SeasonController {
     }
 
     private SeasonResponse toScopedSeasonResponse(Season season, League league, AppUser user) {
-        boolean hasPlayedMatches = season.isCup() && seasonService.hasPlayedMatches(season.getId());
+        boolean hasPlayedMatches = seasonService.hasPlayedMatches(season.getId());
         return toScopedSeasonResponse(season, league, user, hasPlayedMatches);
     }
 
@@ -126,6 +126,7 @@ public class SeasonController {
                 base.lastMatchAt(),
                 base.competitionType(),
                 base.matchFormat(),
+                base.tableSortBy(),
                 base.cupConfig(),
                 hasPlayedMatches,
                 champions.cupChampionName(),

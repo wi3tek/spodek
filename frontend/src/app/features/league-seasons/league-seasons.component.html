@@ -1,22 +1,70 @@
 <div class="dashboard-container">
 
-  <section class="masthead-card" aria-label="Panel ligi">
+  <section class="masthead-card masthead-card--corner-gear" aria-label="Panel ligi">
     <div class="masthead-main">
       <span class="masthead-eyebrow"><app-spoda-icon name="stadium" [size]="13" /> {{ i18n.pick('CENTRUM LIGOWE / LIGA', 'LEAGUE HUB / LEAGUE') }}</span>
       <h1 class="masthead-title">{{ league()?.name || i18n.pick('Wczytywanie ligi...', 'Loading league...') }}</h1>
       <div class="masthead-pills" [class.masthead-pills--loading]="!league()">
         @if (league()) {
-        <span class="masthead-pill masthead-pill--visibility">
-          <app-spoda-icon [name]="league()?.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="14" />
-          <app-info-tooltip
-            [text]="league()?.visibility === 'PUBLIC'
+        <span class="masthead-pill-wrap" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="masthead-pill masthead-pill--interactive masthead-pill--visibility"
+            (click)="toggleMastheadTooltip('visibility', $event)"
+            [attr.aria-expanded]="activeMastheadTooltip() === 'visibility'"
+            [attr.aria-label]="league()?.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league')"
+          >
+            <app-spoda-icon [name]="league()?.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="14" />
+            <span>{{ league()?.visibility === 'PUBLIC' ? i18n.pick('Publiczna', 'Public') : i18n.pick('Prywatna', 'Private') }}</span>
+          </button>
+          @if (activeMastheadTooltip() === 'visibility') {
+          <div class="masthead-tooltip-popover animate-in" role="tooltip">
+            {{ league()?.visibility === 'PUBLIC'
               ? i18n.pick('Liga publiczna — widoczna w katalogu publicznym i dostępna przez link.', 'Public league — visible in the public directory and accessible via link.')
-              : i18n.pick('Liga prywatna — dostępna wyłącznie dla członków i przez link zaproszenia.', 'Private league — accessible only to members and via invite link.')"
-            [ariaLabel]="league()?.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league')"
-            [size]="16"
-          />
+              : i18n.pick('Liga prywatna — dostępna wyłącznie dla członków i przez link zaproszenia.', 'Private league — accessible only to members and via invite link.') }}
+          </div>
+          }
         </span>
-        <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Sezony:', 'Seasons:') }} {{ league()?.activeSeasonsCount ?? seasons().length }} / {{ league()?.totalSeasonsCount ?? seasons().length }}</span>
+
+        <span class="masthead-pill-wrap" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="masthead-pill masthead-pill--interactive"
+            (click)="toggleMastheadTooltip('seasons', $event)"
+            [attr.aria-expanded]="activeMastheadTooltip() === 'seasons'"
+            [attr.aria-label]="i18n.pick('Szczegóły sezonów i limitu planu', 'Seasons & plan limit details')"
+          >
+            <app-spoda-icon name="calendar" [size]="14" />
+            <span>{{ i18n.pick('Sezony:', 'Seasons:') }} {{ league()?.activeSeasonsCount ?? seasons().length }} / {{ league()?.totalSeasonsCount ?? seasons().length }}</span>
+          </button>
+          @if (activeMastheadTooltip() === 'seasons') {
+          @let breakdown = seasonsBreakdown();
+          <div class="masthead-tooltip-popover masthead-tooltip-popover--breakdown animate-in" role="tooltip">
+            <div class="mtp-row">
+              <span>{{ i18n.pick('Aktywne sezony', 'Active seasons') }}</span>
+              <strong>{{ breakdown.activeSeasons }}</strong>
+            </div>
+            <div class="mtp-row">
+              <span>{{ i18n.pick('Zakończone sezony', 'Finished seasons') }}</span>
+              <strong>{{ breakdown.finishedSeasons }}</strong>
+            </div>
+            <div class="mtp-row">
+              <span>{{ i18n.pick('Puchary', 'Cups') }}</span>
+              <strong>{{ breakdown.cups }}</strong>
+            </div>
+            <div class="mtp-row mtp-row--sep">
+              <span>{{ i18n.pick('Limit planu', 'Plan limit') }}</span>
+              <strong>{{ breakdown.limit ? (breakdown.total + ' / ' + breakdown.limit) : i18n.pick('Bez limitu', 'Unlimited') }}</strong>
+            </div>
+            @if (authService.userId()) {
+            <a routerLink="/profile" [queryParams]="{ tab: 'plan' }" class="mtp-link" (click)="activeMastheadTooltip.set(null)">
+              {{ i18n.pick('Zobacz mój plan i limity →', 'View my plan & limits →') }}
+            </a>
+            }
+          </div>
+          }
+        </span>
+
         <span class="masthead-pill"><app-spoda-icon name="users" [size]="14" /> {{ i18n.pick('Gracze:', 'Players:') }} {{ playersTotalElements() }}</span>
         } @else {
         <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
@@ -26,17 +74,18 @@
       </div>
     </div>
 
-    <div class="masthead-actions">
+    <div class="masthead-actions masthead-actions--corner">
       <div class="spoda-gear-menu-wrap" (click)="$event.stopPropagation()">
         <button
           type="button"
-          class="btn-glass"
+          class="btn-glass btn-glass--icon"
           (click)="showLeagueActionsMenu.set(!showLeagueActionsMenu())"
           [attr.aria-expanded]="showLeagueActionsMenu()"
           aria-haspopup="menu"
           [title]="i18n.pick('Ustawienia i akcje ligi', 'League settings & actions')"
+          [attr.aria-label]="i18n.pick('Ustawienia', 'Settings')"
         >
-          <app-spoda-icon name="settings" [size]="15" /> {{ i18n.pick('Ustawienia', 'Settings') }}
+          <app-spoda-icon name="settings" [size]="16" />
         </button>
         @if (showLeagueActionsMenu()) {
         <div class="spoda-gear-dropdown animate-in" role="menu">
@@ -60,6 +109,16 @@
             <app-spoda-icon name="share" [size]="15" /> {{ i18n.pick('Udostępnij', 'Share') }}
           </button>
           }
+          @if (league()?.member && authService.canPlayOrOrganize()) {
+          <button
+            type="button"
+            class="spoda-gear-item"
+            role="menuitem"
+            (click)="showLeagueActionsMenu.set(false); openMyAliasModal()"
+          >
+            <app-spoda-icon name="edit" [size]="15" /> {{ i18n.pick('Mój alias w lidze', 'My league alias') }}
+          </button>
+          }
           <button
             type="button"
             class="spoda-gear-item"
@@ -74,7 +133,7 @@
             role="menuitem"
             (click)="showLeagueActionsMenu.set(false); showRulesTooltip.set(!showRulesTooltip())"
           >
-            <app-spoda-icon name="book" [size]="15" /> {{ i18n.pick('Zasady i wytyczne', 'Rules & guidelines') }}
+            <app-spoda-icon name="book" [size]="15" /> {{ i18n.pick('Regulamin', 'Rules') }}
           </button>
         </div>
         }
@@ -113,7 +172,7 @@
       (click)="setLeagueTab('global-table')"
     >
       <app-spoda-icon name="table" [size]="15" />
-      <span>{{ i18n.pick('Tabela globalna', 'Global standings') }}</span>
+      <span>{{ i18n.pick('Tabela wszechczasów', 'All-time standings') }}</span>
     </button>
   </nav>
 
@@ -421,6 +480,22 @@
           }
         </div>
       </div>
+      @if (league()?.member && authService.canPlayOrOrganize() && myLeagueAliasInfo(); as myAlias) {
+      <div class="my-league-alias-bar">
+        <div class="my-league-alias-info">
+          <span class="my-alias-label">{{ i18n.pick('Twój alias w lidze:', 'Your league alias:') }}</span>
+          <strong>{{ myAlias.effectiveAlias }}</strong>
+          @if (myAlias.leagueAlias) {
+            <span class="spoda-badge">{{ i18n.pick('Własny alias', 'Custom alias') }}</span>
+          } @else {
+            <span class="my-alias-global-note">{{ i18n.pick('(nazwa globalna)', '(global name)') }}</span>
+          }
+        </div>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="openMyAliasModal()">
+          <app-spoda-icon name="edit" [size]="13" /> {{ i18n.pick('Zmień alias', 'Change alias') }}
+        </button>
+      </div>
+      }
       <div class="league-players-list">
         @for (p of leaguePlayers(); track p.id) {
         <div class="league-player-row">
@@ -715,6 +790,68 @@
   (closeOut)="selectedProfilePlayerId.set(null)"
 />
 }
+}
+
+@if (showMyAliasModal()) {
+<div class="spoda-modal-overlay" (click)="closeMyAliasModal()">
+  <div
+    class="spoda-modal-card spoda-modal-card--sm animate-in"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="i18n.pick('Mój alias w lidze', 'My league alias')"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="spoda-modal-header">
+      <h3><app-spoda-icon name="edit" [size]="18" /> {{ i18n.pick('Mój alias w tej lidze', 'My alias in this league') }}</h3>
+      <button type="button" class="btn btn--icon" (click)="closeMyAliasModal()" [attr.aria-label]="i18n.t('common.close')">
+        <app-spoda-icon name="x" [size]="16" />
+      </button>
+    </div>
+
+    <form (ngSubmit)="saveMyLeagueAlias()">
+      <div class="spoda-modal-body">
+        <p class="spoda-hint" style="margin: 0;">
+          {{ i18n.pick('Unikalny pseudonim wyświetlany tylko w tej lidze. Gdy pole jest puste, używana jest Twoja nazwa globalna:', 'Unique nickname shown only in this league. When empty, your global name is used:') }}
+          <strong>{{ myLeagueAliasInfo()?.globalAlias }}</strong>
+        </p>
+
+        <div class="spoda-field">
+          <label class="spoda-label" for="myLeagueAliasInput">{{ i18n.pick('Alias w tej lidze', 'Alias in this league') }}</label>
+          <input
+            id="myLeagueAliasInput"
+            type="text"
+            class="spoda-control"
+            [class.spoda-control--error]="myAliasError()"
+            name="myLeagueAliasInput"
+            maxlength="40"
+            [ngModel]="myAliasDraft()"
+            (ngModelChange)="myAliasDraft.set($event); myAliasError.set(null)"
+            [placeholder]="myLeagueAliasInfo()?.globalAlias || ''"
+            autofocus
+          />
+          @if (myAliasError()) {
+            <span class="spoda-field-error">{{ myAliasError() }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="spoda-modal-footer">
+        @if (myLeagueAliasInfo()?.leagueAlias) {
+          <button type="button" class="btn btn--secondary btn--sm" [disabled]="myAliasSaving()" (click)="removeMyLeagueAlias()">
+            {{ i18n.pick('Przywróć globalną nazwę', 'Restore global name') }}
+          </button>
+        }
+        <button type="button" class="btn btn--secondary btn--sm" [disabled]="myAliasSaving()" (click)="closeMyAliasModal()">
+          {{ i18n.t('common.cancel') }}
+        </button>
+        <button type="submit" class="btn btn--primary btn--sm" [disabled]="myAliasSaving() || !myAliasDraft().trim()">
+          <app-spoda-icon name="check" [size]="14" />
+          {{ myAliasSaving() ? i18n.pick('Zapisywanie...', 'Saving...') : i18n.t('common.save') }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
 }
 
 @defer (when showShareLeagueModal() && league()?.shareCode) {

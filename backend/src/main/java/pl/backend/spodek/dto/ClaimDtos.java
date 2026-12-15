@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class ClaimDtos {
 
@@ -35,6 +36,8 @@ public final class ClaimDtos {
             String id,
             String playerId,
             String playerAlias,
+            String guestBaseAlias,
+            List<String> guestLeagueAliases,
             String playerBId,
             String direction,
             String managerUserId,

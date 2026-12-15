@@ -29,6 +29,8 @@ export interface PlayerClaim {
   id: string;
   playerId: string;
   playerAlias: string;
+  guestBaseAlias?: string | null;
+  guestLeagueAliases?: string[] | null;
   playerBId?: string | null;
   direction: string;
   managerUserId: string;

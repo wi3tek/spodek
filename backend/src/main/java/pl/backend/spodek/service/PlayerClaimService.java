@@ -9,9 +9,11 @@ import pl.backend.spodek.dto.ClaimDtos.ClaimResponse;
 import pl.backend.spodek.model.AppNotification;
 import pl.backend.spodek.model.AppUser;
 import pl.backend.spodek.model.Friendship;
+import pl.backend.spodek.model.LeaguePlayerAlias;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerClaimRequest;
 import pl.backend.spodek.repository.FriendshipRepository;
+import pl.backend.spodek.repository.LeaguePlayerAliasRepository;
 import pl.backend.spodek.repository.PlayerClaimRequestRepository;
 import pl.backend.spodek.repository.PlayerRepository;
 import pl.backend.spodek.repository.UserRepository;
@@ -19,9 +21,11 @@ import pl.backend.spodek.security.LeagueAccessService;
 import pl.backend.spodek.service.PlayerMergeService.MergeDecision;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -42,6 +46,7 @@ public class PlayerClaimService {
     private final PlayerRepository playerRepository;
     private final UserRepository userRepository;
     private final FriendshipRepository friendshipRepository;
+    private final LeaguePlayerAliasRepository leaguePlayerAliasRepository;
     private final LeagueAccessService accessService;
     private final PlayerMergeService mergeService;
     private final PlayerLinkService playerLinkService;
@@ -128,6 +133,10 @@ public class PlayerClaimService {
 
     /** Gałąź 5: użytkownik wybiera zamianę profilu (dotychczasowy staje się gościem, gość przejmuje konto). */
     public ClaimResponse swap(String requestId) {
+        return swap(requestId, null);
+    }
+
+    public ClaimResponse swap(String requestId, String chosenAlias) {
         AppUser me = accessService.getCurrentUser();
         PlayerClaimRequest req = load(requestId);
         failIfExpired(req);
@@ -139,7 +148,10 @@ public class PlayerClaimService {
         }
 
         Player guest = loadActiveGuest(req);
-        begin(req, mergeService.decideSwap(guest, req.getClaimantUserId(), req.getChosenAlias()));
+        String alias = chosenAlias != null && !chosenAlias.isBlank() ? chosenAlias.trim() : req.getChosenAlias();
+        MergeDecision decision = mergeService.decideSwap(guest, req.getClaimantUserId(), alias);
+        req.setChosenAlias(alias);
+        begin(req, decision);
         return finish(req, me.getId());
     }
 
@@ -423,23 +435,49 @@ public class PlayerClaimService {
         Map<String, String> names = userRepository.findAllById(userIds).stream()
                 .collect(Collectors.toMap(AppUser::getId, u -> u.getName() != null ? u.getName() : "", (a, b) -> a));
 
+        Map<String, Map<String, String>> uniqueLeagueAliasesByPlayer = new LinkedHashMap<>();
+        if (!playerIds.isEmpty()) {
+            for (LeaguePlayerAlias lpa : leaguePlayerAliasRepository.findByPlayerIdIn(playerIds)) {
+                if (lpa.getPlayerId() == null || lpa.getLeagueAlias() == null || lpa.getLeagueAlias().isBlank()) {
+                    continue;
+                }
+                String trimmed = lpa.getLeagueAlias().trim();
+                String baseAlias = aliases.getOrDefault(lpa.getPlayerId(), "");
+                if (!baseAlias.isBlank() && trimmed.equalsIgnoreCase(baseAlias.trim())) {
+                    continue;
+                }
+                uniqueLeagueAliasesByPlayer
+                        .computeIfAbsent(lpa.getPlayerId(), ignored -> new LinkedHashMap<>())
+                        .putIfAbsent(trimmed.toLowerCase(Locale.ROOT), trimmed);
+            }
+        }
+
         return requests.stream()
-                .map(r -> new ClaimResponse(
-                        r.getId(),
-                        r.getPlayerId(),
-                        aliases.get(r.getPlayerId()),
-                        r.getPlayerBId(),
-                        r.getDirection(),
-                        r.getManagerUserId(),
-                        names.get(r.getManagerUserId()),
-                        r.getClaimantUserId(),
-                        names.get(r.getClaimantUserId()),
-                        r.getStatus(),
-                        r.getResolution(),
-                        r.getChosenAlias(),
-                        r.getExpiresAt(),
-                        r.getResolvedAt(),
-                        r.getCreatedAt()))
+                .map(r -> {
+                    String baseAlias = aliases.get(r.getPlayerId());
+                    Map<String, String> leagueAliasMap = uniqueLeagueAliasesByPlayer.get(r.getPlayerId());
+                    List<String> guestLeagueAliases = leagueAliasMap == null
+                            ? List.of()
+                            : new ArrayList<>(leagueAliasMap.values());
+                    return new ClaimResponse(
+                            r.getId(),
+                            r.getPlayerId(),
+                            baseAlias,
+                            baseAlias,
+                            guestLeagueAliases,
+                            r.getPlayerBId(),
+                            r.getDirection(),
+                            r.getManagerUserId(),
+                            names.get(r.getManagerUserId()),
+                            r.getClaimantUserId(),
+                            names.get(r.getClaimantUserId()),
+                            r.getStatus(),
+                            r.getResolution(),
+                            r.getChosenAlias(),
+                            r.getExpiresAt(),
+                            r.getResolvedAt(),
+                            r.getCreatedAt());
+                })
                 .toList();
     }
 }
