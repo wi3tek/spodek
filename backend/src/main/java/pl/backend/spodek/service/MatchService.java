@@ -876,11 +876,16 @@ public class MatchService {
         });
     }
 
+    private static final int MAX_COMMENTS_PER_MATCH = 50;
+
     public Match addComment(String matchId, String commentText) {
         Match existingMatch = matchRepository.findById(matchId)
                 .orElseThrow(() -> new NoSuchElementException("Mecz nie istnieje: " + matchId));
         if (existingMatch.getComments() == null) {
             existingMatch.setComments(new ArrayList<>());
+        }
+        if (existingMatch.getComments().size() >= MAX_COMMENTS_PER_MATCH) {
+            throw new IllegalStateException("Osiągnięto limit " + MAX_COMMENTS_PER_MATCH + " komentarzy dla tego meczu.");
         }
         existingMatch.getComments().add(commentText.trim());
         Match saved = matchRepository.save(existingMatch);

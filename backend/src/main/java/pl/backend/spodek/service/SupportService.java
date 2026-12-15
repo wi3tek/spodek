@@ -81,8 +81,19 @@ public class SupportService {
         return threads.stream().map(this::toResponse).toList();
     }
 
+    private static final int MAX_OPEN_THREADS_PER_USER = 10;
+    private static final int MAX_MESSAGES_PER_THREAD = 50;
+
     public SupportDtos.SupportThreadResponse createMyThread(SupportDtos.CreateThreadRequest request) {
         AppUser user = accessService.getCurrentUser();
+        if (!accessService.isAdmin(user)) {
+            long openCount = threadRepository.findByUserIdOrderByUpdatedAtDesc(user.getId()).stream()
+                    .filter(t -> SupportThread.STATUS_OPEN.equals(t.getStatus()))
+                    .count();
+            if (openCount >= MAX_OPEN_THREADS_PER_USER) {
+                throw new IllegalStateException("Osiągnięto limit " + MAX_OPEN_THREADS_PER_USER + " otwartych zgłoszeń.");
+            }
+        }
         SupportThread created = createThreadForUser(
                 user,
                 request.type(),
@@ -102,6 +113,9 @@ public class SupportService {
         }
 
         boolean isAdminSender = accessService.isAdmin(user) && !user.getId().equals(thread.getUserId());
+        if (!isAdminSender && thread.getMessages() != null && thread.getMessages().size() >= MAX_MESSAGES_PER_THREAD) {
+            throw new IllegalStateException("Osiągnięto limit " + MAX_MESSAGES_PER_THREAD + " wiadomości w tym zgłoszeniu.");
+        }
         SupportThread.ThreadMessage msg = SupportThread.ThreadMessage.builder()
                 .senderId(user.getId())
                 .senderName(user.getName())
