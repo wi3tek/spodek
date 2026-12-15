@@ -117,6 +117,7 @@ public class AccountService {
 
         AppUser saved = userRepository.save(currentUser);
         authService.evictUserCache(saved);
+        clearDomainCaches();
         return authService.issueSession(saved, response);
     }
 
@@ -460,7 +461,9 @@ public class AccountService {
                 "leaguePlayerAliases",
                 "leagueGlobalTable",
                 "playerProfileStats",
-                "playerCareerStats"
+                "playerCareerStats",
+                "knownMediaUrls",
+                "mediaProxyBytes"
         )) {
             Cache cache = cacheManager.getCache(name);
             if (cache != null) cache.clear();

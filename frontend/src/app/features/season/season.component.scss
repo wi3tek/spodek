@@ -11,6 +11,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
+
+  @media (max-width: 640px) {
+    display: none;
+  }
 }
 
 .season-masthead-logo {
@@ -51,8 +55,8 @@
 
   @media (min-width: 1120px) {
     display: grid;
-    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1.18fr);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
   }
 }
 
@@ -102,20 +106,20 @@
   }
 
   @media (max-width: 768px) {
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
     gap: 4px;
     padding: 4px;
     margin-bottom: 12px;
     border-radius: 12px;
 
     .season-tab-btn {
-      flex: 1 1 calc(33.333% - 4px);
-      min-width: 0;
+      flex: 0 0 auto;
       min-height: 34px;
-      padding: 5px 8px;
-      font-size: 0.76rem;
-      gap: 4px;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      gap: 5px;
       border-radius: 8px;
     }
   }

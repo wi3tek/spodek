@@ -82,6 +82,11 @@ import { ClaimDialogComponent } from '../../../shared/components/claim-dialog/cl
           </ul>
         }
       </section>
+    } @else {
+      <section class="card claims-card">
+        <h2>🔗 {{ i18n.pick('Przejęcia profili', 'Profile claims') }}</h2>
+        <p class="muted">{{ i18n.pick('Brak oczekujących przekazań ani zaproszeń.', 'No pending claims or invitations.') }}</p>
+      </section>
     }
 
     @if (dialogClaim(); as dc) {

@@ -20,6 +20,7 @@ import { I18nService } from '../../../core/services/i18n.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
+import { PlayerClaimService } from '../../../core/services/player-claim.service';
 import { GuestManagementComponent } from './guest-management.component';
 import { ClaimsPanelComponent } from './claims-panel.component';
 
@@ -39,8 +40,38 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           (click)="activeProfileTab.set('profile')"
         >
           <app-spoda-icon name="user" [size]="15" />
-          <span>{{ i18n.pick('Profil Gracza', 'Player profile') }}</span>
+          <span>{{ i18n.pick('Profil i statystyki', 'Profile & stats') }}</span>
         </button>
+        @if (authService.canPlayOrOrganize()) {
+          <button
+            type="button"
+            role="tab"
+            class="profile-tab-btn"
+            [class.active]="activeProfileTab() === 'guests'"
+            [attr.aria-selected]="activeProfileTab() === 'guests'"
+            (click)="activeProfileTab.set('guests')"
+          >
+            <app-spoda-icon name="users" [size]="15" />
+            <span>{{ i18n.pick('Moi goście', 'My guests') }}</span>
+            @if (authService.accountLimits(); as lim) {
+              <span class="profile-tab-badge">{{ lim.managedGuestsCount }}</span>
+            }
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="profile-tab-btn"
+            [class.active]="activeProfileTab() === 'claims'"
+            [attr.aria-selected]="activeProfileTab() === 'claims'"
+            (click)="activeProfileTab.set('claims')"
+          >
+            <app-spoda-icon name="handshake" [size]="15" />
+            <span>{{ i18n.pick('Przekazania', 'Claims') }}</span>
+            @if (claimsCount() > 0) {
+              <span class="profile-tab-badge profile-tab-badge--alert">{{ claimsCount() }}</span>
+            }
+          </button>
+        }
         <button
           type="button"
           role="tab"
@@ -50,12 +81,14 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           (click)="activeProfileTab.set('plan')"
         >
           <app-spoda-icon name="sliders" [size]="15" />
-          <span>{{ i18n.pick('Mój plan i limity', 'My plan & limits') }}</span>
+          <span>{{ i18n.pick('Plan i konto', 'Plan & account') }}</span>
         </button>
       </nav>
 
-      @if (activeProfileTab() === 'plan') {
-        <section class="card plan-limits-panel animate-in">
+      @switch (activeProfileTab()) {
+        @case ('plan') {
+          <div class="profile-tab-stack animate-in">
+            <section class="card plan-limits-panel">
           <div class="plan-panel-head">
             <div>
               <h2><app-spoda-icon name="sliders" [size]="20" /> {{ i18n.pick('Mój plan i limity', 'My plan & limits') }}</h2>
@@ -114,9 +147,40 @@ import { ClaimsPanelComponent } from './claims-panel.component';
           } @else {
             <p class="muted-text">{{ i18n.pick('Ładowanie limitów konta...', 'Loading account limits...') }}</p>
           }
-        </section>
-      } @else {
-      <div class="profile-grid">
+            </section>
+
+            <section class="card danger-card">
+              <h2><app-spoda-icon name="alert" [size]="20" /> {{ i18n.pick('Strefa bezpieczeństwa', 'Danger zone') }}</h2>
+              <p class="danger-desc">
+                @if (i18n.lang() === 'en') {
+                  Deleting your account is irreversible. Your linked <strong>Player</strong> profiles and guests with at least 1 played match will be unlinked and preserved in history without an account (matches and ELO are not deleted), while profiles and guests with <strong>0 played matches</strong> will be permanently deleted.
+                } @else {
+                  Usunięcie konta jest nieodwracalne. Twoje profile <strong>Player</strong> oraz goście z co najmniej 1 rozegranym meczem zostaną odpięci i zachowani w historii (mecze i ELO nie zostaną skasowane), natomiast profile i goście z <strong>0 rozegranych meczów</strong> zostaną trwale usunięci.
+                }
+              </p>
+
+              <button class="btn btn--danger" (click)="openDeleteModal()">
+                <app-spoda-icon name="trash" [size]="15" /> {{ i18n.pick('Usuń moje konto', 'Delete my account') }}
+              </button>
+            </section>
+          </div>
+        }
+        @case ('guests') {
+          @if (authService.canPlayOrOrganize()) {
+            <div class="profile-tab-stack animate-in">
+              <app-guest-management />
+            </div>
+          }
+        }
+        @case ('claims') {
+          @if (authService.canPlayOrOrganize()) {
+            <div class="profile-tab-stack animate-in">
+              <app-claims-panel (changed)="onClaimsChanged()" />
+            </div>
+          }
+        }
+        @case ('profile') {
+          <div class="profile-tab-stack">
         <section class="card profile-card unified-profile-card">
           <div class="players-card-head">
             <h2><app-spoda-icon name="user" [size]="20" /> {{ i18n.pick('Profil Gracza', 'Player profile') }}</h2>
@@ -483,27 +547,8 @@ import { ClaimsPanelComponent } from './claims-panel.component';
             }
           </div>
         </section>
-
-        @if (authService.canPlayOrOrganize()) {
-          <app-guest-management />
-          <app-claims-panel (changed)="onClaimsChanged()" />
+          </div>
         }
-
-        <section class="card danger-card">
-          <h2><app-spoda-icon name="alert" [size]="20" /> {{ i18n.pick('Strefa bezpieczeństwa', 'Danger zone') }}</h2>
-          <p class="danger-desc">
-            @if (i18n.lang() === 'en') {
-              Deleting your account is irreversible. Your linked <strong>Player</strong> profiles and guests with at least 1 played match will be unlinked and preserved in history without an account (matches and ELO are not deleted), while profiles and guests with <strong>0 played matches</strong> will be permanently deleted.
-            } @else {
-              Usunięcie konta jest nieodwracalne. Twoje profile <strong>Player</strong> oraz goście z co najmniej 1 rozegranym meczem zostaną odpięci i zachowani w historii (mecze i ELO nie zostaną skasowane), natomiast profile i goście z <strong>0 rozegranych meczów</strong> zostaną trwale usunięci.
-            }
-          </p>
-
-          <button class="btn btn--danger" (click)="openDeleteModal()">
-            <app-spoda-icon name="trash" [size]="15" /> {{ i18n.pick('Usuń moje konto', 'Delete my account') }}
-          </button>
-        </section>
-      </div>
       }
     </div>
 
@@ -688,6 +733,33 @@ import { ClaimsPanelComponent } from './claims-panel.component';
         background: var(--header-gradient);
         color: #ffffff;
         box-shadow: 0 2px 6px rgba(53, 33, 16, 0.2);
+      }
+      .profile-tab-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 800;
+        background: var(--surface-bg);
+        color: var(--text-dark);
+        font-variant-numeric: tabular-nums;
+      }
+      .profile-tab-badge--alert {
+        background: rgba(245, 158, 11, 0.22);
+        color: #d97706;
+      }
+      .profile-tab-btn.active .profile-tab-badge {
+        background: rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+      }
+      .profile-tab-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
       }
       @media (max-width: 600px) {
         .profile-tabs-bar {
@@ -1451,6 +1523,7 @@ export class ProfileComponent implements OnInit {
   private toast = inject(ToastService);
   private adminService = inject(AdminService);
   private statsService = inject(StatsService);
+  private claimService = inject(PlayerClaimService);
   public i18n = inject(I18nService);
 
   readonly individualStatsSince = PLAYER_INDIVIDUAL_STATS_SINCE;
@@ -1459,7 +1532,8 @@ export class ProfileComponent implements OnInit {
     getStatsCutoffFootnote(this.i18n.lang() === 'en' ? 'en' : 'pl', true),
   );
 
-  activeProfileTab = signal<'profile' | 'plan'>('profile');
+  activeProfileTab = signal<'profile' | 'guests' | 'claims' | 'plan'>('profile');
+  claimsCount = signal(0);
 
   name = signal('');
   avatarUrl = signal('');
@@ -1504,14 +1578,18 @@ export class ProfileComponent implements OnInit {
       backLink: '/dashboard',
       backText: 'Ligi',
     });
-    if (this.route.snapshot.queryParamMap.get('tab') === 'plan') {
-      this.activeProfileTab.set('plan');
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    if (tab === 'plan' || tab === 'guests' || tab === 'claims') {
+      this.activeProfileTab.set(tab);
     }
     this.name.set(this.authService.userName() || '');
     this.avatarUrl.set(this.authService.userAvatarUrl() || '');
     this.allowLeagueAutoAdd.set(this.authService.allowLeagueAutoAdd());
     this.authService.loadAccountLimits();
     this.loadMyPlayers();
+    if (this.authService.canPlayOrOrganize()) {
+      this.loadClaimsCount();
+    }
   }
 
   loadMyPlayers() {
@@ -1561,8 +1639,21 @@ export class ProfileComponent implements OnInit {
     return val.toFixed(2);
   }
 
+  loadClaimsCount() {
+    this.claimService.getClaims().subscribe({
+      next: (list) => {
+        const active = list.filter(
+          (c) => c.status === 'PENDING' || c.status === 'MERGING' || c.status === 'BLOCKED',
+        ).length;
+        this.claimsCount.set(active);
+      },
+    });
+  }
+
   onClaimsChanged() {
     this.loadMyPlayers();
+    this.loadClaimsCount();
+    this.authService.loadAccountLimits();
     this.authService.trySilentRefresh().subscribe({
       next: () => {
         this.name.set(this.authService.userName() || '');
