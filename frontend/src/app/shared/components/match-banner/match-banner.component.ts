@@ -24,7 +24,6 @@ export interface TeamTooltipDetails {
               [src]="commonService.getLogoUrl(seasonLogoUrl())"
               (error)="commonService.onImageError($event)"
               alt="Logo sezonu"
-              referrerpolicy="no-referrer"
               class="season-emblem"
             />
             @if (!isFinished()) {
