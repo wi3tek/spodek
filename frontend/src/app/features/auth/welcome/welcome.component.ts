@@ -37,7 +37,7 @@ import { I18nService } from '../../../core/services/i18n.service';
             type="text"
             maxlength="40"
             autocomplete="off"
-            [placeholder]="i18n.pick('Wpisz swój alias')"
+            [placeholder]="i18n.pick('Wpisz swój alias', 'Enter your nickname')"
             [ngModel]="nickname()"
             (ngModelChange)="onNicknameChange($event)"
             [class.spoda-control--error]="!!nicknameError()"
