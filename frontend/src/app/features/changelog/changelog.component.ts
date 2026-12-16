@@ -8,7 +8,7 @@ import { SpodaIconComponent } from '../../shared/components/spoda-icon/spoda-ico
 import { APP_VERSION } from '../../core/constants/app-version';
 import { CHANGELOG_ENTRIES, ReleaseKind } from './changelog.data';
 
-type FilterKind = 'all' | 'major_minor' | ReleaseKind;
+type FilterKind = 'all' | ReleaseKind;
 
 @Component({
   selector: 'app-changelog',
@@ -27,8 +27,8 @@ type FilterKind = 'all' | 'major_minor' | ReleaseKind;
             <p class="lead">
               {{
                 i18n.pick(
-                  'Skrócony dziennik wdrożeń ŚPODA•FC — co i kiedy zostało dodane od startu aplikacji.',
-                  'Concise ŚPODA•FC release log — what was added and when since day one.'
+                  'Skrócony dziennik zmian ŚPODA•FC — co nowego pojawiło się od startu aplikacji.',
+                  'Concise ŚPODA•FC release log — what’s new since day one.'
                 )
               }}
             </p>
@@ -68,18 +68,18 @@ type FilterKind = 'all' | 'major_minor' | ReleaseKind;
             <button
               type="button"
               class="filter-pill"
-              [class.active]="filterKind() === 'major_minor'"
-              (click)="filterKind.set('major_minor')"
+              [class.active]="filterKind() === 'major'"
+              (click)="filterKind.set('major')"
             >
-              {{ i18n.pick('Główne i funkcje', 'Major & Features') }}
+              {{ i18n.pick('Główne', 'Major') }}
             </button>
             <button
               type="button"
               class="filter-pill"
-              [class.active]="filterKind() === 'patch'"
-              (click)="filterKind.set('patch')"
+              [class.active]="filterKind() === 'minor'"
+              (click)="filterKind.set('minor')"
             >
-              {{ i18n.pick('Poprawki', 'Patches') }}
+              {{ i18n.pick('Funkcje', 'Features') }}
             </button>
           </div>
 
@@ -315,11 +315,6 @@ type FilterKind = 'all' | 'major_minor' | ReleaseKind;
           background: rgba(37, 99, 235, 0.14);
           color: #2563eb;
         }
-
-        &.kind-patch {
-          background: rgba(100, 116, 139, 0.14);
-          color: var(--text-muted);
-        }
       }
 
       .live-tag {
@@ -400,8 +395,7 @@ export class ChangelogComponent implements OnInit {
     const isEn = this.i18n.lang() === 'en';
 
     return this.entries.filter((entry) => {
-      if (kind === 'major_minor' && entry.kind === 'patch') return false;
-      if ((kind === 'major' || kind === 'minor' || kind === 'patch') && entry.kind !== kind) {
+      if (kind !== 'all' && entry.kind !== kind) {
         return false;
       }
       if (!q) return true;
@@ -432,19 +426,10 @@ export class ChangelogComponent implements OnInit {
   }
 
   isCurrentVersion(entryVersion: string): boolean {
-    if (entryVersion === this.appVersion) return true;
-    const parts = entryVersion.split('–').map((s) => s.trim());
-    return parts.includes(this.appVersion);
+    return this.appVersion === entryVersion || this.appVersion.startsWith(`${entryVersion}.`);
   }
 
   kindLabel(kind: ReleaseKind): string {
-    switch (kind) {
-      case 'major':
-        return 'MAJOR';
-      case 'minor':
-        return 'MINOR';
-      case 'patch':
-        return 'PATCH';
-    }
+    return kind === 'major' ? 'MAJOR' : 'MINOR';
   }
 }
