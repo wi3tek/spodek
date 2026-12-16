@@ -352,10 +352,11 @@ app-header {
     margin-top: 3px;
 
     @media (max-width: 600px) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      width: 100%;
-      min-height: 26px;
+      width: auto;
+      min-height: 24px;
+      padding: 3px 7px;
+      font-size: 0.68rem;
+      gap: 4px;
     }
   }
 
@@ -367,8 +368,8 @@ app-header {
     animation: spoda-pulse 1.4s ease-in-out infinite;
 
     @media (max-width: 600px) {
-      width: 100%;
-      min-height: 26px;
+      width: 92px;
+      min-height: 25px;
     }
   }
 
@@ -392,13 +393,10 @@ app-header {
     text-overflow: ellipsis;
 
     @media (max-width: 600px) {
-      width: 100%;
-      min-height: 26px;
-      padding: 4px 8px;
-
-      &:last-child:nth-child(odd) {
-        grid-column: 1 / -1;
-      }
+      width: auto;
+      min-height: 25px;
+      padding: 3px 9px;
+      font-size: 0.7rem;
     }
 
     &--gold {
@@ -465,7 +463,9 @@ app-header {
   &.masthead-card--corner-gear {
     position: relative;
 
-    .masthead-main {
+     .masthead-eyebrow,
+     .masthead-title,
+     .masthead-sub {
       padding-right: 46px;
     }
 
@@ -483,6 +483,27 @@ app-header {
         right: 0;
         max-width: calc(100vw - 32px);
       }
+    }
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .dashboard-container {
+    padding-top: calc(58px + 8px);
+    padding-bottom: 16px;
+  }
+
+  .masthead-card {
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    gap: 8px;
+
+    .masthead-eyebrow {
+      display: none;
+    }
+
+    .masthead-title {
+      font-size: 1.1rem;
     }
   }
 }

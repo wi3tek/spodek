@@ -89,7 +89,7 @@ export class LeagueSeasonsComponent implements OnInit {
   playersTotalPages = signal<number>(0);
   playersSort = signal<'LAST_MATCH' | 'MATCHES_COUNT'>('LAST_MATCH');
 
-  activeLeagueTab = signal<'overview' | 'global-table'>('overview');
+  activeLeagueTab = signal<'overview' | 'players' | 'global-table'>('overview');
   globalTableData = signal<GlobalLeagueTableResponse | null>(null);
   isLoadingGlobalTable = signal<boolean>(false);
   selectedProfilePlayerId = signal<string | null>(null);
@@ -250,6 +250,13 @@ export class LeagueSeasonsComponent implements OnInit {
     }
   }
 
+  @HostListener('window:resize')
+  onWindowResize() {
+    if (typeof window !== 'undefined' && window.innerWidth >= 960 && this.activeLeagueTab() === 'players') {
+      this.activeLeagueTab.set('overview');
+    }
+  }
+
   ngOnInit() {
     this.authService.getAuthConfig().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     this.route.paramMap
@@ -278,7 +285,7 @@ export class LeagueSeasonsComponent implements OnInit {
       });
   }
 
-  setLeagueTab(tab: 'overview' | 'global-table') {
+  setLeagueTab(tab: 'overview' | 'players' | 'global-table') {
     this.activeLeagueTab.set(tab);
     const id = this.leagueId();
     if (tab === 'global-table' && id && !this.globalTableData() && !this.isLoadingGlobalTable()) {

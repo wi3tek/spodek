@@ -67,9 +67,9 @@ import { I18nService } from '../../../core/services/i18n.service';
           <ul class="intro-list">
             <li>
               @if (i18n.lang() === 'en') {
-                <strong>Player account:</strong> your own player profile is created (FREE account).
+                <strong>Player account:</strong> your own player profile is created.
               } @else {
-                <strong>Konto gracza</strong> utworzymy Twój własny profil gracza (konto FREE).
+                <strong>Konto gracza</strong> utworzymy Twój własny profil gracza.
               }
             </li>
             <li>

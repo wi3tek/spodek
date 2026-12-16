@@ -16,8 +16,8 @@ import { I18nService } from '../../core/services/i18n.service';
           <h2>✉️ {{ i18n.pick('Nowa wiadomość do Administratora', 'New message to Administrator') }}</h2>
           <p class="hint">
             {{ i18n.pick(
-              'Pomyliłeś się na ekranie powitalnym, grałeś już wcześniej albo chcesz zgłosić błąd / prośbę o Konto PRO? Napisz tutaj.',
-              'Picked the wrong option on the welcome screen, played before, or want to report a bug / request a PRO Account? Write here.'
+              'Pomyliłeś się na ekranie powitalnym, grałeś już wcześniej albo chcesz zgłosić błąd / prośbę o zwiększenie limitów? Napisz tutaj.',
+              'Picked the wrong option on the welcome screen, played before, or want to report a bug / request a limit increase ? Write here.'
             ) }}
           </p>
 

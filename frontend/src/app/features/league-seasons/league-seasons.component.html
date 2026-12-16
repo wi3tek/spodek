@@ -166,13 +166,25 @@
     <button
       type="button"
       role="tab"
+      class="league-tab-btn league-tab-btn--mobile-only"
+      [attr.aria-selected]="activeLeagueTab() === 'players'"
+      [class.active]="activeLeagueTab() === 'players'"
+      (click)="setLeagueTab('players')"
+    >
+      <app-spoda-icon name="users" [size]="15" />
+      <span>{{ i18n.pick('Gracze', 'Players') }} ({{ playersTotalElements() }})</span>
+    </button>
+    <button
+      type="button"
+      role="tab"
       class="league-tab-btn"
       [attr.aria-selected]="activeLeagueTab() === 'global-table'"
       [class.active]="activeLeagueTab() === 'global-table'"
       (click)="setLeagueTab('global-table')"
     >
       <app-spoda-icon name="table" [size]="15" />
-      <span>{{ i18n.pick('Tabela wszechczasów', 'All-time standings') }}</span>
+      <span class="tab-label--full">{{ i18n.pick('Tabela wszechczasów', 'All-time standings') }}</span>
+      <span class="tab-label--short">{{ i18n.pick('Tabela', 'Standings') }}</span>
     </button>
   </nav>
 
@@ -191,52 +203,52 @@
   </div>
   }
   } @else {
-  <div class="grid-layout">
+  <div class="grid-layout" [class.mobile-tab-players]="activeLeagueTab() === 'players'">
 
     <section class="card seasons-panel">
       <div class="panel-header">
         <div class="panel-title-block">
-          <div class="seasons-title-row">
-            <h2>
-              <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony i puchary', 'Seasons & cups') }}
-              @if (league()?.maxSeasonsPerLeague; as maxSeasons) {
-              <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
-              }
-            </h2>
-            @if (seasons().length > 1) {
-            <button
-              type="button"
-              class="btn btn--secondary btn--icon comp-filter-toggle-btn"
-              [class.is-open]="showCompetitionsFilter()"
-              [class.has-filters]="activeCompetitionFiltersCount() > 0"
-              (click)="toggleCompetitionsFilter()"
-              [attr.aria-expanded]="showCompetitionsFilter()"
-              [title]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
-              [attr.aria-label]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
-            >
-              <app-spoda-icon name="search" [size]="15" />
-              @if (activeCompetitionFiltersCount() > 0) {
-              <span class="comp-filter-count-dot">{{ activeCompetitionFiltersCount() }}</span>
-              }
-            </button>
+          <h2>
+            <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony i puchary', 'Seasons & cups') }}
+            @if (league()?.maxSeasonsPerLeague; as maxSeasons) {
+            <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
             }
-          </div>
+          </h2>
           <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę rozgrywek, aby przejść do meczów, tabeli i statystyk', 'Click a card to open matches, standings, and stats') }}</p>
         </div>
-        @if (canManageLeague()) {
+        @if (seasons().length > 1 || canManageLeague()) {
         <div class="seasons-header-actions">
-          <button type="button" class="btn btn--secondary btn--sm" (click)="openAddSeasonModal()">
+          @if (seasons().length > 1) {
+          <button
+            type="button"
+            class="btn btn--secondary btn--icon comp-filter-toggle-btn"
+            [class.is-open]="showCompetitionsFilter()"
+            [class.has-filters]="activeCompetitionFiltersCount() > 0"
+            (click)="toggleCompetitionsFilter()"
+            [attr.aria-expanded]="showCompetitionsFilter()"
+            [title]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
+            [attr.aria-label]="i18n.pick('Szukaj i filtruj rozgrywki', 'Search & filter competitions')"
+          >
+            <app-spoda-icon name="search" [size]="15" />
+            @if (activeCompetitionFiltersCount() > 0) {
+            <span class="comp-filter-count-dot">{{ activeCompetitionFiltersCount() }}</span>
+            }
+          </button>
+          }
+          @if (canManageLeague()) {
+          <button type="button" class="btn btn--primary btn--sm" (click)="openAddSeasonModal()">
             <app-spoda-icon name="calendar" [size]="14" /> {{ i18n.pick('Nowy Sezon', 'New Season') }}
           </button>
           <button
             type="button"
-            class="btn btn--primary btn--sm"
+            class="btn btn--secondary btn--sm"
             [disabled]="!commonService.cupEnabled()"
             [title]="!commonService.cupEnabled() ? i18n.pick('Puchary będą dostępne w kolejnej wersji aplikacji', 'Cups will be available in the next version of the application') : ''"
             (click)="openNewCupModal()"
           >
             <app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Nowy Puchar', 'New Cup') }}
           </button>
+          }
         </div>
         }
       </div>
@@ -399,6 +411,15 @@
             <div class="season-row-content">
               <div class="season-card-head">
                 <strong class="season-card-title" [title]="season.name">{{ season.name }}</strong>
+                @if (season.participating) {
+                <span
+                  class="spoda-badge spoda-badge--participating"
+                  [title]="i18n.pick('Bierzesz udział w tych rozgrywkach', 'You participate in this competition')"
+                >
+                  <app-spoda-icon name="user" [size]="11" />
+                  {{ i18n.pick('Uczestniczysz', 'Joined') }}
+                </span>
+                }
               </div>
 
               <div class="season-details">
@@ -413,15 +434,6 @@
                 >
                     {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
                   </span>
-                @if (season.participating) {
-                <span
-                  class="spoda-badge spoda-badge--participating"
-                  [title]="i18n.pick('Bierzesz udział w tych rozgrywkach', 'You participate in this competition')"
-                >
-                  <app-spoda-icon name="user" [size]="11" />
-                  {{ i18n.pick('Uczestniczysz', 'Joined') }}
-                </span>
-                }
                 @if (seasonIsCup && (season.cupConfig?.drawStatus === 'PENDING' || season.cupConfig?.drawStatus === 'IN_PROGRESS')) {
                 <span class="spoda-badge spoda-badge--active">
                   {{ season.cupConfig?.drawStatus === 'IN_PROGRESS' ? i18n.pick('Losowanie LIVE', 'LIVE Draw') : i18n.pick('Przed losowaniem', 'Pre-draw') }}
@@ -436,7 +448,12 @@
                   </span>
               </div>
             </div>
+            <svg class="season-card-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18l6-6-6-6"/>
+            </svg>
           </div>
+
+
         </div>
         } @empty {
         @if (isLoadingSeasons()) {
@@ -500,28 +517,12 @@
             </button>
           </div>
           @if (canManageLeague() || league()?.editor) {
-          <button type="button" class="btn btn--primary btn--sm" (click)="openAddPlayerModal()">
+          <button type="button" class="btn btn--secondary btn--sm" (click)="openAddPlayerModal()">
             <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj gracza', 'Add player') }}
           </button>
           }
         </div>
       </div>
-      @if (league()?.member && authService.canPlayOrOrganize() && myLeagueAliasInfo(); as myAlias) {
-      <div class="my-league-alias-bar">
-        <div class="my-league-alias-info">
-          <span class="my-alias-label">{{ i18n.pick('Twój alias w lidze:', 'Your league alias:') }}</span>
-          <strong>{{ myAlias.effectiveAlias }}</strong>
-          @if (myAlias.leagueAlias) {
-            <span class="spoda-badge">{{ i18n.pick('Własny alias', 'Custom alias') }}</span>
-          } @else {
-            <span class="my-alias-global-note">{{ i18n.pick('(nazwa globalna)', '(global name)') }}</span>
-          }
-        </div>
-        <button type="button" class="btn btn--secondary btn--sm" (click)="openMyAliasModal()">
-          <app-spoda-icon name="edit" [size]="13" /> {{ i18n.pick('Zmień alias', 'Change alias') }}
-        </button>
-      </div>
-      }
       <div class="league-players-list">
         @for (p of leaguePlayers(); track p.id) {
         <div class="league-player-row">
