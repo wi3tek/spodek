@@ -395,23 +395,14 @@ export class LeagueSeasonsComponent implements OnInit {
     return [...list].sort((a, b) => {
       const aFinished = a.status === 'FINISHED';
       const bFinished = b.status === 'FINISHED';
-      if (aFinished !== bFinished) {
-        return aFinished ? 1 : -1;
-      }
-      if (!aFinished) {
-        const byMatch = toMs(b.lastMatchAt) - toMs(a.lastMatchAt);
-        if (byMatch !== 0) return byMatch;
-        const byStart = toMs(b.startDate) - toMs(a.startDate);
-        if (byStart !== 0) return byStart;
-      } else {
-        const byStart = toMs(b.startDate) - toMs(a.startDate);
-        if (byStart !== 0) return byStart;
-        const byEnd = toMs(b.endDate) - toMs(a.endDate);
-        if (byEnd !== 0) return byEnd;
-      }
-      return toMs(b.createdAt) - toMs(a.createdAt);
+      if (aFinished !== bFinished) return aFinished ? 1 : -1;
+      const primaryDiff = aFinished
+        ? toMs(b.endDate) - toMs(a.endDate)
+        : toMs(b.lastMatchAt) - toMs(a.lastMatchAt);
+      return primaryDiff || toMs(b.startDate) - toMs(a.startDate) || toMs(b.createdAt) - toMs(a.createdAt);
     });
   }
+
 
   loadLeaguePlayers(id: string, page: number) {
     const requestKey = `${id}:${page}:${this.playersSort()}`;

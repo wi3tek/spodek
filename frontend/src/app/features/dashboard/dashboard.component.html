@@ -129,7 +129,8 @@
                         type="button"
                         class="btn btn--icon"
                         (click)="toggleVisibility(liga)"
-                        [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Zmień na prywatną', 'Make private') : i18n.pick('Upublicznij', 'Make public')"
+                        [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Liga prywatna', 'Make private') :
+                        i18n.pick('Liga publiczna', 'Make public')"
                       >
                         <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'lock' : 'globe'" [size]="15" />
                       </button>
@@ -137,7 +138,7 @@
                         type="button"
                         class="btn btn--icon btn--danger"
                         (click)="deleteLeague(liga)"
-                        [title]="i18n.pick('Usuń ligę (tylko bez aktywnych sezonów i bez meczów)', 'Delete league (no active seasons or matches)')"
+                        [title]="i18n.pick('Usuń (tylko bez aktywnych sezonów i bez meczów)', 'Delete league (no active seasons or matches)')"
                       >
                         <app-spoda-icon name="trash" [size]="15" />
                       </button>
@@ -196,7 +197,8 @@
                               (click)="openLeagueMenuId.set(null); toggleVisibility(liga)"
                             >
                               <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'lock' : 'globe'" [size]="14" />
-                              <span>{{ liga.visibility === 'PUBLIC' ? i18n.pick('Zmień na prywatną', 'Make private') : i18n.pick('Upublicznij', 'Make public') }}</span>
+                              <span>{{ liga.visibility === 'PUBLIC' ? i18n.pick('Liga prywatna', 'Make private') :
+                                i18n.pick('Liga publiczna', 'Make public') }}</span>
                             </button>
                             <button
                               type="button"
@@ -205,7 +207,7 @@
                               (click)="openLeagueMenuId.set(null); deleteLeague(liga)"
                             >
                               <app-spoda-icon name="trash" [size]="14" />
-                              <span>{{ i18n.pick('Usuń ligę', 'Delete league') }}</span>
+                              <span>{{ i18n.pick('Usuń', 'Delete league') }}</span>
                             </button>
                           } @else if (!liga.owner) {
                             @if (liga.canLeave) {

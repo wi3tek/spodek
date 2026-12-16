@@ -211,10 +211,11 @@
           <h2>
             <app-spoda-icon name="calendar" [size]="18" /> {{ i18n.pick('Sezony i puchary', 'Seasons & cups') }}
             @if (league()?.maxSeasonsPerLeague; as maxSeasons) {
-            <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
+              <span class="spoda-badge" style="margin-left: 6px;">{{ seasons().length }} / {{ maxSeasons }}</span>
             }
           </h2>
-          <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę rozgrywek, aby przejść do meczów, tabeli i statystyk', 'Click a card to open matches, standings, and stats') }}</p>
+          <p class="panel-subtitle">{{ i18n.pick('Kliknij kartę, aby przejść do szczegółów rozgrywek',
+            'Click a card to open competition details') }}</p>
         </div>
         @if (seasons().length > 1 || canManageLeague()) {
         <div class="seasons-header-actions">
@@ -382,6 +383,7 @@
         <div class="league-item season-item clickable card-clickable"
              [class.has-bg]="hasSeasonBg"
              [class.is-participating]="season.participating"
+             [class.is-archived]="season.status === 'FINISHED'"
              [routerLink]="['/season', season.id]"
              [state]="{ season: season }">
           @if (hasSeasonBg) {
@@ -417,7 +419,7 @@
                   [title]="i18n.pick('Bierzesz udział w tych rozgrywkach', 'You participate in this competition')"
                 >
                   <app-spoda-icon name="user" [size]="11" />
-                  {{ i18n.pick('Uczestniczysz', 'Joined') }}
+                  {{ i18n.pick('Uczestnik', 'Joined') }}
                 </span>
                 }
               </div>
@@ -440,12 +442,13 @@
                 </span>
                 }
                 <span class="meta-item">
-                    <app-spoda-icon name="clock" [size]="13" />
+                  <app-spoda-icon name="clock" [size]="13" />
+                  @if (season.status === 'FINISHED' && season.endDate) {
+                    <span class="meta-date-start">{{ season.startDate | date:'dd.MM.yyyy' }} – </span>{{ season.endDate | date:'dd.MM.yyyy' }}
+                  } @else {
                     {{ season.startDate | date:'dd.MM.yyyy' }}
-                    @if (season.status === 'FINISHED' && season.endDate) {
-                      – {{ season.endDate | date:'dd.MM.yyyy' }}
-                    }
-                  </span>
+                  }
+                </span>
               </div>
             </div>
             <svg class="season-card-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

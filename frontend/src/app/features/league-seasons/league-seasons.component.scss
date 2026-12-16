@@ -267,11 +267,14 @@
 }
 
 .row-emblem--cup {
-  background: color-mix(in srgb, var(--beer-gold) 14%, var(--card-bg));
-  border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
-  color: var(--beer-gold);
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
 
   &.active {
+    background: color-mix(in srgb, var(--beer-gold) 14%, var(--card-bg));
+    border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+    color: var(--beer-gold);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--beer-gold) 18%, transparent);
   }
 }
@@ -800,6 +803,10 @@
   padding: 12px 16px;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.16s ease;
 
+  @media (min-width: 768px) {
+    min-height: 94px;
+  }
+
   &.has-bg {
     @media (min-width: 601px) {
       border-color: color-mix(in srgb, var(--beer-gold) 35%, var(--border-color));
@@ -822,6 +829,23 @@
 
   &.is-participating {
     border-left: 2px solid color-mix(in srgb, var(--beer-gold) 45%, transparent);
+  }
+
+  &.is-archived {
+    .season-row-main {
+      opacity: 0.78;
+      transition: opacity 0.16s ease;
+    }
+
+    &:hover .season-row-main {
+      opacity: 1;
+    }
+
+    .spoda-badge--cup {
+      background: var(--card-bg);
+      color: var(--text-muted);
+      border-color: var(--border-color);
+    }
   }
 
   .season-bg-img {
@@ -877,6 +901,7 @@
     justify-content: space-between;
     gap: 10px;
     width: 100%;
+    min-height: 24px;
   }
 
   .season-card-title {
@@ -995,6 +1020,10 @@
     .spoda-badge {
       font-size: 0.68rem;
       padding: 2px 7px;
+    }
+
+    .meta-date-start {
+      display: none;
     }
   }
 
