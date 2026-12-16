@@ -57,7 +57,8 @@ public class LiveService {
                 !matchesBySeason.isEmpty(),
                 champions.cupChampionName(),
                 champions.cupPlayerChampionId(),
-                champions.cupPlayerChampionAlias()
+                champions.cupPlayerChampionAlias(),
+                false
         );
 
         CupStandingsDtos.CupStandingsResponse cupStandings = null;

@@ -169,7 +169,8 @@ public final class RestDtos {
             boolean hasPlayedMatches,
             String cupChampionName,
             String cupPlayerChampionId,
-            String cupPlayerChampionAlias
+            String cupPlayerChampionAlias,
+            boolean participating
     ) {}
 
     // ================= MATCHES =================

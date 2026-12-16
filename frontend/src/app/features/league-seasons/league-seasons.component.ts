@@ -99,43 +99,40 @@ export class LeagueSeasonsComponent implements OnInit {
   competitionTypeFilter = signal<'ALL' | 'SEASON' | 'CUP'>('ALL');
   competitionFormatFilter = signal<'ALL' | 'TWO_VS_TWO' | 'ONE_VS_ONE'>('ALL');
   competitionStatusFilter = signal<'ALL' | 'ACTIVE' | 'FINISHED'>('ALL');
+  competitionParticipationFilter = signal<'ALL' | 'MINE'>('ALL');
 
-  activeCompetitionFiltersCount = computed(() => {
-    let count = 0;
-    if (this.competitionSearch().trim()) count++;
-    if (this.competitionTypeFilter() !== 'ALL') count++;
-    if (this.competitionFormatFilter() !== 'ALL') count++;
-    if (this.competitionStatusFilter() !== 'ALL') count++;
-    return count;
-  });
+  hasAnyParticipatingSeason = computed(() =>
+    this.seasons().some((s) => Boolean(s.participating)),
+  );
+
+  activeCompetitionFiltersCount = computed(() =>
+    [
+      Boolean(this.competitionSearch().trim()),
+      this.competitionTypeFilter() !== 'ALL',
+      this.competitionFormatFilter() !== 'ALL',
+      this.competitionStatusFilter() !== 'ALL',
+      this.competitionParticipationFilter() !== 'ALL',
+    ].filter(Boolean).length,
+  );
 
   hasActiveCompetitionFilters = computed(() => this.activeCompetitionFiltersCount() > 0);
 
   filteredSeasons = computed<Season[]>(() => {
     const query = this.competitionSearch().trim().toLowerCase();
-    const typeFilter = this.competitionTypeFilter();
-    const formatFilter = this.competitionFormatFilter();
-    const statusFilter = this.competitionStatusFilter();
+    const type = this.competitionTypeFilter();
+    const format = this.competitionFormatFilter();
+    const status = this.competitionStatusFilter();
+    const onlyMine = this.competitionParticipationFilter() === 'MINE';
 
     return this.seasons().filter((s) => {
-      if (query && !(s.name || '').toLowerCase().includes(query)) {
-        return false;
-      }
-      if (typeFilter === 'CUP' && s.competitionType !== 'CUP') {
-        return false;
-      }
-      if (typeFilter === 'SEASON' && s.competitionType === 'CUP') {
-        return false;
-      }
-      const effectiveFmt = this.resolveSeasonFormat(s);
-      if (formatFilter !== 'ALL' && effectiveFmt !== formatFilter) {
-        return false;
-      }
-      if (statusFilter === 'ACTIVE' && s.status !== 'ACTIVE') {
-        return false;
-      }
-      return !(statusFilter === 'FINISHED' && s.status !== 'FINISHED');
-
+      const isCup = s.competitionType === 'CUP';
+      return (
+        (!query || (s.name ?? '').toLowerCase().includes(query)) &&
+        (type === 'ALL' || (type === 'CUP' ? isCup : !isCup)) &&
+        (format === 'ALL' || this.resolveSeasonFormat(s) === format) &&
+        (status === 'ALL' || s.status === status) &&
+        (!onlyMine || Boolean(s.participating))
+      );
     });
   });
 
@@ -327,6 +324,7 @@ export class LeagueSeasonsComponent implements OnInit {
     this.competitionTypeFilter.set('ALL');
     this.competitionFormatFilter.set('ALL');
     this.competitionStatusFilter.set('ALL');
+    this.competitionParticipationFilter.set('ALL');
   }
 
   resolveSeasonFormat(season: Season): LeagueMatchFormat {

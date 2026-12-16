@@ -50,14 +50,20 @@ public class SeasonController {
         AppUser user = accessService.getCurrentUser();
         League league = accessService.assertCanViewLeague(user, leagueId);
         List<Season> seasons = seasonService.getSeasonsByLeague(leagueId);
-        List<String> cupSeasonIds = seasons.stream()
-                .filter(Season::isCup)
-                .map(Season::getId)
-                .filter(id -> id != null && !id.isBlank())
-                .toList();
-        Set<String> seasonsWithMatches = seasonService.getSeasonIdsWithMatches(cupSeasonIds);
+        Set<String> seasonsWithMatches = seasonService.getSeasonIdsWithMatches(
+                seasons.stream()
+                        .filter(Season::isCup)
+                        .map(Season::getId)
+                        .filter(id -> id != null && !id.isBlank())
+                        .toList()
+        );
+        Set<String> participatingIds = seasonService.getParticipatingSeasonIds(leagueId, seasons, user);
         return seasons.stream()
-                .map(s -> toScopedSeasonResponse(s, league, user, seasonsWithMatches.contains(s.getId())))
+                .map(s -> toScopedSeasonResponse(
+                        s, league, user,
+                        seasonsWithMatches.contains(s.getId()),
+                        participatingIds.contains(s.getId())
+                ))
                 .toList();
     }
 
@@ -90,11 +96,22 @@ public class SeasonController {
     }
 
     private SeasonResponse toScopedSeasonResponse(Season season, League league, AppUser user) {
-        boolean hasPlayedMatches = seasonService.hasPlayedMatches(season.getId());
-        return toScopedSeasonResponse(season, league, user, hasPlayedMatches);
+        return toScopedSeasonResponse(
+                season,
+                league,
+                user,
+                seasonService.hasPlayedMatches(season.getId()),
+                seasonService.isUserParticipating(season, user)
+        );
     }
 
-    private SeasonResponse toScopedSeasonResponse(Season season, League league, AppUser user, boolean hasPlayedMatches) {
+    private SeasonResponse toScopedSeasonResponse(
+            Season season,
+            League league,
+            AppUser user,
+            boolean hasPlayedMatches,
+            boolean participating
+    ) {
         SeasonResponse base = mapper.toSeasonResponse(season);
         boolean canManage = accessService.canManageLeague(user, league);
         boolean isEditor = user != null && user.getId() != null && season.getEditorUserIdsSafe().contains(user.getId());
@@ -131,7 +148,8 @@ public class SeasonController {
                 hasPlayedMatches,
                 champions.cupChampionName(),
                 champions.cupPlayerChampionId(),
-                champions.cupPlayerChampionAlias()
+                champions.cupPlayerChampionAlias(),
+                participating
         );
     }
 

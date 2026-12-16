@@ -126,6 +126,7 @@ export interface Season {
   cupPlayerChampionAlias?: string | null;
   matchFormat?: LeagueMatchFormat;
   tableSortBy?: SeasonTableSortBy | string;
+  participating?: boolean;
 }
 
 export interface CupStandingRow {

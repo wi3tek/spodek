@@ -38,6 +38,7 @@ public interface RestEntityMapper {
     @Mapping(target = "cupChampionName", ignore = true)
     @Mapping(target = "cupPlayerChampionId", ignore = true)
     @Mapping(target = "cupPlayerChampionAlias", ignore = true)
+    @Mapping(target = "participating", constant = "false")
     SeasonResponse toSeasonResponse(Season season);
 
     @Mapping(target = "thirdPlaceMatch", defaultValue = "false")

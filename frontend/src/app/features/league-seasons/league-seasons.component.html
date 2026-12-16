@@ -341,6 +341,22 @@
               (click)="competitionStatusFilter.set('FINISHED')"
             >{{ i18n.pick('Zakończone', 'Finished') }}</button>
           </div>
+          @if (hasAnyParticipatingSeason()) {
+          <div class="comp-pill-group" role="group" [attr.aria-label]="i18n.pick('Udział w rozgrywkach', 'Participation')">
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionParticipationFilter() === 'ALL'"
+              (click)="competitionParticipationFilter.set('ALL')"
+            >{{ i18n.pick('Wszyscy', 'Everyone') }}</button>
+            <button
+              type="button"
+              class="comp-pill"
+              [class.active]="competitionParticipationFilter() === 'MINE'"
+              (click)="competitionParticipationFilter.set('MINE')"
+            >{{ i18n.pick('Moje', 'Mine') }}</button>
+          </div>
+          }
         </div>
       </div>
       }
@@ -353,6 +369,7 @@
         @let seasonFmtLabel = (seasonIsCup && season.cupConfig?.matchFormat ? season.cupConfig?.matchFormat : season.matchFormat) === 'ONE_VS_ONE' ? '1v1' : '2v2';
         <div class="league-item season-item clickable card-clickable"
              [class.has-bg]="hasSeasonBg"
+             [class.is-participating]="season.participating"
              [routerLink]="['/season', season.id]"
              [state]="{ season: season }">
           @if (hasSeasonBg) {
@@ -396,6 +413,15 @@
                 >
                     {{ season.status === 'ACTIVE' ? i18n.pick('Aktywny', 'Active') : i18n.pick('Zakończony', 'Finished') }}
                   </span>
+                @if (season.participating) {
+                <span
+                  class="spoda-badge spoda-badge--participating"
+                  [title]="i18n.pick('Bierzesz udział w tych rozgrywkach', 'You participate in this competition')"
+                >
+                  <app-spoda-icon name="user" [size]="11" />
+                  {{ i18n.pick('Uczestniczysz', 'Joined') }}
+                </span>
+                }
                 @if (seasonIsCup && (season.cupConfig?.drawStatus === 'PENDING' || season.cupConfig?.drawStatus === 'IN_PROGRESS')) {
                 <span class="spoda-badge spoda-badge--active">
                   {{ season.cupConfig?.drawStatus === 'IN_PROGRESS' ? i18n.pick('Losowanie LIVE', 'LIVE Draw') : i18n.pick('Przed losowaniem', 'Pre-draw') }}

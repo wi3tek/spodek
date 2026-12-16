@@ -41,6 +41,7 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -1494,5 +1495,112 @@ public class SeasonService {
         } catch (Exception ex) {
             log.warn("Nie udało się wysłać powiadomień o zmianie zasad pucharu {}: {}", cup.getId(), ex.getMessage());
         }
+    }
+
+
+    public Set<String> getParticipatingSeasonIds(String leagueId, Collection<Season> leagueSeasons, AppUser user) {
+        return resolvePlayerId(user)
+                .filter(ignored -> leagueId != null && !leagueId.isBlank())
+                .map(playerId -> {
+                    Set<String> result = new HashSet<>(findMatchSeasonIdsForPlayer(leagueId, playerId));
+                    Optional.ofNullable(leagueSeasons)
+                            .orElseGet(() -> seasonRepository.findByLeagueId(leagueId))
+                            .stream()
+                            .filter(s -> s.getId() != null && !result.contains(s.getId()) && isPlayerInCupConfig(s, playerId))
+                            .map(Season::getId)
+                            .forEach(result::add);
+                    return Collections.unmodifiableSet(result);
+                })
+                .orElseGet(Set::of);
+    }
+
+    public boolean isUserParticipating(Season season, AppUser user) {
+        return Optional.ofNullable(season)
+                .map(Season::getId)
+                .flatMap(seasonId -> resolvePlayerId(user)
+                        .map(playerId -> isPlayerInCupConfig(season, playerId) || hasPlayerPlayedInSeason(seasonId, playerId)))
+                .orElse(false);
+    }
+
+    private Optional<String> resolvePlayerId(AppUser user) {
+        return Optional.ofNullable(user)
+                .map(AppUser::getId)
+                .flatMap(playerRepository::findFirstByUserId)
+                .map(Player::getId);
+    }
+
+    private Collection<String> findMatchSeasonIdsForPlayer(String leagueId, String playerId) {
+        return Optional.ofNullable(mongoTemplate)
+                .map(mt -> mt.findDistinct(playerInLeagueQuery(leagueId, playerId), "seasonId", Match.class, String.class))
+                .orElseGet(() -> matchRepository.findByLeagueIdAndPlayerInvolvement(leagueId, playerId).stream()
+                        .map(Match::getSeasonId)
+                        .filter(id -> id != null && !id.isBlank())
+                        .toList());
+    }
+
+    private boolean hasPlayerPlayedInSeason(String seasonId, String playerId) {
+        return Optional.ofNullable(mongoTemplate)
+                .map(mt -> mt.exists(playerInSeasonQuery(seasonId, playerId), Match.class))
+                .orElseGet(() -> matchRepository.findBySeasonId(seasonId).stream()
+                        .anyMatch(m -> isPlayerInMatch(m, playerId)));
+    }
+
+    private Query playerInLeagueQuery(String leagueId, String playerId) {
+        return new Query(new Criteria().andOperator(
+                Criteria.where("leagueId").is(leagueId),
+                playerInvolvementCriteria(playerId)
+        ));
+    }
+
+    private Query playerInSeasonQuery(String seasonId, String playerId) {
+        return new Query(new Criteria().andOperator(
+                Criteria.where("seasonId").is(seasonId),
+                playerInvolvementCriteria(playerId)
+        ));
+    }
+
+    private Criteria playerInvolvementCriteria(String playerId) {
+        return new Criteria().orOperator(
+                Criteria.where("homeSide.players.playerId").is(playerId),
+                Criteria.where("awaySide.players.playerId").is(playerId)
+        );
+    }
+
+    private boolean isPlayerInCupConfig(Season season, String playerId) {
+        return Optional.ofNullable(season)
+                .filter(Season::isCup)
+                .map(Season::getCupConfig)
+                .map(cfg -> Stream.concat(
+                                        Optional.ofNullable(cfg.getEntries()).stream().flatMap(Collection::stream),
+                                        Optional.ofNullable(cfg.getCupGroups()).stream().flatMap(Collection::stream)
+                                                .map(Season.CupGroupConfig::getEntries)
+                                                .filter(Objects::nonNull)
+                                                .flatMap(Collection::stream)
+                                )
+                                .map(Season.CupEntry::getPlayerIds)
+                                .anyMatch(ids -> containsPlayer(ids, playerId))
+                                || Optional.ofNullable(cfg.getCupBracketSlots()).stream().flatMap(Collection::stream)
+                                .anyMatch(slot -> containsPlayer(slot.getHomePlayerIds(), playerId)
+                                        || containsPlayer(slot.getAwayPlayerIds(), playerId))
+                )
+                .orElse(false);
+    }
+
+    private boolean isPlayerInMatch(Match match, String playerId) {
+        return Optional.ofNullable(match)
+                .map(m -> sideHasPlayer(m.getHomeSide(), playerId) || sideHasPlayer(m.getAwaySide(), playerId))
+                .orElse(false);
+    }
+
+    private boolean sideHasPlayer(Match.MatchSide side, String playerId) {
+        return Optional.ofNullable(side)
+                .map(Match.MatchSide::getPlayers)
+                .stream()
+                .flatMap(Collection::stream)
+                .anyMatch(p -> playerId.equals(p.getPlayerId()));
+    }
+
+    private boolean containsPlayer(Collection<String> ids, String playerId) {
+        return ids != null && ids.contains(playerId);
     }
 }

@@ -262,6 +262,13 @@
   border: 1px solid color-mix(in srgb, var(--beer-gold) 42%, transparent);
 }
 
+.spoda-badge--participating {
+  background: color-mix(in srgb, var(--beer-gold) 12%, var(--card-bg));
+  color: var(--heading-color);
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 40%, var(--border-color));
+  font-weight: 700;
+}
+
 .code-badge {
   cursor: pointer;
   border: 1px dashed var(--border-color);
@@ -799,6 +806,10 @@
         color-mix(in srgb, var(--card-bg) 28%, transparent) 100%
       );
     }
+  }
+
+  &.is-participating {
+     border-left: 3px solid var(--beer-gold);
   }
 
   .season-bg-img {
