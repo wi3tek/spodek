@@ -13,12 +13,11 @@ import { LeagueService } from '../../../core/services/league.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import { LeaguePlayerEntry } from '../../../core/models/league.model';
 import { PlayerAvatarComponent } from '../player-avatar/player-avatar.component';
-import { InfoTooltipComponent } from '../info-tooltip/info-tooltip.component';
 
 @Component({
   selector: 'app-player-picker-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, PlayerAvatarComponent, InfoTooltipComponent],
+  imports: [CommonModule, FormsModule, PlayerAvatarComponent],
   templateUrl: './player-picker-panel.component.html',
   styleUrls: ['./player-picker-panel.component.scss'],
 })
@@ -139,14 +138,27 @@ export class PlayerPickerPanelComponent {
     this.playerToggle.emit({ player, selected: !selected });
   }
 
-  formatLastMatchShort(iso?: string | null): string {
+  formatLastMatchLabel(iso?: string | null): string {
     if (!iso) return this.i18n.pick('Brak meczów', 'No matches');
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleDateString(this.i18n.lang() === 'pl' ? 'pl-PL' : 'en-GB', {
+    const shortDate = date.toLocaleDateString(this.i18n.lang() === 'pl' ? 'pl-PL' : 'en-GB', {
       day: '2-digit',
       month: '2-digit',
     });
+    return `${this.i18n.pick('Ostatni mecz:', 'Last match:')} ${shortDate}`;
+  }
+
+  formatLastMatchFull(iso?: string | null): string {
+    if (!iso) return this.i18n.pick('Gracz nie rozegrał jeszcze meczu w tej lidze', 'No matches played in this league yet');
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const fullDate = date.toLocaleDateString(this.i18n.lang() === 'pl' ? 'pl-PL' : 'en-GB', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
+    return `${this.i18n.pick('Ostatni mecz w lidze:', 'Last league match:')} ${fullDate}`;
   }
 
   private comparePlayers(a: LeaguePlayerEntry, b: LeaguePlayerEntry): number {

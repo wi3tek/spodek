@@ -22,19 +22,19 @@
         </h3>
         <p class="spoda-hint cup-modal-subtitle">
           @if (isStructureLocked()) {
-            {{
-              i18n.pick(
-                'Edycja metadanych rozpoczętego pucharu (nazwa, logo, status, edytorzy)',
-                'Edit ongoing cup metadata (name, logo, status, editors)'
-              )
-            }}
+          {{
+          i18n.pick(
+          'Edycja metadanych rozpoczętego pucharu (nazwa, logo, status, edytorzy)',
+          'Edit ongoing cup metadata (name, logo, status, editors)'
+          )
+          }}
           } @else {
-            {{
-              i18n.pick(
-                'Określ podstawy, zbierz uczestników, skonfiguruj zasady i rozlosuj grupy lub drabinkę',
-                'Set basics, gather participants, configure rules, and draw groups or bracket'
-              )
-            }}
+          {{
+          i18n.pick(
+          'Określ podstawy, zbierz uczestników, skonfiguruj zasady i rozlosuj grupy lub drabinkę',
+          'Set basics, gather participants, configure rules, and draw groups or bracket'
+          )
+          }}
           }
         </p>
       </div>
@@ -402,7 +402,7 @@
           </div>
         </div>
 
-        <!-- KARTA PODGLĄDU TURNIEJU NA ŻYWO -->
+        <!-- KARTA PODGLĄDU TURNIEJU NA ŻYWO (DESKTOP/TABLET) -->
         <div class="cup-live-preview-card">
           <div class="cup-live-preview-media">
             @if (isValidHttpLogoUrl()) {
@@ -560,7 +560,7 @@
                 [class.active]="playerImportSource() === 'CUP'"
                 (click)="onPlayerImportSourceChange('CUP')"
               >
-                {{ i18n.pick('Inny puchar graczy', 'Another players cup') }}
+                {{ i18n.pick('Inny puchar', 'Other cup') }}
               </button>
             </div>
 
@@ -597,8 +597,8 @@
                       <span class="spoda-hint">
                         {{
                           isTwoVsTwoParticipants()
-                            ? i18n.pick('Kliknij gracza, aby dodać go do puli zawodników (parowanie w kolejnym kroku).', 'Click a player to add them to the players pool (pairing in next step).')
-                            : i18n.pick('Kliknij gracza, aby dodać go z metrykami źródłowymi do puli.', 'Click a player to add them with source metrics to pool.')
+                            ? i18n.pick('Kliknij gracza, aby dodać go do puli (parowanie w kolejnym kroku).', 'Click a player to add them to the pool (pairing next).')
+                            : i18n.pick('Kliknij gracza, aby dodać go z metrykami do puli.', 'Click a player to add them with metrics.')
                         }}
                       </span>
               <button
@@ -764,8 +764,8 @@
               <p class="spoda-hint" style="margin: 2px 0 0;">
                 {{
                 i18n.pick(
-                'Dodaj wszystkich uczestników do wspólnej puli — w kolejnym kroku skonfigurujesz zasady, a następnie rozlosujesz grupy lub drabinkę.',
-                'Add all participants to a shared pool — in the next step you will set rules, then draw groups or bracket.'
+                'Zbierz uczestników do wspólnej puli — zasady i losowanie ustawisz w kolejnych krokach.',
+                'Add participants to the shared pool — set rules and draw in the next steps.'
                 )
                 }}
               </p>
@@ -948,7 +948,7 @@
           </div>
           } @else {
           <p class="spoda-hint" style="margin: 0;">
-            {{ i18n.pick('Kliknij gracza poniżej, aby dodać go od razu do puli turnieju.', 'Click a player below to add them immediately to the tournament pool.') }}
+            {{ i18n.pick('Kliknij gracza poniżej, aby dodać go do puli turnieju.', 'Click a player below to add them to the tournament pool.') }}
           </p>
           }
 
@@ -1130,10 +1130,10 @@
               <strong>{{ i18n.pick('Łączenie graczy w stałe pary 2v2', 'Pair players into fixed 2v2 duos') }}</strong>
               <p class="spoda-hint" style="margin: 2px 0 0;">
                 {{
-                  i18n.pick(
-                    'Sparowano ' + poolEntries().length + ' / ' + expectedPairsCount() + ' par. Możesz łączyć ręcznie, losowo lub wg koszyków ELO.',
-                    'Paired ' + poolEntries().length + ' / ' + expectedPairsCount() + ' duos. Pair manually, randomly, or by ELO buckets.'
-                  )
+                i18n.pick(
+                'Sparowano ' + poolEntries().length + ' / ' + expectedPairsCount() + ' par. Możesz łączyć ręcznie, losowo lub wg koszyków ELO.',
+                'Paired ' + poolEntries().length + ' / ' + expectedPairsCount() + ' duos. Pair manually, randomly, or by ELO buckets.'
+                )
                 }}
               </p>
             </div>
@@ -1281,7 +1281,7 @@
                 <span class="spoda-badge">{{ activePresetLabel() }}</span>
               </span>
             <span class="cup-accordion-action">
-                {{ presetsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Wybierz gotowy format', 'Choose preset') }}
+                {{ presetsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Wybierz format', 'Choose preset') }}
                 <app-spoda-icon [name]="presetsExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
               </span>
           </button>
@@ -1312,7 +1312,7 @@
             <button
               type="button"
               role="radio"
-              class="cup-choice-card cup-choice-card--compact-mobile"
+              class="cup-choice-card cup-choice-card--system"
               [attr.aria-checked]="stageStructure() === 'GROUPS_PLUS_BRACKET'"
               [disabled]="isStructureLocked()"
               [class.active]="stageStructure() === 'GROUPS_PLUS_BRACKET'"
@@ -1328,7 +1328,7 @@
             <button
               type="button"
               role="radio"
-              class="cup-choice-card cup-choice-card--compact-mobile"
+              class="cup-choice-card cup-choice-card--system"
               [attr.aria-checked]="stageStructure() === 'SWISS_PLUS_BRACKET'"
               [disabled]="isStructureLocked()"
               [class.active]="stageStructure() === 'SWISS_PLUS_BRACKET'"
@@ -1344,7 +1344,7 @@
             <button
               type="button"
               role="radio"
-              class="cup-choice-card cup-choice-card--compact-mobile"
+              class="cup-choice-card cup-choice-card--system"
               [attr.aria-checked]="stageStructure() === 'BRACKET_ONLY'"
               [disabled]="isStructureLocked()"
               [class.active]="stageStructure() === 'BRACKET_ONLY'"
@@ -1646,7 +1646,7 @@
                 <label class="spoda-label cup-label-with-tip" for="cupCrossRanking">
                   <span>{{ i18n.pick('Porównanie grup o różnej liczbie drużyn', 'Ranking across unequal groups') }}</span>
                   @if (hasUnequalGroupSizes()) {
-                    <span class="spoda-badge spoda-badge--warn">{{ i18n.pick('Aktywne', 'Active') }}</span>
+                  <span class="spoda-badge spoda-badge--warn">{{ i18n.pick('Aktywne', 'Active') }}</span>
                   }
                   <app-info-tooltip
                     [text]="i18n.pick(
@@ -1734,7 +1734,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn--primary btn--sm cup-compact-action-btn"
+                class="btn btn--secondary btn--sm cup-compact-action-btn"
                 (click)="shuffleSwissPool()"
               >
                 <app-spoda-icon name="refresh" [size]="13" />
@@ -1900,15 +1900,15 @@
               liveDrawPending()
               ? i18n.pick('Tryb Losowania LIVE włączony — zapisz puchar, aby rozpocząć losowanie na żywo ze wspólnej puli.', 'LIVE Draw enabled — save the cup to start live draw from the shared pool.')
               : (stageStructure() === 'GROUPS_PLUS_BRACKET'
-                ? i18n.pick('Uczestnicy zostaną losowo rozdzieleni do zdefiniowanych grup.', 'Participants will be randomly placed into configured groups.')
-                : i18n.pick('Uczestnicy zostaną losowo rozstawieni w parach 1. rundy (z wolnymi losami bez gry, jeśli potrzebne).', 'Participants will be randomly paired for round 1 (with bye auto-advances if needed).'))
+              ? i18n.pick('Uczestnicy zostaną losowo rozdzieleni do zdefiniowanych grup.', 'Participants will be randomly placed into configured groups.')
+              : i18n.pick('Uczestnicy zostaną losowo rozstawieni w parach 1. rundy (z wolnymi losami bez gry, jeśli potrzebne).', 'Participants will be randomly paired for round 1 (with bye auto-advances if needed).'))
               }}
             </p>
           </div>
           @if (!liveDrawPending()) {
           <button
             type="button"
-            class="btn btn--primary btn--sm"
+            class="btn btn--secondary btn--sm cup-btn-suspense"
             (click)="stageStructure() === 'GROUPS_PLUS_BRACKET' ? drawGroups() : drawPairs()"
           >
             <app-spoda-icon name="refresh" [size]="14" />
@@ -2012,7 +2012,7 @@
               @if (currentDrawPot(); as nextPot) {
               <button
                 type="button"
-                class="btn btn--primary btn--sm cup-compact-action-btn cup-btn-suspense"
+                class="btn btn--secondary btn--sm cup-compact-action-btn cup-btn-suspense"
                 [disabled]="isDrawingAnimation()"
                 (click)="drawNextPot()"
               >
@@ -2023,9 +2023,7 @@
 
               <button
                 type="button"
-                class="btn btn--sm cup-compact-action-btn"
-                [class.btn--primary]="!currentDrawPot()"
-                [class.btn--secondary]="!!currentDrawPot()"
+                class="btn btn--secondary btn--sm cup-compact-action-btn"
                 [disabled]="isDrawingAnimation()"
                 (click)="drawAllPots()"
               >
@@ -2400,12 +2398,22 @@
           </span>
         } @else if (!isAllocationComplete()) {
         <span class="spoda-hint">
-            {{
-              i18n.pick(
-                'Do przydzielenia: ' + unassignedPoolEntries().length,
-                'Unassigned: ' + unassignedPoolEntries().length
-              )
-            }}
+            @if (allocationMethod() === 'POTS') {
+              {{
+                unassignedPotEntries().length > 0
+                  ? i18n.pick('Przydziel wszystkie kule do koszyków (' + unassignedPotEntries().length + ' poza)', 'Assign all balls to pots (' + unassignedPotEntries().length + ' left)')
+                  : i18n.pick('Wylosuj koszyki powyżej lub zaznacz Losowanie LIVE', 'Draw pots above or enable LIVE Draw')
+              }}
+            } @else if (allocationMethod() === 'RANDOM') {
+              {{ i18n.pick('Kliknij „Losuj teraz” lub włącz Losowanie LIVE', 'Click “Draw now” or enable LIVE Draw') }}
+            } @else {
+              {{
+                i18n.pick(
+                  'Do przydzielenia: ' + unassignedPoolEntries().length,
+                  'Unassigned: ' + unassignedPoolEntries().length
+                )
+              }}
+            }
           </span>
         } @else {
         <span class="cup-footer-ready">

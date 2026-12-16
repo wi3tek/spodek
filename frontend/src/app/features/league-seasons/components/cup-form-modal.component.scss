@@ -357,7 +357,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     height: auto;
 
-    @media (max-width: 640px) {
+    @media (max-width: 580px) {
+      grid-template-columns: 1fr;
       gap: 6px;
     }
   }
@@ -400,26 +401,18 @@
     cursor: not-allowed;
   }
 
-  &--compact-mobile {
-    @media (max-width: 640px) {
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 9px 6px;
-      min-height: 54px;
+  &--system {
+    @media (max-width: 580px) {
+      padding: 9px 12px;
+      gap: 2px;
 
-      span {
-        display: none;
+      .cup-choice-card-head strong {
+        font-size: 0.82rem;
       }
 
-      .cup-choice-card-head {
-        flex-direction: column;
-        gap: 4px;
-
-        strong {
-          font-size: 0.74rem;
-          line-height: 1.2;
-        }
+      span {
+        font-size: 0.72rem;
+        padding-left: 21px;
       }
     }
   }
@@ -457,6 +450,10 @@
     var(--surface-bg)
   );
   border: 1px solid color-mix(in srgb, var(--beer-gold) 35%, var(--border-color));
+
+  @media (max-width: 640px) {
+    display: none;
+  }
 }
 
 .cup-live-preview-media {
@@ -643,11 +640,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 12px;
+  padding: 7px 11px;
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
   background: color-mix(in srgb, var(--beer-gold) 10%, var(--surface-bg));
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   line-height: 1.35;
 }
 
@@ -662,7 +659,7 @@
 
 .cup-match-estimate-detail {
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
 }
 
 .cup-readonly-pill-box {
@@ -872,9 +869,18 @@
 }
 
 .cup-import-source-tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+
+  .cup-num-pill {
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .cup-import-toolbar {
@@ -1453,12 +1459,8 @@
   gap: 8px;
   padding: 10px 11px;
   border-radius: 12px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, #1e3a8a 9%, var(--surface-bg)),
-    var(--surface-bg)
-  );
-  border: 1px solid color-mix(in srgb, #3b82f6 28%, var(--border-color));
+  background: var(--surface-bg);
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 30%, var(--border-color));
 }
 
 .cup-uefa-studio-head {
@@ -1570,7 +1572,8 @@
 }
 
 .cup-btn-suspense {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--beer-gold) 35%, transparent);
+  border-color: color-mix(in srgb, var(--beer-gold) 65%, var(--border-color)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--beer-gold) 28%, transparent);
 }
 
 .cup-uefa-bowls-grid {
@@ -1644,50 +1647,36 @@
   flex-wrap: wrap;
   align-content: flex-start;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 54px;
-  padding: 7px 6px 9px;
-  border-radius: 10px 10px 18px 18px;
-  background: radial-gradient(
-    circle at 50% 15%,
-    rgba(255, 255, 255, 0.13),
-    rgba(148, 163, 184, 0.08) 65%,
-    rgba(59, 130, 246, 0.11) 100%
-  );
-  border: 1px solid color-mix(in srgb, #93c5fd 32%, var(--border-color));
-  box-shadow:
-    inset 0 4px 10px rgba(255, 255, 255, 0.1),
-    inset 0 -5px 10px rgba(15, 23, 42, 0.1);
+  padding: 8px 6px 9px;
+  border-radius: 10px 10px 16px 16px;
+  background: color-mix(in srgb, var(--surface-bg) 85%, var(--card-bg));
+  border: 1px dashed color-mix(in srgb, var(--beer-gold) 32%, var(--border-color));
 }
 
 .cup-uefa-ball {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   max-width: 100%;
-  padding: 3px 7px 3px 8px;
+  padding: 4px 8px 4px 9px;
   border-radius: 999px;
-  background: radial-gradient(
-    circle at 30% 25%,
-    #ffffff 0%,
-    #f1f5f9 55%,
-    #cbd5e1 100%
-  );
-  color: #0f172a;
-  border: 1px solid rgba(148, 163, 184, 0.7);
-  box-shadow:
-    0 2px 4px rgba(15, 23, 42, 0.18),
-    inset 0 1px 2px rgba(255, 255, 255, 0.9);
-  font-size: 0.72rem;
-  font-weight: 800;
+  background: color-mix(in srgb, var(--beer-gold) 10%, var(--card-bg));
+  color: var(--heading-color);
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
+  font-size: 0.74rem;
+  font-weight: 700;
   cursor: grab;
   user-select: none;
   animation: uefaBallPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  transition: transform 0.14s ease;
+  transition: transform 0.14s ease, border-color 0.14s ease;
 
   &:hover {
     transform: translateY(-1px);
+    border-color: var(--beer-gold);
   }
 
   &:active {
@@ -1695,9 +1684,9 @@
   }
 
   &--drawn {
-    opacity: 0.72;
-    background: radial-gradient(circle at 30% 25%, #dcfce7 0%, #bbf7d0 70%, #86efac 100%);
-    border-color: #22c55e;
+    opacity: 0.75;
+    background: color-mix(in srgb, #16a34a 14%, var(--card-bg));
+    border-color: rgba(22, 163, 74, 0.5);
   }
 
   &--loose {
@@ -1706,10 +1695,10 @@
 }
 
 .cup-uefa-ball-shine {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle, #f59e0b 0%, #d97706 100%);
+  background: radial-gradient(circle, var(--beer-gold) 0%, #d97706 100%);
   flex-shrink: 0;
 }
 
@@ -1731,12 +1720,12 @@
 
 .cup-uefa-ball-move {
   display: none;
-  height: 24px;
+  height: 22px;
   padding: 0 6px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 23, 42, 0.22);
-  background: rgba(255, 255, 255, 0.85);
-  color: #0f172a;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+  color: var(--text-dark);
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1;
@@ -1750,8 +1739,8 @@
 
 .cup-uefa-ball-remove {
   border: none;
-  background: rgba(15, 23, 42, 0.12);
-  color: #0f172a;
+  background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+  color: var(--text-muted);
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -2119,16 +2108,16 @@
 .cup-team-filter-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .cup-filter-pill {
-  padding: 4px 10px;
+  padding: 4px 9px;
   border-radius: 999px;
   border: 1px solid var(--border-color);
   background: var(--surface-bg);
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: 0.73rem;
   font-weight: 700;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;

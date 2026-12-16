@@ -1,6 +1,21 @@
 <div class="ppp-root" [class.ppp-root--compact]="compact()">
   <div class="ppp-toolbar">
     <div class="ppp-search-wrap">
+      <svg
+        class="ppp-search-icon"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
       <input
         type="text"
         class="ppp-search-input"
@@ -9,91 +24,99 @@
         [placeholder]="i18n.pick('Szukaj gracza lub użytkownika...', 'Search player or user...')"
       />
       @if (searchQuery()) {
-        <button
-          type="button"
-          class="ppp-clear-btn"
-          (click)="clearSearch()"
-          [title]="i18n.pick('Wyczyść', 'Clear')"
-        >×</button>
+      <button
+        type="button"
+        class="ppp-clear-btn"
+        (click)="clearSearch()"
+        [title]="i18n.pick('Wyczyść', 'Clear')"
+        [attr.aria-label]="i18n.pick('Wyczyść', 'Clear')"
+      >×</button>
       }
     </div>
   </div>
 
   @if (isLoadingPlayers()) {
-    <div class="ppp-empty">{{ i18n.pick('Ładowanie graczy ligi...', 'Loading league players...') }}</div>
+  <div class="ppp-empty">{{ i18n.pick('Ładowanie graczy ligi...', 'Loading league players...') }}</div>
   } @else if (pagedPlayers().length > 0) {
-    <div class="ppp-cards-grid">
-      @for (p of pagedPlayers(); track p.id) {
-        @let selected = isSelected(p.id);
-        @let busy = isInProgress(p.id);
-        @let disabled = !selected && (busy || isMaxReached());
-        <button
-          type="button"
-          class="ppp-card"
-          [class.ppp-card--selected]="selected"
-          [class.ppp-card--busy]="busy && !selected"
-          [class.ppp-card--disabled]="disabled"
-          [disabled]="disabled"
-          [attr.aria-disabled]="disabled"
-          (click)="onCardClick(p)"
-        >
-          <div class="ppp-card-body">
-            <div class="ppp-card-identity">
-              <app-player-avatar [imageUrl]="p.imageUrl" [alias]="p.alias" fontSize="0.84rem" />
-              @if (p.verifiedAccount) {
-                <span class="ppp-verified-badge" aria-label="Gracz z kontem">
-                  <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+  <div class="ppp-cards-grid">
+    @for (p of pagedPlayers(); track p.id) {
+    @let selected = isSelected(p.id);
+    @let busy = isInProgress(p.id);
+    @let disabled = !selected && (busy || isMaxReached());
+    <button
+      type="button"
+      class="ppp-card"
+      [class.ppp-card--selected]="selected"
+      [class.ppp-card--busy]="busy && !selected"
+      [class.ppp-card--disabled]="disabled"
+      [disabled]="disabled"
+      [attr.aria-disabled]="disabled"
+      (click)="onCardClick(p)"
+    >
+      <div class="ppp-card-body">
+        <div class="ppp-card-identity">
+          <app-player-avatar [imageUrl]="p.imageUrl" [alias]="p.alias" fontSize="0.84rem" />
+          @if (p.verifiedAccount) {
+          <span
+            class="ppp-verified-badge"
+            [title]="i18n.pick('Gracz z kontem (zweryfikowany profil w aplikacji)', 'Player with account (verified app profile)')"
+            [attr.aria-label]="i18n.pick('Gracz z kontem', 'Player with account')"
+          >
+                  <svg viewBox="0 0 16 16" width="13" height="13" fill="none" aria-hidden="true">
                     <circle cx="8" cy="8" r="7" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.3"/>
                     <path d="M5 8.2l2 2 4-4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                   </svg>
                 </span>
-                <app-info-tooltip
-                  [text]="i18n.pick('Gracz z kontem (zweryfikowany profil w aplikacji).', 'Player with account (verified app profile).')"
-                  [size]="14"
-                />
-              }
-            </div>
-            <span class="ppp-card-meta">
-              {{ formatLastMatchShort(p.lastMatchAt) }}
+          }
+        </div>
+        <span class="ppp-card-meta" [title]="formatLastMatchFull(p.lastMatchAt)">
+              {{ formatLastMatchLabel(p.lastMatchAt) }}
               @if (busy) {
                 <span class="ppp-busy-badge">{{ i18n.pick('W trakcie meczu', 'In match') }}</span>
               }
             </span>
-          </div>
-          @if (selected) {
-            <span class="ppp-card-check">✓</span>
-          }
-        </button>
-      }
-    </div>
-
-    @if (totalPages() > 1) {
-      <div class="ppp-pagination">
-        <button
-          type="button"
-          class="ppp-page-btn"
-          [disabled]="safePage() === 0"
-          (click)="prevPage()"
-          [attr.aria-label]="i18n.pick('Poprzednia strona', 'Previous page')"
-        >&lt;</button>
-        <span class="ppp-page-info">{{ safePage() + 1 }} / {{ totalPages() }}</span>
-        <button
-          type="button"
-          class="ppp-page-btn"
-          [disabled]="safePage() >= totalPages() - 1"
-          (click)="nextPage()"
-          [attr.aria-label]="i18n.pick('Następna strona', 'Next page')"
-        >&gt;</button>
       </div>
+      @if (selected) {
+      <span class="ppp-card-check" aria-hidden="true">✓</span>
+      }
+    </button>
     }
-  } @else {
-    <div class="ppp-empty">
-      {{
-        searchQuery().trim()
-          ? i18n.pick('Brak pasujących graczy w lidze.', 'No matching players in league.')
-          : i18n.pick('Brak dostępnych graczy w lidze.', 'No available players in league.')
-      }}
-    </div>
-  }
+  </div>
 
+  @if (totalPages() > 1) {
+  <div class="ppp-pagination">
+    <button
+      type="button"
+      class="ppp-page-btn"
+      [disabled]="safePage() === 0"
+      (click)="prevPage()"
+      [attr.aria-label]="i18n.pick('Poprzednia strona', 'Previous page')"
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+    <span class="ppp-page-info">{{ safePage() + 1 }} / {{ totalPages() }}</span>
+    <button
+      type="button"
+      class="ppp-page-btn"
+      [disabled]="safePage() >= totalPages() - 1"
+      (click)="nextPage()"
+      [attr.aria-label]="i18n.pick('Następna strona', 'Next page')"
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </button>
+  </div>
+  }
+  } @else {
+  <div class="ppp-empty">
+    {{
+    searchQuery().trim()
+    ? i18n.pick('Brak pasujących graczy w lidze.', 'No matching players in league.')
+    : i18n.pick('Brak dostępnych graczy w lidze.', 'No available players in league.')
+    }}
+  </div>
+  }
 </div>

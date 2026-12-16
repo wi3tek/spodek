@@ -393,7 +393,7 @@ import {
         -webkit-overflow-scrolling: touch;
         border-radius: 10px;
 
-        @media (max-width: 768px) {
+        @media (max-width: 640px) {
           &:not(.table-scroll-container--full) {
             overflow-x: hidden;
           }
@@ -411,7 +411,7 @@ import {
         border-spacing: 0;
         min-width: 540px;
 
-        @media (min-width: 769px) {
+        @media (min-width: 641px) {
           &:not(.wietek-table--full) {
             min-width: 0;
 
@@ -422,7 +422,7 @@ import {
           }
         }
 
-        @media (min-width: 1120px) {
+        @media (min-width: 960px) {
           min-width: 0;
 
           th,
@@ -431,7 +431,7 @@ import {
           }
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 640px) {
           &:not(.wietek-table--full) {
             min-width: 0;
             width: 100%;

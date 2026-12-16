@@ -747,10 +747,20 @@
 @media (max-width: 480px) {
   .rel-table {
     table-layout: fixed;
-    th, td {
+
+    th,
+    td {
       padding: 6px 2px;
-      font-size: 0.72rem;
-      overflow-wrap: anywhere;
+      font-size: 0.7rem;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th:first-child,
+    td:first-child {
+      width: 28%;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 }

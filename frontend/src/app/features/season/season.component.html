@@ -24,14 +24,14 @@
   >
     <div class="season-masthead-inner">
       @if (!seasonLogoFailed() && commonService.isSafeImageUrl(seasonEmblemUrl)) {
-        <div class="season-masthead-logo-wrap">
-          <img
-            [src]="seasonLogoProxy() ? (commonService.getMediaFallbackUrl(seasonEmblemUrl) || seasonEmblemUrl!) : seasonEmblemUrl!"
-            [alt]="season()?.name || i18n.pick('Logo sezonu', 'Season logo')"
-            class="season-masthead-logo"
-            (error)="!seasonLogoProxy() && commonService.getMediaFallbackUrl(seasonEmblemUrl) ? seasonLogoProxy.set(true) : seasonLogoFailed.set(true)"
-          />
-        </div>
+      <div class="season-masthead-logo-wrap">
+        <img
+          [src]="seasonLogoProxy() ? (commonService.getMediaFallbackUrl(seasonEmblemUrl) || seasonEmblemUrl!) : seasonEmblemUrl!"
+          [alt]="season()?.name || i18n.pick('Logo sezonu', 'Season logo')"
+          class="season-masthead-logo"
+          (error)="!seasonLogoProxy() && commonService.getMediaFallbackUrl(seasonEmblemUrl) ? seasonLogoProxy.set(true) : seasonLogoFailed.set(true)"
+        />
+      </div>
       }
       <div class="masthead-main">
       <span class="masthead-eyebrow">
@@ -58,42 +58,42 @@
           }
         }
       </span>
-      <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
-      <div class="masthead-pills" [class.masthead-pills--loading]="isSeasonLoading() && !season()">
-        @if (!isSeasonLoading() && season()) {
-        <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
-        <span class="masthead-pill" [title]="i18n.pick('Łączna liczba rozegranych meczów w tym sezonie', 'Total played matches in this season')">
+        <h1 class="masthead-title">{{ season()?.name || i18n.pick('Sezon', 'Season') }}</h1>
+        <div class="masthead-pills" [class.masthead-pills--loading]="isSeasonLoading() && !season()">
+          @if (!isSeasonLoading() && season()) {
+          <span class="masthead-pill"><app-spoda-icon name="calendar" [size]="14" /> {{ i18n.t('season.matchweek') }}: {{ activeMatchweek() }}</span>
+          <span class="masthead-pill" [title]="i18n.pick('Łączna liczba rozegranych meczów w tym sezonie', 'Total played matches in this season')">
           <app-spoda-icon name="football" [size]="14" /> {{ i18n.pick('Mecze:', 'Matches:') }} {{ finishedMatchesCount() }}
         </span>
-        } @else if (isSeasonLoading() && !season()) {
-        <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
-        <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
-        }
-        @if (season()?.startDate) {
-        <span class="masthead-pill"><app-spoda-icon name="clock" [size]="14" /> Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
-        }
-        @if (season()?.minPlayerMatchAmount) {
-        <span class="masthead-pill masthead-pill--gold"><app-spoda-icon name="target" [size]="14" /> {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
-        }
-        @if (!isReadOnly() && season()?.liveCode) {
-        <button
-          type="button"
-          class="masthead-pill masthead-pill--interactive"
-          (click)="showQrModal.set(true)"
-          [title]="i18n.pick('Udostępnij sezon (QR / kod Live)', 'Share season (QR / Live code)')"
-        >
-          <app-spoda-icon name="share" [size]="13" />
-          <span>{{ i18n.pick('Udostępnij', 'Share') }}</span>
-        </button>
-        }
-        @if (!isReadOnly() && canEdit() && league()?.maxMatchesPerDay && isDailyMatchLimitNear()) {
-        <span class="masthead-pill masthead-pill--gold" [title]="i18n.pick('Wykorzystano co najmniej 80% dziennego limitu meczów', 'At least 80% of daily match limit used')">
+          } @else if (isSeasonLoading() && !season()) {
+          <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
+          <span class="masthead-pill masthead-pill--skeleton" aria-hidden="true"></span>
+          }
+          @if (season()?.startDate) {
+          <span class="masthead-pill"><app-spoda-icon name="clock" [size]="14" /> Start: {{ season()?.startDate | date:'dd.MM.yyyy' }}</span>
+          }
+          @if (season()?.minPlayerMatchAmount) {
+          <span class="masthead-pill masthead-pill--gold"><app-spoda-icon name="target" [size]="14" /> {{ i18n.pick('Min. meczów:', 'Min. matches:') }} {{ season()?.minPlayerMatchAmount }}</span>
+          }
+          @if (!isReadOnly() && season()?.liveCode) {
+          <button
+            type="button"
+            class="masthead-pill masthead-pill--interactive masthead-pill--hide-mobile"
+            (click)="showQrModal.set(true)"
+            [title]="i18n.pick('Udostępnij sezon (QR / kod Live)', 'Share season (QR / Live code)')"
+          >
+            <app-spoda-icon name="share" [size]="13" />
+            <span>{{ i18n.pick('Udostępnij', 'Share') }}</span>
+          </button>
+          }
+          @if (!isReadOnly() && canEdit() && league()?.maxMatchesPerDay && isDailyMatchLimitNear()) {
+          <span class="masthead-pill masthead-pill--gold" [title]="i18n.pick('Wykorzystano co najmniej 80% dziennego limitu meczów', 'At least 80% of daily match limit used')">
           <app-spoda-icon name="alert" [size]="13" />
           {{ i18n.pick('Mecze dziś:', 'Matches today:') }} {{ league()?.todayMatchesCount ?? 0 }}/{{ league()?.maxMatchesPerDay }}
         </span>
-        }
+          }
+        </div>
       </div>
-    </div>
     </div>
 
     @if (!isReadOnly()) {
@@ -170,7 +170,7 @@
         <strong>{{ i18n.pick('Format:', 'Format:') }}</strong>
         {{ effectiveMatchFormat() === 'ONE_VS_ONE' ? '1v1' : '2v2' }}
         @if (isCup()) {
-          · {{ isClubTeamsCup() ? i18n.pick('Turniej drużynowy', 'Team Tournament') : i18n.pick('Puchar graczy', 'Players Cup') }}
+        · {{ isClubTeamsCup() ? i18n.pick('Turniej drużynowy', 'Team Tournament') : i18n.pick('Puchar graczy', 'Players Cup') }}
         }
       </li>
       @if (isCup()) {
@@ -182,12 +182,12 @@
         <strong>{{ i18n.pick('Faza pucharowa:', 'Knockout stage:') }}</strong>
         {{ season()?.cupConfig?.knockoutTargetSize || 4 }} {{ i18n.pick('uczestników', 'entries') }}
         · {{ season()?.cupConfig?.twoLeggedKnockout
-            ? (season()?.cupConfig?.singleMatchFinal
-                ? i18n.pick('dwumecze (finał 1 mecz)', 'two-legged ties (single-leg final)')
-                : i18n.pick('dwumecze', 'two-legged ties'))
-            : i18n.pick('pojedyncze mecze', 'single-leg ties') }}
+        ? (season()?.cupConfig?.singleMatchFinal
+        ? i18n.pick('dwumecze (finał 1 mecz)', 'two-legged ties (single-leg final)')
+        : i18n.pick('dwumecze', 'two-legged ties'))
+        : i18n.pick('pojedyncze mecze', 'single-leg ties') }}
         @if (season()?.cupConfig?.thirdPlaceMatch) {
-          · {{ i18n.pick('mecz o 3. miejsce', '3rd place match') }}
+        · {{ i18n.pick('mecz o 3. miejsce', '3rd place match') }}
         }
       </li>
       } @else {
@@ -198,8 +198,8 @@
       <li>
         <strong>{{ i18n.pick('Ranking ELO:', 'ELO rating:') }}</strong>
         {{ (isCup() ? season()?.cupConfig?.eloEnabled !== false : league()?.playerEloEnabled !== false)
-            ? i18n.pick('Włączony', 'Enabled')
-            : i18n.pick('Wyłączony', 'Disabled') }}
+        ? i18n.pick('Włączony', 'Enabled')
+        : i18n.pick('Wyłączony', 'Disabled') }}
       </li>
     </ul>
 
@@ -281,66 +281,66 @@
   <div>
     <div class="season-tabs-wrap" [class.can-scroll-left]="tabsCanScrollLeft()" [class.can-scroll-right]="tabsCanScrollRight()">
       @if (tabsCanScrollLeft()) {
-        <button
-          type="button"
-          class="season-tabs-arrow season-tabs-arrow--left"
-          (click)="scrollTabs(-1)"
-          [attr.aria-label]="i18n.pick('Przewiń zakładki w lewo', 'Scroll tabs left')"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
-        </button>
+      <button
+        type="button"
+        class="season-tabs-arrow season-tabs-arrow--left"
+        (click)="scrollTabs(-1)"
+        [attr.aria-label]="i18n.pick('Przewiń zakładki w lewo', 'Scroll tabs left')"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
       }
 
       <div #seasonTabsBar class="season-tabs-bar" role="tablist" aria-label="Widoki sezonu" (scroll)="updateTabsScrollState()">
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')"><app-spoda-icon name="sliders" [size]="14" /> {{ i18n.pick('Przegląd', 'Overview') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')"><app-spoda-icon name="football" [size]="14" /> {{ i18n.t('season.matches') }}</button>
-      @if (showPlayerTable()) {
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')"><app-spoda-icon name="table" [size]="14" /> {{ i18n.t('season.standings') }}</button>
-      }
-      @if (showCupDrawTab()) {
-      <button
-        type="button"
-        class="season-tab-btn"
-        [class.active]="activeTab() === 'draw'"
-        (click)="setActiveTab('draw')"
-      >
-        <app-spoda-icon name="trophy" [size]="14" />
-        {{ i18n.pick('Losowanie LIVE', 'LIVE Draw') }}
-        @if (isCupDrawLocked()) {
-        <span class="live-status-dot" aria-hidden="true"></span>
+        <button type="button" class="season-tab-btn season-tab-btn--desktop-only" [class.active]="activeTab() === 'all'" (click)="setActiveTab('all')"><app-spoda-icon name="sliders" [size]="14" /> {{ i18n.pick('Przegląd', 'Overview') }}</button>
+        <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'matches'" (click)="setActiveTab('matches')"><app-spoda-icon name="football" [size]="14" /> {{ i18n.t('season.matches') }}</button>
+        @if (showPlayerTable()) {
+        <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'table'" (click)="setActiveTab('table')"><app-spoda-icon name="table" [size]="14" /> {{ i18n.t('season.standings') }}</button>
         }
-      </button>
-      }
-      @if (showCupGroupsTab()) {
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'groups'" (click)="setActiveTab('groups')"><app-spoda-icon name="trophy" [size]="14" /> {{ isSwissCup() ? i18n.pick('Faza ligowa', 'League Phase') : i18n.pick('Faza grupowa', 'Group Stage') }}</button>
-      }
-      @if (showCupBracketTab()) {
-      <button
-        type="button"
-        class="season-tab-btn"
-        [class.active]="activeTab() === 'bracket'"
-        [disabled]="showCupGroupsTab() && !allGroupMatchesCompleted() && !hasCupBracket()"
-        [title]="showCupGroupsTab() && !allGroupMatchesCompleted() && !hasCupBracket() ? i18n.pick('Drabinka będzie dostępna po rozegraniu wszystkich meczów grupowych', 'Bracket will be available after all group matches are completed') : ''"
-        (click)="setActiveTab('bracket')"
-      ><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Drabinka', 'Bracket') }}</button>
-      }
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')"><app-spoda-icon name="chart" [size]="14" /> {{ i18n.t('season.stats') }}</button>
-      <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'milestones'" (click)="setActiveTab('milestones')"><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Jubileusze', 'Milestones') }}</button>
+        @if (showCupDrawTab()) {
+        <button
+          type="button"
+          class="season-tab-btn"
+          [class.active]="activeTab() === 'draw'"
+          (click)="setActiveTab('draw')"
+        >
+          <app-spoda-icon name="trophy" [size]="14" />
+          {{ i18n.pick('Losowanie LIVE', 'LIVE Draw') }}
+          @if (isCupDrawLocked()) {
+          <span class="live-status-dot" aria-hidden="true"></span>
+          }
+        </button>
+        }
+        @if (showCupGroupsTab()) {
+        <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'groups'" (click)="setActiveTab('groups')"><app-spoda-icon name="trophy" [size]="14" /> {{ isSwissCup() ? i18n.pick('Faza ligowa', 'League Phase') : i18n.pick('Faza grupowa', 'Group Stage') }}</button>
+        }
+        @if (showCupBracketTab()) {
+        <button
+          type="button"
+          class="season-tab-btn"
+          [class.active]="activeTab() === 'bracket'"
+          [disabled]="showCupGroupsTab() && !allGroupMatchesCompleted() && !hasCupBracket()"
+          [title]="showCupGroupsTab() && !allGroupMatchesCompleted() && !hasCupBracket() ? i18n.pick('Drabinka będzie dostępna po rozegraniu wszystkich meczów grupowych', 'Bracket will be available after all group matches are completed') : ''"
+          (click)="setActiveTab('bracket')"
+        ><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Drabinka', 'Bracket') }}</button>
+        }
+        <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'stats'" (click)="setActiveTab('stats')"><app-spoda-icon name="chart" [size]="14" /> {{ i18n.t('season.stats') }}</button>
+        <button type="button" class="season-tab-btn" [class.active]="activeTab() === 'milestones'" (click)="setActiveTab('milestones')"><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Jubileusze', 'Milestones') }}</button>
       </div>
 
       @if (tabsCanScrollRight()) {
-        <button
-          type="button"
-          class="season-tabs-arrow season-tabs-arrow--right"
-          (click)="scrollTabs(1)"
-          [attr.aria-label]="i18n.pick('Przewiń zakładki w prawo', 'Scroll tabs right')"
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="9 18 15 12 9 6"></polyline>
-          </svg>
-        </button>
+      <button
+        type="button"
+        class="season-tabs-arrow season-tabs-arrow--right"
+        (click)="scrollTabs(1)"
+        [attr.aria-label]="i18n.pick('Przewiń zakładki w prawo', 'Scroll tabs right')"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
       }
     </div>
 
@@ -427,18 +427,18 @@
     </div>
 
     @if (activeTab() === 'all' && showPlayerTable() && tableData().length > 0) {
-      @defer (on viewport) {
-        <app-season-bump-chart
-          [tableData]="tableData()"
-          [matches]="matches()"
-          [sortKey]="tablePanel()?.sortKey() ?? 'winRatio'"
-          [sortedTable]="tablePanel()?.sortedTable() ?? tableData()"
-        />
-      } @placeholder {
-        <section class="card" style="margin-top: 20px; min-height: 410px; padding: 18px;">
-          <div class="spoda-skeleton spoda-skeleton--card" style="height: 360px;"></div>
-        </section>
-      }
+    @defer (on viewport) {
+    <app-season-bump-chart
+      [tableData]="tableData()"
+      [matches]="matches()"
+      [sortKey]="tablePanel()?.sortKey() ?? 'winRatio'"
+      [sortedTable]="tablePanel()?.sortedTable() ?? tableData()"
+    />
+    } @placeholder {
+    <section class="card" style="margin-top: 20px; min-height: 410px; padding: 18px;">
+      <div class="spoda-skeleton spoda-skeleton--card" style="height: 360px;"></div>
+    </section>
+    }
     }
 
     @if (activeTab() === 'groups' && showCupGroupsTab() && seasonId()) {
@@ -917,7 +917,23 @@
   >
     <div class="spoda-modal-header">
       <h3>{{ i18n.pick('Szczegóły Meczu', 'Match Details') }} ({{ i18n.t('season.matchweek') }} {{ viewingMatch()?.matchweek || '-' }})</h3>
-      <button type="button" class="btn btn--icon" (click)="closeMatchDetails()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        @if (canEdit() && !isSeasonFinished() && (canManage() || viewingMatch()?.createdBy === authService.userId())) {
+        <button
+          type="button"
+          class="btn btn--icon btn--danger"
+          [disabled]="isCup() && viewingMatch()?.finished && viewingMatch()?.id !== lastCupMatchId()"
+          (click)="deleteMatch(viewingMatch().id); closeMatchDetails()"
+          [title]="(isCup() && viewingMatch()?.finished && viewingMatch()?.id !== lastCupMatchId())
+            ? i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')
+            : i18n.pick('Usuń ten mecz', 'Delete match')"
+          [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"
+        >
+          <app-spoda-icon name="trash" [size]="15" />
+        </button>
+        }
+        <button type="button" class="btn btn--icon" (click)="closeMatchDetails()" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
+      </div>
     </div>
 
     <div class="spoda-modal-body">

@@ -693,8 +693,8 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
 
         &--gold {
           background: var(--beer-gold-soft);
-          border-color: rgba(217, 119, 6, 0.35);
-          color: #92400e;
+          border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+          color: var(--heading-color);
         }
 
         &--teal {
@@ -819,8 +819,8 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
 
       .achieved-pill {
         background: var(--beer-gold-soft);
-        border-color: rgba(217, 119, 6, 0.3);
-        color: #92400e;
+        border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        color: var(--heading-color);
       }
 
       .streak-pill[data-streak='WIN'] {
@@ -937,7 +937,7 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
       }
 
       .ann-offset--today {
-        color: #b45309;
+        color: var(--beer-gold);
         font-weight: 800;
       }
 

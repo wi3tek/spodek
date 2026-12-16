@@ -351,20 +351,9 @@
             <span class="slot-pill slot-pill--pk-done">{{ i18n.pick('k.', 'pen.') }} {{ pkBadge }}</span>
             }
           </div>
-
-          @if (canOpenWalkover(slot)) {
-          <button
-            type="button"
-            class="slot-mini-btn slot-mini-btn--wo"
-            (click)="openWalkoverModal(slot)"
-            [title]="i18n.pick('Pomiń (walkower / rezygnacja)', 'Skip (walkover / resignation)')"
-            [attr.aria-label]="i18n.pick('Pomiń (walkower)', 'Skip (walkover)')"
-          >
-            <app-spoda-icon name="trophy" [size]="12" />
-          </button>
-          }
         </div>
       </div>
+
 
       <!-- HOME SIDE -->
       <div
@@ -524,21 +513,34 @@
       <div class="slot-wo-note">{{ slot.walkoverNote }}</div>
       }
 
-      @if (canManageBracket() && canPlaySlotMatch(slot)) {
-      <div class="slot-card-actions">
-        <button
-          type="button"
-          class="btn btn--xs slot-play-btn"
-          [class.btn--live]="!!slotLiveMatch(slot)"
-          [class.btn--primary]="!slotLiveMatch(slot) && isPrimarySlotAction(slot)"
-          [class.btn--secondary]="!slotLiveMatch(slot) && !isPrimarySlotAction(slot)"
-          (click)="onPlaySlot(slot)"
-        >
-          <app-spoda-icon [name]="slotLiveMatch(slot) ? 'edit' : 'football'" [size]="12" />
-          {{ playButtonLabel(slot) }}
-        </button>
-      </div>
+      @if (canManageBracket() && (canPlaySlotMatch(slot) || canOpenWalkover(slot))) {
+        <div class="slot-card-actions">
+          @if (canPlaySlotMatch(slot)) {
+            <button
+              type="button"
+              class="btn btn--xs slot-play-btn"
+              [class.btn--live]="!!slotLiveMatch(slot)"
+              [class.btn--primary]="!slotLiveMatch(slot) && isPrimarySlotAction(slot)"
+              [class.btn--secondary]="!slotLiveMatch(slot) && !isPrimarySlotAction(slot)"
+              (click)="onPlaySlot(slot)"
+            >
+              <app-spoda-icon [name]="slotLiveMatch(slot) ? 'edit' : 'football'" [size]="12" />
+              {{ playButtonLabel(slot) }}
+            </button>
+          }
+          @if (canOpenWalkover(slot)) {
+            <button
+              type="button"
+              class="btn btn--secondary btn--xs slot-wo-btn"
+              (click)="openWalkoverModal(slot)"
+              [title]="i18n.pick('Pomiń (walkower / rezygnacja)', 'Skip (walkover / resignation)')"
+            >
+              {{ i18n.pick('Pomiń', 'Advance') }}
+            </button>
+          }
+        </div>
       }
+
     </article>
   </ng-template>
   }

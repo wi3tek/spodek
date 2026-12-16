@@ -117,9 +117,16 @@
         </span>
       </div>
 
+      @let lb = statsData()!.leaderboards;
+      @if (lb.topScorers.length === 0 && lb.topAssists.length === 0 && lb.yellowCards.length === 0 && lb.redCards.length === 0) {
+      <div class="empty-state">
+        {{ i18n.pick('Brak statystyk indywidualnych w wybranym okresie.', 'No individual stats in the selected period.') }}
+      </div>
+      } @else {
       <div class="leaderboards-grid">
         <div class="leaderboard-block">
           <h4 class="board-title"><span aria-hidden="true">⚽ </span> {{ i18n.pick('Najlepsi Strzelcy', 'Top Scorers') }}</h4>
+
           @if (statsData()!.leaderboards.topScorers.length > 0) {
           <ul class="leaderboard-list">
             @for (entry of statsData()!.leaderboards.topScorers; track entry.alias; let i = $index) {
@@ -186,6 +193,7 @@
           }
         </div>
       </div>
+      }
     </div>
 
     <div class="stats-section chart-section">

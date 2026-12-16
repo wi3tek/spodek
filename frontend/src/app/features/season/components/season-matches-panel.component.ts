@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { MatchBannerComponent } from '../../../shared/components/match-banner/match-banner.component';
 import { I18nService } from '../../../core/services/i18n.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -10,7 +11,7 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
 @Component({
   selector: 'app-season-matches-panel',
   standalone: true,
-  imports: [CommonModule, MatchBannerComponent, SpodaIconComponent, InfoTooltipComponent],
+  imports: [CommonModule, FormsModule, MatchBannerComponent, SpodaIconComponent, InfoTooltipComponent],
   template: `
     <section class="card matches-panel">
       <div class="panel-header matches-header">
@@ -23,12 +24,78 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
             </span>
           </h2>
 
-          @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED' && season()?.competitionType !== 'CUP') {
-            <button type="button" class="btn btn--primary btn--sm btn-add-match-inline" (click)="addMatchOut.emit()">
-              <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj', 'Add') }}
-            </button>
-          }
+          <div class="matches-header-actions">
+            @if (matches().length > 0) {
+              <button
+                type="button"
+                class="btn btn--secondary btn--icon btn--sm match-filter-toggle-btn"
+                [class.is-open]="showFilters()"
+                [class.has-filters]="hasActiveFilters()"
+                (click)="toggleFilters()"
+                [attr.aria-expanded]="showFilters()"
+                [title]="i18n.pick('Szukaj i filtruj mecze', 'Search & filter matches')"
+                [attr.aria-label]="i18n.pick('Szukaj i filtruj mecze', 'Search & filter matches')"
+              >
+                <app-spoda-icon name="search" [size]="15" />
+                @if (activeFiltersCount() > 0) {
+                  <span class="match-filter-count-dot">{{ activeFiltersCount() }}</span>
+                }
+              </button>
+            }
+
+            @if (canEdit() && !showMatchForm() && season()?.status !== 'FINISHED' && season()?.competitionType !== 'CUP') {
+              <button type="button" class="btn btn--primary btn--sm btn-add-match-inline" (click)="addMatchOut.emit()">
+                <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj', 'Add') }}
+              </button>
+            }
+          </div>
         </div>
+
+        @if (showFilters() && matches().length > 0) {
+          <div class="matches-filter-bar animate-in">
+            <div class="match-search-box">
+              <app-spoda-icon name="search" [size]="14" />
+              <input
+                type="text"
+                class="match-search-input"
+                [ngModel]="searchQuery()"
+                (ngModelChange)="onSearchChange($event)"
+                [placeholder]="i18n.pick('Szukaj gracza, drużyny lub #nr...', 'Search player, team or #no...')"
+              />
+              @if (searchQuery().trim()) {
+                <button
+                  type="button"
+                  class="match-search-clear"
+                  (click)="onSearchChange('')"
+                  [attr.aria-label]="i18n.pick('Wyczyść szukanie', 'Clear search')"
+                >
+                  <app-spoda-icon name="x" [size]="13" />
+                </button>
+              }
+            </div>
+
+            @if (availableMatchweeks().length > 1) {
+              <select
+                class="match-week-select"
+                [ngModel]="matchweekFilter()"
+                (ngModelChange)="onMatchweekFilterChange($event)"
+                [attr.aria-label]="i18n.pick('Filtruj kolejkę', 'Filter matchweek')"
+              >
+                <option [ngValue]="'ALL'">{{ i18n.pick('Wszystkie kolejki', 'All matchweeks') }}</option>
+                @for (mw of availableMatchweeks(); track mw) {
+                  <option [ngValue]="mw">{{ i18n.t('season.matchweek') }} {{ mw }}</option>
+                }
+              </select>
+            }
+
+            @if (hasActiveFilters()) {
+              <button type="button" class="match-reset-btn" (click)="resetFilters()">
+                <app-spoda-icon name="x" [size]="13" />
+                {{ i18n.pick('Wyczyść', 'Reset') }}
+              </button>
+            }
+          </div>
+        }
       </div>
 
       <div class="match-list" [class.match-list--grid]="fullWidth()">
@@ -36,7 +103,6 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
           <div class="match-element animate-in" [attr.data-match-id]="m.id" [class.finished]="m.finished" [class.is-live]="!m.finished" (click)="viewMatchOut.emit(m)">
             <div class="match-header-row">
               <div class="match-meta-left">
-<!--                <span class="match-index-label">#{{ $index + 1 + (currentPage() - 1) * pageSize }}</span>-->
                 @if (getCupStageBadge(m); as stageBadge) {
                   <span class="meta-chunk">
                     <span class="cup-stage-badge">{{ stageBadge }}</span>
@@ -82,15 +148,7 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
                     #{{ m.leagueMatchNumber }}
                   </span>
                 }
-                @if (m.finished) {
-                  @if (canDeleteMatch(m)) {
-                    @if (isCupMatchDeleteBlocked(m)) {
-                      <button type="button" class="btn btn--icon btn--danger" disabled [title]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')" [attr.aria-label]="i18n.pick('Cofnąć można tylko ostatni mecz', 'Only the last played match can be undone')"><app-spoda-icon name="trash" [size]="15" /></button>
-                    } @else {
-                      <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
-                    }
-                  }
-                } @else if (canEdit() && season()?.status !== 'FINISHED') {
+                @if (!m.finished && canEdit() && season()?.status !== 'FINISHED') {
                   <button type="button" class="btn btn--icon" (click)="editMatchOut.emit(m)" [title]="i18n.pick('Edytuj LIVE', 'Edit LIVE')" [attr.aria-label]="i18n.pick('Edytuj LIVE', 'Edit LIVE')"><app-spoda-icon name="edit" [size]="15" /></button>
                   @if (canDeleteMatch(m)) {
                     <button type="button" class="btn btn--icon btn--danger" (click)="deleteMatchOut.emit(m.id)" [title]="i18n.pick('Usuń ten mecz', 'Delete match')" [attr.aria-label]="i18n.pick('Usuń ten mecz', 'Delete match')"><app-spoda-icon name="trash" [size]="15" /></button>
@@ -177,7 +235,14 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
         } @empty {
           <div class="empty-box">
             <span class="empty-icon"><app-spoda-icon name="football" [size]="28" /></span>
-            <p>{{ i18n.pick('Brak rozegranych meczów w tym sezonie.', 'No matches played in this season yet.') }}</p>
+            @if (hasActiveFilters() && matches().length > 0) {
+              <p>{{ i18n.pick('Brak meczów pasujących do wybranych filtrów.', 'No matches found for the selected filters.') }}</p>
+              <button type="button" class="btn btn--secondary btn--sm" (click)="resetFilters()">
+                {{ i18n.pick('Wyczyść filtry', 'Reset filters') }}
+              </button>
+            } @else {
+              <p>{{ i18n.pick('Brak rozegranych meczów w tym sezonie.', 'No matches played in this season yet.') }}</p>
+            }
           </div>
         }
       </div>
@@ -196,7 +261,7 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
       .matches-header {
         flex-direction: column;
         align-items: stretch;
-        gap: 4px;
+        gap: 10px;
       }
 
       .matches-header-top {
@@ -213,6 +278,138 @@ import { formatCupStageLabel } from '../../../core/models/season.model';
           flex-wrap: wrap;
           min-width: 0;
           margin: 0;
+        }
+      }
+
+      .matches-header-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .match-filter-toggle-btn {
+        position: relative;
+
+        &.is-open,
+        &.has-filters {
+          background: var(--beer-gold-soft);
+          border-color: var(--beer-gold);
+          color: var(--heading-color);
+        }
+      }
+
+      .match-filter-count-dot {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: var(--beer-gold);
+        color: #1f140a;
+        font-size: 0.65rem;
+        font-weight: 900;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      }
+
+      .matches-filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding: 9px 11px;
+        border-radius: 12px;
+        background: var(--surface-bg);
+        border: 1px solid var(--border-color);
+      }
+
+      .match-search-box {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: 1 1 180px;
+        min-width: 0;
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 9px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+
+        &:focus-within {
+          border-color: var(--beer-gold);
+          box-shadow: 0 0 0 2px var(--beer-gold-soft);
+        }
+      }
+
+      .match-search-input {
+        flex: 1;
+        min-width: 0;
+        min-height: 30px !important;
+        height: 30px;
+        padding: 0 !important;
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--text-dark);
+      }
+
+      .match-search-clear {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+
+        &:hover {
+          background: var(--surface-hover);
+          color: var(--heading-color);
+        }
+      }
+
+      .match-week-select {
+        height: 34px;
+        min-height: 34px;
+        padding: 0 30px 0 10px;
+        border-radius: 9px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        color: var(--text-dark);
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .match-reset-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 9px;
+        background: var(--beer-gold-soft);
+        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+        color: var(--heading-color);
+        font-size: 0.75rem;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+
+        &:hover {
+          border-color: var(--beer-gold);
         }
       }
 
@@ -609,16 +806,88 @@ export class SeasonMatchesPanelComponent {
 
   currentPage = signal(1);
   activeTooltip = signal<string | null>(null);
+  showFilters = signal(false);
+  searchQuery = signal('');
+  matchweekFilter = signal<number | 'ALL'>('ALL');
 
-  totalPages = computed(() => Math.ceil(this.matches().length / Math.max(1, this.pageSize())));
+  availableMatchweeks = computed(() =>
+    Array.from(
+      new Set(
+        this.matches()
+          .map((m) => Number(m.matchweek))
+          .filter((w) => !Number.isNaN(w)),
+      ),
+    ).sort((a, b) => b - a),
+  );
+
+  activeFiltersCount = computed(
+    () => (this.searchQuery().trim() ? 1 : 0) + (this.matchweekFilter() !== 'ALL' ? 1 : 0),
+  );
+
+  hasActiveFilters = computed(() => this.activeFiltersCount() > 0);
+
+  filteredMatches = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    const mw = this.matchweekFilter();
+    return this.matches().filter((m) => {
+      if (mw !== 'ALL' && Number(m.matchweek) !== mw) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      const numMatch = m.leagueMatchNumber != null && `#${m.leagueMatchNumber}`.includes(query);
+      if (numMatch) return true;
+
+      const homeName = this.resolveSideDisplayName(m.homeSide).toLowerCase();
+      const awayName = this.resolveSideDisplayName(m.awaySide).toLowerCase();
+      if (homeName.includes(query) || awayName.includes(query)) {
+        return true;
+      }
+
+      const players: Array<{ alias?: string }> = [
+        ...(m.homeSide?.players ?? []),
+        ...(m.awaySide?.players ?? []),
+      ];
+      return players.some((p) => (p.alias ?? '').toLowerCase().includes(query));
+    });
+  });
+
+  totalPages = computed(() => Math.ceil(this.filteredMatches().length / Math.max(1, this.pageSize())));
   effectivePage = computed(() => Math.min(this.currentPage(), Math.max(1, this.totalPages())));
   teamsMap = computed(() => new Map<string, any>(this.teams().map((t) => [t.id, t])));
 
   paginatedMatches = computed(() => {
     const size = Math.max(1, this.pageSize());
     const startIndex = (this.effectivePage() - 1) * size;
-    return this.matches().slice(startIndex, startIndex + size);
+    return this.filteredMatches().slice(startIndex, startIndex + size);
   });
+
+  toggleFilters(): void {
+    const next = !this.showFilters();
+    this.showFilters.set(next);
+    if (next) {
+      setTimeout(() => {
+        document.querySelector<HTMLInputElement>('.match-search-input')?.focus();
+      }, 30);
+    }
+  }
+
+  onSearchChange(value: string): void {
+    this.searchQuery.set(value);
+    this.currentPage.set(1);
+  }
+
+  onMatchweekFilterChange(value: number | 'ALL'): void {
+    this.matchweekFilter.set(value);
+    this.currentPage.set(1);
+  }
+
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.matchweekFilter.set('ALL');
+    this.currentPage.set(1);
+  }
 
   nextPage() {
     const current = this.effectivePage();
