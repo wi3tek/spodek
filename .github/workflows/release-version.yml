@@ -37,11 +37,11 @@ jobs:
   verify-builds:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Setup Java 25 dla Backend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'backend' }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '25'
@@ -72,7 +72,7 @@ jobs:
 
       - name: Setup Node.js dla Frontend
         if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'frontend' }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: 'npm'
@@ -94,11 +94,11 @@ jobs:
     outputs:
       new_version: ${{ steps.prep.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           token: ${{ secrets.SPODA_ADMIN_TOKEN }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
 
@@ -179,10 +179,10 @@ jobs:
     outputs:
       skipped: ${{ steps.deploy.outputs.skipped }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: refs/tags/v${{ needs.prepare-release.outputs.new_version }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
       - name: Instalacja Railway CLI
@@ -224,11 +224,11 @@ jobs:
     if: ${{ github.event.inputs.target == 'both' || github.event.inputs.target == 'frontend' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: refs/tags/v${{ needs.prepare-release.outputs.new_version }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
 
