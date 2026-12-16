@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
   "appData": {
-    "version": "4.2.12",
+    "version": "4.2.13",
     "changelog": "Ręczne wydanie produkcyjne "
   },
   "assetGroups": [
