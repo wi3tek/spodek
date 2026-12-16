@@ -12,10 +12,28 @@
   }
 }
 
+@media (min-width: 768px) and (max-width: 959px) {
+  .recent-panel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  .hidden-leagues-bar,
+  .recent-panel > .watched-league-list {
+    grid-column: 1 / -1;
+  }
+}
+
 .league-item.league-card {
   align-items: center;
   justify-content: flex-start;
   gap: 12px;
+
+  &.is-menu-open {
+    z-index: 30;
+  }
 
   .lc-emblem-wrap {
     position: relative;
@@ -41,10 +59,10 @@
 
   .lc-vis-corner {
     position: absolute;
-    right: -4px;
-    bottom: -4px;
-    width: 18px;
-    height: 18px;
+    right: -5px;
+    bottom: -5px;
+    width: 16px;
+    height: 16px;
     border-radius: 999px;
     display: inline-flex;
     align-items: center;
@@ -61,13 +79,6 @@
       background: #7c3aed;
       color: #ffffff;
     }
-  }
-
-  .spoda-badge--format {
-    background: var(--surface-bg);
-    color: var(--heading-color);
-    border: 1px solid var(--border-color);
-    font-weight: 800;
   }
 
   .lc-main {
@@ -119,44 +130,38 @@
 
   .league-actions {
     margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .league-actions-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    @media (max-width: 600px) {
+      display: none;
+    }
+  }
+
+  .league-actions-gear {
+    display: none;
+
+    @media (max-width: 600px) {
+      display: inline-flex;
+    }
   }
 }
 
 .watched-league-list {
   margin-bottom: 20px;
 
+  @media (min-width: 768px) and (max-width: 959px) {
+    margin-bottom: 0;
+  }
+
   @media (max-width: 600px) {
     margin-bottom: 0 !important;
   }
-}
-
-.code-badge {
-  cursor: pointer;
-  border: 1px dashed var(--border-color);
-  font-family: monospace;
-  font-weight: 700;
-
-  &:hover {
-    border-color: var(--primary-brown);
-  }
-}
-
-.join-by-code-box {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-
-  .full-input {
-    text-transform: uppercase;
-    font-family: monospace;
-  }
-}
-
-.inline-error {
-  margin-top: 8px;
-  color: #b91c1c;
-  font-size: 0.85rem;
-  font-weight: 700;
 }
 
 .pending-banner {
@@ -174,25 +179,24 @@
   }
 }
 
-.empty-state {
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  padding: 12px 4px;
-}
-
 .masthead-actions .btn-glass {
   min-width: 132px;
 
-  @media (max-width: 920px) {
+  @media (max-width: 740px) {
     flex: 1 1 0;
     min-width: 0;
   }
 }
 
-
 // Etap 2 RWD Fixes
 @media (max-width: 480px) {
   .league-item.league-card {
-    align-items: flex-start;
+    align-items: center;
+  }
+
+  .btn-share-league {
+    background: var(--beer-gold-soft);
+    border-color: color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
+    color: var(--heading-color);
   }
 }

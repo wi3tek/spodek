@@ -1,10 +1,14 @@
-<div class="dashboard-container">
+<div
+  class="dashboard-container"
+  (click)="openLeagueMenuId.set(null)"
+  (document:keydown.escape)="openLeagueMenuId.set(null)"
+>
 
   <!-- Welcome Masthead (FantaSKI-inspired lightness in ŚPODA•FC palette) -->
   <section class="masthead-card animate-in" [attr.aria-label]="i18n.pick('Powitanie i skróty', 'Welcome and shortcuts')">
     <div class="masthead-main">
       @if (todayLabel()) {
-      <span class="masthead-eyebrow">{{ todayLabel() }}</span>
+        <span class="masthead-eyebrow">{{ todayLabel() }}</span>
       }
       <h1 class="masthead-title">{{ i18n.pick('Cześć,', 'Hi,') }} {{ firstName() }}!</h1>
       <p class="masthead-sub">{{ i18n.pick('Zarządzaj swoimi ligami, dołączaj kodem i śledź spotkania na żywo.', 'Manage your leagues, join by code, and follow matches live.') }}</p>
@@ -12,27 +16,29 @@
         <span class="masthead-pill"><app-spoda-icon name="stadium" [size]="14" /> {{ i18n.pick('Twoje ligi:', 'Your leagues:') }} {{ myLeagues().length }}</span>
         <span class="masthead-pill"><app-spoda-icon name="star" [size]="14" /> {{ i18n.pick('Obserwowane:', 'Followed:') }} {{ watchedLeagues().length }}</span>
         @if (authService.accountLimits(); as limits) {
-        @if (!limits.unlimited) {
-        <span class="masthead-pill" [title]="i18n.pick('Limit własnych lig w Twoim planie', 'Owned leagues limit on your plan')">
-              {{ i18n.pick('Własne ligi:', 'Owned:') }} {{ limits.ownedLeaguesCount }}/{{ limits.maxOwnedLeagues }} ({{ limits.plan }})
+          @if (!limits.unlimited) {
+            <span class="masthead-pill" [title]="i18n.pick('Limit własnych lig w Twoim planie', 'Owned leagues limit on your plan')">
+              {{ i18n.pick('Własne:', 'Owned:') }} {{ limits.ownedLeaguesCount }}/{{ limits.maxOwnedLeagues }}
             </span>
-        }
+          }
         }
       </div>
     </div>
 
     <div class="masthead-actions">
       @if (authService.canPlayOrOrganize()) {
-      <button
-        type="button"
-        class="btn-glass btn-glass--accent"
-        [class.is-limit-reached]="ownedLimitReached()"
-        (click)="openCreateLeagueModal()"
-      >
-        <app-spoda-icon name="plus" [size]="15" /> {{ i18n.pick('Nowa liga', 'New league') }}
-      </button>
+        <button
+          type="button"
+          class="btn-glass btn-glass--accent"
+          [class.is-limit-reached]="ownedLimitReached()"
+          (click)="openCreateLeagueModal()"
+        >
+          <app-spoda-icon name="plus" [size]="15" /> {{ i18n.pick('Nowa liga', 'New league') }}
+        </button>
       }
-      <a class="btn-glass" routerLink="/guide"><app-spoda-icon name="book" [size]="15" /> {{ i18n.t('nav.guide') }}</a>
+      <button type="button" class="btn-glass" (click)="showJoinByCode.set(true)">
+        <app-spoda-icon name="key" [size]="15" /> {{ i18n.pick('Dołącz kodem', 'Join by code') }}
+      </button>
     </div>
   </section>
 
@@ -46,422 +52,471 @@
       </div>
 
       @if (authService.isAdmin()) {
-      <div class="pending-banner">
-        <app-spoda-icon name="settings" [size]="15" />
-        @if (i18n.lang() === 'en') {
-        Technical <strong>Administrator</strong> account does not participate in leagues. Manage users, global teams, and support threads in the <a routerLink="/admin">Admin Panel</a> or <a routerLink="/messages">Messages</a>.
-        } @else {
-        Techniczne konto <strong>Administratora</strong> nie uczestniczy w rozgrywce. Zarządzaj użytkownikami, globalnymi drużynami i zgłoszeniami w <a routerLink="/admin">Panelu Administratora</a> lub w <a routerLink="/messages">Wiadomościach</a>.
-        }
-      </div>
+        <div class="pending-banner">
+          <app-spoda-icon name="settings" [size]="15" />
+          @if (i18n.lang() === 'en') {
+            Technical <strong>Administrator</strong> account does not participate in leagues. Manage users, global teams, and support threads in the <a routerLink="/admin">Admin Panel</a> or <a routerLink="/messages">Messages</a>.
+          } @else {
+            Techniczne konto <strong>Administratora</strong> nie uczestniczy w rozgrywce. Zarządzaj użytkownikami, globalnymi drużynami i zgłoszeniami w <a routerLink="/admin">Panelu Administratora</a> lub w <a routerLink="/messages">Wiadomościach</a>.
+          }
+        </div>
       } @else if (!authService.canPlayOrOrganize()) {
-      <div class="pending-banner">
-        <app-spoda-icon name="clock" [size]="15" />
-        @if (i18n.lang() === 'en') {
-        Your account status is <strong>Pending</strong> and is waiting for an Administrator to link your profile. Meanwhile you can browse and follow public leagues, or write in <a routerLink="/messages">Messages</a>.
-        } @else {
-        Twoje konto ma status <strong>Oczekujący</strong> i czeka na spięcie profilu przez Administratora. W międzyczasie możesz przeglądać i obserwować ligi publiczne, albo napisać w zakładce <a routerLink="/messages">Wiadomości</a>.
-        }
-      </div>
+        <div class="pending-banner">
+          <app-spoda-icon name="clock" [size]="15" />
+          @if (i18n.lang() === 'en') {
+            Your account status is <strong>Pending</strong> and is waiting for an Administrator to link your profile. Meanwhile you can browse and follow public leagues, or write in <a routerLink="/messages">Messages</a>.
+          } @else {
+            Twoje konto ma status <strong>Oczekujący</strong> i czeka na spięcie profilu przez Administratora. W międzyczasie możesz przeglądać i obserwować ligi publiczne, albo napisać w zakładce <a routerLink="/messages">Wiadomości</a>.
+          }
+        </div>
       }
 
       <div class="league-list">
         @for (liga of myLeagues(); track liga.id) {
-        <div
-          class="league-item league-card card-clickable"
-          [routerLink]="['/league', liga.id]"
-          [state]="{ league: liga }"
-          tabindex="0"
-        >
           <div
-            class="lc-emblem-wrap"
-            [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league')"
+            class="league-item league-card card-clickable"
+            [class.is-menu-open]="openLeagueMenuId() === liga.id"
+            [routerLink]="['/league', liga.id]"
+            [state]="{ league: liga }"
+            tabindex="0"
           >
-              <span class="row-emblem row-emblem--league lc-logo-emblem">
-                @if (commonService.isSafeImageUrl(liga.logoUrl)) {
-                  <img
-                    [src]="liga.logoUrl!"
-                    [alt]="liga.name"
-                    class="lc-logo-img"
-                    (error)="commonService.onImageError($event)"
-                  />
-                } @else {
-                  <app-spoda-icon name="stadium" [size]="18" />
-                }
-              </span>
-            <span
-              class="lc-vis-corner"
-              [class.lc-vis-corner--public]="liga.visibility === 'PUBLIC'"
-              [class.lc-vis-corner--private]="liga.visibility !== 'PUBLIC'"
-            >
-                <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="10" />
-              </span>
-          </div>
+            <ng-container *ngTemplateOutlet="leagueEmblemTpl; context: { $implicit: liga }" />
 
-          <div class="lc-main">
-            <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
+            <div class="lc-main">
+              <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
 
-            <div class="lc-bottom">
-              <div class="lc-labels">
+              <div class="lc-bottom">
+                <div class="lc-labels">
                   <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
                     <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
                   </span>
-                @if (!liga.owner) {
-                <span class="meta-item">
+                  <span class="spoda-badge" [title]="i18n.pick('Liczba graczy w lidze', 'Players in league')">
+                    <app-spoda-icon name="users" [size]="12" /> {{ liga.rosterCount }}
+                  </span>
+                  @if (!liga.owner) {
+                    <span class="meta-item">
                       <app-spoda-icon [name]="liga.editor ? 'edit' : 'football'" [size]="13" />
                       {{ liga.editor ? i18n.pick('Edytor', 'Editor') : i18n.pick('Uczestnik', 'Player') }}
                     </span>
-                }
-              </div>
+                  }
+                </div>
 
-              <div class="league-actions" (click)="$event.stopPropagation()">
-                @if (liga.shareCode) {
-                <button
-                  type="button"
-                  class="btn btn--secondary btn--sm btn-share-league"
-                  (click)="shareLeague(liga)"
-                  [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
-                  [attr.aria-label]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
-                >
-                  <app-spoda-icon [name]="copiedLeagueId() === liga.id ? 'check' : 'share'" [size]="14" />
-                  <span class="action-label">{{ copiedLeagueId() === liga.id ? i18n.pick('Skopiowano', 'Copied') : i18n.pick('Udostępnij', 'Share') }}</span>
-                </button>
-                }
-                @if (liga.canManage) {
-                <button
-                  type="button"
-                  class="btn btn--icon"
-                  (click)="openEditLeagueModal(liga)"
-                  [title]="i18n.pick('Edytuj ligę', 'Edit league')"
-                >
-                  <app-spoda-icon name="edit" [size]="15" />
-                </button>
-                <button
-                  class="btn btn--icon"
-                  (click)="toggleVisibility(liga)"
-                  [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Zmień na prywatną', 'Make private') : i18n.pick('Upublicznij', 'Make public')"
-                >
-                  <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'lock' : 'globe'" [size]="15" />
-                </button>
-                <button
-                  class="btn btn--icon btn--danger"
-                  (click)="deleteLeague(liga)"
-                  [title]="i18n.pick('Usuń ligę (tylko bez aktywnych sezonów i bez meczów)', 'Delete league (no active seasons or matches)')"
-                >
-                  <app-spoda-icon name="trash" [size]="15" />
-                </button>
-                } @else if (!liga.owner) {
-                @if (liga.canLeave) {
-                <button
-                  type="button"
-                  class="btn btn--secondary btn--sm"
-                  (click)="leaveLeague(liga)"
-                  [title]="i18n.pick('Opuść ligę (masz 0 rozegranych meczów)', 'Leave league (0 matches played)')"
-                >
-                  {{ i18n.pick('Opuść', 'Leave') }}
-                </button>
-                }
-                <button
-                  type="button"
-                  class="btn btn--icon"
-                  (click)="hideLeague(liga)"
-                  [title]="i18n.pick('Ukryj ligę / Nie pokazuj', 'Hide league')"
-                >
-                  <app-spoda-icon name="x" [size]="15" />
-                </button>
-                }
+                <div class="league-actions" (click)="$event.stopPropagation()">
+                  @if (liga.shareCode) {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm btn-share-league"
+                      (click)="shareLeague(liga)"
+                      [title]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
+                      [attr.aria-label]="i18n.pick('Udostępnij link do ligi', 'Share league link')"
+                    >
+                      <app-spoda-icon [name]="copiedLeagueId() === liga.id ? 'check' : 'share'" [size]="14" />
+                      <span class="action-label">{{ copiedLeagueId() === liga.id ? i18n.pick('Skopiowano', 'Copied') : i18n.pick('Udostępnij', 'Share') }}</span>
+                    </button>
+                  }
+
+                  <div class="league-actions-inline">
+                    @if (liga.canManage) {
+                      <button
+                        type="button"
+                        class="btn btn--icon"
+                        (click)="openEditLeagueModal(liga)"
+                        [title]="i18n.pick('Edytuj ligę', 'Edit league')"
+                      >
+                        <app-spoda-icon name="edit" [size]="15" />
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn--icon"
+                        (click)="toggleVisibility(liga)"
+                        [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Zmień na prywatną', 'Make private') : i18n.pick('Upublicznij', 'Make public')"
+                      >
+                        <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'lock' : 'globe'" [size]="15" />
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn--icon btn--danger"
+                        (click)="deleteLeague(liga)"
+                        [title]="i18n.pick('Usuń ligę (tylko bez aktywnych sezonów i bez meczów)', 'Delete league (no active seasons or matches)')"
+                      >
+                        <app-spoda-icon name="trash" [size]="15" />
+                      </button>
+                    } @else if (!liga.owner) {
+                      @if (liga.canLeave) {
+                        <button
+                          type="button"
+                          class="btn btn--secondary btn--sm"
+                          (click)="leaveLeague(liga)"
+                          [title]="i18n.pick('Opuść ligę (masz 0 rozegranych meczów)', 'Leave league (0 matches played)')"
+                        >
+                          {{ i18n.pick('Opuść', 'Leave') }}
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="btn btn--icon"
+                        (click)="hideLeague(liga)"
+                        [title]="i18n.pick('Ukryj ligę / Nie pokazuj', 'Hide league')"
+                      >
+                        <app-spoda-icon name="eye-off" [size]="15" />
+                      </button>
+                    }
+                  </div>
+
+                  @if (liga.canManage || !liga.owner) {
+                    <div class="spoda-gear-menu-wrap league-actions-gear">
+                      <button
+                        type="button"
+                        class="btn btn--icon"
+                        (click)="toggleLeagueMenu(liga.id)"
+                        [attr.aria-expanded]="openLeagueMenuId() === liga.id"
+                        aria-haspopup="menu"
+                        [title]="i18n.pick('Opcje ligi', 'League options')"
+                        [attr.aria-label]="i18n.pick('Opcje ligi', 'League options')"
+                      >
+                        <app-spoda-icon name="settings" [size]="15" />
+                      </button>
+
+                      @if (openLeagueMenuId() === liga.id) {
+                        <div class="spoda-gear-dropdown animate-in" role="menu">
+                          @if (liga.canManage) {
+                            <button
+                              type="button"
+                              class="spoda-gear-item"
+                              role="menuitem"
+                              (click)="openLeagueMenuId.set(null); openEditLeagueModal(liga)"
+                            >
+                              <app-spoda-icon name="edit" [size]="14" />
+                              <span>{{ i18n.pick('Edytuj ligę', 'Edit league') }}</span>
+                            </button>
+                            <button
+                              type="button"
+                              class="spoda-gear-item"
+                              role="menuitem"
+                              (click)="openLeagueMenuId.set(null); toggleVisibility(liga)"
+                            >
+                              <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'lock' : 'globe'" [size]="14" />
+                              <span>{{ liga.visibility === 'PUBLIC' ? i18n.pick('Zmień na prywatną', 'Make private') : i18n.pick('Upublicznij', 'Make public') }}</span>
+                            </button>
+                            <button
+                              type="button"
+                              class="spoda-gear-item spoda-gear-item--danger"
+                              role="menuitem"
+                              (click)="openLeagueMenuId.set(null); deleteLeague(liga)"
+                            >
+                              <app-spoda-icon name="trash" [size]="14" />
+                              <span>{{ i18n.pick('Usuń ligę', 'Delete league') }}</span>
+                            </button>
+                          } @else if (!liga.owner) {
+                            @if (liga.canLeave) {
+                              <button
+                                type="button"
+                                class="spoda-gear-item"
+                                role="menuitem"
+                                (click)="openLeagueMenuId.set(null); leaveLeague(liga)"
+                              >
+                                <app-spoda-icon name="x" [size]="14" />
+                                <span>{{ i18n.pick('Opuść ligę', 'Leave league') }}</span>
+                              </button>
+                            }
+                            <button
+                              type="button"
+                              class="spoda-gear-item"
+                              role="menuitem"
+                              (click)="openLeagueMenuId.set(null); hideLeague(liga)"
+                            >
+                              <app-spoda-icon name="eye-off" [size]="14" />
+                              <span>{{ i18n.pick('Ukryj ligę', 'Hide league') }}</span>
+                            </button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
               </div>
             </div>
           </div>
-        </div>
         } @empty {
-        @if (isLoading()) {
-        <div style="display: flex; flex-direction: column; gap: 10px;" aria-busy="true">
-          <div class="spoda-skeleton spoda-skeleton--card"></div>
-          <div class="spoda-skeleton spoda-skeleton--card"></div>
-          <div class="spoda-skeleton spoda-skeleton--card"></div>
-        </div>
-        } @else {
-        <div class="empty-box">
-          <span class="empty-icon"><app-spoda-icon name="stadium" [size]="28" /></span>
-          <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi. Czas to zmienić!', 'You are not in any league yet.') }}</p>
-          @if (authService.canPlayOrOrganize()) {
-          <button type="button" class="btn btn--primary btn--sm" (click)="openCreateLeagueModal()">
-            <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz pierwszą ligę', 'Create your first league') }}
-          </button>
+          @if (isLoading()) {
+            <div style="display: flex; flex-direction: column; gap: 10px;" aria-busy="true">
+              <div class="spoda-skeleton spoda-skeleton--card"></div>
+              <div class="spoda-skeleton spoda-skeleton--card"></div>
+              <div class="spoda-skeleton spoda-skeleton--card"></div>
+            </div>
+          } @else {
+            <div class="empty-box">
+              <span class="empty-icon"><app-spoda-icon name="stadium" [size]="28" /></span>
+              <p>{{ i18n.pick('Nie należysz jeszcze do żadnej ligi. Czas to zmienić!', 'You are not in any league yet.') }}</p>
+              @if (authService.canPlayOrOrganize()) {
+                <button type="button" class="btn btn--primary btn--sm" (click)="openCreateLeagueModal()">
+                  <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Utwórz pierwszą ligę', 'Create your first league') }}
+                </button>
+              }
+            </div>
           }
-        </div>
-        }
         }
       </div>
     </section>
 
     <section class="card recent-panel">
-      <div class="panel-header">
-        <div class="panel-title-block">
-          <h2><app-spoda-icon name="star" [size]="18" /> {{ i18n.pick('Obserwowane Ligi', 'Followed Leagues') }}</h2>
-          <p class="panel-subtitle">{{ i18n.pick('Śledzone rozgrywki lub dołączanie kodem od znajomego', 'Followed competitions or joining via a friend’s code') }}</p>
+      <div class="recent-subpanel">
+        <div class="panel-header">
+          <div class="panel-title-block">
+            <h2><app-spoda-icon name="star" [size]="18" /> {{ i18n.pick('Obserwowane Ligi', 'Followed Leagues') }}</h2>
+            <p class="panel-subtitle">{{ i18n.pick('Śledzone rozgrywki lub dołączanie kodem od znajomego', 'Followed competitions or joining via a friend’s code') }}</p>
+          </div>
         </div>
-        <button
-          type="button"
-          class="btn btn--secondary btn--sm"
-          (click)="showJoinByCode.set(true)"
-        >
-          <app-spoda-icon name="key" [size]="14" /> {{ i18n.pick('Dołącz kodem', 'Join by code') }}
-        </button>
-      </div>
 
-      <div class="league-list watched-league-list">
-        @for (liga of watchedLeagues(); track liga.id) {
-        <div
-          class="league-item league-card card-clickable"
-          [routerLink]="['/league', liga.id]"
-          [state]="{ league: liga }"
-          tabindex="0"
-        >
-          <div
-            class="lc-emblem-wrap"
-            [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga udostępniona (prywatna)', 'Shared (private) league')"
-          >
-              <span class="row-emblem row-emblem--league lc-logo-emblem">
-                @if (commonService.isSafeImageUrl(liga.logoUrl)) {
-                  <img
-                    [src]="liga.logoUrl!"
-                    [alt]="liga.name"
-                    class="lc-logo-img"
-                    (error)="commonService.onImageError($event)"
-                  />
-                } @else {
-                  <app-spoda-icon name="stadium" [size]="18" />
-                }
-              </span>
-            <span
-              class="lc-vis-corner"
-              [class.lc-vis-corner--public]="liga.visibility === 'PUBLIC'"
-              [class.lc-vis-corner--private]="liga.visibility !== 'PUBLIC'"
+        <div class="league-list watched-league-list">
+          @for (liga of watchedLeagues(); track liga.id) {
+            <div
+              class="league-item league-card card-clickable"
+              [routerLink]="['/league', liga.id]"
+              [state]="{ league: liga }"
+              tabindex="0"
             >
-                <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="10" />
-              </span>
-          </div>
+              <ng-container *ngTemplateOutlet="leagueEmblemTpl; context: { $implicit: liga }" />
 
-          <div class="lc-main">
-            <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
+              <div class="lc-main">
+                <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
 
-            <div class="lc-bottom">
-              <div class="lc-labels">
-                  <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
-                    <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
-                  </span>
-              </div>
+                <div class="lc-bottom">
+                  <div class="lc-labels">
+                    <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
+                      <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
+                    </span>
+                    <span class="spoda-badge" [title]="i18n.pick('Liczba graczy w lidze', 'Players in league')">
+                      <app-spoda-icon name="users" [size]="12" /> {{ liga.rosterCount }}
+                    </span>
+                  </div>
 
-              <div class="league-actions" (click)="$event.stopPropagation()">
-                @if (liga.shareCode) {
-                <button class="btn btn--icon" (click)="shareLeague(liga)" [title]="i18n.pick('Udostępnij', 'Share')">
-                  <app-spoda-icon [name]="copiedLeagueId() === liga.id ? 'check' : 'share'" [size]="15" />
-                </button>
-                }
-                <button class="btn btn--icon" (click)="unwatch(liga)" [title]="i18n.pick('Przestań obserwować', 'Unfollow')">
-                  <app-spoda-icon name="x" [size]="15" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-        } @empty {
-        @if (isLoading()) {
-        <div style="display: flex; flex-direction: column; gap: 10px;" aria-busy="true">
-          <div class="spoda-skeleton spoda-skeleton--card"></div>
-          <div class="spoda-skeleton spoda-skeleton--card"></div>
-        </div>
-        } @else {
-        <div class="empty-box">
-          <span class="empty-icon"><app-spoda-icon name="star" [size]="26" /></span>
-          <p>{{ i18n.pick('Nie obserwujesz jeszcze żadnej ligi.', 'You are not following any leagues yet.') }}</p>
-        </div>
-        }
-        }
-      </div>
-
-      <div class="panel-header">
-        <div class="panel-title-block">
-          <h2><app-spoda-icon name="globe" [size]="18" /> {{ i18n.pick('Publiczne Ligi do odkrycia', 'Public Leagues to discover') }}</h2>
-          <p class="panel-subtitle">{{ i18n.pick('Otwarte ligi społeczności gotowe do obserwowania', 'Open community leagues ready to follow') }}</p>
-        </div>
-      </div>
-      <div class="league-list">
-        @for (liga of publicLeagues(); track liga.id) {
-        <div
-          class="league-item league-card card-clickable"
-          [routerLink]="['/league', liga.id]"
-          [state]="{ league: liga }"
-          tabindex="0"
-        >
-          <div class="lc-emblem-wrap" [title]="i18n.pick('Liga publiczna', 'Public league')">
-              <span class="row-emblem row-emblem--league lc-logo-emblem">
-                @if (commonService.isSafeImageUrl(liga.logoUrl)) {
-                  <img
-                    [src]="liga.logoUrl!"
-                    [alt]="liga.name"
-                    class="lc-logo-img"
-                    (error)="commonService.onImageError($event)"
-                  />
-                } @else {
-                  <app-spoda-icon name="stadium" [size]="18" />
-                }
-              </span>
-            <span class="lc-vis-corner lc-vis-corner--public">
-                <app-spoda-icon name="globe" [size]="10" />
-              </span>
-          </div>
-
-          <div class="lc-main">
-            <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
-
-            <div class="lc-bottom">
-              <div class="lc-labels">
-                  <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
-                    <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
-                  </span>
-              </div>
-
-              <div class="league-actions" (click)="$event.stopPropagation()">
-                <button class="btn btn--secondary btn--sm" (click)="watch(liga)">
-                  <app-spoda-icon name="star" [size]="14" /> {{ i18n.pick('Obserwuj', 'Follow') }}
-                </button>
+                  <div class="league-actions" (click)="$event.stopPropagation()">
+                    @if (liga.shareCode) {
+                      <button class="btn btn--icon" (click)="shareLeague(liga)" [title]="i18n.pick('Udostępnij', 'Share')">
+                        <app-spoda-icon [name]="copiedLeagueId() === liga.id ? 'check' : 'share'" [size]="15" />
+                      </button>
+                    }
+                    <button class="btn btn--icon" (click)="unwatch(liga)" [title]="i18n.pick('Przestań obserwować', 'Unfollow')">
+                      <app-spoda-icon name="eye-off" [size]="15" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
+          } @empty {
+            @if (isLoading()) {
+              <div style="display: flex; flex-direction: column; gap: 10px;" aria-busy="true">
+                <div class="spoda-skeleton spoda-skeleton--card"></div>
+                <div class="spoda-skeleton spoda-skeleton--card"></div>
+              </div>
+            } @else {
+              <div class="empty-box">
+                <span class="empty-icon"><app-spoda-icon name="star" [size]="24" /></span>
+                <p>{{ i18n.pick('Nie obserwujesz jeszcze żadnej ligi.', 'You are not following any leagues yet.') }}</p>
+              </div>
+            }
+          }
+        </div>
+      </div>
+
+      <div class="recent-subpanel">
+        <div class="panel-header">
+          <div class="panel-title-block">
+            <h2><app-spoda-icon name="globe" [size]="18" /> {{ i18n.pick('Publiczne Ligi do odkrycia', 'Public Leagues to discover') }}</h2>
+            <p class="panel-subtitle">{{ i18n.pick('Otwarte ligi społeczności gotowe do obserwowania', 'Open community leagues ready to follow') }}</p>
           </div>
         </div>
-        } @empty {
-        <div class="empty-box">
-          <span class="empty-icon"><app-spoda-icon name="globe" [size]="26" /></span>
-          <p>{{ i18n.pick('Brak innych lig publicznych do odkrycia.', 'No other public leagues to discover.') }}</p>
+
+        <div class="league-list">
+          @for (liga of publicLeagues(); track liga.id) {
+            <div
+              class="league-item league-card card-clickable"
+              [routerLink]="['/league', liga.id]"
+              [state]="{ league: liga }"
+              tabindex="0"
+            >
+              <ng-container *ngTemplateOutlet="leagueEmblemTpl; context: { $implicit: liga }" />
+
+              <div class="lc-main">
+                <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
+
+                <div class="lc-bottom">
+                  <div class="lc-labels">
+                    <span class="spoda-badge" [title]="i18n.pick('Aktywne / wszystkie sezony', 'Active / total seasons')">
+                      <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
+                    </span>
+                    <span class="spoda-badge" [title]="i18n.pick('Liczba graczy w lidze', 'Players in league')">
+                      <app-spoda-icon name="users" [size]="12" /> {{ liga.rosterCount }}
+                    </span>
+                  </div>
+
+                  <div class="league-actions" (click)="$event.stopPropagation()">
+                    <button class="btn btn--secondary btn--sm" (click)="watch(liga)">
+                      <app-spoda-icon name="star" [size]="14" /> {{ i18n.pick('Obserwuj', 'Follow') }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          } @empty {
+            <div class="empty-box">
+              <span class="empty-icon"><app-spoda-icon name="globe" [size]="24" /></span>
+              <p>{{ i18n.pick('Brak innych lig publicznych do odkrycia.', 'No other public leagues to discover.') }}</p>
+            </div>
+          }
         </div>
-        }
       </div>
 
       @if (hiddenLeagues().length > 0) {
-      <div class="hidden-leagues-bar" style="margin-top: 16px;">
-        <button
-          type="button"
-          class="btn btn--secondary btn--sm"
-          (click)="showHiddenLeagues.set(!showHiddenLeagues())"
-        >
-          {{ showHiddenLeagues()
-          ? i18n.pick('Ukryj sekcję ukrytych lig', 'Hide hidden leagues')
-          : i18n.pick('Ukryte ligi', 'Hidden leagues') + ' (' + hiddenLeagues().length + ')' }}
-        </button>
-      </div>
-      @if (showHiddenLeagues()) {
-      <div class="league-list watched-league-list" style="margin-top: 10px;">
-        @for (liga of hiddenLeagues(); track liga.id) {
-        <div
-          class="league-item league-card card-clickable"
-          [routerLink]="['/league', liga.id]"
-          [state]="{ league: liga }"
-          tabindex="0"
-        >
-          <div class="lc-main">
-            <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
-            <div class="lc-bottom">
-              <div class="lc-labels">
+        <div class="hidden-leagues-bar" style="margin-top: 16px;">
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            (click)="showHiddenLeagues.set(!showHiddenLeagues())"
+          >
+            {{ showHiddenLeagues()
+            ? i18n.pick('Ukryj sekcję ukrytych lig', 'Hide hidden leagues')
+            : i18n.pick('Ukryte ligi', 'Hidden leagues') + ' (' + hiddenLeagues().length + ')' }}
+          </button>
+        </div>
+        @if (showHiddenLeagues()) {
+          <div class="league-list watched-league-list" style="margin-top: 10px;">
+            @for (liga of hiddenLeagues(); track liga.id) {
+              <div
+                class="league-item league-card card-clickable"
+                [routerLink]="['/league', liga.id]"
+                [state]="{ league: liga }"
+                tabindex="0"
+              >
+                <div class="lc-main">
+                  <strong class="league-name" [title]="liga.name">{{ liga.name }}</strong>
+                  <div class="lc-bottom">
+                    <div class="lc-labels">
                       <span class="spoda-badge">
                         <app-spoda-icon name="calendar" [size]="12" /> {{ getSeasonsCountLabel(liga) }}
                       </span>
+                    </div>
+                    <div class="league-actions" (click)="$event.stopPropagation()">
+                      @if (liga.canLeave) {
+                        <button type="button" class="btn btn--secondary btn--sm" (click)="leaveLeague(liga)">
+                          {{ i18n.pick('Opuść', 'Leave') }}
+                        </button>
+                      }
+                      <button type="button" class="btn btn--primary btn--sm" (click)="unhideLeague(liga)">
+                        {{ i18n.pick('Odkryj', 'Unhide') }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div class="league-actions" (click)="$event.stopPropagation()">
-                @if (liga.canLeave) {
-                <button type="button" class="btn btn--secondary btn--sm" (click)="leaveLeague(liga)">
-                  {{ i18n.pick('Opuść', 'Leave') }}
-                </button>
-                }
-                <button type="button" class="btn btn--primary btn--sm" (click)="unhideLeague(liga)">
-                  {{ i18n.pick('Odkryj', 'Unhide') }}
-                </button>
-              </div>
-            </div>
+            }
           </div>
-        </div>
         }
-      </div>
-      }
       }
     </section>
   </div>
 
   <!-- MODAL: NOWA / EDYCJA LIGI -->
   @if (showLeagueModal()) {
-  <app-league-form-modal
-    [league]="editingLeague()"
-    (closeOut)="closeLeagueModal()"
-    (savedOut)="onLeagueSaved($event)"
-  />
+    <app-league-form-modal
+      [league]="editingLeague()"
+      (closeOut)="closeLeagueModal()"
+      (savedOut)="onLeagueSaved($event)"
+    />
   }
 
   <!-- MODAL: ŚLEDŹ LIGĘ KODEM -->
   @if (showJoinByCode()) {
-  <div class="spoda-modal-overlay">
-    <section
-      class="spoda-modal-card spoda-modal-card--sm animate-in"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="joinLeagueTitle"
-    >
-      <div class="spoda-modal-header">
-        <div>
-          <h3 id="joinLeagueTitle"><app-spoda-icon name="key" [size]="18" /> {{ i18n.pick('Śledź ligę kodem', 'Follow league by code') }}</h3>
-          <p class="spoda-hint" style="margin: 2px 0 0;">{{ i18n.pick('Wpisz 8-znakowy kod udostępniony przez organizatora', 'Enter the 8-character code shared by the organizer') }}</p>
+    <div class="spoda-modal-overlay">
+      <section
+        class="spoda-modal-card spoda-modal-card--sm animate-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="joinLeagueTitle"
+      >
+        <div class="spoda-modal-header">
+          <div>
+            <h3 id="joinLeagueTitle"><app-spoda-icon name="key" [size]="18" /> {{ i18n.pick('Śledź ligę kodem', 'Follow league by code') }}</h3>
+            <p class="spoda-hint" style="margin: 2px 0 0;">{{ i18n.pick('Wpisz 8-znakowy kod udostępniony przez organizatora', 'Enter the 8-character code shared by the organizer') }}</p>
+          </div>
+          <button
+            type="button"
+            class="btn btn--icon"
+            (click)="showJoinByCode.set(false)"
+            [attr.aria-label]="i18n.t('common.close')"
+          >
+            <app-spoda-icon name="x" [size]="16" />
+          </button>
         </div>
-        <button
-          type="button"
-          class="btn btn--icon"
-          (click)="showJoinByCode.set(false)"
-          [attr.aria-label]="i18n.t('common.close')"
-        >
-          <app-spoda-icon name="x" [size]="16" />
-        </button>
-      </div>
 
-      <form (ngSubmit)="followByCode()">
-        <div class="spoda-modal-body">
-          <div class="spoda-form-grid">
-            <div class="spoda-field spoda-field--full">
-              <label class="spoda-label" for="joinShareCodeInput">{{ i18n.pick('Kod ligi *', 'League code *') }}</label>
-              <input
-                id="joinShareCodeInput"
-                type="text"
-                class="spoda-control"
-                name="joinShareCode"
-                [ngModel]="joinShareCode()"
-                (ngModelChange)="joinShareCode.set($event.toUpperCase())"
-                [placeholder]="i18n.pick('np. 3B64X6B3', 'e.g. 3B64X6B3')"
-                maxlength="16"
-                style="text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700;"
-                required
-                autofocus
-              />
+        <form (ngSubmit)="followByCode()">
+          <div class="spoda-modal-body">
+            <div class="spoda-form-grid">
+              <div class="spoda-field spoda-field--full">
+                <label class="spoda-label" for="joinShareCodeInput">{{ i18n.pick('Kod ligi *', 'League code *') }}</label>
+                <input
+                  id="joinShareCodeInput"
+                  type="text"
+                  class="spoda-control"
+                  name="joinShareCode"
+                  [ngModel]="joinShareCode()"
+                  (ngModelChange)="joinShareCode.set($event.toUpperCase())"
+                  [placeholder]="i18n.pick('np. 3B64X6B3', 'e.g. 3B64X6B3')"
+                  maxlength="16"
+                  style="text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700;"
+                  required
+                  autofocus
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="spoda-modal-footer">
-          <button type="button" class="btn btn--secondary btn--sm" (click)="showJoinByCode.set(false)">
-            {{ i18n.t('common.cancel') }}
-          </button>
-          <button
-            type="submit"
-            class="btn btn--primary btn--sm"
-            [disabled]="joiningByCode() || !joinShareCode().trim()"
-          >
-            @if (!joiningByCode()) {
-            <app-spoda-icon name="star" [size]="14" />
-            }
-            {{ joiningByCode() ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Obserwuj ligę', 'Follow league') }}
-          </button>
-        </div>
-      </form>
-    </section>
-  </div>
+          <div class="spoda-modal-footer">
+            <button type="button" class="btn btn--secondary btn--sm" (click)="showJoinByCode.set(false)">
+              {{ i18n.t('common.cancel') }}
+            </button>
+            <button
+              type="submit"
+              class="btn btn--primary btn--sm"
+              [disabled]="joiningByCode() || !joinShareCode().trim()"
+            >
+              @if (!joiningByCode()) {
+                <app-spoda-icon name="star" [size]="14" />
+              }
+              {{ joiningByCode() ? i18n.pick('Dodawanie...', 'Adding...') : i18n.pick('Obserwuj ligę', 'Follow league') }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
   }
+
+  <ng-template #leagueEmblemTpl let-liga>
+    <div
+      class="lc-emblem-wrap"
+      [title]="liga.visibility === 'PUBLIC' ? i18n.pick('Liga publiczna', 'Public league') : i18n.pick('Liga prywatna', 'Private league')"
+    >
+      <span class="row-emblem row-emblem--league lc-logo-emblem">
+        @if (commonService.isSafeImageUrl(liga.logoUrl)) {
+          <img
+            [src]="liga.logoUrl!"
+            [alt]="liga.name"
+            class="lc-logo-img"
+            (error)="commonService.onImageError($event)"
+          />
+        } @else {
+          <app-spoda-icon name="stadium" [size]="18" />
+        }
+      </span>
+      <span
+        class="lc-vis-corner"
+        [class.lc-vis-corner--public]="liga.visibility === 'PUBLIC'"
+        [class.lc-vis-corner--private]="liga.visibility !== 'PUBLIC'"
+      >
+        <app-spoda-icon [name]="liga.visibility === 'PUBLIC' ? 'globe' : 'lock'" [size]="9" />
+      </span>
+    </div>
+  </ng-template>
 
 </div>

@@ -39,6 +39,7 @@ export class DashboardComponent implements OnInit {
   joiningByCode = signal(false);
   showJoinByCode = signal(false);
   copiedLeagueId = signal<string | null>(null);
+  readonly openLeagueMenuId = signal<string | null>(null);
 
   firstName = computed(() => {
     const full = (this.authService.userName() || '').trim();
@@ -57,6 +58,11 @@ export class DashboardComponent implements OnInit {
       return '';
     }
   });
+
+  toggleLeagueMenu(leagueId?: string | null): void {
+    if (!leagueId) return;
+    this.openLeagueMenuId.set(this.openLeagueMenuId() === leagueId ? null : leagueId);
+  }
 
   @HostListener('document:keydown.escape')
   onEscape() {

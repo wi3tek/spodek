@@ -117,20 +117,33 @@ public class LeagueService {
         List<String> visibleIds = visible.stream().map(League::getId).toList();
         Map<String, List<Season>> seasonsByLeague = new HashMap<>();
         Set<String> seasonIdsWithMatches = new HashSet<>();
+        Set<String> manageableLeagueIds = visible.stream()
+                .filter( l -> accessService.canManageLeague( user, l ) )
+                .map( League::getId )
+                .collect( Collectors.toSet() );
 
         if (!visibleIds.isEmpty()) {
             List<Season> seasons = seasonRepository.findByLeagueIdIn(visibleIds);
             for (Season s : seasons) {
                 seasonsByLeague.computeIfAbsent(s.getLeagueId(), ignored -> new ArrayList<>()).add(s);
             }
-            List<String> allSeasonIds = seasons.stream().map(Season::getId).toList();
-            if (!allSeasonIds.isEmpty()) {
-                Query q = new Query(Criteria.where(FIELD_SEASON_ID).in(allSeasonIds));
+            List<String> deletableCandidateSeasonIds = seasons.stream()
+                    .filter( s -> manageableLeagueIds.contains( s.getLeagueId() ) )
+                    .filter( s -> "FINISHED".equalsIgnoreCase( s.getStatus() ) )
+                    .map( Season::getId )
+                    .toList();
+            if (!deletableCandidateSeasonIds.isEmpty()) {
+                Query q = new Query( Criteria.where(FIELD_SEASON_ID).in(deletableCandidateSeasonIds));
                 seasonIdsWithMatches.addAll(mongoTemplate.findDistinct(q, FIELD_SEASON_ID, Match.class, String.class));
             }
         }
 
-        Map<String, String> ownerPlans = resolveOwnerPlans(visible);
+        List<League> relevantForPlans = visible.stream()
+                .filter( l -> manageableLeagueIds.contains( l.getId() )
+                        || memberLeagueIds.contains( l.getId() )
+                        || editorLeagueIds.contains( l.getId() ) )
+                .toList();
+        Map<String, String> ownerPlans = resolveOwnerPlans(relevantForPlans, user);
 
         return visible.stream()
                 .map(league -> toViewResponse(
@@ -946,7 +959,7 @@ public class LeagueService {
         return new HashSet<>(mongoTemplate.findDistinct(q, FIELD_SEASON_ID, Match.class, String.class));
     }
 
-    private Map<String, String> resolveOwnerPlans(List<League> leagues) {
+    private Map<String, String> resolveOwnerPlans(List<League> leagues, AppUser currentUser) {
         Set<String> ownerIds = leagues.stream()
                 .map(League::getOwnerId)
                 .filter(id -> id != null && !id.isBlank())
@@ -955,7 +968,12 @@ public class LeagueService {
             return Map.of();
         }
         Map<String, String> plans = new HashMap<>();
-        userRepository.findAllById(ownerIds).forEach(u -> plans.put(u.getId(), u.getEffectivePlan()));
+        if (currentUser != null && currentUser.getId() != null && ownerIds.remove( currentUser.getId() )) {
+            plans.put( currentUser.getId(), currentUser.getEffectivePlan() );
+        }
+        if (!ownerIds.isEmpty()) {
+            userRepository.findAllById( ownerIds ).forEach( u -> plans.put( u.getId(), u.getEffectivePlan() ) );
+        }
         return plans;
     }
 

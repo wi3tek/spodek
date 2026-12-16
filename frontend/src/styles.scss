@@ -352,10 +352,7 @@ app-header {
     margin-top: 3px;
 
     @media (max-width: 600px) {
-      width: auto;
       min-height: 24px;
-      padding: 3px 7px;
-      font-size: 0.68rem;
       gap: 4px;
     }
   }
@@ -395,8 +392,9 @@ app-header {
     @media (max-width: 600px) {
       width: auto;
       min-height: 25px;
-      padding: 3px 9px;
-      font-size: 0.7rem;
+      padding: 3px 7px;
+      font-size: 0.67rem;
+      gap: 4px;
     }
 
     &--gold {
@@ -422,7 +420,7 @@ app-header {
     flex-wrap: wrap;
     flex-shrink: 0;
 
-    @media (max-width: 920px) {
+    @media (max-width: 740px) {
       width: 100%;
       justify-content: flex-start;
       padding-top: 10px;
@@ -494,9 +492,11 @@ app-header {
   }
 
   .masthead-card {
+    flex-direction: row;
+    align-items: center;
     padding: 10px 14px;
     margin-bottom: 10px;
-    gap: 8px;
+    gap: 12px;
 
     .masthead-eyebrow {
       display: none;
@@ -504,6 +504,13 @@ app-header {
 
     .masthead-title {
       font-size: 1.1rem;
+    }
+
+    .masthead-actions {
+      width: auto;
+      padding-top: 0;
+      border-top: none;
+      flex-shrink: 0;
     }
   }
 }
@@ -1127,17 +1134,18 @@ button {
 
 /* Mobilny wzorzec "Karta jako lista" — płaskie wiersze bez podwójnych ramek */
 @media (max-width: 600px) {
-  .card > .panel-header {
+  .card .panel-header {
     background: color-mix(in srgb, var(--surface-bg) 62%, var(--card-bg));
     margin: 0 -14px 14px;
     padding: 13px 14px 12px;
     border-top: 1px solid var(--border-color);
+  }
 
-    &:first-child {
-      margin-top: -14px;
-      border-top: none;
-      border-radius: var(--radius-md) var(--radius-md) 0 0;
-    }
+  .card > .panel-header:first-child,
+  .card > :first-child > .panel-header:first-child {
+    margin-top: -14px;
+    border-top: none;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
   }
 
   .card .league-list,
@@ -1148,14 +1156,24 @@ button {
     background: var(--surface-bg);
     border-top: 1px solid var(--border-color);
 
-    &:last-child {
-      margin-bottom: -14px;
-      border-radius: 0 0 var(--radius-md) var(--radius-md);
-    }
+  }
+  .card .league-list:not(:has(.league-item)),
+  .card .league-players-list:not(:has(.league-player-row)) {
+    background: transparent;
+    margin: 0;
+    padding: 0;
+    border-top: none;
   }
 
-  .card .panel-header + .league-list,
-  .card .panel-header + .league-players-list {
+  .card > .league-list:has(.league-item):last-child,
+  .card > .league-players-list:has(.league-player-row):last-child,
+  .card > :last-child > .league-list:has(.league-item):last-child {
+    margin-bottom: -14px;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+  }
+
+  .card .panel-header + .league-list:has(.league-item),
+  .card .panel-header + .league-players-list:has(.league-player-row) {
     margin-top: -14px;
     border-top: none;
   }
@@ -1685,5 +1703,14 @@ select.spoda-control {
   &:hover {
     background: var(--surface-bg);
     color: var(--heading-color);
+  }
+
+  &--danger {
+    color: #dc2626;
+
+    &:hover {
+      background: rgba(220, 38, 38, 0.1);
+      color: #dc2626;
+    }
   }
 }
