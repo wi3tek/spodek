@@ -152,27 +152,19 @@ public class SeasonService {
         }
 
         Comparator<LocalDateTime> descNullsLast = Comparator.nullsLast(Comparator.reverseOrder());
+        Comparator<Season> seasonComparator = Comparator
+                .comparing((Season s) -> Season.STATUS_FINISHED.equalsIgnoreCase(s.getStatus()))
+                .thenComparing(
+                        s -> Season.STATUS_FINISHED.equalsIgnoreCase(s.getStatus()) ? s.getEndDate() : s.getLastMatchAt(),
+                        descNullsLast
+                )
+                .thenComparing(Season::getStartDate, descNullsLast)
+                .thenComparing(Season::getCreatedAt, descNullsLast);
+
         return seasons.stream()
-                .sorted((a, b) -> {
-                    boolean aFinished = Season.STATUS_FINISHED.equalsIgnoreCase(a.getStatus());
-                    boolean bFinished = Season.STATUS_FINISHED.equalsIgnoreCase(b.getStatus());
-                    if (aFinished != bFinished) {
-                        return Boolean.compare(aFinished, bFinished);
-                    }
-                    if (!aFinished) {
-                        int byMatch = descNullsLast.compare(a.getLastMatchAt(), b.getLastMatchAt());
-                        if (byMatch != 0) return byMatch;
-                        int byStart = descNullsLast.compare(a.getStartDate(), b.getStartDate());
-                        if (byStart != 0) return byStart;
-                    } else {
-                        int byStart = descNullsLast.compare(a.getStartDate(), b.getStartDate());
-                        if (byStart != 0) return byStart;
-                        int byEnd = descNullsLast.compare(a.getEndDate(), b.getEndDate());
-                        if (byEnd != 0) return byEnd;
-                    }
-                    return descNullsLast.compare(a.getCreatedAt(), b.getCreatedAt());
-                })
+                .sorted(seasonComparator)
                 .toList();
+
     }
 
     public Season createSeason(Season season) {
