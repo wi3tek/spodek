@@ -7,16 +7,30 @@ import {
   TopElement,
 } from '../../../core/models/team.model';
 import {
+  SHIELD_CENTER_OFFSETS,
+  SHIELD_CHECKER_CELLS,
   SHIELD_DEFAULT_COLOR_1 as DEFAULT_COLOR_1,
   SHIELD_DEFAULT_COLOR_2 as DEFAULT_COLOR_2,
   SHIELD_DEFAULT_COLOR_3 as DEFAULT_COLOR_3,
   SHIELD_DEFAULT_COLOR_4 as DEFAULT_COLOR_4,
   SHIELD_DEFAULT_COLOR_5 as DEFAULT_COLOR_5,
+  SHIELD_SASH_POINTS,
   SHIELD_SHAPE_PATHS as SHAPE_PATHS,
-  VALID_SHIELD_CENTER_ELEMENTS as VALID_CENTER_ELEMENTS,
-  VALID_SHIELD_PATTERNS as VALID_PATTERNS,
-  VALID_SHIELD_SHAPES as VALID_SHAPES,
-  VALID_SHIELD_TOP_ELEMENTS as VALID_TOP_ELEMENTS,
+  SHIELD_STAR_POINTS,
+  SHIELD_TOP_OFFSETS,
+  SHIELD_VIEW_BOX,
+  getShieldCoreScale,
+  getShieldFrameScale,
+  getShieldPatternTransform,
+  getShieldRingInnerScale,
+  getShieldShapeCenter,
+  normalizeHexColor,
+  normalizeShieldBorderStyle,
+  normalizeShieldCenterElement,
+  normalizeShieldPattern,
+  normalizeShieldShape,
+  normalizeShieldTopElement,
+  shouldDrawDarkOuterRim,
 } from './team-shield-svg.util';
 
 export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
@@ -26,7 +40,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
   standalone: true,
   template: `
     <svg
-      viewBox="-6 -26 112 146"
+      [attr.viewBox]="viewBox"
       class="shield-icon"
       [style.width]="styleSize()"
       xmlns="http://www.w3.org/2000/svg"
@@ -39,7 +53,11 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
         </clipPath>
 
         <linearGradient [id]="uid() + '-sheen'" x1="0%" y1="0%" x2="85%" y2="85%">
-          <stop offset="0%" stop-color="#ffffff" [attr.stop-opacity]="normBorder() === 'GLOW' ? 0.3 : 0.16" />
+          <stop
+            offset="0%"
+            stop-color="#ffffff"
+            [attr.stop-opacity]="normBorder() === 'GLOW' ? 0.3 : 0.16"
+          />
           <stop offset="48%" stop-color="#ffffff" stop-opacity="0.03" />
           <stop offset="100%" stop-color="#000000" stop-opacity="0.1" />
         </linearGradient>
@@ -49,6 +67,17 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
           <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05" />
         </linearGradient>
       </defs>
+
+      <!-- 0. CIENKA ZEWNĘTRZNA OBWÓDKA (C4) DLA BARDZO CIEMNEGO OBRYSU (np. Inter na ciemnym tle) -->
+      @if (drawDarkOuterRim()) {
+        <path
+          [attr.d]="shapePath()"
+          fill="none"
+          [attr.stroke]="c4()"
+          stroke-width="5.6"
+          stroke-linejoin="round"
+        />
+      }
 
       <!-- 1. ZEWNĘTRZNA RAMA (C3) -->
       <path
@@ -71,68 +100,71 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
 
       <!-- 3. WEWNĘTRZNY WZÓR KLIPOWANY DO KSZTAŁTU (C1 / C2) -->
       <g [attr.clip-path]="'url(#' + uid() + '-clip)'">
-        <rect x="0" y="0" width="100" height="120" [attr.fill]="c1()" />
+        <rect x="-20" y="-20" width="140" height="160" [attr.fill]="c1()" />
 
-        @switch (normPattern()) {
-          @case ('HALVES_V') {
-            <rect x="50" y="0" width="50" height="120" [attr.fill]="c2()" />
-          }
-          @case ('HALVES_H') {
-            <rect x="0" y="58" width="100" height="62" [attr.fill]="c2()" />
-          }
-          @case ('QUARTERS') {
-            <rect x="50" y="0" width="50" height="58" [attr.fill]="c2()" />
-            <rect x="0" y="58" width="50" height="62" [attr.fill]="c2()" />
-          }
-          @case ('STRIPES_V') {
-            <rect x="15" y="0" width="14" height="120" [attr.fill]="c2()" />
-            <rect x="43" y="0" width="14" height="120" [attr.fill]="c2()" />
-            <rect x="71" y="0" width="14" height="120" [attr.fill]="c2()" />
-          }
-          @case ('STRIPES_H') {
-            <rect x="0" y="23" width="100" height="14" [attr.fill]="c2()" />
-            <rect x="0" y="51" width="100" height="14" [attr.fill]="c2()" />
-            <rect x="0" y="79" width="100" height="14" [attr.fill]="c2()" />
-          }
-          @case ('SASH') {
-            <polygon points="-12,102 92,-2 110,16 6,120" [attr.fill]="c2()" />
-          }
-          @case ('CENTER_BAND') {
-            <rect x="36" y="0" width="28" height="120" [attr.fill]="c2()" />
-          }
-          @case ('CENTER_HOOP') {
-            <rect x="0" y="45" width="100" height="26" [attr.fill]="c2()" />
-          }
-          @case ('RING') {
-            <path
-              [attr.d]="shapePath()"
-              [attr.transform]="ringInnerTransform()"
-              [attr.fill]="c2()"
-              [attr.stroke]="c4()"
-              stroke-width="3"
-              stroke-linejoin="round"
-            />
-          }
-          @case ('CROSS') {
-            <rect x="41" y="0" width="18" height="120" [attr.fill]="c2()" />
-            <rect x="0" y="49" width="100" height="18" [attr.fill]="c2()" />
-          }
-          @case ('CHECKER') {
-            @for (cell of checkerCells; track cell.id) {
-              <rect
-                [attr.x]="cell.x"
-                [attr.y]="cell.y"
-                width="16"
-                height="16"
-                [attr.fill]="c2()"
-              />
+        @if (normPattern() === 'RING') {
+          <path
+            [attr.d]="shapePath()"
+            [attr.transform]="ringInnerTransform()"
+            [attr.fill]="c2()"
+            [attr.stroke]="c4()"
+            stroke-width="3"
+            stroke-linejoin="round"
+          />
+        } @else {
+          <g [attr.transform]="patternTransform()">
+            @switch (normPattern()) {
+              @case ('HALVES_V') {
+                <rect x="50" y="-20" width="90" height="160" [attr.fill]="c2()" />
+              }
+              @case ('HALVES_H') {
+                <rect x="-20" y="58" width="140" height="82" [attr.fill]="c2()" />
+              }
+              @case ('QUARTERS') {
+                <rect x="50" y="-20" width="90" height="78" [attr.fill]="c2()" />
+                <rect x="-20" y="58" width="70" height="82" [attr.fill]="c2()" />
+              }
+              @case ('STRIPES_V') {
+                <rect x="15" y="-20" width="14" height="160" [attr.fill]="c2()" />
+                <rect x="43" y="-20" width="14" height="160" [attr.fill]="c2()" />
+                <rect x="71" y="-20" width="14" height="160" [attr.fill]="c2()" />
+              }
+              @case ('STRIPES_H') {
+                <rect x="-20" y="23" width="140" height="14" [attr.fill]="c2()" />
+                <rect x="-20" y="51" width="140" height="14" [attr.fill]="c2()" />
+                <rect x="-20" y="79" width="140" height="14" [attr.fill]="c2()" />
+              }
+              @case ('SASH') {
+                <polygon [attr.points]="sashPoints" [attr.fill]="c2()" />
+              }
+              @case ('CENTER_BAND') {
+                <rect x="36" y="-20" width="28" height="160" [attr.fill]="c2()" />
+              }
+              @case ('CENTER_HOOP') {
+                <rect x="-20" y="45" width="140" height="26" [attr.fill]="c2()" />
+              }
+              @case ('CROSS') {
+                <rect x="41" y="-20" width="18" height="160" [attr.fill]="c2()" />
+                <rect x="-20" y="49" width="140" height="18" [attr.fill]="c2()" />
+              }
+              @case ('CHECKER') {
+                @for (cell of checkerCells; track cell.id) {
+                  <rect
+                    [attr.x]="cell.x"
+                    [attr.y]="cell.y"
+                    width="16"
+                    height="16"
+                    [attr.fill]="c2()"
+                  />
+                }
+              }
             }
-          }
+          </g>
         }
 
         <!-- SUBTELNY POŁYSK / CIENIOWANIE WEKTOROWE -->
         @if (normBorder() !== 'SINGLE') {
-          <rect x="0" y="0" width="100" height="120" [attr.fill]="'url(#' + uid() + '-sheen)'" />
+          <rect x="-20" y="-20" width="140" height="160" [attr.fill]="'url(#' + uid() + '-sheen)'" />
         }
       </g>
 
@@ -181,7 +213,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
         <g [attr.transform]="topTransform()">
           @if (normTop() === 'STAR_1') {
             <polygon
-              points="50,-19 53,-10.5 62,-10.5 54.8,-5.2 57.5,3.5 50,-1.8 42.5,3.5 45.2,-5.2 38,-10.5 47,-10.5"
+              [attr.points]="starPoints"
               [attr.fill]="cTop()"
               [attr.stroke]="c3()"
               stroke-width="1.2"
@@ -192,7 +224,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
           @if (normTop() === 'STAR_2') {
             <g transform="translate(36, -7) scale(0.84) translate(-50, 8)">
               <polygon
-                points="50,-19 53,-10.5 62,-10.5 54.8,-5.2 57.5,3.5 50,-1.8 42.5,3.5 45.2,-5.2 38,-10.5 47,-10.5"
+                [attr.points]="starPoints"
                 [attr.fill]="cTop()"
                 [attr.stroke]="c3()"
                 stroke-width="1.2"
@@ -201,7 +233,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
             </g>
             <g transform="translate(64, -7) scale(0.84) translate(-50, 8)">
               <polygon
-                points="50,-19 53,-10.5 62,-10.5 54.8,-5.2 57.5,3.5 50,-1.8 42.5,3.5 45.2,-5.2 38,-10.5 47,-10.5"
+                [attr.points]="starPoints"
                 [attr.fill]="cTop()"
                 [attr.stroke]="c3()"
                 stroke-width="1.2"
@@ -213,7 +245,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
           @if (normTop() === 'STAR_3') {
             <g transform="translate(26, -6) scale(0.76) translate(-50, 8)">
               <polygon
-                points="50,-19 53,-10.5 62,-10.5 54.8,-5.2 57.5,3.5 50,-1.8 42.5,3.5 45.2,-5.2 38,-10.5 47,-10.5"
+                [attr.points]="starPoints"
                 [attr.fill]="cTop()"
                 [attr.stroke]="c3()"
                 stroke-width="1.3"
@@ -222,7 +254,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
             </g>
             <g transform="translate(50, -10) scale(0.84) translate(-50, 8)">
               <polygon
-                points="50,-19 53,-10.5 62,-10.5 54.8,-5.2 57.5,3.5 50,-1.8 42.5,3.5 45.2,-5.2 38,-10.5 47,-10.5"
+                [attr.points]="starPoints"
                 [attr.fill]="cTop()"
                 [attr.stroke]="c3()"
                 stroke-width="1.3"
@@ -231,7 +263,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
             </g>
             <g transform="translate(74, -6) scale(0.76) translate(-50, 8)">
               <polygon
-                points="50,-19 53,-10.5 62,-10.5 54.8,-5.2 57.5,3.5 50,-1.8 42.5,3.5 45.2,-5.2 38,-10.5 47,-10.5"
+                [attr.points]="starPoints"
                 [attr.fill]="cTop()"
                 [attr.stroke]="c3()"
                 stroke-width="1.3"
@@ -362,6 +394,7 @@ export type { BadgeShape, BorderStyle, CenterElement, PatternType, TopElement };
       .shield-icon {
         height: auto;
         display: block;
+        overflow: visible;
         filter: drop-shadow(0px 3px 5px rgba(0, 0, 0, 0.16));
       }
     `,
@@ -371,18 +404,10 @@ export class TeamShieldComponent {
   private static nextInstanceId = 0;
   private readonly instanceSeq = ++TeamShieldComponent.nextInstanceId;
 
-  readonly checkerCells: { id: number; x: number; y: number }[] = (() => {
-    const cells: { id: number; x: number; y: number }[] = [];
-    let id = 0;
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 7; col++) {
-        if ((row + col) % 2 === 1) {
-          cells.push({ id: id++, x: col * 16 - 4, y: row * 16 - 4 });
-        }
-      }
-    }
-    return cells;
-  })();
+  readonly viewBox = SHIELD_VIEW_BOX;
+  readonly starPoints = SHIELD_STAR_POINTS;
+  readonly sashPoints = SHIELD_SASH_POINTS;
+  readonly checkerCells = SHIELD_CHECKER_CELLS;
 
   teamId = input.required<string>();
   shape = input<BadgeShape | string | null | undefined>('SHIELD');
@@ -410,46 +435,26 @@ export class TeamShieldComponent {
     return `ts-${this.instanceSeq}-${clean}`;
   });
 
-  normShape = computed<BadgeShape>(() => {
-    const raw = (this.shape() || 'SHIELD').toUpperCase();
-    return VALID_SHAPES.has(raw) ? (raw as BadgeShape) : 'SHIELD';
-  });
+  normShape = computed<BadgeShape>(() => normalizeShieldShape(this.shape()));
+  normPattern = computed<PatternType>(() => normalizeShieldPattern(this.pattern()));
+  normTop = computed<Exclude<TopElement, 'STAR'>>(() => normalizeShieldTopElement(this.topElement()));
+  normCenter = computed<CenterElement>(() => normalizeShieldCenterElement(this.centerElement()));
+  normBorder = computed<BorderStyle>(() => normalizeShieldBorderStyle(this.borderStyle()));
 
-  normPattern = computed<PatternType>(() => {
-    const raw = (this.pattern() || 'PLAIN').toUpperCase();
-    return VALID_PATTERNS.has(raw) ? (raw as PatternType) : 'PLAIN';
-  });
+  c1 = computed(() => normalizeHexColor(this.color1(), DEFAULT_COLOR_1));
+  c2 = computed(() => normalizeHexColor(this.color2(), DEFAULT_COLOR_2));
+  c3 = computed(() => normalizeHexColor(this.color3(), DEFAULT_COLOR_3));
+  c4 = computed(() => normalizeHexColor(this.color4(), DEFAULT_COLOR_4));
+  c5 = computed(() => normalizeHexColor(this.color5(), DEFAULT_COLOR_5));
 
-  normTop = computed<Exclude<TopElement, 'STAR'>>(() => {
-    const raw = (this.topElement() || 'NONE').toUpperCase();
-    if (raw === 'STAR') return 'STAR_1';
-    return VALID_TOP_ELEMENTS.has(raw) ? (raw as Exclude<TopElement, 'STAR'>) : 'NONE';
-  });
+  cTop = computed(() => normalizeHexColor(this.topColor(), this.c5()));
+  cCenter = computed(() =>
+    normalizeHexColor(this.centerColor(), this.normCenter() === 'BALL' ? this.c4() : this.c5()),
+  );
 
-  normCenter = computed<CenterElement>(() => {
-    const raw = (this.centerElement() || 'NONE').toUpperCase();
-    return VALID_CENTER_ELEMENTS.has(raw) ? (raw as CenterElement) : 'NONE';
-  });
-
-  normBorder = computed<BorderStyle>(() => {
-    const raw = (this.borderStyle() || 'DOUBLE').toUpperCase();
-    if (raw === 'SINGLE' || raw === 'DOUBLE' || raw === 'GLOW') {
-      return raw;
-    }
-    return 'DOUBLE';
-  });
-
-  c1 = computed(() => this.color1() || DEFAULT_COLOR_1);
-  c2 = computed(() => this.color2() || DEFAULT_COLOR_2);
-  c3 = computed(() => this.color3() || DEFAULT_COLOR_3);
-  c4 = computed(() => this.color4() || DEFAULT_COLOR_4);
-  c5 = computed(() => this.color5() || DEFAULT_COLOR_5);
-
-  cTop = computed(() => this.topColor() || this.c5());
-  cCenter = computed(() => {
-    if (this.centerColor()) return this.centerColor()!;
-    return this.normCenter() === 'BALL' ? this.c4() : this.c5();
-  });
+  drawDarkOuterRim = computed(() =>
+    shouldDrawDarkOuterRim(this.c3(), this.c4(), this.normBorder()),
+  );
 
   displayText = computed(() => {
     const text = (this.centerText() ?? '').trim() || (this.initial() ?? '').trim();
@@ -465,63 +470,32 @@ export class TeamShieldComponent {
 
   shapePath = computed(() => SHAPE_PATHS[this.normShape()]);
 
-  private shapeCenter = computed(() =>
-    this.normShape() === 'FLAG' ? { cx: 57, cy: 47 } : { cx: 50, cy: 58 },
+  private shapeCenter = computed(() => getShieldShapeCenter(this.normShape()));
+
+  patternTransform = computed(() =>
+    getShieldPatternTransform(this.normShape(), this.normPattern()),
   );
 
   frameTransform = computed(() => {
     const { cx, cy } = this.shapeCenter();
-    return `translate(${cx}, ${cy}) scale(0.89) translate(${-cx}, ${-cy})`;
+    const s = getShieldFrameScale(this.normShape());
+    return `translate(${cx}, ${cy}) scale(${s}) translate(${-cx}, ${-cy})`;
   });
 
   coreTransform = computed(() => {
     const { cx, cy } = this.shapeCenter();
-    const s = this.normBorder() === 'SINGLE' ? 0.86 : 0.8;
+    const s = getShieldCoreScale(this.normShape(), this.normBorder());
     return `translate(${cx}, ${cy}) scale(${s}) translate(${-cx}, ${-cy})`;
   });
 
   ringInnerTransform = computed(() => {
     const { cx, cy } = this.shapeCenter();
-    return `translate(${cx}, ${cy}) scale(0.56) translate(${-cx}, ${-cy})`;
+    const s = getShieldRingInnerScale(this.normShape());
+    return `translate(${cx}, ${cy}) scale(${s}) translate(${-cx}, ${-cy})`;
   });
 
-  topTransform = computed(() => {
-    const offsets: Record<BadgeShape, string> = {
-      SHIELD: 'translate(0, 1)',
-      OVAL_SHIELD: 'translate(0, -3)',
-      CIRCLE: 'translate(0, -1)',
-      DIAMOND: 'translate(0, -5)',
-      BULGED_SHIELD: 'translate(0, 3)',
-      CREST_WITH_RIBBON: 'translate(0, 0)',
-      SCALLOPED_SHIELD: 'translate(0, -1)',
-      PENTAGON: 'translate(0, -4)',
-      SQUARE: 'translate(0, 0)',
-      TRIANGLE: 'translate(0, 0)',
-      WIDE_TRIANGLE: 'translate(0, 2)',
-      ELLIPSE: 'translate(0, 11)',
-      FLAG: 'translate(7, 4)',
-    };
-    return offsets[this.normShape()] || 'translate(0, 0)';
-  });
-
-  centerTransform = computed(() => {
-    const offsets: Record<BadgeShape, string> = {
-      SHIELD: 'translate(0, -4)',
-      OVAL_SHIELD: 'translate(0, 0)',
-      CIRCLE: 'translate(0, 0)',
-      DIAMOND: 'translate(0, 0)',
-      BULGED_SHIELD: 'translate(0, -2)',
-      CREST_WITH_RIBBON: 'translate(0, -8)',
-      SCALLOPED_SHIELD: 'translate(0, -2)',
-      PENTAGON: 'translate(0, 3)',
-      SQUARE: 'translate(0, -1)',
-      TRIANGLE: 'translate(0, -10)',
-      WIDE_TRIANGLE: 'translate(0, -12)',
-      ELLIPSE: 'translate(0, 0)',
-      FLAG: 'translate(7, -11)',
-    };
-    return offsets[this.normShape()] || 'translate(0, 0)';
-  });
+  topTransform = computed(() => SHIELD_TOP_OFFSETS[this.normShape()] || 'translate(0, 0)');
+  centerTransform = computed(() => SHIELD_CENTER_OFFSETS[this.normShape()] || 'translate(0, 0)');
 
   styleSize = computed(() => (typeof this.size() === 'number' ? `${this.size()}px` : this.size()));
 }

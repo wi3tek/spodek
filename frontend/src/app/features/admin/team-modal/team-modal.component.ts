@@ -25,6 +25,7 @@ import {
   findTeamCountryPair,
 } from '../../../core/models/team.model';
 import { TeamShieldComponent } from '../../../shared/components/team-shield/team-shield.component';
+import { isNationalTeamType } from '../../../shared/components/team-shield/team-shield-svg.util';
 
 interface ShapeOption {
   value: BadgeShape;
@@ -81,15 +82,41 @@ const V2_SHAPES: ShapeOption[] = [
     label: 'Pięciokąt',
     svgPath: 'M 16 3 L 29 12 L 24 32 L 8 32 L 3 12 Z',
   },
+  {
+    value: 'WIDE_TRIANGLE',
+    label: 'Trójkąt',
+    svgPath: 'M 16 5 L 29 31 L 3 31 Z',
+  },
+  {
+    value: 'FLAG',
+    label: 'Flaga',
+    svgPath:
+      'M 5 5 L 8 5 L 8 32 L 5 32 Z M 8 7 C 14 4 21 10 28 7 L 28 22 C 21 25 14 19 8 22 Z',
+  },
 ];
 
 const LEGACY_SHAPE_LABELS: Partial<Record<BadgeShape, string>> = {
   SQUARE: 'Kwadrat (v1)',
-  TRIANGLE: 'Trójkąt (v1)',
-  WIDE_TRIANGLE: 'Szeroki trójkąt (v1)',
-  FLAG: 'Flaga (v1)',
+  TRIANGLE: 'Trójkąt odwrotny (v1)',
   ELLIPSE: 'Elipsa (v1)',
 };
+
+const SHIELD_PAYLOAD_KEYS = [
+  'shapeType',
+  'patternType',
+  'topElement',
+  'centerElement',
+  'centerText',
+  'borderStyle',
+  'shieldVersion',
+  'primaryColor',
+  'secondaryColor',
+  'tertiaryColor',
+  'quaternaryColor',
+  'quinaryColor',
+  'topElementColor',
+  'centerElementColor',
+] as const;
 
 @Component({
   selector: 'app-team-modal',
@@ -110,11 +137,18 @@ export class TeamModalComponent implements OnInit, OnDestroy {
 
   isEditMode = signal(false);
   corsError = signal(false);
+  localAssetError = signal(false);
   isScanning = signal(false);
   isDragOver = signal(false);
   localPreviewUrl = signal<string | null>(null);
+
   private logoScanTimeout: ReturnType<typeof setTimeout> | null = null;
   private activeObjectUrl: string | null = null;
+  private lastUploadedFile: File | null = null;
+  private autoAssetUrl: string | null = null;
+  private triedAssetFallback = false;
+  private scanSeq = 0;
+  private isDestroyed = false;
 
   readonly teamTypes = TEAM_TYPE_OPTIONS;
   readonly countryCatalog = TEAM_COUNTRY_CATALOG;
@@ -170,6 +204,8 @@ export class TeamModalComponent implements OnInit, OnDestroy {
     { value: 'GLOW', label: 'Z połyskiem' },
   ];
 
+  isNationalTeam = computed(() => isNationalTeamType(this.formData().type));
+
   legacyShapeLabel = computed(() => LEGACY_SHAPE_LABELS[this.formData().shapeType] || null);
 
   previewImage = computed(() => {
@@ -192,36 +228,62 @@ export class TeamModalComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     const t = this.team();
-    if (t) {
-      this.isEditMode.set(true);
-      const normalizedTop: TopElement =
-        t.topElement === 'STAR' ? 'STAR_1' : t.topElement || 'NONE';
+    if (!t) return;
 
-      this.formData.update((current) => ({
-        ...current,
-        ...t,
-        country: t.country ?? t.countryEn ?? '',
-        countryEn: t.countryEn ?? t.country ?? '',
-        countryPl: t.countryPl ?? '',
-        topElement: normalizedTop,
-        centerElement: t.centerElement || 'NONE',
-        centerText: t.centerText || '',
-        borderStyle: t.borderStyle || 'DOUBLE',
-        shieldVersion: t.shieldVersion ?? 2,
-      }));
+    this.isEditMode.set(true);
+    const normalizedTop: TopElement =
+      t.topElement === 'STAR' ? 'STAR_1' : t.topElement || 'NONE';
+    const national = isNationalTeamType(t.type);
 
-      if (!t.primaryColor && t.assetId && !t.logoUrl) {
-        const localAssetUrl = `/logos/light/${t.assetId}.png`;
-        this.localPreviewUrl.set(localAssetUrl);
-        this.analyzeLogoUrl(localAssetUrl);
+    this.formData.update((current) => ({
+      ...current,
+      ...t,
+      name: t.name ?? '',
+      namePl: t.namePl ?? '',
+      nameEn: t.nameEn ?? '',
+      alias: t.alias ?? '',
+      type: t.type ?? current.type,
+      logoUrl: t.logoUrl ?? '',
+      country: t.country ?? t.countryEn ?? '',
+      countryEn: t.countryEn ?? t.country ?? '',
+      countryPl: t.countryPl ?? '',
+      shapeType: t.shapeType || current.shapeType,
+      patternType: t.patternType || current.patternType,
+      topElement: normalizedTop,
+      centerElement: t.centerElement || 'NONE',
+      centerText: t.centerText || '',
+      borderStyle: t.borderStyle || 'DOUBLE',
+      shieldVersion: t.shieldVersion ?? 2,
+      primaryColor: t.primaryColor || current.primaryColor,
+      secondaryColor: t.secondaryColor || current.secondaryColor,
+      tertiaryColor: t.tertiaryColor || current.tertiaryColor,
+      quaternaryColor: t.quaternaryColor || current.quaternaryColor,
+      quinaryColor: t.quinaryColor || current.quinaryColor,
+      topElementColor: t.topElementColor || t.quinaryColor || current.topElementColor,
+      centerElementColor: t.centerElementColor || t.quinaryColor || current.centerElementColor,
+    }));
+
+    const rawAssetId = t.assetId != null ? String(t.assetId).trim() : '';
+    const localAssetUrl = rawAssetId ? `/logos/light/${rawAssetId}.png` : null;
+    const existingLogoUrl = typeof t.logoUrl === 'string' ? t.logoUrl.trim() : '';
+
+    if (localAssetUrl) {
+      this.autoAssetUrl = localAssetUrl;
+      this.localPreviewUrl.set(localAssetUrl);
+      this.localAssetError.set(false);
+      this.corsError.set(false);
+      if (!national && !t.primaryColor) {
+        void this.analyzeLogoUrl(localAssetUrl);
       }
+    } else if (!national && !t.primaryColor && existingLogoUrl) {
+      void this.analyzeLogoUrl(existingLogoUrl);
     }
   }
 
   ngOnDestroy() {
-    if (this.logoScanTimeout) {
-      clearTimeout(this.logoScanTimeout);
-    }
+    this.isDestroyed = true;
+    this.scanSeq++;
+    this.clearScanTimeout();
     this.revokeObjectUrl();
   }
 
@@ -230,9 +292,15 @@ export class TeamModalComponent implements OnInit, OnDestroy {
   }
 
   onTypeChange(nextType: number) {
+    if (isNationalTeamType(nextType)) {
+      this.clearScanTimeout();
+      this.scanSeq++;
+      this.isScanning.set(false);
+    }
+
     this.formData.update((data) => {
       const updated = { ...data, type: nextType };
-      if ((nextType === 1 || nextType === 3) && !data.countryPl?.trim() && !data.countryEn?.trim()) {
+      if (isNationalTeamType(nextType) && !data.countryPl?.trim() && !data.countryEn?.trim()) {
         const pair =
           findTeamCountryPair(data.nameEn) ||
           findTeamCountryPair(data.namePl) ||
@@ -284,7 +352,7 @@ export class TeamModalComponent implements OnInit, OnDestroy {
     const cleanCountryPl = data.countryPl?.trim() || null;
     const cleanCountry = cleanCountryEn || data.country?.trim() || cleanCountryPl || null;
 
-    const payload = {
+    const payload: any = {
       ...data,
       country: cleanCountry,
       countryEn: cleanCountryEn,
@@ -293,6 +361,18 @@ export class TeamModalComponent implements OnInit, OnDestroy {
       centerText: data.centerText?.trim().slice(0, 3).toUpperCase() || null,
       shieldVersion: 2,
     };
+
+    // Reprezentacje (type=1 / type=3) pozostają na flagach — nie nadpisuj ani nie wstrzykuj domyślnej tarczy
+    if (this.isNationalTeam()) {
+      const orig = this.team();
+      for (const key of SHIELD_PAYLOAD_KEYS) {
+        if (orig && Object.prototype.hasOwnProperty.call(orig, key)) {
+          payload[key] = orig[key];
+        } else {
+          delete payload[key];
+        }
+      }
+    }
 
     if (this.isEditMode()) {
       this.adminService.updateTeam(payload).subscribe({
@@ -303,7 +383,7 @@ export class TeamModalComponent implements OnInit, OnDestroy {
         error: (err) => this.toast.show(err?.error?.message || 'Błąd zapisu drużyny', 'error'),
       });
     } else {
-      const { id, ...newTeamPayload } = payload;
+      const { id: _id, ...newTeamPayload } = payload;
       this.adminService.addTeam(newTeamPayload).subscribe({
         next: () => {
           this.toast.show('Dodano drużynę');
@@ -315,17 +395,19 @@ export class TeamModalComponent implements OnInit, OnDestroy {
   }
 
   onFileUpload(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0];
     if (file) {
-      this.processLocalFile(file);
+      void this.processLocalFile(file);
     }
-    input.value = '';
+    inputEl.value = '';
   }
 
   onDragOver(event: DragEvent) {
     event.preventDefault();
-    this.isDragOver.set(true);
+    if (!this.isNationalTeam()) {
+      this.isDragOver.set(true);
+    }
   }
 
   onDragLeave(event: DragEvent) {
@@ -337,81 +419,184 @@ export class TeamModalComponent implements OnInit, OnDestroy {
     event.preventDefault();
     this.isDragOver.set(false);
     const file = event.dataTransfer?.files?.[0];
-    if (file && file.type.startsWith('image/')) {
-      this.processLocalFile(file);
+    if (file && (file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name))) {
+      void this.processLocalFile(file);
     }
   }
 
   private async processLocalFile(file: File) {
+    if (this.isNationalTeam()) {
+      this.toast.show('Reprezentacje (type 1 / 3) używają flag państwowych — pominięto generowanie tarczy.');
+      return;
+    }
+
+    this.clearScanTimeout();
     this.revokeObjectUrl();
+
     const objectUrl = URL.createObjectURL(file);
     this.activeObjectUrl = objectUrl;
+    this.lastUploadedFile = file;
+    this.triedAssetFallback = false;
     this.localPreviewUrl.set(objectUrl);
     this.corsError.set(false);
+    this.localAssetError.set(false);
+
+    await this.scanLocalFile(file);
+  }
+
+  private async scanLocalFile(file: File) {
+    if (this.isNationalTeam()) return;
+
+    const seq = ++this.scanSeq;
     this.isScanning.set(true);
 
     try {
       const result = await this.scannerService.scanFile(file);
+      if (this.isDestroyed || seq !== this.scanSeq) return;
       this.applyScannedResult(result);
     } catch (e) {
+      if (this.isDestroyed || seq !== this.scanSeq) return;
       console.warn('Local file scanner fail', e);
       this.toast.show('Nie udało się przeanalizować pliku graficznego.', 'error');
     } finally {
-      this.isScanning.set(false);
+      if (!this.isDestroyed && seq === this.scanSeq) {
+        this.isScanning.set(false);
+      }
     }
   }
 
   clearMemoryPreview() {
+    this.clearScanTimeout();
+    this.scanSeq++;
     this.revokeObjectUrl();
+    this.lastUploadedFile = null;
+    this.triedAssetFallback = false;
     this.localPreviewUrl.set(null);
+    this.localAssetError.set(false);
+    this.corsError.set(false);
+    this.isScanning.set(false);
   }
 
   onLogoUrlChange(url: string) {
     this.updateField('logoUrl', url);
+    this.clearScanTimeout();
+    this.scanSeq++;
     this.revokeObjectUrl();
+    this.lastUploadedFile = null;
+    this.triedAssetFallback = false;
     this.localPreviewUrl.set(null);
     this.corsError.set(false);
+    this.localAssetError.set(false);
+    this.isScanning.set(false);
 
-    if (this.logoScanTimeout) {
-      clearTimeout(this.logoScanTimeout);
-    }
+    if (this.isNationalTeam()) return;
+
     const trimmed = url?.trim();
-    if (trimmed && trimmed.length > 5 && /^https?:\/\//i.test(trimmed)) {
+    if (trimmed && trimmed.length > 5 && (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/'))) {
       this.logoScanTimeout = setTimeout(() => {
-        this.analyzeLogoUrl(trimmed);
+        void this.analyzeLogoUrl(trimmed);
       }, 280);
     }
   }
 
-  onPreviewImgError() {
-    if (!this.localPreviewUrl()) {
+  onPreviewImgError(event?: Event) {
+    const failedSrc = (event?.target as HTMLImageElement | null)?.getAttribute('src');
+    if (failedSrc && failedSrc !== this.previewImage()) {
+      return;
+    }
+
+    const currentLocal = this.localPreviewUrl();
+    if (currentLocal) {
+      const wasAutoAsset = currentLocal === this.autoAssetUrl;
+      this.revokeObjectUrl();
+      this.lastUploadedFile = null;
+      this.localPreviewUrl.set(null);
+
+      if (wasAutoAsset) {
+        this.localAssetError.set(true);
+        const fallbackUrl = this.formData().logoUrl?.trim();
+        if (fallbackUrl && fallbackUrl !== currentLocal && !this.triedAssetFallback) {
+          this.triedAssetFallback = true;
+          this.corsError.set(false);
+          return;
+        }
+      }
       this.corsError.set(true);
+      return;
+    }
+
+    this.corsError.set(true);
+  }
+
+  rescanPreview() {
+    if (this.isNationalTeam()) {
+      this.toast.show('Reprezentacje (type 1 / 3) używają flag państwowych — pominięto generowanie tarczy.');
+      return;
+    }
+    if (this.lastUploadedFile) {
+      void this.scanLocalFile(this.lastUploadedFile);
+      return;
+    }
+    const targetUrl = this.localPreviewUrl() || this.formData().logoUrl?.trim();
+    if (targetUrl) {
+      void this.analyzeLogoUrl(targetUrl);
     }
   }
 
   async analyzeLogoUrl(forceUrl?: string) {
+    if (this.isNationalTeam()) {
+      this.toast.show('Reprezentacje (type 1 / 3) używają flag państwowych — pominięto generowanie tarczy.');
+      return;
+    }
+
     const url = (forceUrl || this.formData().logoUrl)?.trim();
     if (!url) return;
 
+    this.clearScanTimeout();
+    const seq = ++this.scanSeq;
+    const isAutoAsset = url === this.autoAssetUrl && this.localPreviewUrl() === this.autoAssetUrl;
+
     this.corsError.set(false);
+    this.localAssetError.set(false);
     this.isScanning.set(true);
 
     try {
       const result = await this.scannerService.scanImage(url);
+      if (this.isDestroyed || seq !== this.scanSeq) return;
       if (result.previewDataUrl) {
         this.revokeObjectUrl();
+        this.lastUploadedFile = null;
         this.localPreviewUrl.set(result.previewDataUrl);
       }
       this.applyScannedResult(result);
     } catch (e) {
+      if (this.isDestroyed || seq !== this.scanSeq) return;
       console.warn('CORS Error / Scanner fail', e);
+      if (isAutoAsset) {
+        this.localAssetError.set(true);
+        if (this.localPreviewUrl() === this.autoAssetUrl) {
+          this.localPreviewUrl.set(null);
+        }
+        const fallbackUrl = this.formData().logoUrl?.trim();
+        if (fallbackUrl && fallbackUrl !== url) {
+          if (!this.triedAssetFallback) {
+            this.triedAssetFallback = true;
+            this.corsError.set(false);
+          }
+          return;
+        }
+      }
       this.corsError.set(true);
     } finally {
-      this.isScanning.set(false);
+      if (!this.isDestroyed && seq === this.scanSeq) {
+        this.isScanning.set(false);
+      }
     }
   }
 
   private applyScannedResult(result: Awaited<ReturnType<LogoScannerService['scanImage']>>) {
+    if (this.isNationalTeam()) return;
+
     const { previewDataUrl: _ignored, ...shieldFields } = result;
     this.formData.update((t) => ({
       ...t,
@@ -422,6 +607,7 @@ export class TeamModalComponent implements OnInit, OnDestroy {
   }
 
   swapPrimarySecondary() {
+    if (this.isNationalTeam()) return;
     this.formData.update((t) => ({
       ...t,
       primaryColor: t.secondaryColor,
@@ -430,6 +616,7 @@ export class TeamModalComponent implements OnInit, OnDestroy {
   }
 
   shuffleColors() {
+    if (this.isNationalTeam()) return;
     this.formData.update((t) => ({
       ...t,
       primaryColor: t.secondaryColor,
@@ -438,6 +625,13 @@ export class TeamModalComponent implements OnInit, OnDestroy {
       quaternaryColor: t.quinaryColor,
       quinaryColor: t.primaryColor,
     }));
+  }
+
+  private clearScanTimeout() {
+    if (this.logoScanTimeout) {
+      clearTimeout(this.logoScanTimeout);
+      this.logoScanTimeout = null;
+    }
   }
 
   private revokeObjectUrl() {
