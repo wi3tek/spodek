@@ -568,12 +568,25 @@ export class SeasonMatchFormModalComponent implements OnInit {
     const lang = this.i18n.lang();
     const aliases = this.leagueTeamAliases();
     const collator = new Intl.Collator(lang, { sensitivity: 'base' });
-    return [...this.allTeams()].sort((a, b) =>
-      collator.compare(
+
+    const getOverall = (team: Partial<Team>): number => {
+      const raw: unknown = team?.overallRating;
+      if (raw === null || raw === undefined || raw === '') return -1;
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : -1;
+    };
+
+    return [...this.allTeams()].sort((a, b) => {
+      // 1. Najpierw overallRating malejąco (najwyższy na górze)
+      const ovrDiff = getOverall(b) - getOverall(a);
+      if (ovrDiff !== 0) return ovrDiff;
+
+      // 2. Przy remisie (lub braku oceny) alfabetycznie
+      return collator.compare(
         this.i18n.resolveTeamName(a, aliases[a.id]),
         this.i18n.resolveTeamName(b, aliases[b.id]),
-      ),
-    );
+      );
+    });
   });
 
   usedTeamIdsSet = computed<Set<string>>(() => {
