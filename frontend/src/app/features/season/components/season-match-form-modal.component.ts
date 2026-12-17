@@ -426,24 +426,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     this.isCouchExpanded.update((v) => !v);
   }
 
-  hasExtraPlayerStats(player: any): boolean {
-    return (
-      Number(player?.yellowCards || 0) > 0 ||
-      Number(player?.redCards || 0) > 0 ||
-      Number(player?.ownGoals || 0) > 0
-    );
-  }
-
-  isExtraStatsExpanded(_player: any): boolean {
-    return true;
-  }
-
-  toggleExtraStats(playerId: string) {
-    this.expandedExtraStatsPlayerIds.update((ids) =>
-      ids.includes(playerId) ? ids.filter((id) => id !== playerId) : [...ids, playerId],
-    );
-  }
-
   sidePlayerCountHint(side: 'home' | 'away'): string | null {
     const count = (side === 'home' ? this.newMatch.homeSide?.players?.length : this.newMatch.awaySide?.players?.length) ?? 0;
     const min = this.minPlayersPerSide();

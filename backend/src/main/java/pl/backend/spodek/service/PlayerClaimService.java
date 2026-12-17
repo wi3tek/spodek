@@ -288,20 +288,8 @@ public class PlayerClaimService {
 
         notify(counterparty(req, actorId), AppNotification.TYPE_PLAYER_CLAIM_ACCEPTED,
                 "Profil przejęty",
-                "Przejęcie profilu zostało zakończone (" + formatResolution(req.getResolution()) + ").");
+                "Profil gracza " + aliasOf(req.getPlayerId()) + " został przejęty przez użytkownika.");
         return toResponse(req);
-    }
-
-    private String formatResolution(String resolution) {
-        if (resolution == null) return "zakończono";
-        return switch (resolution) {
-            case PlayerClaimRequest.RESOLUTION_LINKED -> "profil powiązany z kontem";
-            case PlayerClaimRequest.RESOLUTION_B_DELETED_EMPTY -> "pusty profil tymczasowy został usunięty";
-            case PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT -> "profile połączone bez nakładających się meczów";
-            case PlayerClaimRequest.RESOLUTION_MERGED_RECALC -> "profile połączone z przeliczeniem historii";
-            case PlayerClaimRequest.RESOLUTION_SWAPPED -> "zamiana profili na koncie";
-            default -> resolution;
-        };
     }
 
     private void close(PlayerClaimRequest req, String status) {
