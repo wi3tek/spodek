@@ -1,3 +1,13 @@
+export type TeamContinent =
+  | 'EUROPE'
+  | 'SOUTH_AMERICA'
+  | 'NORTH_AMERICA'
+  | 'AFRICA'
+  | 'ASIA'
+  | 'OCEANIA'
+  | 'OTHER';
+
+export type TeamContinentFilter = 'ALL' | TeamContinent;
 
 export interface Team {
   id?: string;
@@ -9,6 +19,7 @@ export interface Team {
   country?: string | null;
   countryPl?: string | null;
   countryEn?: string | null;
+  continent?: TeamContinent | null;
   logoUrl?: string | null;
   overallRating: number;
   attackRating: number;
@@ -38,6 +49,26 @@ export const TEAM_TYPE_OPTIONS: { code: number; label: string; isNational: boole
   { code: 2, label: 'Klub kobiecy', isNational: false },
   { code: 3, label: 'Reprezentacja kobieca', isNational: true },
 ];
+
+export const TEAM_CONTINENT_ORDER: readonly TeamContinent[] = [
+  'EUROPE',
+  'SOUTH_AMERICA',
+  'NORTH_AMERICA',
+  'AFRICA',
+  'ASIA',
+  'OCEANIA',
+  'OTHER',
+];
+
+export const TEAM_CONTINENT_LABELS: Record<TeamContinent, { pl: string; en: string }> = {
+  EUROPE: { pl: 'Europa', en: 'Europe' },
+  SOUTH_AMERICA: { pl: 'Ameryka Południowa', en: 'South America' },
+  NORTH_AMERICA: { pl: 'Ameryka Północna', en: 'North America' },
+  AFRICA: { pl: 'Afryka', en: 'Africa' },
+  ASIA: { pl: 'Azja', en: 'Asia' },
+  OCEANIA: { pl: 'Oceania', en: 'Oceania' },
+  OTHER: { pl: 'Inne', en: 'Other' },
+};
 
 export type BadgeShape =
   | 'SHIELD'
@@ -99,6 +130,7 @@ export const TEAM_NO_COUNTRY_FILTER = '__NO_COUNTRY__';
 export interface TeamCountryPair {
   en: string;
   pl: string;
+  continent?: TeamContinent;
   aliases?: string[];
 }
 
@@ -108,168 +140,221 @@ export interface TeamCountryFilterOption {
   count: number;
 }
 
+export interface TeamContinentFilterOption {
+  value: TeamContinent;
+  label: string;
+  count: number;
+}
+
 export const TEAM_COUNTRY_CATALOG: TeamCountryPair[] = [
-  { en: 'England', pl: 'Anglia' },
-  { en: 'Scotland', pl: 'Szkocja' },
-  { en: 'Wales', pl: 'Walia' },
-  { en: 'Northern Ireland', pl: 'Irlandia Północna' },
-  { en: 'Republic of Ireland', pl: 'Irlandia', aliases: ['Ireland'] },
-  { en: 'Poland', pl: 'Polska' },
-  { en: 'Germany', pl: 'Niemcy' },
-  { en: 'Spain', pl: 'Hiszpania' },
-  { en: 'France', pl: 'Francja' },
-  { en: 'Italy', pl: 'Włochy' },
-  { en: 'Portugal', pl: 'Portugalia' },
-  { en: 'Netherlands', pl: 'Holandia', aliases: ['Holland'] },
-  { en: 'Belgium', pl: 'Belgia' },
-  { en: 'Croatia', pl: 'Chorwacja' },
-  { en: 'Switzerland', pl: 'Szwajcaria' },
-  { en: 'Austria', pl: 'Austria' },
-  { en: 'Denmark', pl: 'Dania' },
-  { en: 'Sweden', pl: 'Szwecja' },
-  { en: 'Norway', pl: 'Norwegia' },
-  { en: 'Finland', pl: 'Finlandia' },
-  { en: 'Iceland', pl: 'Islandia' },
-  { en: 'Czechia', pl: 'Czechy', aliases: ['Czech Republic'] },
-  { en: 'Slovakia', pl: 'Słowacja' },
-  { en: 'Hungary', pl: 'Węgry' },
-  { en: 'Romania', pl: 'Rumunia' },
-  { en: 'Bulgaria', pl: 'Bułgaria' },
-  { en: 'Greece', pl: 'Grecja' },
-  { en: 'Turkey', pl: 'Turcja', aliases: ['Türkiye', 'Turkiye'] },
-  { en: 'Ukraine', pl: 'Ukraina' },
-  { en: 'Russia', pl: 'Rosja' },
-  { en: 'Serbia', pl: 'Serbia' },
-  { en: 'Slovenia', pl: 'Słowenia' },
-  { en: 'Bosnia and Herzegovina', pl: 'Bośnia i Hercegowina', aliases: ['Bosnia & Herzegovina'] },
-  { en: 'Montenegro', pl: 'Czarnogóra' },
-  { en: 'North Macedonia', pl: 'Macedonia Północna' },
-  { en: 'Albania', pl: 'Albania' },
-  { en: 'Kosovo', pl: 'Kosowo' },
-  { en: 'Lithuania', pl: 'Litwa' },
-  { en: 'Latvia', pl: 'Łotwa' },
-  { en: 'Estonia', pl: 'Estonia' },
-  { en: 'Georgia', pl: 'Gruzja' },
-  { en: 'Armenia', pl: 'Armenia' },
-  { en: 'Azerbaijan', pl: 'Azerbejdżan' },
-  { en: 'Kazakhstan', pl: 'Kazachstan' },
-  { en: 'Cyprus', pl: 'Cypr' },
-  { en: 'Israel', pl: 'Izrael' },
-  { en: 'Luxembourg', pl: 'Luksemburg' },
-  { en: 'Malta', pl: 'Malta' },
-  { en: 'Moldova', pl: 'Mołdawia' },
-  { en: 'Belarus', pl: 'Białoruś' },
-  { en: 'Andorra', pl: 'Andora' },
-  { en: 'Liechtenstein', pl: 'Liechtenstein' },
-  { en: 'San Marino', pl: 'San Marino' },
-  { en: 'Gibraltar', pl: 'Gibraltar' },
-  { en: 'Faroe Islands', pl: 'Wyspy Owcze' },
-  { en: 'Brazil', pl: 'Brazylia' },
-  { en: 'Argentina', pl: 'Argentyna' },
-  { en: 'Uruguay', pl: 'Urugwaj' },
-  { en: 'Colombia', pl: 'Kolumbia' },
-  { en: 'Chile', pl: 'Chile' },
-  { en: 'Ecuador', pl: 'Ekwador' },
-  { en: 'Peru', pl: 'Peru' },
-  { en: 'Paraguay', pl: 'Paragwaj' },
-  { en: 'Venezuela', pl: 'Wenezuela' },
-  { en: 'Bolivia', pl: 'Boliwia' },
-  { en: 'United States', pl: 'Stany Zjednoczone', aliases: ['USA'] },
-  { en: 'Mexico', pl: 'Meksyk' },
-  { en: 'Canada', pl: 'Kanada' },
-  { en: 'Costa Rica', pl: 'Kostaryka' },
-  { en: 'Jamaica', pl: 'Jamajka' },
-  { en: 'Panama', pl: 'Panama' },
-  { en: 'Honduras', pl: 'Honduras' },
-  { en: 'El Salvador', pl: 'Salwador' },
-  { en: 'Guatemala', pl: 'Gwatemala' },
-  { en: 'Trinidad and Tobago', pl: 'Trynidad i Tobago' },
-  { en: 'Cuba', pl: 'Kuba' },
-  { en: 'Haiti', pl: 'Haiti' },
-  { en: 'Curaçao', pl: 'Curaçao', aliases: ['Curacao'] },
-  { en: 'Suriname', pl: 'Surinam' },
-  { en: 'Morocco', pl: 'Maroko' },
-  { en: 'Senegal', pl: 'Senegal' },
-  { en: 'Nigeria', pl: 'Nigeria' },
-  { en: 'Egypt', pl: 'Egipt' },
-  { en: 'Algeria', pl: 'Algieria' },
-  { en: 'Tunisia', pl: 'Tunezja' },
-  { en: 'Cameroon', pl: 'Kamerun' },
-  { en: "Côte d'Ivoire", pl: 'Wybrzeże Kości Słoniowej', aliases: ['Ivory Coast', "Cote d'Ivoire"] },
-  { en: 'Ghana', pl: 'Ghana' },
-  { en: 'Mali', pl: 'Mali' },
-  { en: 'Burkina Faso', pl: 'Burkina Faso' },
-  { en: 'DR Congo', pl: 'Demokratyczna Republika Konga', aliases: ['Congo DR'] },
-  { en: 'Congo', pl: 'Kongo' },
-  { en: 'Guinea', pl: 'Gwinea' },
-  { en: 'South Africa', pl: 'Republika Południowej Afryki', aliases: ['RPA'] },
-  { en: 'Zambia', pl: 'Zambia' },
-  { en: 'Zimbabwe', pl: 'Zimbabwe' },
-  { en: 'Angola', pl: 'Angola' },
-  { en: 'Gabon', pl: 'Gabon' },
-  { en: 'Togo', pl: 'Togo' },
-  { en: 'Benin', pl: 'Benin' },
-  { en: 'Cape Verde', pl: 'Republika Zielonego Przylądka', aliases: ['Cabo Verde'] },
-  { en: 'Kenya', pl: 'Kenia' },
-  { en: 'Uganda', pl: 'Uganda' },
-  { en: 'Tanzania', pl: 'Tanzania' },
-  { en: 'Libya', pl: 'Libia' },
-  { en: 'Sudan', pl: 'Sudan' },
-  { en: 'Mozambique', pl: 'Mozambik' },
-  { en: 'Madagascar', pl: 'Madagaskar' },
-  { en: 'Comoros', pl: 'Komory' },
-  { en: 'Equatorial Guinea', pl: 'Gwinea Równikowa' },
-  { en: 'Mauritius', pl: 'Mauritius' },
-  { en: 'Namibia', pl: 'Namibia' },
-  { en: 'Botswana', pl: 'Botswana' },
-  { en: 'Ethiopia', pl: 'Etiopia' },
-  { en: 'Mauritania', pl: 'Mauretania' },
-  { en: 'Gambia', pl: 'Gambia' },
-  { en: 'Sierra Leone', pl: 'Sierra Leone' },
-  { en: 'Niger', pl: 'Niger' },
-  { en: 'Guinea-Bissau', pl: 'Gwinea Bissau' },
-  { en: 'Burundi', pl: 'Burundi' },
-  { en: 'Rwanda', pl: 'Rwanda' },
-  { en: 'Malawi', pl: 'Malawi' },
-  { en: 'Japan', pl: 'Japonia' },
-  { en: 'Korea Republic', pl: 'Korea Południowa', aliases: ['South Korea'] },
-  { en: 'Korea DPR', pl: 'Korea Północna', aliases: ['North Korea'] },
-  { en: 'Australia', pl: 'Australia' },
-  { en: 'Iran', pl: 'Iran' },
-  { en: 'Saudi Arabia', pl: 'Arabia Saudyjska' },
-  { en: 'Qatar', pl: 'Katar' },
-  { en: 'United Arab Emirates', pl: 'Zjednoczone Emiraty Arabskie', aliases: ['UAE'] },
-  { en: 'Iraq', pl: 'Irak' },
-  { en: 'Uzbekistan', pl: 'Uzbekistan' },
-  { en: 'China PR', pl: 'Chiny', aliases: ['China'] },
-  { en: 'Thailand', pl: 'Tajlandia' },
-  { en: 'Vietnam', pl: 'Wietnam' },
-  { en: 'India', pl: 'Indie' },
-  { en: 'Indonesia', pl: 'Indonezja' },
-  { en: 'Malaysia', pl: 'Malezja' },
-  { en: 'Jordan', pl: 'Jordania' },
-  { en: 'Oman', pl: 'Oman' },
-  { en: 'Bahrain', pl: 'Bahrajn' },
-  { en: 'Kuwait', pl: 'Kuwejt' },
-  { en: 'Syria', pl: 'Syria' },
-  { en: 'Palestine', pl: 'Palestyna' },
-  { en: 'Lebanon', pl: 'Liban' },
-  { en: 'Kyrgyzstan', pl: 'Kirgistan' },
-  { en: 'Tajikistan', pl: 'Tadżykistan' },
-  { en: 'Philippines', pl: 'Filipiny' },
-  { en: 'Singapore', pl: 'Singapur' },
-  { en: 'Hong Kong', pl: 'Hongkong' },
-  { en: 'Chinese Taipei', pl: 'Chińskie Tajpej', aliases: ['Taiwan'] },
-  { en: 'New Zealand', pl: 'Nowa Zelandia' },
-  { en: 'Fiji', pl: 'Fidżi' },
-  { en: 'Papua New Guinea', pl: 'Papua-Nowa Gwinea' },
+  // Europa (UEFA)
+  { en: 'England', pl: 'Anglia', continent: 'EUROPE' },
+  { en: 'Scotland', pl: 'Szkocja', continent: 'EUROPE' },
+  { en: 'Wales', pl: 'Walia', continent: 'EUROPE' },
+  { en: 'Northern Ireland', pl: 'Irlandia Północna', continent: 'EUROPE' },
+  { en: 'Republic of Ireland', pl: 'Irlandia', continent: 'EUROPE', aliases: ['Ireland'] },
+  { en: 'Poland', pl: 'Polska', continent: 'EUROPE' },
+  { en: 'Germany', pl: 'Niemcy', continent: 'EUROPE' },
+  { en: 'Spain', pl: 'Hiszpania', continent: 'EUROPE' },
+  { en: 'France', pl: 'Francja', continent: 'EUROPE' },
+  { en: 'Italy', pl: 'Włochy', continent: 'EUROPE' },
+  { en: 'Portugal', pl: 'Portugalia', continent: 'EUROPE' },
+  { en: 'Netherlands', pl: 'Holandia', continent: 'EUROPE', aliases: ['Holland'] },
+  { en: 'Belgium', pl: 'Belgia', continent: 'EUROPE' },
+  { en: 'Croatia', pl: 'Chorwacja', continent: 'EUROPE' },
+  { en: 'Switzerland', pl: 'Szwajcaria', continent: 'EUROPE' },
+  { en: 'Austria', pl: 'Austria', continent: 'EUROPE' },
+  { en: 'Denmark', pl: 'Dania', continent: 'EUROPE' },
+  { en: 'Sweden', pl: 'Szwecja', continent: 'EUROPE' },
+  { en: 'Norway', pl: 'Norwegia', continent: 'EUROPE' },
+  { en: 'Finland', pl: 'Finlandia', continent: 'EUROPE' },
+  { en: 'Iceland', pl: 'Islandia', continent: 'EUROPE' },
+  { en: 'Czechia', pl: 'Czechy', continent: 'EUROPE', aliases: ['Czech Republic'] },
+  { en: 'Slovakia', pl: 'Słowacja', continent: 'EUROPE' },
+  { en: 'Hungary', pl: 'Węgry', continent: 'EUROPE' },
+  { en: 'Romania', pl: 'Rumunia', continent: 'EUROPE' },
+  { en: 'Bulgaria', pl: 'Bułgaria', continent: 'EUROPE' },
+  { en: 'Greece', pl: 'Grecja', continent: 'EUROPE' },
+  { en: 'Turkey', pl: 'Turcja', continent: 'EUROPE', aliases: ['Türkiye', 'Turkiye'] },
+  { en: 'Ukraine', pl: 'Ukraina', continent: 'EUROPE' },
+  { en: 'Russia', pl: 'Rosja', continent: 'EUROPE' },
+  { en: 'Serbia', pl: 'Serbia', continent: 'EUROPE' },
+  { en: 'Slovenia', pl: 'Słowenia', continent: 'EUROPE' },
+  { en: 'Bosnia and Herzegovina', pl: 'Bośnia i Hercegowina', continent: 'EUROPE', aliases: ['Bosnia & Herzegovina'] },
+  { en: 'Montenegro', pl: 'Czarnogóra', continent: 'EUROPE' },
+  { en: 'North Macedonia', pl: 'Macedonia Północna', continent: 'EUROPE' },
+  { en: 'Albania', pl: 'Albania', continent: 'EUROPE' },
+  { en: 'Kosovo', pl: 'Kosowo', continent: 'EUROPE' },
+  { en: 'Lithuania', pl: 'Litwa', continent: 'EUROPE' },
+  { en: 'Latvia', pl: 'Łotwa', continent: 'EUROPE' },
+  { en: 'Estonia', pl: 'Estonia', continent: 'EUROPE' },
+  { en: 'Georgia', pl: 'Gruzja', continent: 'EUROPE' },
+  { en: 'Armenia', pl: 'Armenia', continent: 'EUROPE' },
+  { en: 'Azerbaijan', pl: 'Azerbejdżan', continent: 'EUROPE' },
+  { en: 'Kazakhstan', pl: 'Kazachstan', continent: 'EUROPE' },
+  { en: 'Cyprus', pl: 'Cypr', continent: 'EUROPE' },
+  { en: 'Israel', pl: 'Izrael', continent: 'EUROPE' },
+  { en: 'Luxembourg', pl: 'Luksemburg', continent: 'EUROPE' },
+  { en: 'Malta', pl: 'Malta', continent: 'EUROPE' },
+  { en: 'Moldova', pl: 'Mołdawia', continent: 'EUROPE' },
+  { en: 'Belarus', pl: 'Białoruś', continent: 'EUROPE' },
+  { en: 'Andorra', pl: 'Andora', continent: 'EUROPE' },
+  { en: 'Liechtenstein', pl: 'Liechtenstein', continent: 'EUROPE' },
+  { en: 'San Marino', pl: 'San Marino', continent: 'EUROPE' },
+  { en: 'Gibraltar', pl: 'Gibraltar', continent: 'EUROPE' },
+  { en: 'Faroe Islands', pl: 'Wyspy Owcze', continent: 'EUROPE' },
+  // Ameryka Południowa
+  { en: 'Brazil', pl: 'Brazylia', continent: 'SOUTH_AMERICA' },
+  { en: 'Argentina', pl: 'Argentyna', continent: 'SOUTH_AMERICA' },
+  { en: 'Uruguay', pl: 'Urugwaj', continent: 'SOUTH_AMERICA' },
+  { en: 'Colombia', pl: 'Kolumbia', continent: 'SOUTH_AMERICA' },
+  { en: 'Chile', pl: 'Chile', continent: 'SOUTH_AMERICA' },
+  { en: 'Ecuador', pl: 'Ekwador', continent: 'SOUTH_AMERICA' },
+  { en: 'Peru', pl: 'Peru', continent: 'SOUTH_AMERICA' },
+  { en: 'Paraguay', pl: 'Paragwaj', continent: 'SOUTH_AMERICA' },
+  { en: 'Venezuela', pl: 'Wenezuela', continent: 'SOUTH_AMERICA' },
+  { en: 'Bolivia', pl: 'Boliwia', continent: 'SOUTH_AMERICA' },
+  { en: 'Suriname', pl: 'Surinam', continent: 'SOUTH_AMERICA' },
+  // Ameryka Północna, Środkowa i Karaiby
+  { en: 'United States', pl: 'Stany Zjednoczone', continent: 'NORTH_AMERICA', aliases: ['USA'] },
+  { en: 'Mexico', pl: 'Meksyk', continent: 'NORTH_AMERICA' },
+  { en: 'Canada', pl: 'Kanada', continent: 'NORTH_AMERICA' },
+  { en: 'Costa Rica', pl: 'Kostaryka', continent: 'NORTH_AMERICA' },
+  { en: 'Jamaica', pl: 'Jamajka', continent: 'NORTH_AMERICA' },
+  { en: 'Panama', pl: 'Panama', continent: 'NORTH_AMERICA' },
+  { en: 'Honduras', pl: 'Honduras', continent: 'NORTH_AMERICA' },
+  { en: 'El Salvador', pl: 'Salwador', continent: 'NORTH_AMERICA' },
+  { en: 'Guatemala', pl: 'Gwatemala', continent: 'NORTH_AMERICA' },
+  { en: 'Trinidad and Tobago', pl: 'Trynidad i Tobago', continent: 'NORTH_AMERICA' },
+  { en: 'Cuba', pl: 'Kuba', continent: 'NORTH_AMERICA' },
+  { en: 'Haiti', pl: 'Haiti', continent: 'NORTH_AMERICA' },
+  { en: 'Curaçao', pl: 'Curaçao', continent: 'NORTH_AMERICA', aliases: ['Curacao'] },
+  { en: 'Dominican Republic', pl: 'Dominikana', continent: 'NORTH_AMERICA' },
+  { en: 'Nicaragua', pl: 'Nikaragua', continent: 'NORTH_AMERICA' },
+  { en: 'Puerto Rico', pl: 'Portoryko', continent: 'NORTH_AMERICA' },
+  { en: 'Bermuda', pl: 'Bermudy', continent: 'NORTH_AMERICA' },
+  // Afryka
+  { en: 'Morocco', pl: 'Maroko', continent: 'AFRICA' },
+  { en: 'Senegal', pl: 'Senegal', continent: 'AFRICA' },
+  { en: 'Nigeria', pl: 'Nigeria', continent: 'AFRICA' },
+  { en: 'Egypt', pl: 'Egipt', continent: 'AFRICA' },
+  { en: 'Algeria', pl: 'Algieria', continent: 'AFRICA' },
+  { en: 'Tunisia', pl: 'Tunezja', continent: 'AFRICA' },
+  { en: 'Cameroon', pl: 'Kamerun', continent: 'AFRICA' },
+  { en: "Côte d'Ivoire", pl: 'Wybrzeże Kości Słoniowej', continent: 'AFRICA', aliases: ['Ivory Coast', "Cote d'Ivoire"] },
+  { en: 'Ghana', pl: 'Ghana', continent: 'AFRICA' },
+  { en: 'Mali', pl: 'Mali', continent: 'AFRICA' },
+  { en: 'Burkina Faso', pl: 'Burkina Faso', continent: 'AFRICA' },
+  { en: 'DR Congo', pl: 'Demokratyczna Republika Konga', continent: 'AFRICA', aliases: ['Congo DR'] },
+  { en: 'Congo', pl: 'Kongo', continent: 'AFRICA' },
+  { en: 'Guinea', pl: 'Gwinea', continent: 'AFRICA' },
+  { en: 'South Africa', pl: 'Republika Południowej Afryki', continent: 'AFRICA', aliases: ['RPA'] },
+  { en: 'Zambia', pl: 'Zambia', continent: 'AFRICA' },
+  { en: 'Zimbabwe', pl: 'Zimbabwe', continent: 'AFRICA' },
+  { en: 'Angola', pl: 'Angola', continent: 'AFRICA' },
+  { en: 'Gabon', pl: 'Gabon', continent: 'AFRICA' },
+  { en: 'Togo', pl: 'Togo', continent: 'AFRICA' },
+  { en: 'Benin', pl: 'Benin', continent: 'AFRICA' },
+  { en: 'Cape Verde', pl: 'Republika Zielonego Przylądka', continent: 'AFRICA', aliases: ['Cabo Verde'] },
+  { en: 'Kenya', pl: 'Kenia', continent: 'AFRICA' },
+  { en: 'Uganda', pl: 'Uganda', continent: 'AFRICA' },
+  { en: 'Tanzania', pl: 'Tanzania', continent: 'AFRICA' },
+  { en: 'Libya', pl: 'Libia', continent: 'AFRICA' },
+  { en: 'Sudan', pl: 'Sudan', continent: 'AFRICA' },
+  { en: 'Mozambique', pl: 'Mozambik', continent: 'AFRICA' },
+  { en: 'Madagascar', pl: 'Madagaskar', continent: 'AFRICA' },
+  { en: 'Comoros', pl: 'Komory', continent: 'AFRICA' },
+  { en: 'Equatorial Guinea', pl: 'Gwinea Równikowa', continent: 'AFRICA' },
+  { en: 'Mauritius', pl: 'Mauritius', continent: 'AFRICA' },
+  { en: 'Namibia', pl: 'Namibia', continent: 'AFRICA' },
+  { en: 'Botswana', pl: 'Botswana', continent: 'AFRICA' },
+  { en: 'Ethiopia', pl: 'Etiopia', continent: 'AFRICA' },
+  { en: 'Mauritania', pl: 'Mauretania', continent: 'AFRICA' },
+  { en: 'Gambia', pl: 'Gambia', continent: 'AFRICA' },
+  { en: 'Sierra Leone', pl: 'Sierra Leone', continent: 'AFRICA' },
+  { en: 'Niger', pl: 'Niger', continent: 'AFRICA' },
+  { en: 'Guinea-Bissau', pl: 'Gwinea Bissau', continent: 'AFRICA' },
+  { en: 'Burundi', pl: 'Burundi', continent: 'AFRICA' },
+  { en: 'Rwanda', pl: 'Rwanda', continent: 'AFRICA' },
+  { en: 'Malawi', pl: 'Malawi', continent: 'AFRICA' },
+  { en: 'Central African Republic', pl: 'Republika Środkowoafrykańska', continent: 'AFRICA' },
+  { en: 'Liberia', pl: 'Liberia', continent: 'AFRICA' },
+  // Azja
+  { en: 'Japan', pl: 'Japonia', continent: 'ASIA' },
+  { en: 'Korea Republic', pl: 'Korea Południowa', continent: 'ASIA', aliases: ['South Korea'] },
+  { en: 'Korea DPR', pl: 'Korea Północna', continent: 'ASIA', aliases: ['North Korea'] },
+  { en: 'Iran', pl: 'Iran', continent: 'ASIA' },
+  { en: 'Saudi Arabia', pl: 'Arabia Saudyjska', continent: 'ASIA' },
+  { en: 'Qatar', pl: 'Katar', continent: 'ASIA' },
+  { en: 'United Arab Emirates', pl: 'Zjednoczone Emiraty Arabskie', continent: 'ASIA', aliases: ['UAE'] },
+  { en: 'Iraq', pl: 'Irak', continent: 'ASIA' },
+  { en: 'Uzbekistan', pl: 'Uzbekistan', continent: 'ASIA' },
+  { en: 'China PR', pl: 'Chiny', continent: 'ASIA', aliases: ['China'] },
+  { en: 'Thailand', pl: 'Tajlandia', continent: 'ASIA' },
+  { en: 'Vietnam', pl: 'Wietnam', continent: 'ASIA' },
+  { en: 'India', pl: 'Indie', continent: 'ASIA' },
+  { en: 'Indonesia', pl: 'Indonezja', continent: 'ASIA' },
+  { en: 'Malaysia', pl: 'Malezja', continent: 'ASIA' },
+  { en: 'Jordan', pl: 'Jordania', continent: 'ASIA' },
+  { en: 'Oman', pl: 'Oman', continent: 'ASIA' },
+  { en: 'Bahrain', pl: 'Bahrajn', continent: 'ASIA' },
+  { en: 'Kuwait', pl: 'Kuwejt', continent: 'ASIA' },
+  { en: 'Syria', pl: 'Syria', continent: 'ASIA' },
+  { en: 'Palestine', pl: 'Palestyna', continent: 'ASIA' },
+  { en: 'Lebanon', pl: 'Liban', continent: 'ASIA' },
+  { en: 'Kyrgyzstan', pl: 'Kirgistan', continent: 'ASIA' },
+  { en: 'Tajikistan', pl: 'Tadżykistan', continent: 'ASIA' },
+  { en: 'Philippines', pl: 'Filipiny', continent: 'ASIA' },
+  { en: 'Singapore', pl: 'Singapur', continent: 'ASIA' },
+  { en: 'Hong Kong', pl: 'Hongkong', continent: 'ASIA' },
+  { en: 'Chinese Taipei', pl: 'Chińskie Tajpej', continent: 'ASIA', aliases: ['Taiwan'] },
+  { en: 'Turkmenistan', pl: 'Turkmenistan', continent: 'ASIA' },
+  { en: 'Yemen', pl: 'Jemen', continent: 'ASIA' },
+  // Oceania
+  { en: 'Australia', pl: 'Australia', continent: 'OCEANIA' },
+  { en: 'New Zealand', pl: 'Nowa Zelandia', continent: 'OCEANIA' },
+  { en: 'Fiji', pl: 'Fidżi', continent: 'OCEANIA' },
+  { en: 'Papua New Guinea', pl: 'Papua-Nowa Gwinea', continent: 'OCEANIA' },
+  { en: 'New Caledonia', pl: 'Nowa Kaledonia', continent: 'OCEANIA' },
+  { en: 'Tahiti', pl: 'Tahiti', continent: 'OCEANIA' },
+  // Specjalne / inne
+  { en: 'Other', pl: 'Inne', continent: 'OTHER', aliases: ['Others'] },
 ];
+
+const VALID_CONTINENTS = new Set<string>(TEAM_CONTINENT_ORDER);
 
 function normalizeCountryLookup(value: string | null | undefined): string {
   return (value ?? '')
     .trim()
     .replace(/\s+/g, ' ')
     .toLowerCase();
+}
+
+export function isNationalCategoryFilter(categoryFilter: TeamCategoryFilter): boolean {
+  return categoryFilter === '1' || categoryFilter === '3';
+}
+
+export function getTeamContinentLabel(
+  continent: TeamContinent | string | null | undefined,
+  lang: 'pl' | 'en',
+): string {
+  if (!continent) return '';
+  const key = continent.trim().toUpperCase() as TeamContinent;
+  const entry = TEAM_CONTINENT_LABELS[key];
+  if (!entry) return '';
+  return lang === 'en' ? entry.en : entry.pl;
+}
+
+export function getTeamContinentValue(team: Partial<Team> | null | undefined): TeamContinent | null {
+  if (!team) return null;
+  if (typeof team.continent === 'string') {
+    const upper = team.continent.trim().toUpperCase();
+    if (VALID_CONTINENTS.has(upper)) {
+      return upper as TeamContinent;
+    }
+  }
+  const fallbackPair = findTeamCountryPair(team.countryEn || team.country || team.countryPl);
+  return fallbackPair?.continent ?? null;
 }
 
 export function findTeamCountryPair(raw: string | null | undefined): TeamCountryPair | null {
@@ -438,10 +523,35 @@ export function getTeamCategoryFilterOptions(
   ];
 }
 
+export function extractTeamContinentFilterOptions(
+  teams: Array<Partial<Team> | null | undefined>,
+  lang: 'pl' | 'en',
+  categoryFilter: TeamCategoryFilter = 'ALL',
+): TeamContinentFilterOption[] {
+  const counts = new Map<TeamContinent, number>();
+
+  for (const t of teams) {
+    if (!t) continue;
+    if (categoryFilter !== 'ALL' && (t.type ?? 0) !== Number(categoryFilter)) {
+      continue;
+    }
+    const continent = getTeamContinentValue(t);
+    if (!continent) continue;
+    counts.set(continent, (counts.get(continent) ?? 0) + 1);
+  }
+
+  return TEAM_CONTINENT_ORDER.filter((c) => (counts.get(c) ?? 0) > 0).map((c) => ({
+    value: c,
+    label: getTeamContinentLabel(c, lang),
+    count: counts.get(c) ?? 0,
+  }));
+}
+
 export function extractTeamCountryFilterOptions(
   teams: Array<Partial<Team> | null | undefined>,
   lang: 'pl' | 'en',
   categoryFilter: TeamCategoryFilter = 'ALL',
+  continentFilter: TeamContinentFilter = 'ALL',
 ): { countries: TeamCountryFilterOption[]; noCountryCount: number } {
   const byKey = new Map<string, TeamCountryFilterOption>();
   let noCountryCount = 0;
@@ -449,6 +559,9 @@ export function extractTeamCountryFilterOptions(
   for (const t of teams) {
     if (!t) continue;
     if (categoryFilter !== 'ALL' && (t.type ?? 0) !== Number(categoryFilter)) {
+      continue;
+    }
+    if (continentFilter && continentFilter !== 'ALL' && getTeamContinentValue(t) !== continentFilter) {
       continue;
     }
     const key = getTeamCountryKey(t);
@@ -475,12 +588,18 @@ export function matchesTeamFilters(
   team: Partial<Team> | null | undefined,
   categoryFilter: TeamCategoryFilter,
   countryFilter: string,
+  continentFilter: TeamContinentFilter = 'ALL',
 ): boolean {
   if (!team) return false;
   if (categoryFilter !== 'ALL' && (team.type ?? 0) !== Number(categoryFilter)) {
     return false;
   }
-  if (!countryFilter || countryFilter === 'ALL') {
+  if (continentFilter && continentFilter !== 'ALL') {
+    if (getTeamContinentValue(team) !== continentFilter) {
+      return false;
+    }
+  }
+  if (!countryFilter || countryFilter === 'ALL' || isNationalCategoryFilter(categoryFilter)) {
     return true;
   }
   const key = getTeamCountryKey(team);

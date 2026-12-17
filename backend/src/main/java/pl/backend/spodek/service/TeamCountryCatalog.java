@@ -1,5 +1,6 @@
 package pl.backend.spodek.service;
 
+import pl.backend.spodek.model.Continent;
 import pl.backend.spodek.model.Team;
 import pl.backend.spodek.model.TeamType;
 import pl.backend.spodek.security.InputSanitizer;
@@ -19,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public final class TeamCountryCatalog {
 
-    public record CountryPair(String en, String pl) {}
+    public record CountryPair(String en, String pl, Continent continent) {}
 
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
     private static final Pattern MULTI_SPACE = Pattern.compile("\\s+");
@@ -43,9 +44,11 @@ public final class TeamCountryCatalog {
     private static final Map<String, CountryPair> LOOKUP = new HashMap<>();
     private static final Map<String, String> CLUB_TO_COUNTRY_EN = new HashMap<>();
     private static final Map<String, String> UNAMBIGUOUS_TOKEN_TO_COUNTRY_EN = new LinkedHashMap<>();
+    private static Continent sectionContinent;
 
     static {
         // Europa (UEFA)
+        sectionContinent = Continent.EUROPE;
         register("England", "Anglia", "UK England");
         register("Scotland", "Szkocja");
         register("Wales", "Walia");
@@ -103,6 +106,7 @@ public final class TeamCountryCatalog {
         register("Faroe Islands", "Wyspy Owcze");
 
         // Ameryka Południowa (CONMEBOL)
+        sectionContinent = Continent.SOUTH_AMERICA;
         register("Brazil", "Brazylia", "Brasil");
         register("Argentina", "Argentyna");
         register("Uruguay", "Urugwaj");
@@ -115,6 +119,7 @@ public final class TeamCountryCatalog {
         register("Bolivia", "Boliwia");
 
         // Ameryka Północna, Środkowa i Karaiby (CONCACAF)
+        sectionContinent = Continent.NORTH_AMERICA;
         register("United States", "Stany Zjednoczone", "USA", "U.S.A.", "United States of America", "US");
         register("Mexico", "Meksyk", "México");
         register("Canada", "Kanada");
@@ -128,13 +133,14 @@ public final class TeamCountryCatalog {
         register("Cuba", "Kuba");
         register("Haiti", "Haiti");
         register("Curaçao", "Curaçao", "Curacao");
-        register("Suriname", "Surinam");
+        register("Suriname", "Surinam", Continent.SOUTH_AMERICA);
         register("Dominican Republic", "Dominikana");
         register("Nicaragua", "Nikaragua");
         register("Puerto Rico", "Portoryko");
         register("Bermuda", "Bermudy");
 
         // Afryka (CAF)
+        sectionContinent = Continent.AFRICA;
         register("Morocco", "Maroko", "Maroc");
         register("Senegal", "Senegal", "Sénégal");
         register("Nigeria", "Nigeria");
@@ -182,10 +188,11 @@ public final class TeamCountryCatalog {
         register("Liberia", "Liberia");
 
         // Azja i Bliski Wschód (AFC)
+        sectionContinent = Continent.ASIA;
         register("Japan", "Japonia");
         register("Korea Republic", "Korea Południowa", "South Korea", "Republic of Korea");
         register("Korea DPR", "Korea Północna", "North Korea");
-        register("Australia", "Australia");
+        register("Australia", "Australia", Continent.OCEANIA);
         register("Iran", "Iran", "IR Iran");
         register("Saudi Arabia", "Arabia Saudyjska");
         register("Qatar", "Katar");
@@ -215,11 +222,15 @@ public final class TeamCountryCatalog {
         register("Yemen", "Jemen");
 
         // Oceania (OFC)
+        sectionContinent = Continent.OCEANIA;
         register("New Zealand", "Nowa Zelandia");
         register("Fiji", "Fidżi");
         register("Papua New Guinea", "Papua-Nowa Gwinea");
         register("New Caledonia", "Nowa Kaledonia");
         register("Tahiti", "Tahiti");
+
+        // Specjalne / inne
+        register("Other", "Inne", Continent.OTHER, "Others");
 
         initClubDictionaries();
     }
@@ -227,7 +238,11 @@ public final class TeamCountryCatalog {
     private TeamCountryCatalog() {}
 
     private static void register(String en, String pl, String... aliases) {
-        CountryPair pair = new CountryPair(en, pl);
+        register(en, pl, sectionContinent, aliases);
+    }
+
+    private static void register(String en, String pl, Continent continent, String... aliases) {
+        CountryPair pair = new CountryPair(en, pl, continent);
         putLookup(en, pair);
         putLookup(pl, pair);
         for (String alias : aliases) {
@@ -259,7 +274,7 @@ public final class TeamCountryCatalog {
     }
 
     /**
-     * Synchronizuje pola `country`, `countryEn`, `countryPl` na encji `Team`.
+     * Synchronizuje pola `country`, `countryEn`, `countryPl` oraz (gdy brak) `continent` na encji `Team`.
      * Dla reprezentacji (type 1, 3) przy braku jawnie podanego kraju próbuje dopasować z nazwy.
      */
     public static void syncTeamCountries(Team team, TeamType effectiveType) {
@@ -275,6 +290,9 @@ public final class TeamCountryCatalog {
                     team.setCountryEn(fromName.get().en());
                     team.setCountryPl(fromName.get().pl());
                     team.setCountry(fromName.get().en());
+                    if (team.getContinent() == null) {
+                        team.setContinent(fromName.get().continent());
+                    }
                     return;
                 }
             }
@@ -288,6 +306,10 @@ public final class TeamCountryCatalog {
             team.setCountryEn(rawEn);
             team.setCountryPl(rawPl);
             team.setCountry(rawEn);
+            if (team.getContinent() == null) {
+                find(rawEn).or(() -> find(rawPl))
+                        .ifPresent(pair -> team.setContinent(pair.continent()));
+            }
             return;
         }
 
@@ -300,6 +322,9 @@ public final class TeamCountryCatalog {
             team.setCountryEn(resolvedEn);
             team.setCountryPl(resolvedPl);
             team.setCountry(resolvedEn);
+            if (team.getContinent() == null) {
+                team.setContinent(pair.continent());
+            }
         } else {
             String fallback = candidate;
             String resolvedEn = rawEn != null ? rawEn : (rawCountry != null ? rawCountry : fallback);

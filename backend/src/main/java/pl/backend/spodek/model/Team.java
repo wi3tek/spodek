@@ -23,6 +23,7 @@ public class Team extends BaseDocument {
     private String country; // kompatybilne pole EN (dla klubów i reprezentacji)
     private String countryPl;
     private String countryEn;
+    private Continent continent;
     private String logoUrl; // opcjonalny bezpieczny URL zewnetrznego logo
 
     private Integer attackRating;

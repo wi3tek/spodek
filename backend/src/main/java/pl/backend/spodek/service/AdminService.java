@@ -464,6 +464,7 @@ public class AdminService {
         team.setCountry(request.country());
         team.setCountryEn(request.countryEn());
         team.setCountryPl(request.countryPl());
+        team.setContinent(request.continent());
         team.setLogoUrl(InputSanitizer.normalizeHttpUrl(request.logoUrl(), "URL logo drużyny", 1024));
         team.setAttackRating(attack);
         team.setMidfieldRating(midfield);
@@ -538,6 +539,9 @@ public class AdminService {
                     existing.setMidfieldRating(t.getMidfieldRating());
                     existing.setDefenseRating(t.getDefenseRating());
                     existing.setOverallRating(t.getOverallRating());
+                    if (t.getContinent() != null) {
+                        existing.setContinent(t.getContinent());
+                    }
                     Team saved = normalizeAndSaveTeam(existing);
                     if (saved.getId() != null) {
                         updatedTeamIds.add(saved.getId());

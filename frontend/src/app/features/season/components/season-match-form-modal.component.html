@@ -1232,89 +1232,14 @@
 }
 
 @if (teamBrowserSide(); as side) {
-  <div class="spoda-modal-overlay" (click)="teamBrowserSide.set(null)">
-    <div
-      class="spoda-modal-card spoda-modal-card--lg team-browser-modal animate-in"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="i18n.pick('Wybierz drużynę', 'Choose team')"
-      (click)="$event.stopPropagation()"
-    >
-      <div class="spoda-modal-header">
-        <h3><app-spoda-icon name="shield" [size]="18" /> {{ i18n.pick('Wybierz drużynę', 'Choose team') }} ({{ side === 'home' ? i18n.pick('Gospodarze', 'Home') : i18n.pick('Goście', 'Away') }})</h3>
-        <button type="button" class="btn btn--icon" (click)="teamBrowserSide.set(null)" [attr.aria-label]="i18n.t('common.close')"><app-spoda-icon name="x" [size]="16" /></button>
-      </div>
-      <div class="spoda-modal-body">
-        <div class="team-browser-filters">
-          <div class="team-browser-categories" role="group" [attr.aria-label]="i18n.pick('Kategoria drużyny', 'Team category')">
-            @for (cat of teamBrowserCategoryOptions(); track cat.value) {
-              <button
-                type="button"
-                class="filter-pill"
-                [class.active]="teamBrowserCategory() === cat.value"
-                (click)="setTeamBrowserCategory(cat.value)"
-              >
-                {{ cat.label }} ({{ cat.count }})
-              </button>
-            }
-          </div>
-
-          <div class="team-browser-controls">
-            <input
-              class="search-input"
-              type="text"
-              [ngModel]="teamBrowserQuery()"
-              (ngModelChange)="setTeamBrowserQuery($event)"
-              [placeholder]="i18n.pick('Szukaj drużyny po nazwie...', 'Search team by name...')"
-            />
-            <select
-              class="search-input team-browser-country-select"
-              [ngModel]="teamBrowserCountry()"
-              (ngModelChange)="setTeamBrowserCountry($event)"
-              [attr.aria-label]="i18n.pick('Filtruj po kraju', 'Filter by country')"
-            >
-              <option value="ALL">{{ i18n.pick('Wszystkie kraje', 'All countries') }}</option>
-              @for (c of teamBrowserCountryOptions().countries; track c.key) {
-                <option [value]="c.key">{{ c.label }} ({{ c.count }})</option>
-              }
-              @if (teamBrowserCountryOptions().noCountryCount > 0) {
-                <option [value]="noCountryFilterValue">
-                  {{ i18n.pick('Inne / bez kraju', 'Other / no country') }} ({{ teamBrowserCountryOptions().noCountryCount }})
-                </option>
-              }
-            </select>
-          </div>
-        </div>
-        @if (browsableTeams().length === 0) {
-          <p class="empty-hint" style="margin-top: 14px; text-align: center;">{{ i18n.pick('Brak drużyn spełniających wybrane kryteria.', 'No teams match the search query.') }}</p>
-        } @else {
-          <div class="team-browser-list">
-            @for (t of visibleBrowsableTeams(); track t.id) {
-              <button type="button" class="team-browser-item" (click)="pickTeamFromBrowser(t)">
-                <app-team-crest [team]="t" [teamName]="getTeamDisplayName(t)" [size]="26" />
-                <div class="team-browser-meta">
-                  <strong>{{ getTeamDisplayName(t) }}</strong>
-                  @if (getTeamCountryDisplay(t); as countryLabel) {
-                    <small>{{ countryLabel }}</small>
-                  }
-                </div>
-              </button>
-            }
-            @if (hasMoreBrowsableTeams()) {
-              <div class="team-browser-load-more">
-                <button type="button" class="btn btn--secondary btn--sm" (click)="showMoreBrowsableTeams()">
-                  {{
-                    i18n.pick(
-                      'Pokaż więcej (+' + Math.min(60, remainingBrowsableTeamsCount()) + ' z ' + remainingBrowsableTeamsCount() + ')',
-                      'Show more (+' + Math.min(60, remainingBrowsableTeamsCount()) + ' of ' + remainingBrowsableTeamsCount() + ')'
-                    )
-                  }}
-                </button>
-              </div>
-            }
-          </div>
-        }
-      </div>
-    </div>
-  </div>
+  <app-team-picker-modal
+    mode="single"
+    [teams]="allTeams()"
+    [leagueAliases]="leagueTeamAliases()"
+    [disabledTeamIds]="teamBrowserDisabledTeamIds()"
+    [title]="i18n.pick('Wybierz drużynę', 'Choose team') + ' (' + (side === 'home' ? i18n.pick('Gospodarze', 'Home') : i18n.pick('Goście', 'Away')) + ')'"
+    (closeOut)="teamBrowserSide.set(null)"
+    (teamSelected)="pickTeamFromBrowser($event)"
+  />
 }
+

@@ -1,0 +1,293 @@
+<div class="spoda-modal-overlay tpm-overlay" (click)="closeOut.emit()">
+  <section
+    class="spoda-modal-card tpm-dialog animate-in"
+    [class.tpm-dialog--single]="mode() === 'single'"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tpmModalTitle"
+    (click)="$event.stopPropagation()"
+  >
+    <!-- NAGŁÓWEK -->
+    <div class="spoda-modal-header tpm-header">
+      <div class="tpm-title-wrap">
+        <h3 id="tpmModalTitle">
+          <app-spoda-icon name="shield" [size]="18" />
+          <span>{{ resolvedTitle() }}</span>
+        </h3>
+        @if (mode() === 'multi') {
+          <span class="spoda-badge tpm-header-badge" [class.spoda-badge--active]="selectedCount() > 0">
+            {{ selectedCount() }}@if (maxSelected() !== null) { / {{ maxSelected() }}}
+          </span>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="btn btn--icon tpm-close-btn"
+        (click)="closeOut.emit()"
+        [attr.aria-label]="i18n.t('common.close')"
+      >
+        <app-spoda-icon name="x" [size]="16" />
+      </button>
+    </div>
+
+    <!-- STICKY FILTRY -->
+    <div class="tpm-toolbar">
+      <div
+        class="tpm-categories"
+        role="tablist"
+        [attr.aria-label]="i18n.pick('Kategoria drużyny', 'Team category')"
+      >
+        @for (cat of categoryOptions(); track cat.value) {
+          <button
+            type="button"
+            role="tab"
+            class="tpm-cat-pill"
+            [class.active]="selectedCategory() === cat.value && !(mode() === 'multi' && showOnlySelected())"
+            [attr.aria-selected]="selectedCategory() === cat.value && !(mode() === 'multi' && showOnlySelected())"
+            (click)="setCategory(cat.value)"
+          >
+            <span>{{ cat.label }}</span>
+            <span class="tpm-cat-count">{{ cat.count }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="tpm-controls" [class.tpm-controls--no-country]="!showCountryFilter()">
+        <div class="tpm-search-wrap">
+          <svg
+            class="tpm-search-icon"
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="text"
+            class="spoda-control tpm-search-input"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="setSearchQuery($event)"
+            [placeholder]="i18n.pick('Szukaj drużyny...', 'Search team...')"
+            [attr.aria-label]="i18n.pick('Szukaj drużyny po nazwie', 'Search team by name')"
+          />
+          @if (searchQuery().trim().length > 0) {
+            <button
+              type="button"
+              class="tpm-clear-input-btn"
+              (click)="setSearchQuery('')"
+              [attr.aria-label]="i18n.pick('Wyczyść wyszukiwanie', 'Clear search')"
+            >
+              ×
+            </button>
+          }
+        </div>
+
+        <select
+          class="spoda-control tpm-select tpm-select--continent"
+          [ngModel]="selectedContinent()"
+          (ngModelChange)="setContinent($event)"
+          [disabled]="mode() === 'multi' && showOnlySelected()"
+          [attr.aria-label]="i18n.pick('Filtruj po kontynencie', 'Filter by continent')"
+        >
+          <option value="ALL">{{ i18n.pick('Wszystkie kontynenty', 'All continents') }}</option>
+          @for (cont of continentOptions(); track cont.value) {
+            <option [value]="cont.value">{{ cont.label }} ({{ cont.count }})</option>
+          }
+        </select>
+
+        @if (showCountryFilter()) {
+          <select
+            class="spoda-control tpm-select tpm-select--country"
+            [ngModel]="selectedCountry()"
+            (ngModelChange)="setCountry($event)"
+            [disabled]="mode() === 'multi' && showOnlySelected()"
+            [attr.aria-label]="i18n.pick('Filtruj po kraju', 'Filter by country')"
+          >
+            <option value="ALL">{{ i18n.pick('Wszystkie kraje', 'All countries') }}</option>
+            @for (c of countryOptions().countries; track c.key) {
+              <option [value]="c.key">{{ c.label }} ({{ c.count }})</option>
+            }
+            @if (countryOptions().noCountryCount > 0) {
+              <option [value]="noCountryFilterValue">
+                {{ i18n.pick('Inne / bez kraju', 'Other / no country') }} ({{ countryOptions().noCountryCount }})
+              </option>
+            }
+          </select>
+        }
+      </div>
+
+      @if (mode() === 'multi' || hasActiveFilters() || isLimitReached()) {
+        <div class="tpm-meta-bar">
+          <div class="tpm-meta-left">
+            @if (mode() === 'multi') {
+              <button
+                type="button"
+                class="tpm-selected-toggle"
+                [class.active]="showOnlySelected()"
+                (click)="toggleShowOnlySelected()"
+              >
+                <span class="tpm-toggle-box" aria-hidden="true">
+                  @if (showOnlySelected()) {
+                    <app-spoda-icon name="check" [size]="11" />
+                  }
+                </span>
+                <span>{{ i18n.pick('Wybrane', 'Selected') }} ({{ selectedCount() }})</span>
+              </button>
+            }
+
+            @if (isLimitReached() && maxSelected() !== null) {
+              <span class="tpm-limit-hint">
+                {{
+                  i18n.pick(
+                    'Limit ' + maxSelected() + '/' + maxSelected() + ' — odznacz drużynę, aby wybrać inną',
+                    'Limit ' + maxSelected() + '/' + maxSelected() + ' — uncheck a team to pick another'
+                  )
+                }}
+              </span>
+            }
+          </div>
+
+          <div class="tpm-meta-right">
+            <span class="tpm-results-count">
+              {{ filteredTeams().length }} {{ i18n.pick('poz.', 'items') }}
+            </span>
+            @if (hasActiveFilters() || (mode() === 'multi' && showOnlySelected())) {
+              <button
+                type="button"
+                class="tpm-reset-btn"
+                (click)="resetFilters()"
+              >
+                {{ i18n.pick('Wyczyść filtry', 'Clear filters') }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- SIATKA DRUŻYN -->
+    <div class="tpm-grid-scroll">
+      @if (filteredTeams().length === 0) {
+        <div class="tpm-empty">
+          <app-spoda-icon name="shield" [size]="24" />
+          <strong>
+            {{
+              mode() === 'multi' && showOnlySelected()
+                ? i18n.pick('Brak zaznaczonych drużyn', 'No teams selected yet')
+                : i18n.pick('Brak drużyn spełniających wybrane kryteria', 'No teams match the selected filters')
+            }}
+          </strong>
+          @if (hasActiveFilters() || (mode() === 'multi' && showOnlySelected())) {
+            <button type="button" class="btn btn--secondary btn--sm" (click)="resetFilters()">
+              {{ i18n.pick('Pokaż wszystkie drużyny', 'Show all teams') }}
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="tpm-grid">
+          @for (t of visibleTeams(); track t.id || $index) {
+            @let selected = isSelected(t);
+            @let disabled = isTileDisabled(t);
+            <button
+              type="button"
+              class="tpm-tile"
+              [class.tpm-tile--selected]="mode() === 'multi' && selected"
+              [class.tpm-tile--disabled]="disabled"
+              [attr.role]="mode() === 'multi' ? 'checkbox' : null"
+              [attr.aria-checked]="mode() === 'multi' ? selected : null"
+              [disabled]="disabled"
+              (click)="onTileClick(t)"
+            >
+              <div class="tpm-tile-top">
+                <div class="tpm-tile-crest">
+                  <app-team-crest
+                    [team]="t"
+                    [teamName]="getDisplayName(t)"
+                    [size]="30"
+                  />
+                </div>
+
+                <div class="tpm-tile-badges">
+                  <span class="tpm-ovr-badge" [title]="i18n.pick('Ocena ogólna (OVR)', 'Overall rating (OVR)')">
+                    {{ getOvrDisplay(t) }}
+                  </span>
+
+                  @if (mode() === 'multi') {
+                    <span class="tpm-checkbox" [class.checked]="selected" aria-hidden="true">
+                      @if (selected) {
+                        <app-spoda-icon name="check" [size]="12" />
+                      }
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="tpm-tile-body">
+                <strong class="tpm-tile-name">{{ getDisplayName(t) }}</strong>
+                @if (getSubLabel(t); as subLabel) {
+                  <span class="tpm-tile-sub">{{ subLabel }}</span>
+                }
+              </div>
+            </button>
+          }
+
+          @if (hasMoreTeams()) {
+            <div class="tpm-load-more">
+              <button type="button" class="btn btn--secondary btn--sm" (click)="showMore()">
+                {{
+                  i18n.pick(
+                    'Pokaż więcej (+' + (remainingTeamsCount() > PAGE_SIZE ? PAGE_SIZE : remainingTeamsCount()) + ' z ' + remainingTeamsCount() + ')',
+                    'Show more (+' + (remainingTeamsCount() > PAGE_SIZE ? PAGE_SIZE : remainingTeamsCount()) + ' of ' + remainingTeamsCount() + ')'
+                  )
+                }}
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- STOPKA (WYŁĄCZNIE TRYB MULTI) -->
+    @if (mode() === 'multi') {
+      <div class="spoda-modal-footer tpm-footer">
+        <div class="tpm-footer-info">
+          <span class="tpm-footer-count">
+            {{ i18n.pick('Wybrano:', 'Selected:') }}
+            <strong>{{ selectedCount() }}@if (maxSelected() !== null) { / {{ maxSelected() }}}</strong>
+          </span>
+
+          @if (selectedCount() > 0) {
+            <button type="button" class="tpm-clear-sel-btn" (click)="clearSelection()">
+              {{ i18n.pick('Odznacz wszystko', 'Clear all') }}
+            </button>
+          }
+        </div>
+
+        <div class="tpm-footer-actions">
+          <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
+            {{ i18n.t('common.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn--primary btn--sm"
+            (click)="confirmSelection()"
+          >
+            <app-spoda-icon name="check" [size]="14" />
+            <span>{{ i18n.pick('Zastosuj', 'Apply') }} ({{ selectedCount() }})</span>
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+</div>

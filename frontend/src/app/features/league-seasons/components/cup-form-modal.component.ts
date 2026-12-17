@@ -26,15 +26,7 @@ import {
   Season,
 } from '../../../core/models/season.model';
 import { League, LeagueMatchFormat } from '../../../core/models/league.model';
-import {
-  TEAM_NO_COUNTRY_FILTER,
-  TeamCategoryFilter,
-  extractTeamCountryFilterOptions,
-  getTeamCategoryFilterOptions,
-  getTeamCountryLabel,
-  matchesTeamFilters,
-  matchesTeamSearch,
-} from '../../../core/models/team.model';
+import { Team, matchesTeamSearch } from '../../../core/models/team.model';
 import { Player } from '../../../core/models/player.model';
 import { AdminService } from '../../../core/services/admin.service';
 import { CommonService } from '../../../core/services/common.service';
@@ -47,12 +39,14 @@ import { ToastService } from '../../../core/services/toast.service';
 import { SpodaIconComponent } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { PlayerPickerPanelComponent } from '../../../shared/components/player-picker-panel/player-picker-panel.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
+
 import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
 import {
   CupQualificationPlan,
   computeCupQualificationPlan,
   distributeParticipantsIntoGroups,
 } from '../../../shared/utils/cup-qualification.util';
+import { TeamPickerModalComponent } from '../../../shared/components/team-picker-modal/team-picker-modal';
 
 export interface CupPresetDefinition {
   id: string;
@@ -197,7 +191,15 @@ interface ImportedPlayerCandidate {
 @Component({
   selector: 'app-cup-form-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaIconComponent, PlayerPickerPanelComponent, TeamCrestComponent, InfoTooltipComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    SpodaIconComponent,
+    PlayerPickerPanelComponent,
+    TeamCrestComponent,
+    TeamPickerModalComponent,
+    InfoTooltipComponent,
+  ],
   templateUrl: './cup-form-modal.component.html',
   styleUrls: ['./cup-form-modal.component.scss'],
 })
@@ -423,11 +425,8 @@ export class CupFormModalComponent implements OnInit {
   candidateMetricsByPlayerId = signal<Record<string, ImportedPlayerCandidate>>({});
   draggedPairingPlayerId = signal<string | null>(null);
   dragOverPairingPlayerId = signal<string | null>(null);
-  poolTeamSearchQuery = signal('');
-  poolTeamCategory = signal<TeamCategoryFilter>('ALL');
-  poolTeamCountry = signal<string>('ALL');
-  showPoolTeamDropdown = signal(false);
-  readonly noCountryFilterValue = TEAM_NO_COUNTRY_FILTER;
+  showTeamPickerModal = signal(false);
+  private teamPickerEscGuard = false;
   pendingPairPlayerIds = signal<string[]>([]);
   activePlayerPickerEntryId = signal<string | null>(null);
   pickerRefreshTrigger = signal(0);
@@ -529,8 +528,8 @@ export class CupFormModalComponent implements OnInit {
       const mainBracketTies =
         bracketTeams >= 2
           ? Math.max(0, bracketTeams - 2) * legMult +
-            finalLegs +
-            (k > 2 && this.thirdPlaceMatch() && bracketTeams >= 4 ? legMult : 0)
+          finalLegs +
+          (k > 2 && this.thirdPlaceMatch() && bracketTeams >= 4 ? legMult : 0)
           : 0;
       const knockoutMatches = playoffMatches + mainBracketTies;
       return {
@@ -608,6 +607,17 @@ export class CupFormModalComponent implements OnInit {
       if (e.teamId) ids.add(e.teamId);
     }
     return ids;
+  });
+
+  readonly selectedPoolTeamIds = computed<string[]>(() =>
+    Array.from(this.addedTeamIds()),
+  );
+
+  readonly maxSelectablePoolTeams = computed<number | null>(() => {
+    const target = this.targetParticipantsCount();
+    if (target === null) return null;
+    const customEntriesCount = this.poolEntries().filter((e) => !e.teamId).length;
+    return Math.max(0, target - customEntriesCount);
   });
 
   readonly assignedPlayerIds = computed<Set<string>>(() => {
@@ -858,34 +868,6 @@ export class CupFormModalComponent implements OnInit {
     });
   });
 
-  readonly poolTeamCategoryOptions = computed(() =>
-    getTeamCategoryFilterOptions(this.i18n.lang()),
-  );
-
-  readonly poolTeamCountryOptions = computed(() =>
-    extractTeamCountryFilterOptions(this.sortedTeams(), this.i18n.lang(), this.poolTeamCategory()),
-  );
-
-  readonly isPoolTeamFilterActive = computed(
-    () => this.poolTeamCategory() !== 'ALL' || this.poolTeamCountry() !== 'ALL',
-  );
-
-  readonly filteredPoolTeams = computed(() => {
-    const q = this.normalizeLookup(this.poolTeamSearchQuery());
-    const category = this.poolTeamCategory();
-    const country = this.poolTeamCountry();
-    const aliases = this.leagueTeamAliases();
-    const limit = q || this.isPoolTeamFilterActive() ? 50 : 40;
-    const result: any[] = [];
-    for (const t of this.sortedTeams()) {
-      if (matchesTeamFilters(t, category, country) && matchesTeamSearch(t, q, aliases[t.id])) {
-        result.push(t);
-        if (result.length >= limit) break;
-      }
-    }
-    return result;
-  });
-
   ngOnInit(): void {
     const lid = this.leagueId();
     this.adminService.getTeams().subscribe((t) => this.allTeams.set(t || []));
@@ -914,6 +896,9 @@ export class CupFormModalComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    if (this.showTeamPickerModal() || this.teamPickerEscGuard) {
+      return;
+    }
     this.closeOut.emit();
   }
 
@@ -938,13 +923,13 @@ export class CupFormModalComponent implements OnInit {
       this.toast.show(
         this.isTwoVsTwoParticipants()
           ? this.i18n.pick(
-              'Wybierz parzystą liczbę graczy (min. 4) przed przejściem dalej.',
-              'Select an even number of players (min. 4) before continuing.',
-            )
+            'Wybierz parzystą liczbę graczy (min. 4) przed przejściem dalej.',
+            'Select an even number of players (min. 4) before continuing.',
+          )
           : this.i18n.pick(
-              'Uzupełnij pulę uczestników (min. 2) przed przejściem dalej.',
-              'Complete participant pool (min. 2) before continuing.',
-            ),
+            'Uzupełnij pulę uczestników (min. 2) przed przejściem dalej.',
+            'Complete participant pool (min. 2) before continuing.',
+          ),
         'error',
       );
       return;
@@ -1363,6 +1348,7 @@ export class CupFormModalComponent implements OnInit {
       if (!confirmed) return;
       this.clearPool();
     }
+    this.showTeamPickerModal.set(false);
     this.bracketMode.set(mode);
     this.playerTableEnabled.set(mode === 'CLUB_TEAMS');
     this.pendingPairPlayerIds.set([]);
@@ -1515,51 +1501,101 @@ export class CupFormModalComponent implements OnInit {
     return true;
   }
 
-  isTeamAlreadyAdded(teamId: string | null | undefined): boolean {
-    return Boolean(teamId && this.addedTeamIds().has(teamId));
+  openTeamPickerModal(): void {
+    if (this.isStructureLocked()) return;
+    this.showTeamPickerModal.set(true);
   }
 
-  setPoolTeamCategory(category: TeamCategoryFilter): void {
-    this.poolTeamCategory.set(category);
-    const currentCountry = this.poolTeamCountry();
-    if (currentCountry === 'ALL') return;
-    const opts = this.poolTeamCountryOptions();
-    if (currentCountry === TEAM_NO_COUNTRY_FILTER) {
-      if (opts.noCountryCount === 0) this.poolTeamCountry.set('ALL');
-    } else if (!opts.countries.some((c) => c.key === currentCountry)) {
-      this.poolTeamCountry.set('ALL');
+  onTeamPickerClosed(): void {
+    this.teamPickerEscGuard = true;
+    this.showTeamPickerModal.set(false);
+    queueMicrotask(() => {
+      this.teamPickerEscGuard = false;
+    });
+  }
+
+  onTeamPickerSelectionConfirmed(selectedTeams: Team[]): void {
+    this.onTeamPickerClosed();
+    if (this.isStructureLocked() || this.bracketMode() !== 'CLUB_TEAMS') return;
+
+    const selectedById = new Map<string, Team>();
+    for (const t of selectedTeams) {
+      if (t?.id) selectedById.set(t.id, t);
     }
-  }
+    const selectedIdSet = new Set(selectedById.keys());
+    const aliases = this.leagueTeamAliases();
+    const currentEntries = this.poolEntries();
+    const customCount = currentEntries.filter((e) => !e.teamId).length;
+    const target = this.targetParticipantsCount();
+    const maxTeamsAllowed = target !== null ? Math.max(0, target - customCount) : Number.MAX_SAFE_INTEGER;
 
-  resetPoolTeamFilters(): void {
-    this.poolTeamCategory.set('ALL');
-    this.poolTeamCountry.set('ALL');
-    this.poolTeamSearchQuery.set('');
-    this.showPoolTeamDropdown.set(false);
-  }
+    const nextEntries: CupEntry[] = [];
+    const keptTeamIds = new Set<string>();
+    const removedEntryIds = new Set<string>();
 
-  getTeamCountryDisplay(team: any): string {
-    return getTeamCountryLabel(team, this.i18n.lang());
-  }
-
-  selectPoolTeam(team: any): void {
-    if (!team?.id || this.isTeamAlreadyAdded(team.id)) return;
-    if (!this.assertCanAddToPool(1)) return;
-
-    const entry: CupEntry = {
-      entryId: this.generateEntryId(),
-      teamId: team.id,
-      displayName: this.resolveTeamLabel(team, this.leagueTeamAliases()),
-      playerIds: [],
-      seed: null,
-      groupOrder: this.poolEntries().length + 1,
-    };
-
-    this.poolEntries.update((list) => [...list, entry]);
-    if (!this.isPoolTeamFilterActive()) {
-      this.poolTeamSearchQuery.set('');
-      this.showPoolTeamDropdown.set(false);
+    for (const entry of currentEntries) {
+      if (!entry.teamId) {
+        nextEntries.push(entry);
+      } else if (selectedIdSet.has(entry.teamId)) {
+        nextEntries.push(entry);
+        keptTeamIds.add(entry.teamId);
+      } else {
+        removedEntryIds.add(entry.entryId);
+      }
     }
+
+    let addedCount = 0;
+    let currentTeamCount = keptTeamIds.size;
+    for (const t of selectedTeams) {
+      if (!t?.id || keptTeamIds.has(t.id)) continue;
+      if (currentTeamCount >= maxTeamsAllowed) break;
+      nextEntries.push({
+        entryId: this.generateEntryId(),
+        teamId: t.id,
+        displayName: this.resolveTeamLabel(t, aliases),
+        playerIds: [],
+        seed: null,
+        groupOrder: nextEntries.length + 1,
+      });
+      keptTeamIds.add(t.id);
+      currentTeamCount++;
+      addedCount++;
+    }
+
+    if (addedCount === 0 && removedEntryIds.size === 0) return;
+
+    const reordered = nextEntries.map((e, idx) => ({ ...e, groupOrder: idx + 1 }));
+    this.poolEntries.set(reordered);
+
+    if (removedEntryIds.size > 0) {
+      this.cupGroups.update((groups) =>
+        groups.map((g) => ({
+          ...g,
+          entries: g.entries.filter((e) => !removedEntryIds.has(e.entryId)),
+        })),
+      );
+      this.manualPairs.update((pairs) =>
+        pairs.map((p) => ({
+          home: removedEntryIds.has(p.home) ? '' : p.home,
+          away: removedEntryIds.has(p.away) ? '' : p.away,
+        })),
+      );
+      this.potByEntryId.update((map) => {
+        const next = { ...map };
+        for (const id of removedEntryIds) {
+          delete next[id];
+        }
+        return next;
+      });
+      this.refreshUnmatchedRows();
+    }
+
+    this.toast.show(
+      this.i18n.pick(
+        `Zaktualizowano pulę drużyn (${reordered.length}).`,
+        `Updated team pool (${reordered.length}).`,
+      ),
+    );
   }
 
   onPoolPlayerSingleClick(player: { id: string; alias: string }): void {
@@ -1758,11 +1794,11 @@ export class CupFormModalComponent implements OnInit {
                   : 0;
               const winPct = r['winPercentage'] != null || r['winRate'] != null
                 ? (() => {
-                    const rawPct = Number(r['winPercentage'] ?? r['winRate'] ?? 0);
-                    return rawPct > 0 && rawPct <= 1
-                      ? Number((rawPct * 100).toFixed(1))
-                      : Number(rawPct.toFixed(1));
-                  })()
+                  const rawPct = Number(r['winPercentage'] ?? r['winRate'] ?? 0);
+                  return rawPct > 0 && rawPct <= 1
+                    ? Number((rawPct * 100).toFixed(1))
+                    : Number(rawPct.toFixed(1));
+                })()
                 : matchesPlayed > 0
                   ? Number(((wins / matchesPlayed) * 100).toFixed(1))
                   : 0;

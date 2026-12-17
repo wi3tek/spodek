@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import pl.backend.spodek.model.Continent;
 import pl.backend.spodek.model.LeagueMatchFormat;
 
 import java.math.BigDecimal;
@@ -327,6 +328,7 @@ public final class RestDtos {
             @Size(max = 80) String country,
             @Size(max = 80) String countryPl,
             @Size(max = 80) String countryEn,
+            Continent continent,
             @Size(max = 1024) String logoUrl,
             @Min(1) @Max(99) Integer attackRating,
             @Min(1) @Max(99) Integer midfieldRating,
@@ -358,6 +360,7 @@ public final class RestDtos {
             @Size(max = 80) String country,
             @Size(max = 80) String countryPl,
             @Size(max = 80) String countryEn,
+            Continent continent,
             @Size(max = 1024) String logoUrl,
             @Min(1) @Max(10) Integer attackScale,
             @Min(1) @Max(10) Integer midfieldScale,
@@ -375,6 +378,7 @@ public final class RestDtos {
             String country,
             String countryPl,
             String countryEn,
+            Continent continent,
             String logoUrl,
             Integer attackRating,
             Integer midfieldRating,

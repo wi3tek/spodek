@@ -17,6 +17,8 @@ export function normalizePlayerAvatarShape(raw: string | null | undefined): Play
 export class CommonService {
   private readonly unsafeUrlChars = /[\s"'()<>\\`]/;
   private readonly failedImageUrls = new Set<string>();
+  public readonly defaultLogoUrl = '/logo.png';
+  public readonly defaultTeamCrestUrl = '/logos/light/9999751.png';
   public readonly useTeamShield = signal<boolean>(false);
   public readonly cupEnabled = signal<boolean>(false);
   public readonly playerAvatarShape = signal<PlayerAvatarShape>('HEXAGON');
@@ -59,9 +61,12 @@ export class CommonService {
     }
     const rawAsset = assetId !== null && assetId !== undefined ? String(assetId).trim() : '';
     if (/^[1-9]\d*$/.test(rawAsset)) {
-      return `/logos/light/${rawAsset}.png`;
+      const localPath = `/logos/light/${rawAsset}.png`;
+      if (!this.failedImageUrls.has(localPath)) {
+        return localPath;
+      }
     }
-    return '/logo.png';
+    return this.defaultTeamCrestUrl;
   }
 
   getSafeCssBackground(url: string | null | undefined): string | null {
@@ -98,7 +103,7 @@ export class CommonService {
     return !window.matchMedia('(pointer: coarse)').matches;
   }
 
-  onImageError(event: Event) {
+  onImageError(event: Event, fallbackUrl = this.defaultLogoUrl) {
     const img = event.target as HTMLImageElement;
     const brokenSrc = img.getAttribute('src') || img.src || '';
     if (img.dataset['proxyTried'] !== '1') {
@@ -109,11 +114,16 @@ export class CommonService {
         return;
       }
     }
-    if (brokenSrc && !brokenSrc.includes('/logo.png') && !brokenSrc.includes('/public/media/image')) {
+    if (
+      brokenSrc &&
+      !brokenSrc.includes(fallbackUrl) &&
+      !brokenSrc.includes(this.defaultLogoUrl) &&
+      !brokenSrc.includes('/public/media/image')
+    ) {
       this.failedImageUrls.add(brokenSrc.trim());
     }
-    if (!img.src.includes('/logo.png')) {
-      img.src = '/logo.png';
+    if (!img.src.includes(fallbackUrl)) {
+      img.src = fallbackUrl;
     }
   }
 }
