@@ -4705,4 +4705,4 @@ export class CupFormModalComponent implements OnInit {
       manualPairs: this.manualPairs(),
     });
   }
-}y
+}
