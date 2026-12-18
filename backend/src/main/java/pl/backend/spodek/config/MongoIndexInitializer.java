@@ -365,23 +365,39 @@ public class MongoIndexInitializer implements CommandLineRunner {
     }
 
     private boolean backfillRatingHistoryMatchFormats() {
-        Query missingFormatQuery = new Query(new Criteria().orOperator(
-                Criteria.where("matchFormat").exists(false),
-                Criteria.where("matchFormat").is(null),
-                Criteria.where("matchFormat").is("")
-        ));
-        boolean needsRecalc = mongoTemplate.exists(missingFormatQuery, pl.backend.spodek.model.PlayerRatingHistory.class);
-        if (!needsRecalc) {
+        List<League> leagues = leagueRepository.findAll();
+        List<String> existingLeagueIds = leagues.stream()
+                .map(League::getId)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        if (existingLeagueIds.isEmpty()) {
             return false;
         }
-        List<League> leagues = leagueRepository.findAll();
-        for (League league : leagues) {
-            if (league.getId() != null) {
-                ratingHistoryService.recalculateFullLeagueHistory(league.getId());
-            }
+
+        Query missingFormatQuery = new Query(new Criteria().andOperator(
+                Criteria.where("leagueId").in(existingLeagueIds),
+                new Criteria().orOperator(
+                        Criteria.where("matchFormat").exists(false),
+                        Criteria.where("matchFormat").is(null),
+                        Criteria.where("matchFormat").is("")
+                )
+        ));
+
+        List<String> affectedLeagueIds = mongoTemplate.findDistinct(
+                missingFormatQuery,
+                "leagueId",
+                PlayerRatingHistory.class,
+                String.class
+        );
+        if (affectedLeagueIds.isEmpty()) {
+            return false;
         }
-        log.info(">>> Przeliczono historię ELO per format dla {} lig", leagues.size());
-        return true;
+
+        for (String leagueId : affectedLeagueIds) {
+            ratingHistoryService.recalculateFullLeagueHistory(leagueId);
+        }
+        log.info(">>> Przeliczono historię ELO per format dla {} lig", affectedLeagueIds.size());
+        return affectedLeagueIds.size() == existingLeagueIds.size();
     }
 
     private void migrateToEloV2IfNeeded(boolean alreadyRecalculatedAll) {
