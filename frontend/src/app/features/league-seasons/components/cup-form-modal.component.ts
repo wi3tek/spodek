@@ -175,6 +175,7 @@ interface UnmatchedCsvRow {
 type CupWizardStep = 'basics' | 'pool' | 'pairing' | 'rules' | 'allocation';
 type CupAllocationMethod = 'MANUAL' | 'RANDOM' | 'POTS';
 type CupPotSortCriterion = 'ELO' | 'WIN_RATIO' | 'SEASON_RANK';
+type CupPotEloFormatSource = 'AUTO' | 'TWO_VS_TWO' | 'ONE_VS_ONE';
 type PlayerImportSource = 'LEAGUE' | 'SEASON' | 'CUP';
 
 interface ImportedPlayerCandidate {
@@ -471,6 +472,7 @@ export class CupFormModalComponent implements OnInit {
   // KROK 4: Metoda przydziału, Drag & Drop oraz koszyki
   allocationMethod = signal<CupAllocationMethod>('MANUAL');
   potSortCriterion = signal<CupPotSortCriterion>('ELO');
+  potEloFormatSource = signal<CupPotEloFormatSource>('AUTO');
   potWinRatioSource = signal<string>('GLOBAL');
   potRankSourceId = signal<string>('');
   potMetricByEntryId = signal<Record<string, PotEntryMetricDisplay>>({});
@@ -489,7 +491,7 @@ export class CupFormModalComponent implements OnInit {
   drawWarning = signal<string | null>(null);
   liveDrawPending = signal(false);
   playerEloById = signal<Record<string, number>>({});
-  private playerEloLoadedFormat = signal<LeagueMatchFormat | null>(null);
+  private eloCacheByFormat: Partial<Record<LeagueMatchFormat, Record<string, number>>> = {};
   loadingEloPots = signal(false);
 
   readonly BYE_VALUE = '__BYE__';
@@ -559,8 +561,8 @@ export class CupFormModalComponent implements OnInit {
       const mainBracketTies =
         bracketTeams >= 2
           ? Math.max(0, bracketTeams - 2) * legMult +
-          finalLegs +
-          (k > 2 && this.thirdPlaceMatch() && bracketTeams >= 4 ? legMult : 0)
+            finalLegs +
+            (k > 2 && this.thirdPlaceMatch() && bracketTeams >= 4 ? legMult : 0)
           : 0;
       const knockoutMatches = playoffMatches + mainBracketTies;
       return {
@@ -776,14 +778,14 @@ export class CupFormModalComponent implements OnInit {
     const isClubs = this.bracketMode() === 'CLUB_TEAMS';
     const teamMap = this.teamByIdMap();
 
-    const getSortKey = (entry: CupEntry): number => {
+    const getSortMeta = (entry: CupEntry): { sortKey: number; hasData: boolean } => {
       const m = metrics[entry.entryId];
-      if (m) return m.sortKey;
+      if (m) return { sortKey: m.sortKey, hasData: m.hasData };
       if (isClubs && entry.teamId) {
         const ovr = Number(teamMap.get(entry.teamId)?.overallRating ?? 0);
-        if (ovr > 0) return -ovr;
+        if (ovr > 0) return { sortKey: -ovr, hasData: true };
       }
-      return Number.MAX_SAFE_INTEGER;
+      return { sortKey: Number.MAX_SAFE_INTEGER, hasData: false };
     };
 
     return Array.from({ length: count }, (_, idx) => {
@@ -791,12 +793,10 @@ export class CupFormModalComponent implements OnInit {
       const entries = pool
         .filter((e) => map[e.entryId] === potNumber)
         .sort((a, b) => {
-          const kA = getSortKey(a);
-          const kB = getSortKey(b);
-          if (kA !== kB) return kA - kB;
-          const ordA = a.groupOrder ?? Number.MAX_SAFE_INTEGER;
-          const ordB = b.groupOrder ?? Number.MAX_SAFE_INTEGER;
-          if (ordA !== ordB) return ordA - ordB;
+          const mA = getSortMeta(a);
+          const mB = getSortMeta(b);
+          if (mA.sortKey !== mB.sortKey) return mA.sortKey - mB.sortKey;
+          if (mA.hasData !== mB.hasData) return mA.hasData ? -1 : 1;
           return (a.displayName || '').localeCompare(b.displayName || '', 'pl', { sensitivity: 'base' });
         });
       return { potNumber, entries };
@@ -1041,13 +1041,13 @@ export class CupFormModalComponent implements OnInit {
       this.toast.show(
         this.isTwoVsTwoParticipants()
           ? this.i18n.pick(
-            'Wybierz parzystą liczbę graczy (min. 4) przed przejściem dalej.',
-            'Select an even number of players (min. 4) before continuing.',
-          )
+              'Wybierz parzystą liczbę graczy (min. 4) przed przejściem dalej.',
+              'Select an even number of players (min. 4) before continuing.',
+            )
           : this.i18n.pick(
-            'Uzupełnij pulę uczestników (min. 2) przed przejściem dalej.',
-            'Complete participant pool (min. 2) before continuing.',
-          ),
+              'Uzupełnij pulę uczestników (min. 2) przed przejściem dalej.',
+              'Complete participant pool (min. 2) before continuing.',
+            ),
         'error',
       );
       return;
@@ -1430,8 +1430,7 @@ export class CupFormModalComponent implements OnInit {
 
     this.cupMatchFormat.set(nextFormat);
     this.pendingPairPlayerIds.set([]);
-    this.playerEloById.set({});
-    this.playerEloLoadedFormat.set(null);
+    this.playerEloById.set(this.eloCacheByFormat[nextFormat] ?? {});
     this.potMetricByEntryId.set({});
     this.potMetricCaption.set(null);
 
@@ -2000,26 +1999,16 @@ export class CupFormModalComponent implements OnInit {
     this.loadingImportCandidates.set(true);
 
     if (source === 'LEAGUE') {
-      const targetFormat = this.cupMatchFormat();
-      this.statsService.getStats(lid, '', false, 'ALL_TIME', null, 'ALL', targetFormat).subscribe({
+      this.statsService.getStats(lid, '', false, 'ALL_TIME', null, 'ALL', 'ALL').subscribe({
         next: (stats) => {
-          const eloMap: Record<string, number> = {};
-          for (const f of stats?.forms ?? []) {
-            if (f.playerId && f.currentElo != null) {
-              eloMap[f.playerId] = Number(f.currentElo);
-            }
-          }
-          if (Object.keys(eloMap).length > 0) {
-            this.playerEloById.set(eloMap);
-            this.playerEloLoadedFormat.set(targetFormat);
-          }
-
-          const tableByPlayerId = new Map<string, { points: number; matchesPlayed: number; winRatio: number; winPercentage: number }>();
+          const tableByPlayerId = new Map<
+            string,
+            { points: number; matchesPlayed: number; winRatio: number; winPercentage: number }
+          >();
           for (const row of stats?.table ?? []) {
             if (!row.playerId) continue;
-            const ratio = row.matchesPlayed > 0
-              ? Number((row.points / row.matchesPlayed).toFixed(2))
-              : 0;
+            const ratio =
+              row.matchesPlayed > 0 ? Number((row.points / row.matchesPlayed).toFixed(2)) : 0;
             tableByPlayerId.set(row.playerId, {
               points: row.points,
               matchesPlayed: row.matchesPlayed,
@@ -2103,11 +2092,11 @@ export class CupFormModalComponent implements OnInit {
               const winPct =
                 r['winPercentage'] != null || r['winRate'] != null
                   ? (() => {
-                    const rawPct = Number(r['winPercentage'] ?? r['winRate'] ?? 0);
-                    return rawPct > 0 && rawPct <= 1
-                      ? Number((rawPct * 100).toFixed(1))
-                      : Number(rawPct.toFixed(1));
-                  })()
+                      const rawPct = Number(r['winPercentage'] ?? r['winRate'] ?? 0);
+                      return rawPct > 0 && rawPct <= 1
+                        ? Number((rawPct * 100).toFixed(1))
+                        : Number(rawPct.toFixed(1));
+                    })()
                   : matchesPlayed > 0
                     ? Number(((wins / matchesPlayed) * 100).toFixed(1))
                     : 0;
@@ -2467,7 +2456,8 @@ export class CupFormModalComponent implements OnInit {
     const players = [...this.selectedSinglePlayerIds()];
     if (players.length < 4 || players.length % 2 !== 0) return;
 
-    this.ensurePlayerEloLoaded((eloMap) => {
+    this.resolvePlayerEloMap('TWO_VS_TWO', players, (eloMap) => {
+      this.playerEloById.set(eloMap);
       const sorted = [...players].sort((a, b) => (eloMap[b] ?? 1000) - (eloMap[a] ?? 1000));
       const half = sorted.length / 2;
       const strongBucket = sorted.slice(0, half);
@@ -2596,7 +2586,8 @@ export class CupFormModalComponent implements OnInit {
       return;
     }
 
-    this.ensurePlayerEloLoaded((eloMap) => {
+    const poolPlayerIds = this.poolEntries().flatMap((e) => e.playerIds ?? []);
+    this.resolvePlayerEloMap('AUTO', poolPlayerIds, (eloMap, resolvedFormat) => {
       const getEntryElo = (entry: CupEntry): number => {
         const ids = entry.playerIds ?? [];
         if (ids.length === 0) return 0;
@@ -2611,8 +2602,12 @@ export class CupFormModalComponent implements OnInit {
           })
           .map((e, idx) => ({ ...e, groupOrder: idx + 1 })),
       );
+      const fmtLabel = resolvedFormat === 'ONE_VS_ONE' ? '1v1' : '2v2';
       this.toast.show(
-        this.i18n.pick('Rozstawiono uczestników wg rankingu ELO.', 'Seeded participants by ELO rating.'),
+        this.i18n.pick(
+          `Rozstawiono uczestników wg rankingu ELO (${fmtLabel}).`,
+          `Seeded participants by ELO rating (${fmtLabel}).`,
+        ),
       );
     });
   }
@@ -3020,10 +3015,15 @@ export class CupFormModalComponent implements OnInit {
     const criterion = this.potSortCriterion();
 
     if (criterion === 'ELO') {
-      this.ensurePlayerEloLoaded((eloMap) => {
-        this.assignPotsFromEloMap(eloMap);
-        onComplete?.();
-      });
+      const poolPlayerIds = all.flatMap((e) => e.playerIds ?? []);
+      this.resolvePlayerEloMap(
+        this.potEloFormatSource(),
+        poolPlayerIds,
+        (eloMap, resolvedFormat, usedFallback) => {
+          this.assignPotsFromEloMap(eloMap, resolvedFormat, usedFallback);
+          onComplete?.();
+        },
+      );
       return;
     }
 
@@ -3035,10 +3035,54 @@ export class CupFormModalComponent implements OnInit {
     this.loadSeasonRankMapAndAssignPots(onComplete);
   }
 
-  private ensurePlayerEloLoaded(onReady: (eloMap: Record<string, number>) => void): void {
-    const targetFormat = this.cupMatchFormat();
-    const cached = this.playerEloById();
-    if (this.playerEloLoadedFormat() === targetFormat && Object.keys(cached).length > 0) {
+  private resolvePlayerEloMap(
+    source: CupPotEloFormatSource,
+    relevantPlayerIds: string[],
+    onReady: (
+      eloMap: Record<string, number>,
+      resolvedFormat: LeagueMatchFormat,
+      usedFallback: boolean,
+    ) => void,
+  ): void {
+    if (source === 'TWO_VS_TWO' || source === 'ONE_VS_ONE') {
+      this.fetchEloForFormat(source, (eloMap) => {
+        onReady(eloMap, source, false);
+      });
+      return;
+    }
+
+    // AUTO: najpierw format pucharu; jeśli żaden uczestnik nie ma w nim historii, dociągnij drugi format
+    const primary: LeagueMatchFormat =
+      this.cupMatchFormat() === 'ONE_VS_ONE' ? 'ONE_VS_ONE' : 'TWO_VS_TWO';
+    const fallback: LeagueMatchFormat = primary === 'ONE_VS_ONE' ? 'TWO_VS_TWO' : 'ONE_VS_ONE';
+
+    const hasRelevantData = (map: Record<string, number>): boolean => {
+      if (relevantPlayerIds.length === 0) return Object.keys(map).length > 0;
+      return relevantPlayerIds.some((pid) => map[pid] != null);
+    };
+
+    this.fetchEloForFormat(primary, (primaryMap) => {
+      if (hasRelevantData(primaryMap)) {
+        onReady(primaryMap, primary, false);
+        return;
+      }
+
+      this.fetchEloForFormat(fallback, (fallbackMap) => {
+        if (hasRelevantData(fallbackMap)) {
+          onReady(fallbackMap, fallback, true);
+        } else {
+          onReady(primaryMap, primary, false);
+        }
+      });
+    });
+  }
+
+  private fetchEloForFormat(
+    format: LeagueMatchFormat,
+    onReady: (eloMap: Record<string, number>) => void,
+  ): void {
+    const cached = this.eloCacheByFormat[format];
+    if (cached !== undefined) {
       onReady(cached);
       return;
     }
@@ -3046,7 +3090,7 @@ export class CupFormModalComponent implements OnInit {
     const lid = this.leagueId();
     this.loadingEloPots.set(true);
 
-    this.statsService.getEloTimeline(lid, 'ALL', targetFormat).subscribe({
+    this.statsService.getEloTimeline(lid, 'ALL', format).subscribe({
       next: (timeline) => {
         const eloMap: Record<string, number> = {};
         for (const line of timeline?.lines ?? []) {
@@ -3057,13 +3101,15 @@ export class CupFormModalComponent implements OnInit {
             }
           }
         }
-        this.playerEloById.set(eloMap);
-        this.playerEloLoadedFormat.set(targetFormat);
+        this.eloCacheByFormat[format] = eloMap;
+        if (format === this.cupMatchFormat() || Object.keys(this.playerEloById()).length === 0) {
+          this.playerEloById.set(eloMap);
+        }
         this.loadingEloPots.set(false);
         onReady(eloMap);
       },
       error: () => {
-        this.statsService.getStats(lid, '', false, 'ALL_TIME', null, 'ALL', targetFormat).subscribe({
+        this.statsService.getStats(lid, '', false, 'ALL_TIME', null, 'ALL', format).subscribe({
           next: (stats) => {
             const eloMap: Record<string, number> = {};
             for (const form of stats?.forms ?? []) {
@@ -3071,8 +3117,10 @@ export class CupFormModalComponent implements OnInit {
                 eloMap[form.playerId] = Number(form.currentElo);
               }
             }
-            this.playerEloById.set(eloMap);
-            this.playerEloLoadedFormat.set(targetFormat);
+            this.eloCacheByFormat[format] = eloMap;
+            if (format === this.cupMatchFormat() || Object.keys(this.playerEloById()).length === 0) {
+              this.playerEloById.set(eloMap);
+            }
             this.loadingEloPots.set(false);
             onReady(eloMap);
           },
@@ -3089,11 +3137,17 @@ export class CupFormModalComponent implements OnInit {
     });
   }
 
-  private assignPotsFromEloMap(eloMap: Record<string, number>): void {
+  private assignPotsFromEloMap(
+    eloMap: Record<string, number>,
+    resolvedFormat: LeagueMatchFormat,
+    usedFallback: boolean,
+  ): void {
     const all = [...this.poolEntries()];
     if (all.length === 0) return;
 
     const metrics: Record<string, PotEntryMetricDisplay> = {};
+    let withHistoryCount = 0;
+
     for (const entry of all) {
       const ids = entry.playerIds ?? [];
       if (ids.length === 0) {
@@ -3106,6 +3160,7 @@ export class CupFormModalComponent implements OnInit {
         continue;
       }
       const hasAnyHistory = ids.some((pid) => eloMap[pid] != null);
+      if (hasAnyHistory) withHistoryCount++;
       const avgElo = ids.reduce((acc, pid) => acc + (eloMap[pid] ?? 1000), 0) / ids.length;
       const rounded = Math.round(avgElo);
       metrics[entry.entryId] = {
@@ -3125,12 +3180,30 @@ export class CupFormModalComponent implements OnInit {
       return (a.displayName || '').localeCompare(b.displayName || '', 'pl', { sensitivity: 'base' });
     });
 
-    const fmtLabel = this.cupMatchFormat() === 'ONE_VS_ONE' ? '1v1' : '2v2';
-    this.assignSortedEntriesToPots(
-      all,
-      metrics,
-      `${this.i18n.pick('ELO ligowe', 'League ELO')} (${fmtLabel})`,
-    );
+    const fmtLabel = resolvedFormat === 'ONE_VS_ONE' ? '1v1' : '2v2';
+    const caption = usedFallback
+      ? `${this.i18n.pick('ELO ligowe', 'League ELO')} (${fmtLabel})`
+      : `${this.i18n.pick('ELO ligowe', 'League ELO')} (${fmtLabel})`;
+
+    this.assignSortedEntriesToPots(all, metrics, caption);
+
+    if (usedFallback) {
+      const missingFmt = this.cupMatchFormat() === 'ONE_VS_ONE' ? '1v1' : '2v2';
+      this.toast.show(
+        this.i18n.pick(
+          `Brak historii ELO ${missingFmt} — użyto rankingu ELO ${fmtLabel}.`,
+          `No ${missingFmt} ELO history — used ${fmtLabel} ELO instead.`,
+        ),
+      );
+    } else if (withHistoryCount === 0) {
+      this.toast.show(
+        this.i18n.pick(
+          `Brak historii ELO ${fmtLabel} dla wybranych graczy (przypisano bazowe 1000).`,
+          `No ${fmtLabel} ELO history for selected players (default 1000 assigned).`,
+        ),
+        'error',
+      );
+    }
   }
 
   private loadWinRatioMapAndAssignPots(onComplete?: () => void): void {
@@ -3358,7 +3431,6 @@ export class CupFormModalComponent implements OnInit {
           }
         }
 
-        // Gracze niezakwalifikowani (zbyt mało meczów), ale obecni w sezonie — tuż po zakwalifikowanych
         let tailRank = maxRank;
         for (const pid of unrankedRows) {
           if (!rankByPlayer.has(pid)) {
@@ -3417,8 +3489,6 @@ export class CupFormModalComponent implements OnInit {
           hasData: true,
         };
       } else {
-        // Dla par 2v2: jeśli jeden gracz nie grał w sezonie, liczymy jego pozycję jako (maxRank + 1),
-        // żeby nie zawyżać średniej pary kosztem duetów, w których grali obaj.
         const effectiveAvg =
           resolvedRanks.reduce<number>((sum, r) => sum + (r ?? fallbackUnrankedPos), 0) /
           resolvedRanks.length;
@@ -4114,7 +4184,7 @@ export class CupFormModalComponent implements OnInit {
           this.saving.set(false);
           this.error.set(
             err?.error?.message ||
-            this.i18n.pick('Nie udało się zapisać pucharu.', 'Failed to save cup.'),
+              this.i18n.pick('Nie udało się zapisać pucharu.', 'Failed to save cup.'),
           );
         },
       });
@@ -4369,7 +4439,7 @@ export class CupFormModalComponent implements OnInit {
         this.saving.set(false);
         this.error.set(
           err?.error?.message ||
-          this.i18n.pick('Nie udało się zapisać pucharu.', 'Failed to save cup.'),
+            this.i18n.pick('Nie udało się zapisać pucharu.', 'Failed to save cup.'),
         );
       },
     });
@@ -4635,4 +4705,4 @@ export class CupFormModalComponent implements OnInit {
       manualPairs: this.manualPairs(),
     });
   }
-}
+}y
