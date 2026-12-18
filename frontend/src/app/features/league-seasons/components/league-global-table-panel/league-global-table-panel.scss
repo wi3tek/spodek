@@ -195,7 +195,27 @@
       background-color: color-mix(in srgb, #16a34a 5%, var(--card-bg));
     }
 
+    &--compared {
+      td {
+        background-color: color-mix(in srgb, var(--chip-color, var(--beer-gold)) 7%, var(--card-bg));
+      }
+
+      td.col-pos {
+        box-shadow: inset 4px 0 0 var(--chip-color, var(--beer-gold));
+      }
+
+      &:hover td {
+        background-color: color-mix(in srgb, var(--chip-color, var(--beer-gold)) 12%, var(--card-bg));
+      }
+    }
+
     @media (max-width: 559px) {
+      cursor: pointer;
+    }
+  }
+
+  &.elo-selectable tbody tr.global-row {
+    @media (min-width: 560px) {
       cursor: pointer;
     }
   }
@@ -398,37 +418,6 @@ body.theme-dark .elo-main {
   gap: 4px;
 }
 
-.compare-row-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border-radius: 5px;
-  border: 1.5px solid var(--border-color);
-  background: var(--card-bg);
-  color: #ffffff;
-  font-size: 0.68rem;
-  font-weight: 900;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-
-  &:hover {
-    border-color: var(--chip-color, var(--beer-gold));
-  }
-
-  &.selected {
-    background: var(--chip-color, var(--beer-gold));
-    border-color: var(--chip-color, var(--beer-gold));
-  }
-
-  @media (max-width: 559px) {
-    display: none;
-  }
-}
-
 .mobile-compare-dot {
   display: inline-block;
   width: 10px;
@@ -509,7 +498,7 @@ body.theme-dark .elo-main {
   }
 
   .col-actions {
-    width: 60px;
+    width: 38px;
     padding-left: 2px;
     padding-right: 4px;
     text-align: center;
@@ -541,7 +530,13 @@ body.theme-dark .elo-main {
 
 @media (min-width: 560px) {
   .col-actions {
-    width: 60px;
+    width: 38px;
+  }
+}
+
+.desktop-only-hint {
+  @media (max-width: 559px) {
+    display: none;
   }
 }
 

@@ -56,10 +56,14 @@
             [class.active]="hideProvisionalElo()"
             [attr.aria-pressed]="hideProvisionalElo()"
             (click)="toggleHideProvisionalElo()"
-            [title]="i18n.pick('Ukryj graczy ze wstępnym ELO (poniżej 10 meczów w formacie)', 'Hide players with provisional ELO (fewer than 10 matches in format)')"
+            [title]="
+              hideProvisionalElo()
+                ? i18n.pick('Pokaż graczy ze wstępnym ELO (poniżej 10 meczów w formacie)', 'Show players with provisional ELO (fewer than 10 matches in format)')
+                : i18n.pick('Ukryj graczy ze wstępnym ELO (poniżej 10 meczów w formacie)', 'Hide players with provisional ELO (fewer than 10 matches in format)')
+            "
           >
             <app-spoda-icon [name]="hideProvisionalElo() ? 'eye-off' : 'eye'" [size]="14" />
-            <span>{{ i18n.pick('Ukryj wstępne ELO', 'Hide provisional ELO') }}</span>
+            <span>{{ hideProvisionalElo() ? i18n.pick('Pokaż wstępne ELO', 'Show provisional ELO') : i18n.pick('Ukryj wstępne ELO', 'Hide provisional ELO') }}</span>
           </button>
           <app-info-tooltip
             [text]="i18n.pick('ELO wstępne (< 10 meczów w formacie) — w trakcie kalibracji, wynik kolejnego meczu mocniej wpływa na ranking.', 'Provisional ELO (< 10 matches in format) — calibrating, next match result has a stronger impact on rating.')"
@@ -99,7 +103,7 @@
         @if (hiddenPlayersList().length > 0 && activeRawRows().length === hiddenPlayersList().length) {
           {{ i18n.pick('Wszyscy gracze zostali ukryci z widoku tabeli. Kliknij „Ukryci” w prawym górnym rogu, aby ich przywrócić.', 'All players are hidden from this table view. Click “Hidden” in the top-right corner to restore them.') }}
         } @else if (hideProvisionalElo() && activeRawRows().length > 0) {
-          {{ i18n.pick('Brak graczy z potwierdzonym ELO (min. 10 meczów w tym formacie). Wyłącz filtr „Ukryj wstępne ELO”, aby zobaczyć wszystkich.', 'No players with established ELO (min. 10 matches in this format). Disable “Hide provisional ELO” to see everyone.') }}
+          {{ i18n.pick('Brak graczy z potwierdzonym ELO (min. 10 meczów w tym formacie). Kliknij „Pokaż wstępne ELO”, aby zobaczyć wszystkich.', 'No players with established ELO (min. 10 matches in this format). Click “Show provisional ELO” to see everyone.') }}
         } @else {
           {{ i18n.pick('Brak graczy do wyświetlenia w tej lidze.', 'No players to display in this league.') }}
         }
@@ -107,7 +111,7 @@
     </div>
   } @else {
     <div class="global-table-wrap">
-      <table class="global-table">
+      <table class="global-table" [class.elo-selectable]="isEloColumnVisible()">
         <thead>
         <tr>
           <th class="col-pos">{{ i18n.pick('Poz', 'Pos') }}</th>
@@ -193,8 +197,8 @@
           </th>
           <th
             class="col-actions center"
-            [attr.aria-label]="i18n.pick('Porównaj / Akcje', 'Compare / Actions')"
-            [title]="i18n.pick('Porównaj na wykresie ELO / Ukryj gracza', 'Compare on ELO chart / Hide player')"
+            [attr.aria-label]="i18n.pick('Akcje', 'Actions')"
+            [title]="i18n.pick('Ukryj gracza z widoku tabeli', 'Hide player from table view')"
           ></th>
         </tr>
         </thead>
@@ -208,7 +212,9 @@
               class="global-row"
               [class.global-row--live]="isLive"
               [class.global-row--expanded]="isExpanded"
-              (click)="toggleRowExpand(row.playerId)"
+              [class.global-row--compared]="isEloColumnVisible() && isCompared"
+              [style.--chip-color]="isEloColumnVisible() && isCompared ? getPlayerColor(row.playerId) : null"
+              (click)="onRowClick(row.playerId)"
             >
               <td class="col-pos">{{ i + 1 }}</td>
 
@@ -317,25 +323,6 @@
 
               <td class="center col-actions" (click)="$event.stopPropagation()">
                 <div class="row-actions-wrap">
-                  @if (isEloColumnVisible()) {
-                    <button
-                      type="button"
-                      class="compare-row-btn"
-                      [class.selected]="isCompared"
-                      [style.--chip-color]="getPlayerColor(row.playerId)"
-                      [attr.aria-pressed]="isCompared"
-                      (click)="togglePlayerCompare(row.playerId, $event)"
-                      [title]="
-                isCompared
-                  ? i18n.pick('Usuń z wykresu ELO', 'Remove from ELO chart')
-                  : i18n.pick('Porównaj na wykresie ELO', 'Compare on ELO chart')
-              "
-                    >
-                      @if (isCompared) {
-                        <span aria-hidden="true">✓</span>
-                      }
-                    </button>
-                  }
                   <button
                     type="button"
                     class="hide-row-btn"
@@ -440,6 +427,10 @@
       <span><strong>{{ i18n.pick('BZ / BS', 'GF / GA') }}:</strong> {{ i18n.pick('bramki drużyny w meczach gracza', 'team goals in player matches') }}</span>
       <span aria-hidden="true">•</span>
       <span>{{ cutoffFootnote() }}</span>
+      @if (isEloColumnVisible()) {
+        <span aria-hidden="true" class="desktop-only-hint">•</span>
+        <span class="desktop-only-hint">{{ i18n.pick('Kliknij wiersz, aby dodać/usunąć gracza z wykresu ELO', 'Click a row to add/remove a player from the ELO chart') }}</span>
+      }
     </div>
   }
 

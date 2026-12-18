@@ -261,6 +261,21 @@ export class LeagueGlobalTablePanelComponent {
     }
   }
 
+  onRowClick(playerId: string): void {
+    if (typeof window !== 'undefined') {
+      if (window.matchMedia('(max-width: 559px)').matches) {
+        this.toggleRowExpand(playerId);
+        return;
+      }
+      if (window.getSelection()?.toString()) {
+        return;
+      }
+    }
+    if (this.isEloColumnVisible()) {
+      this.togglePlayerCompare(playerId);
+    }
+  }
+
   toggleRowExpand(playerId: string): void {
     this.expandedPlayerId.update((curr) => (curr === playerId ? null : playerId));
   }
