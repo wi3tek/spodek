@@ -51,13 +51,36 @@
         </div>
 
         <!-- Tryb osi Y -->
-        <div class="elo-pill-group" role="group" [attr.aria-label]="i18n.pick('Tryb wykresu', 'Chart mode')">
-          <button type="button" class="elo-pill" [class.active]="chartMode() === 'value'" (click)="setChartMode('value')">
-            {{ i18n.pick('Poziom ELO', 'ELO level') }}
-          </button>
-          <button type="button" class="elo-pill" [class.active]="chartMode() === 'delta'" (click)="setChartMode('delta')">
-            {{ i18n.pick('Zmiana (Δ)', 'Change (Δ)') }}
-          </button>
+        <div class="elo-mode-wrap">
+          <div class="elo-pill-group" role="group" [attr.aria-label]="i18n.pick('Tryb wykresu', 'Chart mode')">
+            <button
+              type="button"
+              class="elo-pill"
+              [class.active]="chartMode() === 'value'"
+              (click)="setChartMode('value')"
+              [title]="i18n.pick('Pokazuje aktualną, bezwzględną wartość rankingu ELO na koniec okresu.', 'Shows the absolute ELO rating at the end of each period.')"
+            >
+              {{ i18n.pick('Poziom ELO', 'ELO level') }}
+            </button>
+            <button
+              type="button"
+              class="elo-pill"
+              [class.active]="chartMode() === 'delta'"
+              (click)="setChartMode('delta')"
+              [title]="i18n.pick('Pokazuje skumulowany przyrost lub spadek ELO od początku wybranego zakresu (0 = poziom startowy).', 'Shows cumulative ELO gain or loss from the start of the selected range (0 = baseline).')"
+            >
+              {{ i18n.pick('Zmiana (Δ)', 'Change (Δ)') }}
+            </button>
+          </div>
+
+          <app-info-tooltip
+            [text]="i18n.pick(
+      'Poziom ELO pokazuje realną wartość rankingu (np. 1120). Zmiana (Δ) pokazuje łączny zysk lub stratę punktów od początku wybranego zakresu (start = 0) — ułatwia porównanie formy niezależnie od poziomu wyjściowego.',
+      'ELO level shows the actual rating (e.g. 1120). Change (Δ) shows cumulative gain or loss from the start of the selected range (baseline = 0), making it easier to compare form regardless of starting rating.'
+    )"
+            [ariaLabel]="i18n.pick('Różnica między Poziomem ELO a Zmianą (Δ)', 'Difference between ELO level and Change (Δ)')"
+            [size]="16"
+          />
         </div>
 
         <!-- Zakres -->

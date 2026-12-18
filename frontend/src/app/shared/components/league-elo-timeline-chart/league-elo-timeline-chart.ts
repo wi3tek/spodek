@@ -22,6 +22,7 @@ import {
 import { I18nService } from '../../../core/services/i18n.service';
 import { GlobalTableEntry } from '../../../core/models/league.model';
 import { ensureLineChartRegistered } from '../../utils/chart-setup';
+import {InfoTooltipComponent} from '../info-tooltip/info-tooltip.component';
 
 ensureLineChartRegistered();
 
@@ -73,7 +74,7 @@ export const ELO_CHART_PALETTE = [
 @Component({
   selector: 'app-league-elo-timeline-chart',
   standalone: true,
-  imports: [CommonModule, SpodaLoaderComponent],
+  imports: [CommonModule, SpodaLoaderComponent,InfoTooltipComponent],
   templateUrl: './league-elo-timeline-chart.html',
   styleUrls: ['./league-elo-timeline-chart.scss'],
 })
