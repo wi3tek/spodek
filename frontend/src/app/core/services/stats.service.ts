@@ -487,6 +487,7 @@ export interface EloTimelinePoint {
   elo: number;
   eloBefore?: number | null;
   seasonId?: string | null;
+  matchId?: string | null;
 }
 
 export interface EloTimelineLine {

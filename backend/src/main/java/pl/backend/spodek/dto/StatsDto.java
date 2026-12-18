@@ -472,7 +472,8 @@ public class StatsDto {
             LocalDateTime date,
             BigDecimal elo,
             BigDecimal eloBefore,
-            String seasonId
+            String seasonId,
+            String matchId
     ) {}
 
     public record EloTimelineLine(

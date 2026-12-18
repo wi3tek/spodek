@@ -42,6 +42,12 @@
               {{ i18n.pick('Sezon', 'Season') }}
             </button>
           }
+          <button type="button" class="elo-pill" [class.active]="granularity() === 'day'" (click)="setGranularity('day')">
+            {{ i18n.t('season.matchweek') }}
+          </button>
+          <button type="button" class="elo-pill" [class.active]="granularity() === 'match'" (click)="setGranularity('match')">
+            {{ i18n.pick('Mecz', 'Match') }}
+          </button>
         </div>
 
         <!-- Tryb osi Y -->

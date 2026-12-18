@@ -2475,7 +2475,8 @@ public class StatsService {
                             pointDate,
                             rh.getRatingAfter(),
                             rh.getRatingBefore(),
-                            sId
+                            sId,
+                            rh.getMatchId()
                     ));
         }
 

@@ -25,7 +25,7 @@ import { ensureLineChartRegistered } from '../../utils/chart-setup';
 
 ensureLineChartRegistered();
 
-export type EloGranularity = 'month' | 'quarter' | 'year' | 'season';
+export type EloGranularity = 'month' | 'quarter' | 'year' | 'season' | 'day' | 'match';
 export type EloChartMode = 'value' | 'delta';
 export type EloComparePreset = 'top5' | 'top8' | 'all' | 'custom';
 
@@ -47,6 +47,7 @@ interface TimelineChartDataset extends ChartDataset<'line', (number | null)[]> {
   originalColor: string;
   meta: PlayerBucketCell[];
   isDeltaMode: boolean;
+  granularity: EloGranularity;
   playerId: string;
 }
 
@@ -120,6 +121,24 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
 
   availableRanges = computed<{ value: number | 'all'; label: string }[]>(() => {
     const g = this.granularity();
+    if (g === 'match') {
+      return [
+        { value: 10, label: '10' },
+        { value: 30, label: '30' },
+        { value: 50, label: '50' },
+        { value: 100, label: '100' },
+        { value: 'all', label: this.i18n.pick('Wszystko', 'All') },
+      ];
+    }
+    if (g === 'day') {
+      return [
+        { value: 10, label: '10' },
+        { value: 20, label: '20' },
+        { value: 30, label: '30' },
+        { value: 50, label: '50' },
+        { value: 'all', label: this.i18n.pick('Wszystko', 'All') },
+      ];
+    }
     if (g === 'month') {
       return [
         { value: 6, label: this.i18n.pick('6 mies.', '6 mo') },
@@ -145,26 +164,23 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
     return [];
   });
 
-  // Lista graczy do chipów legendy — zgodna z aktualnymi filtrami tabeli i danymi ELO
-  chipPlayers = computed<{ playerId: string; alias: string; color: string; selected: boolean }[]>(
-    () => {
-      const tl = this.timeline();
-      if (!tl) return [];
-      const linesById = new Set(tl.lines.map((l) => l.playerId));
-      const selected = this.selectedPlayerIds();
-      const colorMap = this.playerColorMap();
+  chipPlayers = computed<{ playerId: string; alias: string; color: string; selected: boolean }[]>(() => {
+    const tl = this.timeline();
+    if (!tl) return [];
+    const linesById = new Set(tl.lines.map((l) => l.playerId));
+    const selected = this.selectedPlayerIds();
+    const colorMap = this.playerColorMap();
 
-      return this.visibleRows()
-        .filter((r) => linesById.has(r.playerId))
-        .sort((a, b) => b.currentElo - a.currentElo || b.matchesPlayed - a.matchesPlayed)
-        .map((r, idx) => ({
-          playerId: r.playerId,
-          alias: r.alias,
-          color: colorMap.get(r.playerId) ?? ELO_CHART_PALETTE[idx % ELO_CHART_PALETTE.length],
-          selected: selected.has(r.playerId),
-        }));
-    },
-  );
+    return this.visibleRows()
+      .filter((r) => linesById.has(r.playerId))
+      .sort((a, b) => b.currentElo - a.currentElo || b.matchesPlayed - a.matchesPlayed)
+      .map((r, idx) => ({
+        playerId: r.playerId,
+        alias: r.alias,
+        color: colorMap.get(r.playerId) ?? ELO_CHART_PALETTE[idx % ELO_CHART_PALETTE.length],
+        selected: selected.has(r.playerId),
+      }));
+  });
 
   selectedCount = computed(() => this.chipPlayers().filter((p) => p.selected).length);
 
@@ -179,7 +195,6 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
       });
     }
 
-    // Ładowanie historii ELO po zmianie ligi / zakresu / formatu (z cache w pamięci i anulowaniem poprzedniego żądania)
     effect((onCleanup) => {
       const leagueId = this.leagueId();
       const comp = this.competitionType();
@@ -221,7 +236,6 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
       onCleanup(() => sub.unsubscribe());
     });
 
-    // Reaktywne przerysowanie wykresu
     effect(() => {
       this.timeline();
       this.visibleRows();
@@ -270,7 +284,13 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
   setGranularity(g: EloGranularity): void {
     if (this.granularity() === g) return;
     this.granularity.set(g);
-    this.rangeLimit.set('all');
+    if (g === 'match') {
+      this.rangeLimit.set(30);
+    } else if (g === 'day') {
+      this.rangeLimit.set(20);
+    } else {
+      this.rangeLimit.set('all');
+    }
   }
 
   setChartMode(mode: EloChartMode): void {
@@ -289,6 +309,7 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
   private ensureValidGranularity(resp: EloTimelineResponse): void {
     if (this.granularity() === 'season' && (!resp.seasons || resp.seasons.length === 0)) {
       this.granularity.set('month');
+      this.rangeLimit.set('all');
     }
   }
 
@@ -332,14 +353,20 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
         : allBuckets.length - limit;
     const visibleBuckets = allBuckets.slice(sliceStartIdx);
 
+    const activeDotRadius =
+      visibleBuckets.length > 80 ? 1.5 : visibleBuckets.length > 40 ? 2.5 : 3.5;
+    const debutDotRadius =
+      visibleBuckets.length > 80 ? 3.5 : visibleBuckets.length > 40 ? 4 : 5;
+    const hoverDotRadius = visibleBuckets.length > 80 ? 5 : 6;
+
     const colorMap = this.playerColorMap();
     const isDeltaMode = this.chartMode() === 'delta';
+    const isDark = this.isDarkTheme();
 
     const datasets: TimelineChartDataset[] = activeLines.map((line, fallbackIdx) => {
       const fullCells = this.computePlayerCells(line, allBuckets, granularity);
       const visibleCells = fullCells.slice(sliceStartIdx);
 
-      // Punkt bazowy dla trybu "Zmiana łączna (Δ)"
       let deltaBaseline: number | null = null;
       const firstVisibleActive = visibleCells.find((c) => c.elo !== null);
       if (firstVisibleActive) {
@@ -356,12 +383,13 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
 
       const pointRadii = visibleCells.map((cell) => {
         if (cell.elo === null) return 0;
-        if (cell.isDebut) return 5;
-        return cell.matches > 0 ? 3.5 : 0;
+        if (cell.isDebut) return debutDotRadius;
+        return cell.matches > 0 ? activeDotRadius : 0;
       });
 
       const color =
-        colorMap.get(line.playerId) ?? ELO_CHART_PALETTE[fallbackIdx % ELO_CHART_PALETTE.length];
+        colorMap.get(line.playerId) ??
+        ELO_CHART_PALETTE[fallbackIdx % ELO_CHART_PALETTE.length];
 
       return {
         label: line.alias,
@@ -370,23 +398,31 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
         borderColor: color,
         backgroundColor: color + '22',
         borderWidth: 2.2,
-        tension: 0.16,
+        tension: granularity === 'match' ? 0.08 : 0.16,
         spanGaps: false,
         pointRadius: pointRadii,
-        pointHoverRadius: 6,
+        pointHoverRadius: hoverDotRadius,
         pointBackgroundColor: color,
-        pointBorderColor: this.isDarkTheme() ? '#0f172a' : '#ffffff',
-        pointBorderWidth: 1.5,
+        pointBorderColor: isDark ? '#0f172a' : '#ffffff',
+        pointBorderWidth: visibleBuckets.length > 80 ? 1 : 1.5,
         originalColor: color,
         meta: visibleCells,
         isDeltaMode,
+        granularity,
       };
     });
 
-    const isDark = this.isDarkTheme();
     const tickColor = isDark ? '#cbd5e1' : '#475569';
     const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)';
     const zeroGridColor = isDark ? 'rgba(226, 232, 240, 0.45)' : 'rgba(30, 41, 59, 0.35)';
+
+    const yAxisTitle = isDeltaMode
+      ? this.i18n.pick('Zmiana ELO od startu zakresu', 'ELO change from range start')
+      : granularity === 'match'
+        ? this.i18n.pick('Poziom ELO (po meczu)', 'ELO rating (after match)')
+        : granularity === 'day'
+          ? this.i18n.pick('Poziom ELO (koniec kolejki)', 'ELO rating (end of matchweek)')
+          : this.i18n.pick('Poziom ELO (koniec okresu)', 'ELO rating (end of period)');
 
     this.destroyChart();
     const ctx = this.canvasRef.nativeElement.getContext('2d');
@@ -458,26 +494,29 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
                 const eloRounded = Math.round(cell.elo);
                 const periodDelta = Math.round(cell.delta);
                 const periodDeltaStr = `${periodDelta > 0 ? '+' : ''}${periodDelta}`;
-                const matchSuffix =
-                  cell.matches === 0
-                    ? this.i18n.pick('brak meczów', 'no matches')
-                    : `${cell.matches} ${this.i18n.pick('m.', 'mat.')}`;
+                const noMatchLabel =
+                  ds.granularity === 'match'
+                    ? this.i18n.pick('nie grał', 'did not play')
+                    : this.i18n.pick('brak meczów', 'no matches');
+
+                const detailParts: string[] = [];
+                if (cell.isDebut) detailParts.push(this.i18n.pick('debiut', 'debut'));
+                if (cell.matches > 0) {
+                  detailParts.push(periodDeltaStr);
+                  if (ds.granularity !== 'match' || cell.matches > 1) {
+                    detailParts.push(`${cell.matches} ${this.i18n.pick('m.', 'mat.')}`);
+                  }
+                } else {
+                  detailParts.push(noMatchLabel);
+                }
 
                 if (ds.isDeltaMode) {
                   const cum = Math.round(Number(item.raw ?? 0));
                   const cumStr = `${cum > 0 ? '+' : ''}${cum}`;
-                  if (cell.matches === 0) {
-                    return ` ${ds.label}: ${cumStr} (ELO ${eloRounded}, ${matchSuffix})`;
-                  }
-                  const tag = cell.isDebut ? `${this.i18n.pick('debiut, ', 'debut, ')}` : '';
-                  return ` ${ds.label}: ${cumStr} (${tag}${this.i18n.pick('okres', 'period')}: ${periodDeltaStr}, ${matchSuffix} • ELO ${eloRounded})`;
+                  return ` ${ds.label}: ${cumStr} (${detailParts.join(', ')} • ELO ${eloRounded})`;
                 }
 
-                if (cell.matches === 0) {
-                  return ` ${ds.label}: ${eloRounded} (${matchSuffix})`;
-                }
-                const debutTag = cell.isDebut ? `${this.i18n.pick('debiut', 'debut')} • ` : '';
-                return ` ${ds.label}: ${eloRounded} (${debutTag}${periodDeltaStr}, ${matchSuffix})`;
+                return ` ${ds.label}: ${eloRounded} (${detailParts.join(', ')})`;
               },
             },
           },
@@ -494,15 +533,14 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
               },
             },
             grid: {
-              color: (ctx) => (isDeltaMode && ctx.tick?.value === 0 ? zeroGridColor : gridColor),
+              color: (ctx) =>
+                isDeltaMode && ctx.tick?.value === 0 ? zeroGridColor : gridColor,
               lineWidth: (ctx) => (isDeltaMode && ctx.tick?.value === 0 ? 1.8 : 1),
             },
             title: {
               display: true,
               color: tickColor,
-              text: isDeltaMode
-                ? this.i18n.pick('Zmiana ELO od startu zakresu', 'ELO change from range start')
-                : this.i18n.pick('Poziom ELO (koniec okresu)', 'ELO rating (end of period)'),
+              text: yAxisTitle,
               font: { weight: 'bold', size: 11 },
             },
           },
@@ -593,7 +631,8 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
         const isCup = s.competitionType === 'CUP';
         const prefix = this.competitionType() === 'ALL' && isCup ? '🏆 ' : '';
         const rawLabel = `${prefix}${s.name}`;
-        const shortLabel = rawLabel.length > 16 ? `${rawLabel.slice(0, 15).trimEnd()}…` : rawLabel;
+        const shortLabel =
+          rawLabel.length > 16 ? `${rawLabel.slice(0, 15).trimEnd()}…` : rawLabel;
         const typeSuffix = isCup
           ? this.i18n.pick(' (Puchar)', ' (Cup)')
           : this.i18n.pick(' (Sezon)', ' (Season)');
@@ -601,6 +640,72 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
           key: s.seasonId,
           label: shortLabel,
           fullTitle: `${s.name}${this.competitionType() === 'ALL' ? typeSuffix : ''}`,
+        };
+      });
+    }
+
+    if (granularity === 'day' || granularity === 'match') {
+      const bucketMeta = new Map<string, { timestamp: number; date: Date }>();
+
+      for (const line of tl.lines) {
+        for (const pt of line.points) {
+          const d = this.parseDate(pt.date);
+          if (!d) continue;
+          const key = this.getBucketKey(pt, granularity);
+          if (!key) continue;
+
+          const ts = d.getTime();
+          const existing = bucketMeta.get(key);
+          if (!existing || ts < existing.timestamp) {
+            bucketMeta.set(key, { timestamp: ts, date: d });
+          }
+        }
+      }
+
+      const sortedEntries = Array.from(bucketMeta.entries()).sort(
+        (a, b) => a[1].timestamp - b[1].timestamp || a[0].localeCompare(b[0]),
+      );
+
+      if (granularity === 'day') {
+        return sortedEntries.map(([key, info]) => {
+          const short = info.date.toLocaleDateString(locale, {
+            day: 'numeric',
+            month: 'short',
+            year: '2-digit',
+          });
+          const full = info.date.toLocaleDateString(locale, {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          });
+          return {
+            key,
+            label: short,
+            fullTitle: `${this.i18n.t('season.matchweek')} • ${full}`,
+          };
+        });
+      }
+
+      const matchPrefix = this.i18n.pick('Mecz', 'Match');
+      return sortedEntries.map(([key, info], idx) => {
+        const shortDate = info.date.toLocaleDateString(locale, {
+          day: 'numeric',
+          month: 'short',
+        });
+        const shortTime = info.date.toLocaleTimeString(locale, {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const fullDate = info.date.toLocaleDateString(locale, {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        });
+        return {
+          key,
+          label: `${shortDate} ${shortTime}`,
+          fullTitle: `${matchPrefix} #${idx + 1} • ${fullDate}, ${shortTime}`,
         };
       });
     }
@@ -628,11 +733,11 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
       const keys =
         endTotal - startTotal <= 120
           ? Array.from({ length: endTotal - startTotal + 1 }, (_, i) => {
-              const t = startTotal + i;
-              const y = Math.floor(t / 12);
-              const m = (t % 12) + 1;
-              return `${y}-${String(m).padStart(2, '0')}`;
-            })
+            const t = startTotal + i;
+            const y = Math.floor(t / 12);
+            const m = (t % 12) + 1;
+            return `${y}-${String(m).padStart(2, '0')}`;
+          })
           : Array.from(keysSet).sort();
 
       return keys.map((key) => {
@@ -654,11 +759,11 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
       const keys =
         endQ - startQ <= 80
           ? Array.from({ length: endQ - startQ + 1 }, (_, i) => {
-              const t = startQ + i;
-              const y = Math.floor(t / 4);
-              const q = (t % 4) + 1;
-              return `${y}-Q${q}`;
-            })
+            const t = startQ + i;
+            const y = Math.floor(t / 4);
+            const q = (t % 4) + 1;
+            return `${y}-Q${q}`;
+          })
           : Array.from(keysSet).sort();
 
       return keys.map((key) => {
@@ -682,11 +787,17 @@ export class LeagueEloTimelineChartComponent implements OnDestroy {
     if (granularity === 'season') {
       return pt.seasonId ?? null;
     }
+    if (granularity === 'match') {
+      return pt.matchId ?? pt.date ?? null;
+    }
     const d = this.parseDate(pt.date);
     if (!d) return null;
     const y = d.getFullYear();
     if (granularity === 'year') return String(y);
     if (granularity === 'quarter') return `${y}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+    if (granularity === 'day') {
+      return `${y}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
     return `${y}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   }
 
