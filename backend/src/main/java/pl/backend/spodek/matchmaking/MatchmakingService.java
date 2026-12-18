@@ -346,10 +346,12 @@ public class MatchmakingService {
                 Aggregation.match(Criteria.where("leagueId").is(leagueId)
                         .and("playerId").in(playerIds)
                         .andOperator(formatCriteria)),
-                Aggregation.sort(Sort.Direction.DESC, "createdAt"),
+                // w fetchLatestRatingsByFormat:
+                Aggregation.sort(Sort.Direction.DESC, "lastMatchAt"),
                 Aggregation.group("playerId")
                         .first("ratingAfter").as("ratingAfter")
-                        .first("createdAt").as("createdAt")
+                        .first("lastMatchAt").as("lastMatchAt")
+
         );
         List<LatestRatingSnapshot> results = mongoTemplate.aggregate(agg, PlayerRatingHistory.class, LatestRatingSnapshot.class)
                 .getMappedResults();
@@ -424,8 +426,9 @@ public class MatchmakingService {
         LatestRatingSnapshot latest = latestRatings.get(playerId);
         if (latest != null && latest.ratingAfter() != null) {
             baseElo = latest.ratingAfter().doubleValue();
-            lastEloDate = latest.createdAt();
+            lastEloDate = latest.lastMatchAt();
         }
+
 
         // Jeśli gracz nie grał od > 400 dni, wygaszamy połowę odchylenia od 1000, by stare ELO nie zamrażało składów
         if (lastEloDate != null && lastEloDate.isBefore(decayCutoff)) {
@@ -535,7 +538,9 @@ public class MatchmakingService {
         return side.getPlayers().stream().map(Match.PlayerStats::getPlayerId).collect(Collectors.toSet());
     }
 
-    private record LatestRatingSnapshot(String id, BigDecimal ratingAfter, LocalDateTime createdAt) {}
+    // rekord na dole klasy:
+    private record LatestRatingSnapshot(String id, BigDecimal ratingAfter, LocalDateTime lastMatchAt) {}
+
 
     @Data
     private static class EvaluatedMatch {

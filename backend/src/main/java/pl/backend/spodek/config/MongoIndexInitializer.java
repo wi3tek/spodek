@@ -120,32 +120,31 @@ public class MongoIndexInitializer implements CommandLineRunner {
 
         ensureCompoundIndex(
                 PlayerRatingHistory.class,
-                "prh_league_player_created_idx",
+                "prh_league_player_lastmatch_idx",
                 new Index()
-                        .named("prh_league_player_created_idx")
+                        .named("prh_league_player_lastmatch_idx")
                         .on("leagueId", Sort.Direction.ASC)
                         .on("playerId", Sort.Direction.ASC)
-                        .on("createdAt", Sort.Direction.DESC)
+                        .on("lastMatchAt", Sort.Direction.DESC)
         );
         ensureCompoundIndex(
                 PlayerRatingHistory.class,
-                "prh_league_format_player_created_idx",
+                "prh_league_format_player_lastmatch_idx",
                 new Index()
-                        .named("prh_league_format_player_created_idx")
+                        .named("prh_league_format_player_lastmatch_idx")
                         .on("leagueId", Sort.Direction.ASC)
                         .on("matchFormat", Sort.Direction.ASC)
                         .on("playerId", Sort.Direction.ASC)
-                        .on("createdAt", Sort.Direction.DESC)
+                        .on("lastMatchAt", Sort.Direction.DESC)
         );
         ensureCompoundIndex(
                 PlayerRatingHistory.class,
-                "prh_league_created_idx",
+                "prh_league_lastmatch_idx",
                 new Index()
-                        .named("prh_league_created_idx")
+                        .named("prh_league_lastmatch_idx")
                         .on("leagueId", Sort.Direction.ASC)
-                        .on("createdAt", Sort.Direction.ASC)
+                        .on("lastMatchAt", Sort.Direction.ASC)
         );
-
         ensureCompoundIndex(
                 Matchweek.class,
                 "matchweek_season_week_uidx",

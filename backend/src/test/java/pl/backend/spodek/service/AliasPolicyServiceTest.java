@@ -95,23 +95,24 @@ class AliasPolicyServiceTest {
     }
 
     @Test
-    @DisplayName("changeGlobalAlias: pusty alias i > 40 znaków -> IllegalArgumentException")
+    @DisplayName("changeGlobalAlias: pusty alias i > 24 znaków -> IllegalArgumentException")
     void changeAliasValidatesLength() {
         AppUser user = user("u1", "A");
         Player player = player("p1", "A", "u1");
         assertThrows(IllegalArgumentException.class, () -> service.changeGlobalAlias(user, player, "  "));
-        assertThrows(IllegalArgumentException.class, () -> service.changeGlobalAlias(user, player, "x".repeat(41)));
+        assertThrows(IllegalArgumentException.class, () -> service.changeGlobalAlias(user, player, "x".repeat(25)));
     }
 
     @Test
-    @DisplayName("resolveUniqueAlias: skraca do 40 znaków i dodaje sufiks przy kolizji")
+    @DisplayName("resolveUniqueAlias: skraca do 24 znaków i dodaje sufiks przy kolizji")
     void resolveUniqueAlias() {
         when(playerRepository.findByAliasNormalizedAndUserIdIsNotNull("jan")).thenReturn(List.of(player("p2", "Jan", "u2")));
 
         assertEquals("Jan #1", service.resolveUniqueAlias("Jan", null));
-        assertEquals(40, service.resolveUniqueAlias("x".repeat(60), null).length());
+        assertEquals(AliasPolicyService.MAX_ALIAS_LENGTH, service.resolveUniqueAlias("x".repeat(60), null).length());
         assertEquals("Gracz", service.resolveUniqueAlias(" ", null));
     }
+
 
     @Test
     @DisplayName("syncUserName(userId): brak zapisu, gdy nazwa już równa aliasowi")

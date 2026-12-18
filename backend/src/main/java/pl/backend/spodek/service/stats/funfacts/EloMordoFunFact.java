@@ -48,17 +48,19 @@ public class EloMordoFunFact implements FunFactService {
 
             BigDecimal startElo = BigDecimal.valueOf(1000);
             PlayerRatingHistory lastBefore = pHistory.stream()
-                    .filter(rh -> rh.getCreatedAt().isBefore(minDate))
+                    .filter(rh -> rh.getEffectiveMatchAt() != null && rh.getEffectiveMatchAt().isBefore(minDate))
                     .filter(rh -> rh.getMatchId() == null || !targetMatchIds.contains(rh.getMatchId()))
-                    .max(Comparator.comparing(PlayerRatingHistory::getCreatedAt))
+                    .max(Comparator.comparing(PlayerRatingHistory::getEffectiveMatchAt))
                     .orElse(null);
             if (lastBefore != null) startElo = lastBefore.getRatingAfter();
 
             PlayerRatingHistory lastInScope = pHistory.stream()
                     .filter(rh -> rh.getMatchId() != null && !targetMatchIds.isEmpty()
                             ? targetMatchIds.contains(rh.getMatchId())
-                            : (!rh.getCreatedAt().isAfter(maxDate) && !rh.getCreatedAt().isBefore(minDate)))
-                    .max(Comparator.comparing(PlayerRatingHistory::getCreatedAt))
+                            : (rh.getEffectiveMatchAt() != null
+                            && !rh.getEffectiveMatchAt().isAfter(maxDate)
+                            && !rh.getEffectiveMatchAt().isBefore(minDate)))
+                    .max(Comparator.comparing(PlayerRatingHistory::getEffectiveMatchAt, Comparator.nullsLast(Comparator.naturalOrder())))
                     .orElse(null);
 
             if (lastInScope != null) {

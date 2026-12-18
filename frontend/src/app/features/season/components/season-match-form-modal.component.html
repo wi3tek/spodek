@@ -113,7 +113,8 @@
             [attr.aria-selected]="activeMobileTab() === 'home'"
             (click)="setActiveMobileTab('home')"
           >
-            {{ i18n.pick('Gospodarze', 'Home') }}
+            <span>{{ i18n.pick('Gospodarze', 'Home') }}</span>
+            <span class="tab-count" [class.tab-count--ok]="isSideComplete('home')">({{ newMatch.homeSide.players.length }}/{{ maxPlayersPerSide() }})</span>
           </button>
 
           <button
@@ -124,7 +125,8 @@
             [attr.aria-selected]="activeMobileTab() === 'away'"
             (click)="setActiveMobileTab('away')"
           >
-            {{ i18n.pick('Goście', 'Away') }}
+            <span>{{ i18n.pick('Goście', 'Away') }}</span>
+            <span class="tab-count" [class.tab-count--ok]="isSideComplete('away')">({{ newMatch.awaySide.players.length }}/{{ maxPlayersPerSide() }})</span>
           </button>
 
           <button
@@ -436,7 +438,7 @@
 
             @if (!newMatch.homeSide.teamId) {
               <div class="input-group team-input-row">
-                <input class="search-input" type="text"
+                <input class="search-input team-search-desktop" type="text"
                        [ngModel]="searchHomeTeam()"
                        (ngModelChange)="searchHomeTeam.set($event); activeHomeTeamIndex.set(-1)"
                        (keydown)="onTeamKeyDown($event, 'home')"
@@ -446,6 +448,17 @@
                 <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" [title]="i18n.pick('Przeglądaj listę klubów', 'Browse club list')">
                   <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz klub', 'Choose club') }}
                 </button>
+                @if (permissions().canManageLeague) {
+                  <button
+                    type="button"
+                    class="btn-quick-team-mobile"
+                    (click)="openQuickTeamModal('home')"
+                    [title]="i18n.pick('Dodaj brakujący klub', 'Add missing club')"
+                    [attr.aria-label]="i18n.pick('Dodaj brakujący klub', 'Add missing club')"
+                  >
+                    <app-spoda-icon name="plus" [size]="15" />
+                  </button>
+                }
                 @if (showHomeTeamDropdown() && (homeTeamSuggestions().length > 0 || (searchHomeTeam().trim().length >= 2 && permissions().canManageLeague))) {
                   <div class="suggestions">
                     @for (t of homeTeamSuggestions(); track t.id; let i = $index) {
@@ -496,7 +509,7 @@
                 <p class="spoda-hint side-squad-hint">{{ homeHint }}</p>
               }
               @for (p of newMatch.homeSide.players; track p.playerId) {
-                <div class="player-card-edit" [class.is-swapping]="isSwappingPlayer('home', p.playerId)">
+                <div class="player-card-edit">
                   <div class="player-header">
                     <div class="player-header-main">
                       <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
@@ -516,8 +529,7 @@
                         <button
                           type="button"
                           class="swap-player-btn"
-                          [class.active]="isSwappingPlayer('home', p.playerId)"
-                          (click)="toggleSwapPlayer('home', p.playerId)"
+                          (click)="openSwapPlayerPicker('home', p.playerId)"
                           [title]="i18n.pick('Zamień gracza z zachowaniem statystyk', 'Swap player keeping stats')"
                           [attr.aria-label]="i18n.pick('Zamień gracza', 'Swap player')"
                         >
@@ -534,91 +546,66 @@
                       </div>
                     }
                   </div>
-                  @if (!isCupPlayersLocked() && isSwappingPlayer('home', p.playerId)) {
-                    <div class="player-swap-panel">
-                      <div class="player-swap-top">
-                        <input
-                          type="text"
-                          class="search-input player-swap-search"
-                          [ngModel]="swapPlayerQuery()"
-                          (ngModelChange)="swapPlayerQuery.set($event)"
-                          [placeholder]="i18n.pick('Szukaj gracza do podmiany...', 'Search replacement player...')"
-                        />
-                        <button type="button" class="btn-swap-cancel" (click)="cancelSwapPlayer()">{{ i18n.t('common.cancel') }}</button>
-                      </div>
-                      <div class="player-swap-list">
-                        @for (candidate of swapPlayerCandidates(); track candidate.id) {
-                          <button type="button" class="player-swap-option" (click)="confirmSwapPlayer('home', p.playerId, candidate)">
-                            <app-player-avatar [alias]="candidate.alias" [imageUrl]="candidate.imageUrl" fontSize="0.8rem"></app-player-avatar>
-                            @if (candidate.verifiedAccount) {
-                              <span class="player-verified-badge" title="Gracz z kontem" aria-label="Gracz z kontem">
-                              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
-                                <circle cx="8" cy="8" r="7" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.3"/>
-                                <path d="M5 8.2l2 2 4-4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                              </svg>
-                            </span>
-                            }
-                          </button>
-                        } @empty {
-                          <div class="player-swap-empty">{{ i18n.pick('Brak dostępnych graczy w lidze.', 'No available players in league.') }}</div>
-                        }
+                  <div class="player-stats-inputs">
+                    <div class="stat-stepper stat-stepper--primary">
+                      <label><app-spoda-icon name="football" [size]="11" /> {{ i18n.pick('Gole', 'Goals') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
                       </div>
                     </div>
-                  } @else {
-                    <div class="player-stats-inputs">
-                      <div class="stat-stepper stat-stepper--primary">
-                        <label><app-spoda-icon name="football" [size]="11" /> {{ i18n.pick('Gole', 'Goals') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--primary">
-                        <label><app-spoda-icon name="assist" [size]="11" /> {{ i18n.pick('Asysty', 'Assists') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerAssists(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.assists" (ngModelChange)="changePlayerAssists(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerAssists(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--secondary">
-                        <label><app-spoda-icon name="card-yellow" [size]="11" /> {{ i18n.pick('Żółta', 'Yellow') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerYellowCards(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.yellowCards" (ngModelChange)="changePlayerYellowCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerYellowCards(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--secondary">
-                        <label><app-spoda-icon name="card-red" [size]="11" /> {{ i18n.pick('Czerw.', 'Red') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerRedCards(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.redCards" (ngModelChange)="changePlayerRedCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerRedCards(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--secondary stat-stepper--own-goal" [title]="i18n.pick('Bramki samobójcze (doliczane rywalowi)', 'Own goals (counted for opponent)')">
-                        <label>{{ i18n.pick('Samobój', 'Own goal') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerOwnGoals(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.ownGoals || 0" (ngModelChange)="changePlayerOwnGoals(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerOwnGoals(p, 1)">+</button>
-                        </div>
+                    <div class="stat-stepper stat-stepper--primary">
+                      <label><app-spoda-icon name="assist" [size]="11" /> {{ i18n.pick('Asysty', 'Assists') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerAssists(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.assists" (ngModelChange)="changePlayerAssists(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerAssists(p, 1)">+</button>
                       </div>
                     </div>
-                  }
+                    <div class="stat-stepper stat-stepper--secondary">
+                      <label><app-spoda-icon name="card-yellow" [size]="11" /> {{ i18n.pick('Żółta', 'Yellow') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerYellowCards(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.yellowCards" (ngModelChange)="changePlayerYellowCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerYellowCards(p, 1)">+</button>
+                      </div>
+                    </div>
+                    <div class="stat-stepper stat-stepper--secondary">
+                      <label><app-spoda-icon name="card-red" [size]="11" /> {{ i18n.pick('Czerw.', 'Red') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerRedCards(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.redCards" (ngModelChange)="changePlayerRedCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerRedCards(p, 1)">+</button>
+                      </div>
+                    </div>
+                    <div class="stat-stepper stat-stepper--secondary stat-stepper--own-goal" [title]="i18n.pick('Bramki samobójcze (doliczane rywalowi)', 'Own goals (counted for opponent)')">
+                      <label>{{ i18n.pick('Samobój', 'Own goal') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerOwnGoals(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.ownGoals || 0" (ngModelChange)="changePlayerOwnGoals(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerOwnGoals(p, 1)">+</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               }
-              @if (!isCupPlayersLocked() && newMatch.homeSide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
-                <app-player-picker-panel
-                  [leagueId]="season()?.leagueId || league()?.id!"
-                  [selectedPlayerIds]="homePlayerIds()"
-                  [excludedPlayerIds]="awayPlayerIds()"
-                  [inProgressPlayerIds]="inProgressPlayerIds()"
-                  [maxSelected]="maxPlayersPerSide()"
-                  (playerToggle)="onSidePickerToggle('home', $event)"
-                />
+              @if (!isCupPlayersLocked() && newMatch.homeSide.players.length < maxPlayersPerSide() && effectiveLeagueId()) {
+                <button
+                  type="button"
+                  class="btn-open-player-picker"
+                  (click)="openSidePlayerPicker('home')"
+                >
+                  <app-spoda-icon name="users" [size]="15" />
+                  <span>
+                    {{
+                      newMatch.homeSide.players.length === 0
+                        ? (maxPlayersPerSide() === 1 ? i18n.pick('Wybierz gracza', 'Select player') : i18n.pick('Dodaj graczy', 'Add players'))
+                        : i18n.pick('Dobierz gracza', 'Add player')
+                    }}
+                  </span>
+                  <span class="picker-btn-count tabular-nums">{{ newMatch.homeSide.players.length }}/{{ maxPlayersPerSide() }}</span>
+                </button>
               }
             </div>
           </div>
@@ -651,7 +638,7 @@
 
             @if (!newMatch.awaySide.teamId) {
               <div class="input-group team-input-row">
-                <input class="search-input" type="text"
+                <input class="search-input team-search-desktop" type="text"
                        [ngModel]="searchAwayTeam()"
                        (ngModelChange)="searchAwayTeam.set($event); activeAwayTeamIndex.set(-1)"
                        (keydown)="onTeamKeyDown($event, 'away')"
@@ -661,6 +648,17 @@
                 <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" [title]="i18n.pick('Przeglądaj listę klubów', 'Browse club list')">
                   <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz klub', 'Choose club') }}
                 </button>
+                @if (permissions().canManageLeague) {
+                  <button
+                    type="button"
+                    class="btn-quick-team-mobile"
+                    (click)="openQuickTeamModal('away')"
+                    [title]="i18n.pick('Dodaj brakujący klub', 'Add missing club')"
+                    [attr.aria-label]="i18n.pick('Dodaj brakujący klub', 'Add missing club')"
+                  >
+                    <app-spoda-icon name="plus" [size]="15" />
+                  </button>
+                }
                 @if (showAwayTeamDropdown() && (awayTeamSuggestions().length > 0 || (searchAwayTeam().trim().length >= 2 && permissions().canManageLeague))) {
                   <div class="suggestions">
                     @for (t of awayTeamSuggestions(); track t.id; let i = $index) {
@@ -711,7 +709,7 @@
                 <p class="spoda-hint side-squad-hint">{{ awayHint }}</p>
               }
               @for (p of newMatch.awaySide.players; track p.playerId) {
-                <div class="player-card-edit" [class.is-swapping]="isSwappingPlayer('away', p.playerId)">
+                <div class="player-card-edit">
                   <div class="player-header">
                     <div class="player-header-main">
                       <app-player-avatar [alias]="p.alias" [imageUrl]="p.imageUrl"></app-player-avatar>
@@ -731,8 +729,7 @@
                         <button
                           type="button"
                           class="swap-player-btn"
-                          [class.active]="isSwappingPlayer('away', p.playerId)"
-                          (click)="toggleSwapPlayer('away', p.playerId)"
+                          (click)="openSwapPlayerPicker('away', p.playerId)"
                           [title]="i18n.pick('Zamień gracza z zachowaniem statystyk', 'Swap player keeping stats')"
                           [attr.aria-label]="i18n.pick('Zamień gracza', 'Swap player')"
                         >
@@ -749,91 +746,66 @@
                       </div>
                     }
                   </div>
-                  @if (!isCupPlayersLocked() && isSwappingPlayer('away', p.playerId)) {
-                    <div class="player-swap-panel">
-                      <div class="player-swap-top">
-                        <input
-                          type="text"
-                          class="search-input player-swap-search"
-                          [ngModel]="swapPlayerQuery()"
-                          (ngModelChange)="swapPlayerQuery.set($event)"
-                          [placeholder]="i18n.pick('Szukaj gracza do podmiany...', 'Search replacement player...')"
-                        />
-                        <button type="button" class="btn-swap-cancel" (click)="cancelSwapPlayer()">{{ i18n.t('common.cancel') }}</button>
-                      </div>
-                      <div class="player-swap-list">
-                        @for (candidate of swapPlayerCandidates(); track candidate.id) {
-                          <button type="button" class="player-swap-option" (click)="confirmSwapPlayer('away', p.playerId, candidate)">
-                            <app-player-avatar [alias]="candidate.alias" [imageUrl]="candidate.imageUrl" fontSize="0.8rem"></app-player-avatar>
-                            @if (candidate.verifiedAccount) {
-                              <span class="player-verified-badge" title="Gracz z kontem" aria-label="Gracz z kontem">
-                              <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
-                                <circle cx="8" cy="8" r="7" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.3"/>
-                                <path d="M5 8.2l2 2 4-4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                              </svg>
-                            </span>
-                            }
-                          </button>
-                        } @empty {
-                          <div class="player-swap-empty">{{ i18n.pick('Brak dostępnych graczy w lidze.', 'No available players in league.') }}</div>
-                        }
+                  <div class="player-stats-inputs">
+                    <div class="stat-stepper stat-stepper--primary">
+                      <label><app-spoda-icon name="football" [size]="11" /> {{ i18n.pick('Gole', 'Goals') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
                       </div>
                     </div>
-                  } @else {
-                    <div class="player-stats-inputs">
-                      <div class="stat-stepper stat-stepper--primary">
-                        <label><app-spoda-icon name="football" [size]="11" /> {{ i18n.pick('Gole', 'Goals') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerGoals(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.goals" (ngModelChange)="changePlayerGoals(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerGoals(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--primary">
-                        <label><app-spoda-icon name="assist" [size]="11" /> {{ i18n.pick('Asysty', 'Assists') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerAssists(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.assists" (ngModelChange)="changePlayerAssists(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerAssists(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--secondary">
-                        <label><app-spoda-icon name="card-yellow" [size]="11" /> {{ i18n.pick('Żółta', 'Yellow') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerYellowCards(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.yellowCards" (ngModelChange)="changePlayerYellowCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerYellowCards(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--secondary">
-                        <label><app-spoda-icon name="card-red" [size]="11" /> {{ i18n.pick('Czerw.', 'Red') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerRedCards(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.redCards" (ngModelChange)="changePlayerRedCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerRedCards(p, 1)">+</button>
-                        </div>
-                      </div>
-                      <div class="stat-stepper stat-stepper--secondary stat-stepper--own-goal" [title]="i18n.pick('Bramki samobójcze (doliczane rywalowi)', 'Own goals (counted for opponent)')">
-                        <label>{{ i18n.pick('Samobój', 'Own goal') }}</label>
-                        <div class="stepper-controls">
-                          <button type="button" (click)="changePlayerOwnGoals(p, -1)">-</button>
-                          <input type="number" [ngModel]="p.ownGoals || 0" (ngModelChange)="changePlayerOwnGoals(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
-                          <button type="button" (click)="changePlayerOwnGoals(p, 1)">+</button>
-                        </div>
+                    <div class="stat-stepper stat-stepper--primary">
+                      <label><app-spoda-icon name="assist" [size]="11" /> {{ i18n.pick('Asysty', 'Assists') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerAssists(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.assists" (ngModelChange)="changePlayerAssists(p, null, $event)" min="0" max="99" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerAssists(p, 1)">+</button>
                       </div>
                     </div>
-                  }
+                    <div class="stat-stepper stat-stepper--secondary">
+                      <label><app-spoda-icon name="card-yellow" [size]="11" /> {{ i18n.pick('Żółta', 'Yellow') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerYellowCards(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.yellowCards" (ngModelChange)="changePlayerYellowCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerYellowCards(p, 1)">+</button>
+                      </div>
+                    </div>
+                    <div class="stat-stepper stat-stepper--secondary">
+                      <label><app-spoda-icon name="card-red" [size]="11" /> {{ i18n.pick('Czerw.', 'Red') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerRedCards(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.redCards" (ngModelChange)="changePlayerRedCards(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerRedCards(p, 1)">+</button>
+                      </div>
+                    </div>
+                    <div class="stat-stepper stat-stepper--secondary stat-stepper--own-goal" [title]="i18n.pick('Bramki samobójcze (doliczane rywalowi)', 'Own goals (counted for opponent)')">
+                      <label>{{ i18n.pick('Samobój', 'Own goal') }}</label>
+                      <div class="stepper-controls">
+                        <button type="button" (click)="changePlayerOwnGoals(p, -1)">-</button>
+                        <input type="number" [ngModel]="p.ownGoals || 0" (ngModelChange)="changePlayerOwnGoals(p, null, $event)" min="0" max="20" (focus)="selectContent($event)">
+                        <button type="button" (click)="changePlayerOwnGoals(p, 1)">+</button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               }
-              @if (!isCupPlayersLocked() && newMatch.awaySide.players.length < maxPlayersPerSide() && (season()?.leagueId || league()?.id)) {
-                <app-player-picker-panel
-                  [leagueId]="season()?.leagueId || league()?.id!"
-                  [selectedPlayerIds]="awayPlayerIds()"
-                  [excludedPlayerIds]="homePlayerIds()"
-                  [inProgressPlayerIds]="inProgressPlayerIds()"
-                  [maxSelected]="maxPlayersPerSide()"
-                  (playerToggle)="onSidePickerToggle('away', $event)"
-                />
+              @if (!isCupPlayersLocked() && newMatch.awaySide.players.length < maxPlayersPerSide() && effectiveLeagueId()) {
+                <button
+                  type="button"
+                  class="btn-open-player-picker"
+                  (click)="openSidePlayerPicker('away')"
+                >
+                  <app-spoda-icon name="users" [size]="15" />
+                  <span>
+                    {{
+                      newMatch.awaySide.players.length === 0
+                        ? (maxPlayersPerSide() === 1 ? i18n.pick('Wybierz gracza', 'Select player') : i18n.pick('Dodaj graczy', 'Add players'))
+                        : i18n.pick('Dobierz gracza', 'Add player')
+                    }}
+                  </span>
+                  <span class="picker-btn-count tabular-nums">{{ newMatch.awaySide.players.length }}/{{ maxPlayersPerSide() }}</span>
+                </button>
               }
             </div>
           </div>
@@ -1221,4 +1193,23 @@
     (closeOut)="teamBrowserSide.set(null)"
     (teamSelected)="pickTeamFromBrowser($event)"
   />
+}
+
+@if (playerPickerState(); as picker) {
+  @if (effectiveLeagueId(); as lid) {
+    <app-player-picker-modal
+      [leagueId]="lid"
+      [mode]="playerPickerModalMode()"
+      [title]="playerPickerTitle()"
+      [initialSelectedIds]="playerPickerInitialSelectedIds()"
+      [excludedLabels]="playerPickerExcludedLabels()"
+      [inProgressPlayerIds]="inProgressPlayerIds()"
+      [presentPlayerIds]="presentPlayerIds()"
+      [lockedSelectedIds]="playerPickerLockedSelectedIds()"
+      [maxSelected]="picker.mode === 'side' ? maxPlayersPerSide() : null"
+      (closeOut)="closePlayerPicker()"
+      (playerSelected)="onPlayerPickerSingleSelected($event)"
+      (selectionConfirmed)="onPlayerPickerMultiConfirmed($event)"
+    />
+  }
 }

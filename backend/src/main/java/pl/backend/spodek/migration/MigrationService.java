@@ -455,9 +455,15 @@ public class MigrationService {
         // Force-update powiązanej z nim historii rankingu ELO
         mongoTemplate.updateMulti(
                 new Query(Criteria.where("matchId").is(matchId)),
-                update,
+                new Update()
+                        .set("createdAt", historicalDate)
+                        .set("updatedAt", historicalDate)
+                        .set("lastMatchAt", historicalDate)
+                        .set("createdBy", "SYSTEM_MIGRATION")
+                        .set("updatedBy", "SYSTEM_MIGRATION"),
                 PlayerRatingHistory.class
         );
+
     }
 
     @lombok.Data

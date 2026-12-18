@@ -149,3 +149,48 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.spoda-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.spoda-modal-footer {
+  flex-shrink: 0;
+}
+
+.season-footer-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  @media (max-width: 600px) {
+    width: 100%;
+
+    .btn {
+      flex: 1 1 0;
+      min-width: 0;
+      justify-content: center;
+    }
+
+    &:first-child:not(:last-child) {
+      order: 2;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-color);
+    }
+
+    &:last-child {
+      order: 1;
+    }
+  }
+}

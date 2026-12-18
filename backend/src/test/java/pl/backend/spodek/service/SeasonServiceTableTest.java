@@ -9,6 +9,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pl.backend.spodek.dto.SeasonTableEntryDTO;
+import pl.backend.spodek.model.LeagueMatchFormat;
 import pl.backend.spodek.model.Match;
 import pl.backend.spodek.model.Player;
 import pl.backend.spodek.model.PlayerRatingHistory;
@@ -66,7 +67,9 @@ class SeasonServiceTableTest {
 
         when(matchRepository.findBySeasonId("s1")).thenReturn(List.of(m));
         when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", player("p1", "Tomek"), "p2", player("p2", "Marek")));
-        when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of());
+        when(ratingHistoryRepository.findByLeagueIdAndFormatOrLegacyDefaultOrderByLastMatchAtAsc(
+                "l1", LeagueMatchFormat.DEFAULT.name()))
+                .thenReturn(List.of());
 
         List<SeasonTableEntryDTO> table = seasonService.getSeasonTable("s1");
         SeasonTableEntryDTO homeEntry = table.stream().filter(e -> "p1".equals(e.getPlayerId())).findFirst().orElseThrow();
@@ -95,8 +98,9 @@ class SeasonServiceTableTest {
                 "p1", player("p1", "Tomek"),
                 "p2", player("p2", "Marek")
         ));
-        when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of(rh1, rh2));
-
+        when(ratingHistoryRepository.findByLeagueIdAndFormatOrLegacyDefaultOrderByLastMatchAtAsc(
+                "l1", LeagueMatchFormat.DEFAULT.name()))
+                .thenReturn(List.of(rh1, rh2));
         List<SeasonTableEntryDTO> table = seasonService.getSeasonTable("s1");
 
         assertEquals(3, table.size());

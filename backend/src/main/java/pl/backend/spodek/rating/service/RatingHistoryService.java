@@ -46,7 +46,7 @@ public class RatingHistoryService {
     public BigDecimal getLatestRatingForPlayer(String leagueId, String matchFormat, String playerId) {
         String effectiveFormat = LeagueMatchFormat.fromString(matchFormat).name();
         return historyRepository
-                .findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(leagueId, effectiveFormat, playerId)
+                .findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByLastMatchAtDesc(leagueId, effectiveFormat, playerId)
                 .map(PlayerRatingHistory::getRatingAfter)
                 .orElse(ratingProperties.getDefaultStartRating());
     }
@@ -115,7 +115,7 @@ public class RatingHistoryService {
     public void recalculateHistoryFromMatch(String leagueId, LocalDateTime changeTime) {
         log.info("🔄 Uruchamiam przeliczanie wsteczne rankingu dla ligi {} od czasu: {}", leagueId, changeTime);
 
-        historyRepository.deleteByLeagueIdAndCreatedAtGreaterThanEqual(leagueId, changeTime);
+        historyRepository.deleteByLeagueIdAndLastMatchAtGreaterThanEqual(leagueId, changeTime);
 
         if (!isPlayerEloEnabled(leagueId)) {
             log.debug("Indywidualne ELO wyłączone dla dyscypliny ligi {} — pomijam przeliczanie.", leagueId);
@@ -185,7 +185,7 @@ public class RatingHistoryService {
         String cacheKey = matchFormat + ":" + playerId;
         return stateCache.computeIfAbsent(cacheKey, k ->
                 historyRepository
-                        .findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(leagueId, matchFormat, playerId)
+                        .findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByLastMatchAtDesc(leagueId, matchFormat, playerId)
                         .map(rh -> {
                             BigDecimal rating = rh.getRatingAfter() != null
                                     ? rh.getRatingAfter()
@@ -248,9 +248,6 @@ public class RatingHistoryService {
                             .lastMatchAt(matchTime)
                             .recalibrationRemainingAfter(plan != null ? plan.recalibrationRemainingAfter() : 0)
                             .build();
-                    if (match.getCreatedAt() != null) {
-                        record.setCreatedAt(match.getCreatedAt());
-                    }
                     return record;
                 })
                 .toList();

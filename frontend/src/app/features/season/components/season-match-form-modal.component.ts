@@ -14,7 +14,6 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { CommentaryInsight, HeadToHeadSummary, MatchService } from '../../../core/services/match.service';
-import { AdminService } from '../../../core/services/admin.service';
 import { MatchweekService } from '../../../core/services/matchweek.service';
 import { MatchmakingService } from '../../../core/services/matchmaking.service';
 import { LeagueService } from '../../../core/services/league.service';
@@ -40,11 +39,10 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
 import { QuickTeamModalComponent } from '../../../shared/components/quick-team-modal/quick-team-modal.component';
 import { SpodaIconComponent, SpodaIconName } from '../../../shared/components/spoda-icon/spoda-icon.component';
 import { TeamCrestComponent } from '../../../shared/components/team-crest/team-crest.component';
-import { PlayerPickerPanelComponent } from '../../../shared/components/player-picker-panel/player-picker-panel.component';
-
 import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip.component';
 import { extractTeamShield } from '../../../shared/components/team-shield/team-shield-svg.util';
 import { TeamPickerModalComponent } from '../../../shared/components/team-picker-modal/team-picker-modal';
+import { PlayerPickerModalComponent } from '../../../shared/components/player-picker-modal/player-picker-modal';
 
 @Component({
   selector: 'app-season-match-form-modal',
@@ -59,15 +57,14 @@ import { TeamPickerModalComponent } from '../../../shared/components/team-picker
     SpodaIconComponent,
     TeamCrestComponent,
     InfoTooltipComponent,
-    PlayerPickerPanelComponent,
     TeamPickerModalComponent,
+    PlayerPickerModalComponent,
   ],
   templateUrl: './season-match-form-modal.component.html',
   styleUrls: ['./season-match-form-modal.component.scss'],
 })
 export class SeasonMatchFormModalComponent implements OnInit {
   private readonly matchService = inject(MatchService);
-  private readonly adminService = inject(AdminService);
   private readonly matchweekService = inject(MatchweekService);
   private readonly matchmakingService = inject(MatchmakingService);
   private readonly leagueService = inject(LeagueService);
@@ -179,23 +176,24 @@ export class SeasonMatchFormModalComponent implements OnInit {
   );
 
   teamBrowserSide = signal<'home' | 'away' | null>(null);
+  playerPickerState = signal<
+    | { mode: 'side'; side: 'home' | 'away' }
+    | { mode: 'swap'; side: 'home' | 'away'; playerId: string }
+    | null
+  >(null);
+  private playerPickerEscGuard = false;
 
   quickTeamTargetSide = signal<'home' | 'away' | null>(null);
   quickTeamInitialName = signal<string>('');
   resolvedLeague = signal<League | null>(null);
   showMatchmakingHelpModal = signal(false);
   activeMobileTab = signal<'squad' | 'home' | 'away' | 'comments'>('home');
-  expandedExtraStatsPlayerIds = signal<string[]>([]);
-  private hasUserChangedMobileTab = false;
-  private pendingInitialTabCheck = false;
 
   editingAliasSide = signal<'home' | 'away' | null>(null);
   editingAliasValue = signal<string>('');
 
   searchHomeTeam = signal('');
   searchAwayTeam = signal('');
-  searchHomePlayerQuery = signal('');
-  searchAwayPlayerQuery = signal('');
   isCouchExpanded = signal(false);
   newCommentText = signal('');
   matchFormError = signal<string | null>(null);
@@ -203,19 +201,13 @@ export class SeasonMatchFormModalComponent implements OnInit {
   activeCupContext = signal<CupMatchLaunchContext | null>(null);
   matchStateTrigger = signal(0);
   isSaving = signal(false);
-  swappingTarget = signal<{ side: 'home' | 'away'; playerId: string } | null>(null);
-  swapPlayerQuery = signal('');
   private initialSnapshot = '';
 
   showHomeTeamDropdown = signal(false);
   showAwayTeamDropdown = signal(false);
-  showHomePlayerDropdown = signal(false);
-  showAwayPlayerDropdown = signal(false);
 
   activeHomeTeamIndex = signal(-1);
   activeAwayTeamIndex = signal(-1);
-  activeHomePlayerIndex = signal(-1);
-  activeAwayPlayerIndex = signal(-1);
 
   newMatch: any = {
     matchweek: 1,
@@ -302,7 +294,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
         this.applyCupLaunchContext(ctx);
       } else {
         this.activeMobileTab.set('home');
-        this.pendingInitialTabCheck = true;
       }
       this.loadAttendanceForWeek(this.activeMatchweek());
     }
@@ -318,10 +309,12 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscape() {
-    if (this.confirmDialog.current()) {
+    if (this.confirmDialog.current() || this.playerPickerEscGuard) {
       return;
     }
-    if (this.showModeDropdown()) {
+    if (this.playerPickerState()) {
+      this.closePlayerPicker();
+    } else if (this.showModeDropdown()) {
       this.showModeDropdown.set(false);
     } else if (this.showMatchmakingHelpModal()) {
       this.showMatchmakingHelpModal.set(false);
@@ -329,14 +322,184 @@ export class SeasonMatchFormModalComponent implements OnInit {
       this.teamBrowserSide.set(null);
     } else if (this.quickTeamTargetSide()) {
       this.quickTeamTargetSide.set(null);
-    } else if (this.swappingTarget()) {
-      this.cancelSwapPlayer();
     } else {
       void this.requestClose();
     }
   }
 
   effectiveLeague = computed(() => this.league() ?? this.resolvedLeague());
+
+  effectiveLeagueId = computed<string | null>(
+    () => this.season()?.leagueId || this.effectiveLeague()?.id || null,
+  );
+
+  isSideComplete(side: 'home' | 'away'): boolean {
+    this.matchStateTrigger();
+    const target = side === 'home' ? this.newMatch?.homeSide : this.newMatch?.awaySide;
+    const count = target?.players?.length ?? 0;
+    return Boolean(target?.teamId && count >= this.minPlayersPerSide() && count <= this.maxPlayersPerSide());
+  }
+
+  playerPickerModalMode = computed<'single' | 'multi'>(() => {
+    const state = this.playerPickerState();
+    if (!state || state.mode === 'swap') return 'single';
+    return this.maxPlayersPerSide() === 1 ? 'single' : 'multi';
+  });
+
+  playerPickerTitle = computed<string>(() => {
+    const state = this.playerPickerState();
+    if (!state) return '';
+    if (state.mode === 'swap') {
+      const targetSide = state.side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+      const existing = targetSide?.players?.find((p: any) => p.playerId === state.playerId);
+      const alias = existing?.alias ? `: ${existing.alias}` : '';
+      return this.i18n.pick(`Zamień gracza${alias}`, `Swap player${alias}`);
+    }
+    const sideLabel =
+      state.side === 'home'
+        ? this.i18n.pick('Gospodarze', 'Home')
+        : this.i18n.pick('Goście', 'Away');
+    const base =
+      this.maxPlayersPerSide() === 1
+        ? this.i18n.pick('Wybierz gracza', 'Select player')
+        : this.i18n.pick('Wybierz graczy', 'Select players');
+    return `${base} (${sideLabel})`;
+  });
+
+  playerPickerInitialSelectedIds = computed<string[]>(() => {
+    const state = this.playerPickerState();
+    if (!state || state.mode !== 'side' || this.playerPickerModalMode() !== 'multi') return [];
+    return state.side === 'home' ? this.homePlayerIds() : this.awayPlayerIds();
+  });
+
+  playerPickerExcludedLabels = computed<Record<string, string>>(() => {
+    this.matchStateTrigger();
+    const state = this.playerPickerState();
+    if (!state) return {};
+
+    const homeLabel = this.i18n.pick('Gospodarze', 'Home');
+    const awayLabel = this.i18n.pick('Goście', 'Away');
+    const labels: Record<string, string> = {};
+
+    if (state.mode === 'swap') {
+      for (const id of this.homePlayerIds()) labels[id] = homeLabel;
+      for (const id of this.awayPlayerIds()) labels[id] = awayLabel;
+      return labels;
+    }
+
+    if (state.side === 'home') {
+      for (const id of this.awayPlayerIds()) labels[id] = awayLabel;
+    } else {
+      for (const id of this.homePlayerIds()) labels[id] = homeLabel;
+    }
+    return labels;
+  });
+
+  playerPickerLockedSelectedIds = computed<string[]>(() => {
+    this.matchStateTrigger();
+    const state = this.playerPickerState();
+    if (!state || state.mode !== 'side' || this.playerPickerModalMode() !== 'multi') return [];
+    const target = state.side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    return (target?.players ?? [])
+      .filter(
+        (p: any) =>
+          (p.goals || 0) > 0 ||
+          (p.assists || 0) > 0 ||
+          (p.ownGoals || 0) > 0 ||
+          (p.yellowCards || 0) > 0 ||
+          (p.redCards || 0) > 0,
+      )
+      .map((p: any) => p.playerId)
+      .filter(Boolean);
+  });
+
+  openSidePlayerPicker(side: 'home' | 'away'): void {
+    if (this.isCupPlayersLocked()) return;
+    this.playerPickerState.set({ mode: 'side', side });
+  }
+
+  openSwapPlayerPicker(side: 'home' | 'away', playerId: string): void {
+    if (this.isCupPlayersLocked()) return;
+    this.playerPickerState.set({ mode: 'swap', side, playerId });
+  }
+
+  closePlayerPicker(): void {
+    this.playerPickerEscGuard = true;
+    this.playerPickerState.set(null);
+    queueMicrotask(() => {
+      this.playerPickerEscGuard = false;
+    });
+  }
+
+  onPlayerPickerSingleSelected(player: LeaguePlayerEntry): void {
+    const state = this.playerPickerState();
+    this.closePlayerPicker();
+    if (!state || !player?.id) return;
+
+    if (state.mode === 'swap') {
+      this.confirmSwapPlayer(state.side, state.playerId, player);
+    } else {
+      this.addPlayerToSide(state.side, player);
+    }
+  }
+
+  onPlayerPickerMultiConfirmed(players: LeaguePlayerEntry[]): void {
+    const state = this.playerPickerState();
+    this.closePlayerPicker();
+    if (!state || state.mode !== 'side') return;
+    this.applySidePlayersSelection(state.side, players);
+  }
+
+  private applySidePlayersSelection(side: 'home' | 'away', selected: LeaguePlayerEntry[]): void {
+    if (this.isCupPlayersLocked()) return;
+    const target = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
+    const existingById = new Map<string, any>();
+    for (const p of target.players ?? []) {
+      if (p?.playerId) existingById.set(p.playerId, p);
+    }
+
+    const limit = this.maxPlayersPerSide();
+    const nextPlayers: any[] = [];
+    let attendanceChanged = false;
+
+    for (const entry of selected.slice(0, limit)) {
+      if (!entry?.id) continue;
+      const existing = existingById.get(entry.id);
+      if (existing) {
+        nextPlayers.push({
+          ...existing,
+          alias: entry.alias || existing.alias,
+          imageUrl: entry.imageUrl ?? existing.imageUrl ?? null,
+        });
+      } else {
+        nextPlayers.push({
+          playerId: entry.id,
+          alias: entry.alias,
+          imageUrl: entry.imageUrl ?? null,
+          goals: 0,
+          ownGoals: 0,
+          assists: 0,
+          yellowCards: 0,
+          redCards: 0,
+        });
+      }
+
+      if (!this.presentPlayerIds().includes(entry.id)) {
+        if (!this.visibleInModalIds().includes(entry.id)) {
+          this.visibleInModalIds.update((v) => [...v, entry.id]);
+        }
+        this.presentPlayerIds.update((ids) => [...ids, entry.id]);
+        attendanceChanged = true;
+      }
+    }
+
+    target.players = nextPlayers;
+    this.matchFormError.set(null);
+    if (attendanceChanged) {
+      this.syncAttendanceSilently();
+    }
+    this.matchStateTrigger.update((v) => v + 1);
+  }
 
   hasBothSidesReadyForCommentary = computed(() => {
     const minPlayers = this.minPlayersPerSide();
@@ -415,7 +578,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
   );
 
   setActiveMobileTab(tab: 'squad' | 'home' | 'away' | 'comments') {
-    this.hasUserChangedMobileTab = true;
     this.activeMobileTab.set(tab);
     if (tab === 'squad') {
       this.isCouchExpanded.set(true);
@@ -508,44 +670,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     });
   });
 
-  homePlayerSuggestions = computed(() => this.filterPlayersForSide(this.searchHomePlayerQuery()));
-  awayPlayerSuggestions = computed(() => this.filterPlayersForSide(this.searchAwayPlayerQuery()));
-
-  swapPlayerCandidates = computed(() => {
-    this.matchStateTrigger();
-    const query = this.swapPlayerQuery().trim().toLowerCase();
-    const selectedIds = this.getSelectedPlayerIds();
-    const presentIds = this.presentPlayerIds();
-    const busyIds = new Set(this.inProgressPlayerIds());
-    return this.allPlayers()
-      .filter(
-        (p) =>
-          !selectedIds.includes(p.id) &&
-          !busyIds.has(p.id) &&
-          (!query || p.alias.toLowerCase().includes(query)),
-      )
-      .sort((a, b) => {
-        const aPresent = presentIds.includes(a.id);
-        const bPresent = presentIds.includes(b.id);
-        if (aPresent !== bPresent) return aPresent ? -1 : 1;
-        return a.alias.localeCompare(b.alias);
-      });
-  });
-
-  private filterPlayersForSide(rawQuery: string) {
-    const query = rawQuery.toLowerCase();
-    this.matchStateTrigger();
-    const selectedIds = this.getSelectedPlayerIds();
-    return this.allPlayers()
-      .filter(
-        (p) =>
-          !selectedIds.includes(p.id) &&
-          p.alias.toLowerCase().includes(query),
-      )
-      .sort((a, b) => a.alias.localeCompare(b.alias))
-      .slice(0, 10);
-  }
-
   preSortedTeams = computed(() => {
     const lang = this.i18n.lang();
     const aliases = this.leagueTeamAliases();
@@ -559,11 +683,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
     };
 
     return [...this.allTeams()].sort((a, b) => {
-      // 1. Najpierw overallRating malejąco (najwyższy na górze)
       const ovrDiff = getOverall(b) - getOverall(a);
       if (ovrDiff !== 0) return ovrDiff;
 
-      // 2. Przy remisie (lub braku oceny) alfabetycznie
       return collator.compare(
         this.i18n.resolveTeamName(a, aliases[a.id]),
         this.i18n.resolveTeamName(b, aliases[b.id]),
@@ -670,12 +792,10 @@ export class SeasonMatchFormModalComponent implements OnInit {
     return this.i18n.resolveTeamName(team, this.leagueTeamAliases()[team.id]);
   }
 
-  hideDropdown(type: 'homeTeam' | 'awayTeam' | 'homePlayer' | 'awayPlayer') {
+  hideDropdown(type: 'homeTeam' | 'awayTeam') {
     setTimeout(() => {
       if (type === 'homeTeam') this.showHomeTeamDropdown.set(false);
       else if (type === 'awayTeam') this.showAwayTeamDropdown.set(false);
-      else if (type === 'homePlayer') this.showHomePlayerDropdown.set(false);
-      else if (type === 'awayPlayer') this.showAwayPlayerDropdown.set(false);
     }, 200);
   }
 
@@ -725,11 +845,9 @@ export class SeasonMatchFormModalComponent implements OnInit {
           m.awaySide?.players?.forEach((p: any) => playedIds.add(p.playerId));
         });
         this.visibleInModalIds.set(Array.from(new Set([...backendPresent, ...Array.from(playedIds)])));
-        this.pendingInitialTabCheck = false;
         this.isLoadingAttendance.set(false);
       },
       error: () => {
-        this.pendingInitialTabCheck = false;
         this.isLoadingAttendance.set(false);
       },
     });
@@ -769,6 +887,7 @@ export class SeasonMatchFormModalComponent implements OnInit {
     target.players.push({
       playerId: player.id,
       alias: player.alias,
+      imageUrl: player.imageUrl ?? null,
       goals: 0,
       ownGoals: 0,
       assists: 0,
@@ -793,14 +912,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
   awayPlayerIds(): string[] {
     this.matchStateTrigger();
     return (this.newMatch?.awaySide?.players ?? []).map((p: any) => p.playerId).filter(Boolean);
-  }
-
-  onSidePickerToggle(side: 'home' | 'away', event: { player: LeaguePlayerEntry; selected: boolean }) {
-    if (event.selected) {
-      this.addPlayerToSide(side, event.player);
-    } else {
-      this.removePlayer(side, event.player.id);
-    }
   }
 
   getPlayerById(playerId: string) {
@@ -829,26 +940,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     return this.i18n.pick('Gość', 'Guest');
   }
 
-  isSwappingPlayer(side: 'home' | 'away', playerId: string): boolean {
-    const active = this.swappingTarget();
-    return active?.side === side && active?.playerId === playerId;
-  }
-
-  toggleSwapPlayer(side: 'home' | 'away', playerId: string) {
-    if (this.isCupPlayersLocked()) return;
-    if (this.isSwappingPlayer(side, playerId)) {
-      this.cancelSwapPlayer();
-      return;
-    }
-    this.swapPlayerQuery.set('');
-    this.swappingTarget.set({ side, playerId });
-  }
-
-  cancelSwapPlayer() {
-    this.swappingTarget.set(null);
-    this.swapPlayerQuery.set('');
-  }
-
   confirmSwapPlayer(side: 'home' | 'away', oldPlayerId: string, replacement: any) {
     if (this.isCupPlayersLocked()) return;
     const targetSide = side === 'home' ? this.newMatch.homeSide : this.newMatch.awaySide;
@@ -869,7 +960,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
       liveRating: undefined,
       liveRatingDifference: undefined,
     };
-    this.cancelSwapPlayer();
     this.matchFormError.set(null);
     this.matchStateTrigger.update((v) => v + 1);
   }
@@ -902,8 +992,8 @@ export class SeasonMatchFormModalComponent implements OnInit {
       const confirmed = await this.confirmDialog.confirm({
         title: this.i18n.pick('Usunąć gracza ze statystykami?', 'Remove player with stats?'),
         message: this.i18n.pick(
-          `Gracz ${player.alias} ma zapisane statystyki (${summary}). Usunięcie usunie je z tego meczu. Jeśli chcesz przekazać te statystyki innemu zawodnikowi, anuluj i użyj przycisku „Zamień gracza” (⇄).`,
-          `Player ${player.alias} has recorded stats (${summary}). Removing them drops those stats from this match. To transfer stats to another player, cancel and use "Swap player" (⇄).`,
+          `Gracz ${player.alias} ma zapisane statystyki (${summary}). Usunięcie usunie je z tego meczu. Jeśli chcesz przekazać te statystyki innemu zawodnikowi, anuluj i użyj przycisku „Zamień” (⇄).`,
+          `Player ${player.alias} has recorded stats (${summary}). Removing them drops those stats from this match. To transfer stats to another player, cancel and use "Swap" (⇄).`,
         ),
         confirmText: this.i18n.pick('Usuń mimo to', 'Remove anyway'),
         cancelText: this.i18n.t('common.cancel'),
@@ -912,9 +1002,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
       if (!confirmed) return;
     }
 
-    if (this.isSwappingPlayer(side, playerId)) {
-      this.cancelSwapPlayer();
-    }
     target.players = target.players.filter((p: any) => p.playerId !== playerId);
     this.matchStateTrigger.update((v) => v + 1);
   }
@@ -1352,32 +1439,6 @@ export class SeasonMatchFormModalComponent implements OnInit {
     }
   }
 
-  onPlayerKeyDown(event: KeyboardEvent, side: 'home' | 'away') {
-    const suggestions = side === 'home' ? this.homePlayerSuggestions() : this.awayPlayerSuggestions();
-    const activeIndex = side === 'home' ? this.activeHomePlayerIndex : this.activeAwayPlayerIndex;
-    if (suggestions.length === 0) return;
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      activeIndex.update((i) => (i < suggestions.length - 1 ? i + 1 : i));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      activeIndex.update((i) => (i > 0 ? i - 1 : 0));
-    } else if (event.key === 'Enter' || event.key === 'Tab') {
-      if (activeIndex() >= 0 && activeIndex() < suggestions.length) {
-        event.preventDefault();
-        this.addPlayerToSide(side, suggestions[activeIndex()]);
-        activeIndex.set(-1);
-        if (side === 'home') {
-          this.searchHomePlayerQuery.set('');
-          this.showHomePlayerDropdown.set(false);
-        } else {
-          this.searchAwayPlayerQuery.set('');
-          this.showAwayPlayerDropdown.set(false);
-        }
-      }
-    }
-  }
-
   addComment(event?: Event) {
     if (event) event.preventDefault();
     const text = this.newCommentText().trim();
@@ -1432,8 +1493,12 @@ export class SeasonMatchFormModalComponent implements OnInit {
   applySuggestion(suggestion: any) {
     this.newMatch.homeSide.players = [];
     this.newMatch.awaySide.players = [];
-    suggestion.homePlayers.forEach((p: any) => this.addPlayerToSide('home', { id: p.playerId, alias: p.alias }));
-    suggestion.awayPlayers.forEach((p: any) => this.addPlayerToSide('away', { id: p.playerId, alias: p.alias }));
+    suggestion.homePlayers.forEach((p: any) =>
+      this.addPlayerToSide('home', { id: p.playerId, alias: p.alias, imageUrl: p.imageUrl ?? null }),
+    );
+    suggestion.awayPlayers.forEach((p: any) =>
+      this.addPlayerToSide('away', { id: p.playerId, alias: p.alias, imageUrl: p.imageUrl ?? null }),
+    );
     this.activeMobileTab.set('home');
     this.matchStateTrigger.update((v) => v + 1);
     setTimeout(() => {

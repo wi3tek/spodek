@@ -738,7 +738,7 @@
                             </div>
                           } @else {
                             <div class="cup-unmatched-controls">
-                              <span class="spoda-hint">{{ i18n.pick('Przypisz graczy na liście poniżej lub zostaw własną nazwę.', 'Assign players below or keep custom name.') }}</span>
+                              <span class="spoda-hint">{{ i18n.pick('Przypisz gracza przyciskiem „Edytuj” poniżej lub zostaw własną nazwę.', 'Assign a player with “Edit” below or keep custom name.') }}</span>
                               <button type="button" class="btn btn--secondary btn--sm" (click)="keepUnmatchedAsCustom(row.entryId)">OK</button>
                             </div>
                           }
@@ -758,7 +758,9 @@
                     {{
                       bracketMode() === 'CLUB_TEAMS'
                         ? i18n.pick('Wybrane drużyny', 'Selected clubs')
-                        : i18n.pick('Wybrani uczestnicy', 'Selected participants')
+                        : (isTwoVsTwoParticipants()
+                          ? i18n.pick('Wybrani gracze', 'Selected players')
+                          : i18n.pick('Wybrani uczestnicy', 'Selected participants'))
                     }}
                   </strong>
                   <p class="spoda-hint" style="margin: 2px 0 0;">
@@ -771,8 +773,12 @@
                   </p>
                 </div>
                 <span class="spoda-badge" [class.spoda-badge--active]="canProceedFromPool() && !poolNeedsWarningBadge()">
-                {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount() }}}
-              </span>
+                  @if (isTwoVsTwoParticipants()) {
+                    {{ selectedSinglePlayerIds().length }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount()! * 2 }}}
+                  } @else {
+                    {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount() }}}
+                  }
+                </span>
               </div>
 
               @if (bracketMode() === 'CLUB_TEAMS') {
@@ -784,111 +790,106 @@
                   >
                     <app-spoda-icon name="shield" [size]="15" />
                     <span>
-                {{
+                      {{
                         totalPoolCount() > 0
                           ? i18n.pick('Wybierz / edytuj drużyny', 'Select / edit teams')
                           : i18n.pick('Wybierz drużyny', 'Select teams')
                       }}
-              </span>
+                    </span>
                     <span class="cup-picker-btn-count">
-                {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount() }}}
-              </span>
+                      {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount() }}}
+                    </span>
                   </button>
                   <span class="spoda-hint cup-team-picker-hint">
-              {{
+                    {{
                       i18n.pick(
                         'Otwiera siatkę z kategoriami, filtrem kontynentu / kraju i sortowaniem po OVR.',
                         'Opens a grid with categories, continent / country filters, and OVR sorting.'
                       )
                     }}
-            </span>
+                  </span>
                 </div>
               } @else if (isTwoVsTwoParticipants()) {
-                <p class="spoda-hint" style="margin: 0;">
-                  {{ i18n.pick('Wybierz pojedynczych graczy (parzysta liczba, min. 4). W kolejnym kroku połączysz ich w stałe pary 2v2.', 'Select individual players (even number, min. 4). In the next step you will pair them into fixed 2v2 duos.') }}
-                </p>
+                <div class="cup-team-picker-bar">
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--sm cup-open-team-picker-btn"
+                    (click)="openPoolPlayerPickerModal()"
+                  >
+                    <app-spoda-icon name="users" [size]="15" />
+                    <span>
+                      {{
+                        selectedSinglePlayerIds().length > 0
+                          ? i18n.pick('Wybierz / edytuj graczy', 'Select / edit players')
+                          : i18n.pick('Wybierz graczy', 'Select players')
+                      }}
+                    </span>
+                    <span class="cup-picker-btn-count">
+                      {{ selectedSinglePlayerIds().length }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount()! * 2 }}}
+                    </span>
+                  </button>
+                  <span class="spoda-hint cup-team-picker-hint">
+                    {{
+                      i18n.pick(
+                        'Wybierz parzystą liczbę graczy (min. 4). W kolejnym kroku połączysz ich w stałe pary 2v2.',
+                        'Select an even number of players (min. 4). In the next step you will pair them into fixed 2v2 duos.'
+                      )
+                    }}
+                  </span>
+                </div>
 
                 @if (selectedSinglePlayerIds().length > 0 && (selectedSinglePlayerIds().length < 4 || selectedSinglePlayerIds().length % 2 !== 0)) {
                   <div class="cup-alert cup-alert--warn">
                     <app-spoda-icon name="alert" [size]="15" />
                     <span>
-              {{
+                      {{
                         selectedSinglePlayerIds().length < 4
                           ? i18n.pick('Wybierz co najmniej 4 graczy (obecnie: ' + selectedSinglePlayerIds().length + ').', 'Select at least 4 players (currently: ' + selectedSinglePlayerIds().length + ').')
                           : i18n.pick('Liczba graczy musi być parzysta — dodaj 1 gracza lub usuń 1.', 'Number of players must be even — add or remove 1 player.')
                       }}
-            </span>
+                    </span>
                   </div>
                 }
-
-                <div class="cup-picker-inline">
-                  <app-player-picker-panel
-                    [leagueId]="leagueId()"
-                    [selectedPlayerIds]="selectedSinglePlayerIds()"
-                    [excludedPlayerIds]="[]"
-                    [maxSelected]="targetParticipantsCount() !== null ? targetParticipantsCount()! * 2 : null"
-                    [compact]="false"
-                    [refreshTrigger]="pickerRefreshTrigger()"
-                    (playerToggle)="toggleSinglePlayerInPool($event.player.id, $event.selected)"
-                  />
-                </div>
               } @else {
+                <div class="cup-team-picker-bar">
+                  <button
+                    type="button"
+                    class="btn btn--primary btn--sm cup-open-team-picker-btn"
+                    (click)="openPoolPlayerPickerModal()"
+                  >
+                    <app-spoda-icon name="users" [size]="15" />
+                    <span>
+                      {{
+                        totalPoolCount() > 0
+                          ? i18n.pick('Wybierz / edytuj graczy', 'Select / edit players')
+                          : i18n.pick('Wybierz graczy', 'Select players')
+                      }}
+                    </span>
+                    <span class="cup-picker-btn-count">
+                      {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount() }}}
+                    </span>
+                  </button>
+                  <span class="spoda-hint cup-team-picker-hint">
+                    {{
+                      i18n.pick(
+                        'Otwiera pełną macierz graczy ligi z wyszukiwarką i filtrem kont.',
+                        'Opens the full league player grid with search and account filter.'
+                      )
+                    }}
+                  </span>
+                </div>
+
                 @if (targetParticipantsCount() !== null && isPoolComplete()) {
                   <div class="cup-footer-ready cup-pool-complete-banner">
                     <app-spoda-icon name="check" [size]="14" />
                     <span>
-                    {{
+                      {{
                         i18n.pick(
                           'Pula uczestników jest kompletna (' + totalPoolCount() + '/' + targetParticipantsCount() + ').',
                           'Participant pool is complete (' + totalPoolCount() + '/' + targetParticipantsCount() + ').'
                         )
                       }}
-                  </span>
-                  </div>
-                } @else {
-                  @if (playersPerSide() > 1) {
-                    @let pendingIds = pendingPairPlayerIds();
-                    <div class="cup-pair-builder-bar">
-                      <div class="cup-assigned-players">
-                        <span class="spoda-hint">{{ i18n.pick('Nowa para (2v2):', 'New pair (2v2):') }}</span>
-                        @for (pid of pendingIds; track pid) {
-                          <span class="cup-assigned-pill">
-                          <span>{{ getPlayerAliasById(pid) }}</span>
-                          <button
-                            type="button"
-                            class="cup-assigned-remove"
-                            (click)="togglePendingPairPlayer(pid, false)"
-                          >×</button>
-                        </span>
-                        } @empty {
-                          <span class="spoda-hint">{{ i18n.pick('Wybierz 2 graczy poniżej lub z panelu importu', 'Select 2 players below or from import panel') }}</span>
-                        }
-                      </div>
-                      <button
-                        type="button"
-                        class="btn btn--primary btn--sm"
-                        [disabled]="pendingIds.length !== playersPerSide() || (targetParticipantsCount() !== null && isPoolComplete())"
-                        (click)="addPendingPairToPool()"
-                      >
-                        <app-spoda-icon name="plus" [size]="14" /> {{ i18n.pick('Dodaj parę do puli', 'Add pair to pool') }}
-                      </button>
-                    </div>
-                  } @else {
-                    <p class="spoda-hint" style="margin: 0;">
-                      {{ i18n.pick('Kliknij gracza poniżej, aby dodać go do puli turnieju.', 'Click a player below to add them to the tournament pool.') }}
-                    </p>
-                  }
-
-                  <div class="cup-picker-inline">
-                    <app-player-picker-panel
-                      [leagueId]="leagueId()"
-                      [selectedPlayerIds]="playersPerSide() === 1 ? [] : pendingPairPlayerIds()"
-                      [excludedPlayerIds]="assignedPlayerIdsList()"
-                      [maxSelected]="playersPerSide() === 1 ? null : playersPerSide()"
-                      [compact]="false"
-                      [refreshTrigger]="pickerRefreshTrigger()"
-                      (playerToggle)="playersPerSide() === 1 ? ($event.selected && onPoolPlayerSingleClick($event.player)) : togglePendingPairPlayer($event.player.id, $event.selected)"
-                    />
+                    </span>
                   </div>
                 }
               }
@@ -939,17 +940,14 @@
                   } @empty {
                     <div class="cup-pool-empty-state">
                       <app-spoda-icon name="users" [size]="20" />
-                      <span>{{ i18n.pick('Pula graczy jest pusta. Zaznacz zawodników powyżej.', 'Players pool is empty. Select players above.') }}</span>
+                      <span>{{ i18n.pick('Pula graczy jest pusta. Kliknij „Wybierz graczy” powyżej.', 'Players pool is empty. Click “Select players” above.') }}</span>
                     </div>
                   }
                 </div>
               } @else {
                 <div class="cup-pool-grid">
                   @for (entry of poolEntries(); track entry.entryId; let idx = $index) {
-                    <div
-                      class="cup-pool-chip-card"
-                      [class.cup-pool-chip-card--expanded]="activePlayerPickerEntryId() === entry.entryId"
-                    >
+                    <div class="cup-pool-chip-card">
                       <div class="cup-pool-card-top">
                         <span class="cup-entry-idx">{{ idx + 1 }}.</span>
 
@@ -969,29 +967,22 @@
                             <div class="cup-assigned-players">
                               @for (pid of entry.playerIds; track pid) {
                                 <span class="cup-assigned-pill">
-                              <span>{{ getPlayerAliasById(pid) }}</span>
-                              <button
-                                type="button"
-                                class="cup-assigned-remove"
-                                (click)="toggleParticipantPlayer(entry.entryId, pid, false)"
-                                [title]="i18n.pick('Usuń gracza', 'Remove player')"
-                              >×</button>
-                            </span>
+                                  <span>{{ getPlayerAliasById(pid) }}</span>
+                                  <button
+                                    type="button"
+                                    class="cup-assigned-remove"
+                                    (click)="toggleParticipantPlayer(entry.entryId, pid, false)"
+                                    [title]="i18n.pick('Usuń gracza', 'Remove player')"
+                                  >×</button>
+                                </span>
                               }
                               <button
                                 type="button"
                                 class="cup-inline-edit-btn"
-                                [class.active]="activePlayerPickerEntryId() === entry.entryId"
-                                (click)="toggleEntryPlayerPicker(entry.entryId)"
+                                (click)="openEntryPlayerPickerModal(entry.entryId)"
                               >
-                                <app-spoda-icon [name]="activePlayerPickerEntryId() === entry.entryId ? 'chevron-up' : 'edit'" [size]="11" />
-                                <span>
-                              {{
-                                    activePlayerPickerEntryId() === entry.entryId
-                                      ? i18n.pick('Zwiń', 'Hide')
-                                      : i18n.pick('Edytuj', 'Edit')
-                                  }}
-                            </span>
+                                <app-spoda-icon name="edit" [size]="11" />
+                                <span>{{ i18n.pick('Edytuj', 'Edit') }}</span>
                               </button>
                             </div>
 
@@ -1021,20 +1012,6 @@
                           <app-spoda-icon name="trash" [size]="13" />
                         </button>
                       </div>
-
-                      @if (bracketMode() === 'PARTICIPANTS' && activePlayerPickerEntryId() === entry.entryId) {
-                        <div class="cup-picker-inline cup-picker-inline--card">
-                          <app-player-picker-panel
-                            [leagueId]="leagueId()"
-                            [selectedPlayerIds]="entry.playerIds"
-                            [excludedPlayerIds]="excludedPlayerIdsForEntry(entry.entryId)"
-                            [maxSelected]="playersPerSide()"
-                            [compact]="true"
-                            [refreshTrigger]="pickerRefreshTrigger()"
-                            (playerToggle)="toggleParticipantPlayer(entry.entryId, $event.player.id, $event.selected)"
-                          />
-                        </div>
-                      }
                     </div>
                   } @empty {
                     <div class="cup-pool-empty-state">
@@ -2434,5 +2411,21 @@
     [title]="i18n.pick('Wybierz drużyny do pucharu', 'Select teams for cup')"
     (closeOut)="onTeamPickerClosed()"
     (selectionConfirmed)="onTeamPickerSelectionConfirmed($event)"
+  />
+}
+
+@if (playerPickerState(); as picker) {
+  <app-player-picker-modal
+    [leagueId]="leagueId()"
+    [mode]="picker.mode === 'pool' ? 'multi' : 'single'"
+    [title]="playerPickerTitle()"
+    [initialSelectedIds]="playerPickerInitialSelectedIds()"
+    [excludedPlayerIds]="playerPickerExcludedIds()"
+    [excludedLabel]="i18n.pick('W puli', 'In pool')"
+    [maxSelected]="playerPickerMaxSelected()"
+    [refreshTrigger]="pickerRefreshTrigger()"
+    (closeOut)="onPlayerPickerClosed()"
+    (playerSelected)="onPlayerPickerSingleSelected($event)"
+    (selectionConfirmed)="onPlayerPickerMultiConfirmed($event)"
   />
 }

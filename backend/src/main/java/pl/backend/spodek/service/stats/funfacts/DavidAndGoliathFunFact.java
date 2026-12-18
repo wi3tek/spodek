@@ -83,8 +83,10 @@ public class DavidAndGoliathFunFact implements FunFactService {
         BigDecimal sum = BigDecimal.ZERO;
         for (Match.PlayerStats ps : players) {
             BigDecimal elo = ratingHistory.stream()
-                    .filter(rh -> rh.getPlayerId().equals(ps.getPlayerId()) && rh.getCreatedAt().isBefore(matchTime))
-                    .max(Comparator.comparing(PlayerRatingHistory::getCreatedAt))
+                    .filter(rh -> rh.getPlayerId().equals(ps.getPlayerId())
+                            && rh.getEffectiveMatchAt() != null
+                            && rh.getEffectiveMatchAt().isBefore(matchTime))
+                    .max(Comparator.comparing(PlayerRatingHistory::getEffectiveMatchAt))
                     .map(PlayerRatingHistory::getRatingAfter)
                     .orElse(BigDecimal.valueOf(1000));
             sum = sum.add(elo);

@@ -11,25 +11,25 @@ import java.util.Optional;
 
 public interface PlayerRatingHistoryRepository extends MongoRepository<PlayerRatingHistory, String> {
 
-    Optional<PlayerRatingHistory> findFirstByLeagueIdAndPlayerIdOrderByCreatedAtDesc(String leagueId, String playerId);
+    Optional<PlayerRatingHistory> findFirstByLeagueIdAndPlayerIdOrderByLastMatchAtDesc(String leagueId, String playerId);
 
-    void deleteByLeagueIdAndCreatedAtGreaterThanEqual(String league, LocalDateTime changeTime);
+    void deleteByLeagueIdAndLastMatchAtGreaterThanEqual(String leagueId, LocalDateTime changeTime);
 
-    List<PlayerRatingHistory> findByLeagueIdOrderByCreatedAtAsc(String leagueId);
+    List<PlayerRatingHistory> findByLeagueIdOrderByLastMatchAtAsc(String leagueId);
 
-    List<PlayerRatingHistory> findByLeagueIdAndMatchFormatOrderByCreatedAtAsc(String leagueId, String matchFormat);
+    List<PlayerRatingHistory> findByLeagueIdAndMatchFormatOrderByLastMatchAtAsc(String leagueId, String matchFormat);
 
-    @Query(value = "{ 'leagueId': ?0, '$or': [ { 'matchFormat': ?1 }, { 'matchFormat': null } ] }", sort = "{ 'createdAt': 1 }")
-    List<PlayerRatingHistory> findByLeagueIdAndFormatOrLegacyDefaultOrderByCreatedAtAsc(String leagueId, String matchFormat);
+    @Query(value = "{ 'leagueId': ?0, '$or': [ { 'matchFormat': ?1 }, { 'matchFormat': null } ] }", sort = "{ 'lastMatchAt': 1 }")
+    List<PlayerRatingHistory> findByLeagueIdAndFormatOrLegacyDefaultOrderByLastMatchAtAsc(String leagueId, String matchFormat);
 
-    List<PlayerRatingHistory> findByLeagueIdAndPlayerIdOrderByCreatedAtAsc(String leagueId, String playerId);
+    List<PlayerRatingHistory> findByLeagueIdAndPlayerIdOrderByLastMatchAtAsc(String leagueId, String playerId);
 
-    List<PlayerRatingHistory> findByLeagueIdInAndPlayerIdOrderByCreatedAtAsc(Collection<String> leagueIds, String playerId);
+    List<PlayerRatingHistory> findByLeagueIdInAndPlayerIdOrderByLastMatchAtAsc(Collection<String> leagueIds, String playerId);
 
-    List<PlayerRatingHistory> findByLeagueIdAndPlayerIdInOrderByCreatedAtAsc(String leagueId, Collection<String> playerIds);
+    List<PlayerRatingHistory> findByLeagueIdAndPlayerIdInOrderByLastMatchAtAsc(String leagueId, Collection<String> playerIds);
 
     void deleteByLeagueId(String leagueId);
 
-    Optional<PlayerRatingHistory> findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(String leagueId, String matchFormat, String playerId);
-
+    Optional<PlayerRatingHistory> findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByLastMatchAtDesc(String leagueId, String matchFormat, String playerId);
 }
+

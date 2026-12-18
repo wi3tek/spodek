@@ -96,6 +96,8 @@ class AccountServiceDeleteTest {
         when(playerLinkService.resolveSingleActiveLeagueOwner(eq("p1"), eq("u1"), any())).thenReturn("owner2");
         when(leagueRepository.findByOwnerId("u1")).thenReturn(List.of());
         when(userRepository.findAll()).thenReturn(List.of(me));
+        when(matchRepository.countByPlayerInvolvement("g1")).thenReturn(1L);
+        when(matchRepository.countByPlayerInvolvement("p1")).thenReturn(1L);
 
         service.deleteMyAccount(null, response);
 
@@ -124,6 +126,7 @@ class AccountServiceDeleteTest {
         when(playerLinkService.resolveSingleActiveLeagueOwner(eq("p1"), eq("u1"), any())).thenReturn(null);
         when(leagueRepository.findByOwnerId("u1")).thenReturn(List.of());
         when(userRepository.findAll()).thenReturn(List.of(me, admin));
+        when(matchRepository.countByPlayerInvolvement("p1")).thenReturn(1L);
 
         service.deleteMyAccount(null, response);
 

@@ -83,7 +83,7 @@ class StatsServiceTest {
 
         when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", p1));
         when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(m4, m1, m3, m2));
-        when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of(elo));
+        when(ratingHistoryRepository.findByLeagueIdOrderByLastMatchAtAsc("l1")).thenReturn(List.of(elo));
 
         StatsDto.PlayerProfileStatsResponse res = statsService.generatePlayerProfileStats("l1", "p1");
 
@@ -141,7 +141,7 @@ class StatsServiceTest {
         when(leagueTeamAliasService.getAliasMap("l1")).thenReturn(Map.of());
         when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(seasonMatch, oldSeasonMatch));
         when(matchRepository.findBySeasonIdAndFinished("s1", true)).thenReturn(List.of(seasonMatch));
-        when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of());
+        when(ratingHistoryRepository.findByLeagueIdOrderByLastMatchAtAsc("l1")).thenReturn(List.of());
         when(funFactFactory.generateFunFacts(any())).thenReturn(List.of());
 
         StatsDto.Response response = statsService.generateFullStats("l1", "s1", scope);
@@ -171,7 +171,7 @@ class StatsServiceTest {
 
         when(adminService.getPlayersMapForLeague(org.mockito.ArgumentMatchers.any())).thenReturn(Map.of("p1", p1));
         when(matchRepository.findByLeagueIdAndFinished("l1", true)).thenReturn(List.of(mL1));
-        when(ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc("l1")).thenReturn(List.of());
+        when(ratingHistoryRepository.findByLeagueIdOrderByLastMatchAtAsc("l1")).thenReturn(List.of());
         when(leagueRepository.findByVisibilityIgnoreCase(League.VISIBILITY_PUBLIC)).thenReturn(List.of(pub1, pub2));
         when(matchRepository.findByPlayerInvolvement("p1")).thenReturn(List.of(mL1, mL2, mL3Hidden));
 

@@ -14,11 +14,9 @@ import java.time.LocalDateTime;
 @Data
 @Builder
 @EqualsAndHashCode(callSuper = true)
-@CompoundIndexes({
-        @CompoundIndex(name = "prh_league_player_created_idx", def = "{'leagueId': 1, 'playerId': 1, 'createdAt': -1}"),
-        @CompoundIndex(name = "prh_league_format_player_created_idx", def = "{'leagueId': 1, 'matchFormat': 1, 'playerId': 1, 'createdAt': -1}"),
-        @CompoundIndex(name = "prh_league_created_idx", def = "{'leagueId': 1, 'createdAt': 1}")
-})
+@CompoundIndex(name = "prh_league_player_lastmatch_idx", def = "{'leagueId': 1, 'playerId': 1, 'lastMatchAt': -1}")
+@CompoundIndex(name = "prh_league_format_player_lastmatch_idx", def = "{'leagueId': 1, 'matchFormat': 1, 'playerId': 1, 'lastMatchAt': -1}")
+@CompoundIndex(name = "prh_league_lastmatch_idx", def = "{'leagueId': 1, 'lastMatchAt': 1}")
 public class PlayerRatingHistory extends BaseDocument {
 
     @Id
@@ -38,5 +36,9 @@ public class PlayerRatingHistory extends BaseDocument {
 
     public String getEffectiveMatchFormat() {
         return LeagueMatchFormat.fromString(matchFormat).name();
+    }
+
+    public LocalDateTime getEffectiveMatchAt() {
+        return lastMatchAt != null ? lastMatchAt : getCreatedAt();
     }
 }

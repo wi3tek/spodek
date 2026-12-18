@@ -176,7 +176,7 @@ public class PlayerSelfService {
 
         Map<String, List<PlayerRatingHistory>> ratingHistoryByLeague = matchesPerLeague.isEmpty()
                 ? Map.of()
-                : ratingHistoryRepository.findByLeagueIdInAndPlayerIdOrderByCreatedAtAsc(
+                : ratingHistoryRepository.findByLeagueIdInAndPlayerIdOrderByLastMatchAtAsc(
                         matchesPerLeague.keySet(), player.getId()).stream()
                         .filter(r -> r.getLeagueId() != null)
                         .collect(Collectors.groupingBy(PlayerRatingHistory::getLeagueId));

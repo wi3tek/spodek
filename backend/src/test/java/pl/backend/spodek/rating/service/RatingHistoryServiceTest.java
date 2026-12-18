@@ -133,7 +133,7 @@ class RatingHistoryServiceTest {
     @Test
     @DisplayName("applyMatchRating zapisuje historię ELO dla meczu 2v2 z poprawnym ratingBefore/After")
     void shouldSaveHistoryFor2v2Match() {
-        when(historyRepository.findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(any(), any(), any()))
+        when(historyRepository.findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByLastMatchAtDesc(any(), any(), any()))
                 .thenReturn(Optional.empty());
 
         Match match = finishedMatch("m1", "l1", 3, 1, List.of("p1", "p2"), List.of("p3", "p4"));
@@ -166,14 +166,14 @@ class RatingHistoryServiceTest {
         Match m2 = finishedMatch("m2", "l1", 2, 0, List.of("p1"), List.of("p2"));
         m2.setCreatedAt(t2);
 
-        when(historyRepository.findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(any(), any(), any()))
+        when(historyRepository.findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByLastMatchAtDesc(any(), any(), any()))
                 .thenReturn(Optional.empty());
         when(matchRepository.findByLeagueIdAndFinishedAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc("l1", true, t1))
                 .thenReturn(List.of(m1, m2));
 
         ratingHistoryService.recalculateHistoryFromMatch("l1", t1);
 
-        verify(historyRepository).deleteByLeagueIdAndCreatedAtGreaterThanEqual("l1", t1);
+        verify(historyRepository).deleteByLeagueIdAndLastMatchAtGreaterThanEqual("l1", t1);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<PlayerRatingHistory>> captor = ArgumentCaptor.forClass(List.class);
         verify(historyRepository, times(2)).saveAll(captor.capture());
@@ -189,7 +189,7 @@ class RatingHistoryServiceTest {
     @Test
     @DisplayName("enrichMatchWithLiveRating uzupełnia liveRating bez zapisu do repozytorium")
     void shouldEnrichLiveRatingsWithoutSavingHistory() {
-        when(historyRepository.findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByCreatedAtDesc(any(), any(), any()))
+        when(historyRepository.findFirstByLeagueIdAndMatchFormatAndPlayerIdOrderByLastMatchAtDesc(any(), any(), any()))
                 .thenReturn(Optional.empty());
 
         Match match = finishedMatch("m1", "l1", 2, 0, List.of("p1"), List.of("p2"));

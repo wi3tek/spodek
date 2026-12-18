@@ -115,7 +115,7 @@ class PlayerMergeServiceTest {
 
         assertThrows(AliasTakenException.class, () -> service.decide(a, USER, null));
         assertEquals(PlayerClaimRequest.RESOLUTION_LINKED, service.decide(a, USER, " Kuba2 ").resolution());
-        assertThrows(IllegalArgumentException.class, () -> service.decide(a, USER, "x".repeat(41)));
+        assertThrows(IllegalArgumentException.class, () -> service.decide(a, USER, "x".repeat(25)));
     }
 
     @Test
@@ -172,75 +172,45 @@ class PlayerMergeServiceTest {
     }
 
     @Test
-    @DisplayName("Gałąź 3: B ma mecze, ligi rozłączne -> MERGED_DISJOINT bez przeliczania ELO")
-    void branch3DisjointLeagues() {
-        Player a = guest("A", "Gosc");
-        Player b = linked("B", "Ja", USER);
-        when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.of(b));
-        when(matchRepository.countByPlayerInvolvement("B")).thenReturn(2L);
-        when(matchRepository.findByPlayerInvolvement("A")).thenReturn(List.of(match("m1", "L1", T1, "A", "X")));
-        when(matchRepository.findByPlayerInvolvement("B")).thenReturn(List.of(match("m2", "L2", T2, "B", "Y")));
-
-        MergeDecision d = service.decide(a, USER, null);
-
-        assertEquals(PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT, d.resolution());
-        assertEquals("B", d.playerBId());
-        assertTrue(d.recalcFrom().isEmpty());
-    }
-
-    @Test
-    @DisplayName("Gałąź 4: wspólna liga bez wspólnego meczu -> MERGED_RECALC z najwcześniejszym createdAt")
-    void branch4SharedLeagueWithoutSharedMatch() {
-        Player a = guest("A", "Gosc");
-        Player b = linked("B", "Ja", USER);
-        when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.of(b));
-        when(matchRepository.countByPlayerInvolvement("B")).thenReturn(3L);
-        when(matchRepository.findByPlayerInvolvement("A")).thenReturn(List.of(
-                match("m1", "L1", T2, "A", "X"),
-                match("m2", "L3", T1, "A", "X")));
-        when(matchRepository.findByPlayerInvolvement("B")).thenReturn(List.of(
-                match("m3", "L1", T1, "B", "Y"),
-                match("m4", "L1", T3, "B", "Y"),
-                match("m5", "L2", T1, "B", "Y")));
-
-        MergeDecision d = service.decide(a, USER, null);
-
-        assertEquals(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, d.resolution());
-        assertEquals(Map.of("L1", T1), d.recalcFrom());
-    }
-
-    @Test
-    @DisplayName("Gałąź 5: wspólny mecz -> BLOCKED, żadnych zapisów")
-    void branch5SharedMatchIsBlocked() {
+    @DisplayName("Konto z profilem mającym rozegrane mecze nie może przejąć kolejnego profilu")
+    void decideRejectsClaimantWithPlayedMatches() {
         Player a = guest("A", "Gosc");
         Player b = linked("B", "Ja", USER);
         when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.of(b));
         when(matchRepository.countByPlayerInvolvement("B")).thenReturn(1L);
-        when(matchRepository.findByPlayerInvolvement("A")).thenReturn(List.of(match("m1", "L1", T1, "A", "B")));
-        when(matchRepository.findByPlayerInvolvement("B")).thenReturn(List.of(match("m1", "L1", T1, "A", "B")));
 
-        MergeDecision d = service.decide(a, USER, null);
-
-        assertTrue(d.blocked());
-        assertNull(d.resolution());
-        assertEquals("B", d.playerBId());
+        assertThrows(IllegalStateException.class, () -> service.decide(a, USER, null));
         verify(playerRepository, never()).save(any());
         verify(playerRepository, never()).delete(any());
         verifyNoInteractions(mongoTemplate, ratingHistoryService, playerLinkService);
     }
 
     @Test
-    @DisplayName("Gałąź 5: wspólny mecz po tej samej stronie również blokuje")
-    void branch5SharedMatchSameSideIsBlocked() {
+    @DisplayName("Przekazanie profilu jest możliwe tylko raz (claimedAt lub istniejący ACCEPTED/MERGING claim)")
+    void decideRejectsSecondClaim() {
         Player a = guest("A", "Gosc");
         Player b = linked("B", "Ja", USER);
+        b.setClaimedAt(T1);
         when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.of(b));
-        when(matchRepository.countByPlayerInvolvement("B")).thenReturn(1L);
-        when(matchRepository.findByPlayerInvolvement("A")).thenReturn(List.of(match("m1", "L1", T1, "A", "B", "X")));
-        when(matchRepository.findByPlayerInvolvement("B")).thenReturn(List.of());
 
-        assertTrue(service.decide(a, USER, null).blocked());
+        assertThrows(IllegalStateException.class, () -> service.decide(a, USER, null));
+
+        b.setClaimedAt(null);
+        when(matchRepository.countByPlayerInvolvement("B")).thenReturn(0L);
+        when(claimRequestRepository.existsByClaimantUserIdAndStatusIn(
+                USER, List.of(PlayerClaimRequest.STATUS_ACCEPTED, PlayerClaimRequest.STATUS_MERGING)))
+                .thenReturn(true);
+
+        assertThrows(IllegalStateException.class, () -> service.decide(a, USER, null));
     }
+
+    @Test
+    @DisplayName("decideSwap jest wyłączone i zawsze rzuca IllegalStateException")
+    void swapDecisionDisabled() {
+        Player a = guest("A", "Kuba");
+        assertThrows(IllegalStateException.class, () -> service.decideSwap(a, USER, null));
+    }
+
 
     @Test
     @DisplayName("Konto już powiązane z tym profilem -> IllegalStateException")
@@ -249,23 +219,6 @@ class PlayerMergeServiceTest {
         when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.of(linked("A", "Gosc", USER)));
 
         assertThrows(IllegalStateException.class, () -> service.decide(a, USER, null));
-    }
-
-    @Test
-    @DisplayName("Zamiana profilu: decideSwap wymaga istniejącego B i sprawdza alias z pominięciem B")
-    void swapDecision() {
-        Player a = guest("A", "Kuba");
-        Player b = linked("B", "Kuba", USER);
-        when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.of(b));
-        when(playerRepository.findByAliasNormalizedAndUserIdIsNotNull("kuba")).thenReturn(List.of(b));
-
-        MergeDecision d = service.decideSwap(a, USER, null);
-
-        assertEquals(PlayerClaimRequest.RESOLUTION_SWAPPED, d.resolution());
-        assertEquals("B", d.playerBId());
-
-        when(playerRepository.findFirstByUserId(USER)).thenReturn(Optional.empty());
-        assertThrows(IllegalStateException.class, () -> service.decideSwap(a, USER, null));
     }
 
     // ---------- execute ----------
@@ -305,8 +258,8 @@ class PlayerMergeServiceTest {
     }
 
     @Test
-    @DisplayName("execute B_DELETED_EMPTY: zdjęcie A nie jest nadpisywane")
-    void executeEmptyProfileKeepsExistingImage() {
+    @DisplayName("execute B_DELETED_EMPTY: zdjęcie z profilu B przechodzi na A; gdy B i konto nie mają zdjęcia, zostaje zdjęcie A")
+    void executeEmptyProfileImagePriority() {
         Player a = guest("A", "Kuba");
         a.setImageUrl("img-a");
         Player b = linked("B", "Stary", USER);
@@ -315,102 +268,41 @@ class PlayerMergeServiceTest {
         when(playerRepository.findById("B")).thenReturn(Optional.of(b));
 
         service.execute(PlayerClaimRequest.RESOLUTION_B_DELETED_EMPTY, "A", "B", Map.of(), USER, null);
+        assertEquals("img-b", a.getImageUrl());
 
-        assertEquals("img-a", a.getImageUrl());
+        Player a2 = guest("A2", "Kuba2");
+        a2.setImageUrl("img-a2");
+        Player bEmpty = linked("B2", "Stary2", USER);
+        when(playerRepository.findById("A2")).thenReturn(Optional.of(a2));
+        when(playerRepository.findById("B2")).thenReturn(Optional.of(bEmpty));
+
+        service.execute(PlayerClaimRequest.RESOLUTION_B_DELETED_EMPTY, "A2", "B2", Map.of(), USER, null);
+        assertEquals("img-a2", a2.getImageUrl());
     }
 
     @Test
-    @DisplayName("execute MERGED_DISJOINT: remap A->B we wszystkich kolekcjach, brak przeliczania ELO, A usunięty")
-    void executeDisjointRemapsWithoutRecalc() {
-        Player a = guest("A", "Gosc");
-        when(playerRepository.findById("A")).thenReturn(Optional.of(a));
-        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
-
-        service.execute(PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT, "A", "B", Map.of(), USER, null);
-
-        verifyRemap("A", "B");
-        verify(ratingHistoryService, never()).recalculateHistoryFromMatch(any(), any());
-        verify(playerRepository).delete(a);
-        verify(playerLinkService, never()).linkToUser(any(), any(), any());
-    }
-
-    @Test
-    @DisplayName("execute MERGED_RECALC: remap -> recalc z zapisanym createdAt -> usunięcie A")
-    void executeRecalcOrder() {
-        Player a = guest("A", "Gosc");
-        when(playerRepository.findById("A")).thenReturn(Optional.of(a));
-        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
-
-        service.execute(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, "A", "B", Map.of("L1", T1), USER, null);
-
-        InOrder order = inOrder(mongoTemplate, ratingHistoryService, playerRepository);
-        order.verify(mongoTemplate, atLeastOnce()).updateMulti(any(Query.class), any(UpdateDefinition.class), eq(Match.class));
-        order.verify(ratingHistoryService).recalculateHistoryFromMatch("L1", T1);
-        order.verify(playerRepository).delete(a);
-        verifyRemap("A", "B");
-    }
-
-    @Test
-    @DisplayName("execute MERGED_RECALC: przeliczenie dla każdej wspólnej ligi")
-    void executeRecalcForEachSharedLeague() {
-        when(playerRepository.findById("A")).thenReturn(Optional.of(guest("A", "Gosc")));
-        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
-
-        service.execute(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, "A", "B", Map.of("L1", T1, "L2", T2), USER, null);
-
-        verify(ratingHistoryService).recalculateHistoryFromMatch("L1", T1);
-        verify(ratingHistoryService).recalculateHistoryFromMatch("L2", T2);
-        verifyNoMoreInteractions(ratingHistoryService);
-    }
-
-    @Test
-    @DisplayName("execute SWAPPED: B staje się gościem opiekowanym przez użytkownika, potem A przejmuje konto")
-    void executeSwap() {
-        Player a = guest("A", "Gosc");
-        Player b = linked("B", "Ja", USER);
-        when(playerRepository.findById("A")).thenReturn(Optional.of(a));
-        when(playerRepository.findById("B")).thenReturn(Optional.of(b));
-
-        service.execute(PlayerClaimRequest.RESOLUTION_SWAPPED, "A", "B", Map.of(), USER, null);
-
-        InOrder order = inOrder(playerLinkService);
-        order.verify(playerLinkService).unlinkToGuest(b, USER);
-        order.verify(playerLinkService).linkToUser(a, USER, "CLAIM");
-        verifyNoInteractions(mongoTemplate, ratingHistoryService);
-        verify(playerRepository, never()).delete(any());
-    }
-
-    @Test
-    @DisplayName("Idempotencja: ponowny execute scalenia po usunięciu A nie rzuca i nie usuwa ponownie")
-    void executeMergeIsIdempotentAfterCrash() {
-        Player a = guest("A", "Gosc");
-        when(playerRepository.findById("A")).thenReturn(Optional.of(a), Optional.empty());
-        when(playerRepository.findById("B")).thenReturn(Optional.of(linked("B", "Ja", USER)));
-
-        service.execute(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, "A", "B", Map.of("L1", T1), USER, null);
-        assertDoesNotThrow(() ->
+    @DisplayName("execute: scalanie i zamiana profili są wyłączone i rzucają IllegalStateException")
+    void executeRejectsDisabledMergeAndSwap() {
+        assertThrows(IllegalStateException.class, () ->
+                service.execute(PlayerClaimRequest.RESOLUTION_MERGED_DISJOINT, "A", "B", Map.of(), USER, null));
+        assertThrows(IllegalStateException.class, () ->
                 service.execute(PlayerClaimRequest.RESOLUTION_MERGED_RECALC, "A", "B", Map.of("L1", T1), USER, null));
-
-        verify(playerRepository, times(1)).delete(any());
-        verify(ratingHistoryService, times(2)).recalculateHistoryFromMatch("L1", T1);
+        assertThrows(IllegalStateException.class, () ->
+                service.execute(PlayerClaimRequest.RESOLUTION_SWAPPED, "A", "B", Map.of(), USER, null));
+        verifyNoInteractions(mongoTemplate, ratingHistoryService);
     }
 
     @Test
-    @DisplayName("Idempotencja: LINKED dla już podpiętego A nie wywołuje linkToUser; SWAPPED po odpięciu B dokańcza link")
-    void executeLinkAndSwapAreIdempotent() {
+    @DisplayName("Idempotencja: LINKED dla już podpiętego A nie wywołuje linkToUser")
+    void executeLinkIsIdempotent() {
         Player linkedA = linked("A", "Gosc", USER);
         when(playerRepository.findById("A")).thenReturn(Optional.of(linkedA));
-        service.execute(PlayerClaimRequest.RESOLUTION_LINKED, "A", null, Map.of(), USER, null);
-        verify(playerLinkService, never()).linkToUser(any(), any(), any());
 
-        Player a = guest("A2", "Gosc2");
-        Player demotedB = guest("B", "Ja");
-        when(playerRepository.findById("A2")).thenReturn(Optional.of(a));
-        when(playerRepository.findById("B")).thenReturn(Optional.of(demotedB));
-        service.execute(PlayerClaimRequest.RESOLUTION_SWAPPED, "A2", "B", Map.of(), USER, null);
-        verify(playerLinkService, never()).unlinkToGuest(any(), any());
-        verify(playerLinkService).linkToUser(a, USER, "CLAIM");
+        service.execute(PlayerClaimRequest.RESOLUTION_LINKED, "A", null, Map.of(), USER, null);
+
+        verify(playerLinkService, never()).linkToUser(any(), any(), any());
     }
+
 
     @Test
     @DisplayName("Nieznany wynik scalania -> IllegalArgumentException")

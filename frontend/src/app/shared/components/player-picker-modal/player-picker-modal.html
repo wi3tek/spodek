@@ -1,0 +1,295 @@
+<div class="spoda-modal-overlay ppm-overlay" (click)="closeOut.emit()">
+  <section
+    class="spoda-modal-card ppm-dialog animate-in"
+    [class.ppm-dialog--single]="mode() === 'single'"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="ppmModalTitle"
+    (click)="$event.stopPropagation()"
+  >
+    <!-- NAGŁÓWEK -->
+    <div class="spoda-modal-header ppm-header">
+      <div class="ppm-title-wrap">
+        <h3 id="ppmModalTitle">
+          <app-spoda-icon name="users" [size]="18" />
+          <span>{{ resolvedTitle() }}</span>
+        </h3>
+        @if (mode() === 'multi') {
+          <span class="spoda-badge ppm-header-badge" [class.spoda-badge--active]="selectedCount() > 0">
+            {{ selectedCount() }}@if (maxSelected() !== null) { / {{ maxSelected() }}}
+          </span>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="btn btn--icon ppm-close-btn"
+        (click)="closeOut.emit()"
+        [attr.aria-label]="i18n.t('common.close')"
+      >
+        <app-spoda-icon name="x" [size]="16" />
+      </button>
+    </div>
+
+    <!-- STICKY FILTRY -->
+    <div class="ppm-toolbar">
+      @if (filterOptions().length > 1) {
+        <div
+          class="ppm-categories"
+          role="tablist"
+          [attr.aria-label]="i18n.pick('Filtruj graczy', 'Filter players')"
+        >
+          @for (opt of filterOptions(); track opt.value) {
+            <button
+              type="button"
+              role="tab"
+              class="ppm-cat-pill"
+              [class.active]="activeFilter() === opt.value && !(mode() === 'multi' && showOnlySelected())"
+              [attr.aria-selected]="activeFilter() === opt.value && !(mode() === 'multi' && showOnlySelected())"
+              (click)="setFilter(opt.value)"
+            >
+              <span>{{ opt.label }}</span>
+              <span class="ppm-cat-count">{{ opt.count }}</span>
+            </button>
+          }
+        </div>
+      }
+
+      <div class="ppm-search-wrap">
+        <svg
+          class="ppm-search-icon"
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          type="text"
+          class="spoda-control ppm-search-input"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="setSearchQuery($event)"
+          [placeholder]="i18n.pick('Szukaj gracza lub użytkownika...', 'Search player or user...')"
+          [attr.aria-label]="i18n.pick('Szukaj gracza po nazwie', 'Search player by name')"
+        />
+        @if (searchQuery().trim().length > 0) {
+          <button
+            type="button"
+            class="ppm-clear-input-btn"
+            (click)="setSearchQuery('')"
+            [attr.aria-label]="i18n.pick('Wyczyść wyszukiwanie', 'Clear search')"
+          >
+            ×
+          </button>
+        }
+      </div>
+
+      @if (mode() === 'multi' || hasActiveFilters() || isLimitReached()) {
+        <div class="ppm-meta-bar">
+          <div class="ppm-meta-left">
+            @if (mode() === 'multi') {
+              <button
+                type="button"
+                class="ppm-selected-toggle"
+                [class.active]="showOnlySelected()"
+                (click)="toggleShowOnlySelected()"
+              >
+                <span class="ppm-toggle-box" aria-hidden="true">
+                  @if (showOnlySelected()) {
+                    <app-spoda-icon name="check" [size]="11" />
+                  }
+                </span>
+                <span>{{ i18n.pick('Wybrane', 'Selected') }} ({{ selectedCount() }})</span>
+              </button>
+            }
+
+            @if (isLimitReached() && maxSelected() !== null) {
+              <span class="ppm-limit-hint">
+                {{
+                  i18n.pick(
+                    'Limit ' + maxSelected() + '/' + maxSelected() + ' — odznacz gracza, aby wybrać innego',
+                    'Limit ' + maxSelected() + '/' + maxSelected() + ' — uncheck a player to pick another'
+                  )
+                }}
+              </span>
+            }
+          </div>
+
+          <div class="ppm-meta-right">
+            <span class="ppm-results-count">
+              {{ filteredPlayers().length }} {{ i18n.pick('poz.', 'items') }}
+            </span>
+            @if (hasActiveFilters() || (mode() === 'multi' && showOnlySelected())) {
+              <button
+                type="button"
+                class="ppm-reset-btn"
+                (click)="resetFilters()"
+              >
+                {{ i18n.pick('Wyczyść filtry', 'Clear filters') }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- SIATKA GRACZY -->
+    <div class="ppm-grid-scroll">
+      @if (isLoadingPlayers()) {
+        <div class="ppm-empty">
+          <strong>{{ i18n.pick('Ładowanie graczy ligi...', 'Loading league players...') }}</strong>
+        </div>
+      } @else if (filteredPlayers().length === 0) {
+        <div class="ppm-empty">
+          <app-spoda-icon name="users" [size]="24" />
+          <strong>
+            {{
+              mode() === 'multi' && showOnlySelected()
+                ? i18n.pick('Brak zaznaczonych graczy', 'No players selected yet')
+                : i18n.pick('Brak graczy spełniających wybrane kryteria', 'No players match the selected filters')
+            }}
+          </strong>
+          @if (hasActiveFilters() || (mode() === 'multi' && showOnlySelected())) {
+            <button type="button" class="btn btn--secondary btn--sm" (click)="resetFilters()">
+              {{ i18n.pick('Pokaż wszystkich graczy', 'Show all players') }}
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="ppm-grid">
+          @for (p of visiblePlayers(); track p.id) {
+            @let selected = isSelected(p);
+            @let excluded = isExcluded(p);
+            @let busy = isBusy(p);
+            @let locked = isLockedSelected(p);
+            @let present = isPresent(p);
+            @let disabled = isTileDisabled(p);
+            <button
+              type="button"
+              class="ppm-tile"
+              [class.ppm-tile--selected]="mode() === 'multi' && selected"
+              [class.ppm-tile--excluded]="excluded"
+              [class.ppm-tile--busy]="busy && !excluded"
+              [class.ppm-tile--locked]="locked"
+              [class.ppm-tile--disabled]="disabled && !locked"
+              [attr.role]="mode() === 'multi' ? 'checkbox' : null"
+              [attr.aria-checked]="mode() === 'multi' ? selected : null"
+              [disabled]="disabled"
+              [title]="getTileTitle(p)"
+              (click)="onTileClick(p)"
+            >
+              <div class="ppm-tile-top">
+                <div class="ppm-tile-avatar">
+                  <app-player-avatar
+                    [imageUrl]="p.imageUrl"
+                    [alias]="p.alias"
+                    [showAlias]="false"
+                    avatarSize="32px"
+                  />
+                </div>
+
+                <div class="ppm-tile-badges">
+                  @if (p.verifiedAccount) {
+                    <span
+                      class="ppm-verified-badge"
+                      [title]="i18n.pick('Gracz z kontem', 'Player with account')"
+                      [attr.aria-label]="i18n.pick('Gracz z kontem', 'Player with account')"
+                    >
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                        <circle cx="8" cy="8" r="7" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.3" />
+                        <path d="M5 8.2l2 2 4-4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
+                  }
+
+                  @if (locked) {
+                    <span class="ppm-lock-badge" aria-hidden="true">
+                      <app-spoda-icon name="lock" [size]="12" />
+                    </span>
+                  } @else if (mode() === 'multi') {
+                    <span class="ppm-checkbox" [class.checked]="selected" aria-hidden="true">
+                      @if (selected) {
+                        <app-spoda-icon name="check" [size]="12" />
+                      }
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <div class="ppm-tile-body">
+                <strong class="ppm-tile-name">{{ p.alias }}</strong>
+                <div class="ppm-tile-sub-row">
+                  @if (excluded) {
+                    <span class="ppm-status-pill ppm-status-pill--excluded">{{ getExcludedBadge(p) }}</span>
+                  } @else if (busy) {
+                    <span class="ppm-status-pill ppm-status-pill--busy">{{ i18n.pick('W trakcie meczu', 'In match') }}</span>
+                  } @else {
+                    @if (present) {
+                      <span class="ppm-status-pill ppm-status-pill--present">{{ i18n.pick('Kanapa', 'Couch') }}</span>
+                    }
+                    <span class="ppm-tile-sub">{{ formatLastMatchLabel(p.lastMatchAt) }}</span>
+                  }
+                </div>
+              </div>
+            </button>
+          }
+
+          @if (hasMorePlayers()) {
+            <div class="ppm-load-more">
+              <button type="button" class="btn btn--secondary btn--sm" (click)="showMore()">
+                {{
+                  i18n.pick(
+                    'Pokaż więcej (+' + (remainingPlayersCount() > PAGE_SIZE ? PAGE_SIZE : remainingPlayersCount()) + ' z ' + remainingPlayersCount() + ')',
+                    'Show more (+' + (remainingPlayersCount() > PAGE_SIZE ? PAGE_SIZE : remainingPlayersCount()) + ' of ' + remainingPlayersCount() + ')'
+                  )
+                }}
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- STOPKA (WYŁĄCZNIE TRYB MULTI) -->
+    @if (mode() === 'multi') {
+      <div class="spoda-modal-footer ppm-footer">
+        <div class="ppm-footer-info">
+          <span class="ppm-footer-count">
+            {{ i18n.pick('Wybrano:', 'Selected:') }}
+            <strong>{{ selectedCount() }}@if (maxSelected() !== null) { / {{ maxSelected() }}}</strong>
+          </span>
+
+          @if (removableSelectedCount() > 0) {
+            <button type="button" class="ppm-clear-sel-btn" (click)="clearSelection()">
+              {{ i18n.pick('Odznacz wszystko', 'Clear all') }}
+            </button>
+          }
+        </div>
+
+        <div class="ppm-footer-actions">
+          <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
+            {{ i18n.t('common.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn--primary btn--sm"
+            (click)="confirmSelection()"
+          >
+            <app-spoda-icon name="check" [size]="14" />
+            <span>{{ i18n.pick('Zastosuj', 'Apply') }} ({{ selectedCount() }})</span>
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+</div>

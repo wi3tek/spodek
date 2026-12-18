@@ -375,24 +375,17 @@ class PlayerClaimServiceTest {
     // ---------- swap / reject / cancel ----------
 
     @Test
-    @DisplayName("swap: tylko claimant, tylko dla BLOCKED; wykonuje SWAPPED")
+    @DisplayName("swap: funkcja zamiany profilu jest wyłączona i zawsze rzuca IllegalStateException")
     void swapFlow() {
-        PlayerClaimRequest req = request("req1", PlayerClaimRequest.DIRECTION_PUSH, PlayerClaimRequest.STATUS_BLOCKED, 5);
-        req.setPlayerBId("B");
-        when(claimRepository.findById("req1")).thenReturn(Optional.of(req));
-        when(mergeService.decideSwap(guest, CLAIMANT, null))
-                .thenReturn(new MergeDecision(PlayerClaimRequest.RESOLUTION_SWAPPED, "B", Map.of()));
-
         as(manager);
-        assertThrows(AccessDeniedException.class, () -> service.swap("req1"));
+        assertThrows(IllegalStateException.class, () -> service.swap("req1"));
 
         as(claimant);
-        ClaimResponse r = service.swap("req1");
+        assertThrows(IllegalStateException.class, () -> service.swap("req1"));
 
-        assertEquals(PlayerClaimRequest.STATUS_ACCEPTED, r.status());
-        assertEquals(PlayerClaimRequest.RESOLUTION_SWAPPED, req.getResolution());
-        verify(mergeService).execute(PlayerClaimRequest.RESOLUTION_SWAPPED, "A", "B", null, CLAIMANT, null);
+        verifyNoInteractions(mergeService);
     }
+
 
     @Test
     @DisplayName("swap na prośbie PENDING -> 409")

@@ -1404,6 +1404,14 @@ select.spoda-control {
   flex-direction: column;
   overflow: hidden;
 
+  .spoda-modal-card > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   &--sm {
     max-width: 480px;
   }
@@ -1464,6 +1472,7 @@ select.spoda-control {
 }
 
 .spoda-modal-header {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1488,10 +1497,12 @@ select.spoda-control {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .spoda-modal-footer {
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -1508,7 +1519,8 @@ select.spoda-control {
     > .btn,
     > .btn-primary,
     > .btn-secondary {
-      flex: 1 1 0;
+      flex: 1 1 auto;
+      min-width: 0;
       min-height: 40px;
       justify-content: center;
     }
@@ -1522,7 +1534,8 @@ select.spoda-control {
     > .btn-outline-danger,
     > [class*='danger'],
     > [class*='delete'] {
-      flex: 0 0 auto;
+      flex: 1 1 100%;
+      order: 10;
     }
   }
 }

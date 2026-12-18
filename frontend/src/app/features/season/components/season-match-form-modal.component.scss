@@ -358,7 +358,13 @@
   .tab-count {
     font-size: 0.66rem;
     opacity: 0.8;
+
+    &--ok {
+      color: #22c55e;
+      opacity: 1;
+    }
   }
+
 
   &.active {
     color: var(--beer-gold);
@@ -400,6 +406,11 @@
   &.expanded {
     border-color: rgba(245, 158, 11, 0.55);
   }
+
+  @media (max-width: 600px) {
+    display: none;
+  }
+
 }
 
 .couch-toggle-left {
@@ -1136,83 +1147,6 @@
   }
 }
 
-.player-swap-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex: 1;
-  min-height: 0;
-}
-
-.player-swap-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-
-  .player-swap-search {
-    flex: 1;
-    min-width: 0;
-    padding: 6px 9px;
-    border-radius: 8px;
-    font-size: 0.8rem;
-  }
-
-  .btn-swap-cancel {
-    padding: 6px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border-color);
-    background: var(--surface-bg);
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    white-space: nowrap;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--text-dark);
-      border-color: var(--text-muted);
-    }
-  }
-}
-
-.player-swap-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 180px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.player-swap-option {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: var(--surface-bg);
-  color: var(--text-dark);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
-
-  &:hover {
-    border-color: var(--beer-gold);
-    background: var(--beer-gold-soft);
-  }
-}
-
-.player-swap-empty {
-  padding: 10px 8px;
-  text-align: center;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
 .player-stats-inputs {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1379,6 +1313,26 @@
     }
   }
 
+  .team-input-row {
+    .team-search-desktop {
+      display: none;
+    }
+
+    .btn-browse-teams {
+      flex: 1;
+      justify-content: center;
+      min-height: 40px;
+      font-size: 0.84rem;
+    }
+
+    .btn-quick-team-mobile {
+      display: inline-flex;
+      width: 40px;
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
+
   .players-selection {
     padding: 0;
     gap: 8px;
@@ -1516,6 +1470,9 @@
       padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
     }
   }
+
+
+
 }
 
 .comments-input-section {
@@ -1865,6 +1822,65 @@
     color: var(--beer-gold);
   }
 }
+
+
+.btn-quick-team-mobile {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-bg);
+  color: var(--beer-gold);
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--beer-gold);
+    background: var(--beer-gold-soft);
+  }
+}
+
+.btn-open-player-picker {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--beer-gold) 55%, var(--border-color));
+  background: color-mix(in srgb, var(--beer-gold) 8%, var(--card-bg));
+  color: var(--heading-color);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+
+  &:hover {
+    border-style: solid;
+    border-color: var(--beer-gold);
+    background: color-mix(in srgb, var(--beer-gold) 14%, var(--card-bg));
+  }
+
+  .picker-btn-count {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--surface-bg);
+    border: 1px solid var(--border-color);
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--text-muted);
+  }
+}
+
 
 .team-browser-modal {
   max-width: 640px;

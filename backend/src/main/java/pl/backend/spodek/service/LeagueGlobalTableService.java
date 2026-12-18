@@ -91,7 +91,7 @@ public class LeagueGlobalTableService {
 
         Map<String, Map<String, PlayerRatingHistory>> latestRatingByFormatAndPlayer = new HashMap<>();
         Map<String, Map<String, Integer>> matchesCountByFormatAndPlayer = new HashMap<>();
-        for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId)) {
+        for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdOrderByLastMatchAtAsc(leagueId)) {
             if (rh.getPlayerId() != null) {
                 String fmtKey = rh.getEffectiveMatchFormat();
                 latestRatingByFormatAndPlayer

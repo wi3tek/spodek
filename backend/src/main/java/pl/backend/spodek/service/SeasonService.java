@@ -637,7 +637,7 @@ public class SeasonService {
                     Aggregation.match(Criteria.where("leagueId").is(leagueId)
                             .and("playerId").in(participantIds)
                             .andOperator(formatCriteria)),
-                    Aggregation.sort(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"),
+                    Aggregation.sort(org.springframework.data.domain.Sort.Direction.DESC, "lastMatchAt"),
                     Aggregation.group("playerId").first("ratingAfter").as("ratingAfter")
             );
             Map<String, BigDecimal> result = new HashMap<>(participantIds.size() * 2);
@@ -649,7 +649,7 @@ public class SeasonService {
             return result;
         }
         Map<String, BigDecimal> fallback = new HashMap<>(participantIds.size() * 2);
-        for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdAndPlayerIdInOrderByCreatedAtAsc(leagueId, participantIds)) {
+        for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdAndPlayerIdInOrderByLastMatchAtAsc(leagueId, participantIds)) {
             if (matchFormat.equals(rh.getEffectiveMatchFormat()) && rh.getRatingAfter() != null) {
                 fallback.put(rh.getPlayerId(), rh.getRatingAfter());
             }
@@ -730,9 +730,9 @@ public class SeasonService {
         if (leagueId == null) {
             eloHist = Collections.emptyList();
         } else if (LeagueMatchFormat.ONE_VS_ONE.name().equals(seasonFormat)) {
-            eloHist = ratingHistoryRepository.findByLeagueIdAndMatchFormatOrderByCreatedAtAsc(leagueId, seasonFormat);
+            eloHist = ratingHistoryRepository.findByLeagueIdAndMatchFormatOrderByLastMatchAtAsc(leagueId, seasonFormat);
         } else {
-            eloHist = ratingHistoryRepository.findByLeagueIdAndFormatOrLegacyDefaultOrderByCreatedAtAsc(leagueId, seasonFormat);
+            eloHist = ratingHistoryRepository.findByLeagueIdAndFormatOrLegacyDefaultOrderByLastMatchAtAsc(leagueId, seasonFormat);
         }
 
         Map<String, Map<String, BigDecimal>> eloByMatch = new HashMap<>();

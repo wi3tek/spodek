@@ -99,7 +99,7 @@ public class StatsService {
                 ? targetSeason.getEffectiveMatchFormat().name()
                 : LeagueMatchFormat.DEFAULT.name());
 
-        List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
+        List<PlayerRatingHistory> ratingHistory = ratingHistoryRepository.findByLeagueIdOrderByLastMatchAtAsc(leagueId).stream()
                 .filter(rh -> targetFormat.equals(rh.getEffectiveMatchFormat()))
                 .toList();
 
@@ -933,7 +933,7 @@ public class StatsService {
             }
         }
 
-        List<PlayerRatingHistory> playerHist = ratingHistoryRepository.findByLeagueIdOrderByCreatedAtAsc(leagueId).stream()
+        List<PlayerRatingHistory> playerHist = ratingHistoryRepository.findByLeagueIdOrderByLastMatchAtAsc(leagueId).stream()
                 .filter(r -> playerId.equals(r.getPlayerId()))
                 .toList();
         List<PlayerRatingHistory> hist2v2 = playerHist.stream()
@@ -1385,7 +1385,7 @@ public class StatsService {
 
         Map<String, List<PlayerRatingHistory>> playerHistByLeague = leagueIdsPlayed.isEmpty()
                 ? Map.of()
-                : ratingHistoryRepository.findByLeagueIdInAndPlayerIdOrderByCreatedAtAsc(leagueIdsPlayed, playerId).stream()
+                : ratingHistoryRepository.findByLeagueIdInAndPlayerIdOrderByLastMatchAtAsc(leagueIdsPlayed, playerId).stream()
                         .filter(rh -> rh.getLeagueId() != null)
                         .collect(Collectors.groupingBy(PlayerRatingHistory::getLeagueId));
 
@@ -1521,7 +1521,7 @@ public class StatsService {
                 if (cupPlayerIds.isEmpty()) continue;
                 Map<String, BigDecimal> latestByPlayer = new HashMap<>();
                 Map<String, Map<String, BigDecimal>> eloByMatchAll = new HashMap<>();
-                for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdAndPlayerIdInOrderByCreatedAtAsc(lId, cupPlayerIds)) {
+                for (PlayerRatingHistory rh : ratingHistoryRepository.findByLeagueIdAndPlayerIdInOrderByLastMatchAtAsc(lId, cupPlayerIds)) {
                     if (rh.getPlayerId() != null && rh.getRatingAfter() != null) {
                         latestByPlayer.put(rh.getPlayerId(), rh.getRatingAfter());
                         if (rh.getMatchId() != null) {
@@ -2122,9 +2122,24 @@ public class StatsService {
                         scopedHistory = playerHistory;
                     }
                     BigDecimal currentElo = playerHistory.isEmpty() ? BigDecimal.valueOf(1000) : playerHistory.get(playerHistory.size() - 1).getRatingAfter();
-                    PlayerRatingHistory maxPoint = scopedHistory.stream().max(Comparator.comparing(PlayerRatingHistory::getRatingAfter).thenComparing(PlayerRatingHistory::getCreatedAt, Comparator.reverseOrder())).orElse(null);
-                    PlayerRatingHistory minPoint = scopedHistory.stream().min(Comparator.comparing(PlayerRatingHistory::getRatingAfter).thenComparing(PlayerRatingHistory::getCreatedAt)).orElse(null);
-                    return new StatsDto.PlayerForm(p.getId(), p.getAlias(), last5, currentElo, maxPoint != null ? maxPoint.getRatingAfter() : BigDecimal.valueOf(1000), maxPoint != null ? maxPoint.getCreatedAt() : null, minPoint != null ? minPoint.getRatingAfter() : BigDecimal.valueOf(1000), minPoint != null ? minPoint.getCreatedAt() : null);
+                    PlayerRatingHistory maxPoint = scopedHistory.stream()
+                            .max(Comparator.comparing(PlayerRatingHistory::getRatingAfter)
+                                    .thenComparing(PlayerRatingHistory::getEffectiveMatchAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                            .orElse(null);
+                    PlayerRatingHistory minPoint = scopedHistory.stream()
+                            .min(Comparator.comparing(PlayerRatingHistory::getRatingAfter)
+                                    .thenComparing(PlayerRatingHistory::getEffectiveMatchAt, Comparator.nullsLast(Comparator.naturalOrder())))
+                            .orElse(null);
+                    return new StatsDto.PlayerForm(
+                            p.getId(),
+                            p.getAlias(),
+                            last5,
+                            currentElo,
+                            maxPoint != null ? maxPoint.getRatingAfter() : BigDecimal.valueOf(1000),
+                            maxPoint != null ? maxPoint.getEffectiveMatchAt() : null,
+                            minPoint != null ? minPoint.getRatingAfter() : BigDecimal.valueOf(1000),
+                            minPoint != null ? minPoint.getEffectiveMatchAt() : null
+                    );
                 }).filter(f -> !f.lastMatches().isEmpty()).toList();
 
         List<StatsDto.EloChartLine> eloChart = playersMap.values().stream()
@@ -2134,7 +2149,7 @@ public class StatsService {
                         ratingHistory.stream()
                                 .filter(rh -> rh.getPlayerId().equals(p.getId()))
                                 .filter(rh -> !filterEloByTargetMatches || (!targetMatchIds.isEmpty() && rh.getMatchId() != null && targetMatchIds.contains(rh.getMatchId())))
-                                .map(rh -> new StatsDto.EloPoint(rh.getCreatedAt(), rh.getRatingAfter()))
+                                .map(rh -> new StatsDto.EloPoint(rh.getEffectiveMatchAt(), rh.getRatingAfter()))
                                 .toList()
                 ))
                 .filter(l -> !l.history().isEmpty())
