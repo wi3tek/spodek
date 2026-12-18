@@ -11,6 +11,7 @@ import {
   StatsMatchFormatFilter,
   StatsService,
   StreakMetric,
+  formatDaysSince,
 } from '../../../core/services/stats.service';
 import { I18nService } from '../../../core/services/i18n.service';
 import {
@@ -306,7 +307,12 @@ interface ModalLeagueView {
               <div class="events-grid tabular-nums">
                 <div class="event-row">
                   <span>{{ i18n.pick('Ostatni mecz', 'Last match') }}</span>
-                  <strong>{{ p.lastMatchAt ? (p.lastMatchAt | date: 'dd.MM.yyyy HH:mm') : i18n.pick('Brak', 'None') }}</strong>
+                  <strong>
+                    {{ p.lastMatchAt ? (p.lastMatchAt | date: 'dd.MM.yyyy HH:mm') : i18n.pick('Brak', 'None') }}
+                    @if (formatLastMatchSince(p.lastMatchAt); as since) {
+                      <span style="font-weight: 500; opacity: 0.78;">({{ since }})</span>
+                    }
+                  </strong>
                 </div>
                 <div class="event-row">
                   <span>{{ i18n.pick('Ostatnie zwycięstwo', 'Last win') }}</span>
@@ -1026,6 +1032,10 @@ export class PlayerProfileModalComponent implements OnInit {
   error = signal<string | null>(null);
   profile = signal<PlayerProfileStatsResponse | null>(null);
   career = signal<PlayerCareerStatsResponse | null>(null);
+
+  formatLastMatchSince(dateStr: string | null | undefined): string | null {
+    return formatDaysSince(dateStr, this.i18n.lang());
+  }
   activeTab = signal<'summary' | 'matches' | 'streaks' | 'leagues'>('summary');
   selectedFormat = signal<StatsMatchFormatFilter>('ALL');
   matchesScope = signal<'league' | 'all'>('league');

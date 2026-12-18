@@ -345,6 +345,8 @@ public class StatsDto {
             String alias,
             String imageUrl,
             boolean ownedByCurrentUser,
+            LocalDateTime lastMatchAt,
+            String lastMatchLeagueName,
             PlayerCareerTotals totals,
             List<PlayerLeagueCareerStats> leagues,
             List<PlayerRecentMatchDto> recentMatches,
@@ -427,6 +429,16 @@ public class StatsDto {
             String matchId
     ) {}
 
+    public record SeasonComeback(
+            String playerId,
+            String playerAlias,
+            String imageUrl,
+            int gapDays,
+            LocalDate previousMatchDate,
+            LocalDate returnDate,
+            boolean onCouchOnly
+    ) {}
+
     public record ActiveStreak(
             String playerId,
             String playerAlias,
@@ -455,6 +467,7 @@ public class StatsDto {
             List<UpcomingDuoMilestone> upcomingDuos,
             List<AchievedDuoMilestone> achievedDuos,
             List<SeasonDebutant> debutants,
+            List<SeasonComeback> comebacks,
             List<String> presentTodayPlayerIds,
             List<String> seasonPlayerIds,
             boolean seasonFinished

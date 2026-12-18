@@ -12,6 +12,8 @@ import {
   PlayerSeasonCareerStats,
   StatsMatchFormatFilter,
   StatsService,
+  calendarDaysSince,
+  formatDaysSince,
 } from '../../core/services/stats.service';
 import {
   PLAYER_INDIVIDUAL_STATS_SINCE,
@@ -173,7 +175,7 @@ interface FilteredLeagueView {
             >
               <app-spoda-icon name="stadium" [size]="15" /> {{ i18n.pick('Ligi i trofea', 'Leagues & trophies') }}
             </button>
-            @if (c.funFacts.length > 0) {
+            @if (c.funFacts.length > 0 || lastMatchTrivia()) {
               <button
                 type="button"
                 class="career-tab-btn"
@@ -417,10 +419,35 @@ interface FilteredLeagueView {
         }
 
         <!-- CIEKAWOSTKI -->
-        @if (activeTab() === 'trivia' && c.funFacts.length > 0) {
+        @if (activeTab() === 'trivia' && (c.funFacts.length > 0 || lastMatchTrivia())) {
           <section class="card fun-facts-section animate-in">
             <h2><app-spoda-icon name="trophy" [size]="18" /> {{ i18n.pick('Ciekawostki i rekordy', 'Trivia & records') }}</h2>
             <div class="fun-facts-grid">
+              @if (lastMatchTrivia(); as lm) {
+                <article class="fun-fact-card">
+                  <div class="fact-head">
+                    <span class="fact-icon">⏱️</span>
+                    <h3>{{ i18n.pick('Ostatnio na murawie', 'Last on the pitch') }}</h3>
+                  </div>
+                  <p class="fact-desc">{{ lm.note }}</p>
+                  <div class="fact-items">
+                    <div class="fact-row">
+                      <span>{{ i18n.pick('Przerwa', 'Since last match') }}</span>
+                      <strong>{{ lm.daysLabel }}</strong>
+                    </div>
+                    <div class="fact-row">
+                      <span>{{ i18n.pick('Data meczu', 'Match date') }}</span>
+                      <strong>{{ lm.lastMatchAt | date: 'dd.MM.yyyy HH:mm' }}</strong>
+                    </div>
+                    @if (lm.leagueName) {
+                      <div class="fact-row">
+                        <span>{{ i18n.pick('Liga', 'League') }}</span>
+                        <strong>{{ lm.leagueName }}</strong>
+                      </div>
+                    }
+                  </div>
+                </article>
+              }
               @for (fact of c.funFacts; track fact.title) {
                 <article class="fun-fact-card">
                   <div class="fact-head">
@@ -1270,6 +1297,32 @@ export class PlayerCareerStatsComponent implements OnInit {
   readonly cutoffFootnote = computed(() =>
     getStatsCutoffFootnote(this.i18n.lang() === 'en' ? 'en' : 'pl', true),
   );
+
+  readonly lastMatchTrivia = computed(() => {
+    const c = this.career();
+    const lastMatchAt = c?.lastMatchAt;
+    if (!lastMatchAt) return null;
+    const days = calendarDaysSince(lastMatchAt);
+    const daysLabel = formatDaysSince(lastMatchAt, this.i18n.lang());
+    if (days === null || !daysLabel) return null;
+    let note: string;
+    if (days <= 7) {
+      note = this.i18n.pick('Jeszcze ciepły pad', 'Controller still warm');
+    } else if (days <= 30) {
+      note = this.i18n.pick('Regularna forma meczowa', 'Regular match rhythm');
+    } else if (days <= 180) {
+      note = this.i18n.pick('Czas odkurzyć pada', 'Time to dust off the controller');
+    } else {
+      note = this.i18n.pick('Dłuższa przerwa niż zima w Lubinie', 'Longer break than winter in Lubin');
+    }
+    return {
+      days,
+      daysLabel,
+      note,
+      lastMatchAt,
+      leagueName: c.lastMatchLeagueName ?? null,
+    };
+  });
 
   readonly has2v2 = computed(() => {
     const c = this.career();

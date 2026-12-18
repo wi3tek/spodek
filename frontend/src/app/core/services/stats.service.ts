@@ -363,6 +363,8 @@ export interface PlayerCareerStatsResponse {
   alias: string;
   imageUrl?: string | null;
   ownedByCurrentUser: boolean;
+  lastMatchAt?: string | null;
+  lastMatchLeagueName?: string | null;
   totals: PlayerCareerTotals;
   leagues: PlayerLeagueCareerStats[];
   recentMatches: PlayerRecentMatch[];
@@ -430,6 +432,16 @@ export interface SeasonDebutant {
   matchId?: string | null;
 }
 
+export interface SeasonComeback {
+  playerId: string;
+  playerAlias: string;
+  imageUrl?: string | null;
+  gapDays: number;
+  previousMatchDate: string;
+  returnDate: string;
+  onCouchOnly: boolean;
+}
+
 export interface ActiveStreak {
   playerId: string;
   playerAlias: string;
@@ -458,6 +470,7 @@ export interface LeagueMilestonesResponse {
   upcomingDuos?: UpcomingDuoMilestone[];
   achievedDuos?: AchievedDuoMilestone[];
   debutants?: SeasonDebutant[];
+  comebacks?: SeasonComeback[];
   presentTodayPlayerIds?: string[];
   seasonPlayerIds: string[];
   seasonFinished?: boolean;
@@ -569,4 +582,26 @@ export class StatsService {
       `${environment.apiUrl}/stats/${encodeURIComponent(leagueId)}/elo-timeline?competitionType=${encodeURIComponent(competitionType)}&matchFormat=${encodeURIComponent(matchFormat)}`,
     );
   }
+}
+
+export function calendarDaysSince(dateStr: string | null | undefined): number | null {
+  if (!dateStr) return null;
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const targetStart = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+  return Math.max(0, Math.round((todayStart - targetStart) / 86_400_000));
+}
+
+export function formatDaysSince(
+  dateStr: string | null | undefined,
+  lang: string = 'pl',
+): string | null {
+  const days = calendarDaysSince(dateStr);
+  if (days === null) return null;
+  const isEn = lang === 'en';
+  if (days === 0) return isEn ? 'Today' : 'Dziś';
+  if (days === 1) return isEn ? 'Yesterday' : 'Wczoraj';
+  return isEn ? `${days} days ago` : `${days} dni temu`;
 }

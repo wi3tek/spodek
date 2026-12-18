@@ -257,7 +257,7 @@ public class StatsService {
 
         if (sortedMatches.isEmpty()) {
             return new StatsDto.LeagueMilestonesResponse(
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(presentTodaySet), List.of(), false
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(presentTodaySet), List.of(), false
             );
         }
 
@@ -380,6 +380,15 @@ public class StatsService {
                         .thenComparing(StatsDto.LeagueAnniversary::playerAlias, String.CASE_INSENSITIVE_ORDER)
         );
 
+        List<StatsDto.SeasonComeback> comebacks = computeSeasonComebacks(
+                sortedMatches,
+                filterSeason ? seasonId : null,
+                seasonPlayerIds,
+                presentTodaySet,
+                playersMap,
+                today
+        );
+
         return new StatsDto.LeagueMilestonesResponse(
                 upcoming,
                 timeline.achievedInSeason,
@@ -388,6 +397,7 @@ public class StatsService {
                 upcomingDuos,
                 timeline.achievedDuos,
                 timeline.debutants,
+                comebacks,
                 List.copyOf(presentTodaySet),
                 List.copyOf(seasonPlayerIds),
                 false
@@ -481,8 +491,103 @@ public class StatsService {
                 debutants,
                 List.of(),
                 List.of(),
+                List.of(),
                 true
         );
+    }
+
+    private List<StatsDto.SeasonComeback> computeSeasonComebacks(
+            List<Match> sortedMatches,
+            String targetSeasonId,
+            Set<String> seasonPlayerIds,
+            Set<String> presentTodaySet,
+            Map<String, Player> playersMap,
+            LocalDate today
+    ) {
+        boolean filterSeason = targetSeasonId != null && !targetSeasonId.isBlank();
+        Map<String, List<Integer>> matchIndicesByPlayer = new HashMap<>();
+        for (int i = 0; i < sortedMatches.size(); i++) {
+            Match m = sortedMatches.get(i);
+            Set<String> matchPlayers = new HashSet<>();
+            collectPlayerIdsFromSide(m.getHomeSide(), matchPlayers);
+            collectPlayerIdsFromSide(m.getAwaySide(), matchPlayers);
+            for (String pid : matchPlayers) {
+                matchIndicesByPlayer.computeIfAbsent(pid, k -> new ArrayList<>()).add(i);
+            }
+        }
+
+        Set<String> candidates = new LinkedHashSet<>();
+        if (filterSeason) {
+            candidates.addAll(seasonPlayerIds);
+            candidates.addAll(presentTodaySet);
+        } else {
+            candidates.addAll(matchIndicesByPlayer.keySet());
+            candidates.addAll(presentTodaySet);
+        }
+
+        List<StatsDto.SeasonComeback> comebacks = new ArrayList<>();
+        for (String playerId : candidates) {
+            Player player = playersMap.get(playerId);
+            if (player == null) {
+                continue;
+            }
+            List<Integer> indices = matchIndicesByPlayer.get(playerId);
+            if (indices == null || indices.isEmpty()) {
+                continue;
+            }
+            String alias = player.getAlias() != null ? player.getAlias() : "Nieznany";
+            String imageUrl = player.getImageUrl();
+
+            if (presentTodaySet.contains(playerId)) {
+                int lastIdx = indices.getLast();
+                LocalDateTime lastAt = sortedMatches.get(lastIdx).getCreatedAt();
+                if (lastAt != null && lastIdx < sortedMatches.size() - 1) {
+                    LocalDate lastDate = lastAt.toLocalDate();
+                    long gap = ChronoUnit.DAYS.between(lastDate, today);
+                    if (gap > 60) {
+                        comebacks.add(new StatsDto.SeasonComeback(
+                                playerId, alias, imageUrl, (int) gap, lastDate, today, true
+                        ));
+                        continue;
+                    }
+                }
+            }
+
+            StatsDto.SeasonComeback bestInSeason = null;
+            for (int j = 1; j < indices.size(); j++) {
+                int prevIdx = indices.get(j - 1);
+                int currIdx = indices.get(j);
+                if (currIdx - prevIdx <= 1) {
+                    continue;
+                }
+                Match currMatch = sortedMatches.get(currIdx);
+                if (filterSeason && !targetSeasonId.equals(currMatch.getSeasonId())) {
+                    continue;
+                }
+                LocalDateTime prevAt = sortedMatches.get(prevIdx).getCreatedAt();
+                LocalDateTime currAt = currMatch.getCreatedAt();
+                if (prevAt == null || currAt == null) {
+                    continue;
+                }
+                LocalDate prevDate = prevAt.toLocalDate();
+                LocalDate currDate = currAt.toLocalDate();
+                long gap = ChronoUnit.DAYS.between(prevDate, currDate);
+                if (gap > 60 && (bestInSeason == null || gap >= bestInSeason.gapDays())) {
+                    bestInSeason = new StatsDto.SeasonComeback(
+                            playerId, alias, imageUrl, (int) gap, prevDate, currDate, false
+                    );
+                }
+            }
+            if (bestInSeason != null) {
+                comebacks.add(bestInSeason);
+            }
+        }
+
+        comebacks.sort(
+                Comparator.comparingInt(StatsDto.SeasonComeback::gapDays).reversed()
+                        .thenComparing(StatsDto.SeasonComeback::playerAlias, String.CASE_INSENSITIVE_ORDER)
+        );
+        return comebacks;
     }
 
     private Set<String> resolvePresentTodayPlayerIds(
@@ -1353,6 +1458,8 @@ public class StatsService {
                     player.getAlias(),
                     player.getImageUrl(),
                     ownedByCurrentUser,
+                    null,
+                    null,
                     new StatsDto.PlayerCareerTotals(
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0, 0.0, BigDecimal.valueOf(1000), 0, 0,
                             0, 0, 0, 0, 0, null, null, null, null, null, null
@@ -1805,11 +1912,18 @@ public class StatsService {
 
         Map<String, StatsDto.PlayerFormatBreakdown> careerFormatStats = buildFormatStatsMap(finishedMatches, playerId, seasonsMap);
 
+        Match lastFinishedMatch = finishedMatches.getLast();
+        LocalDateTime lastMatchAt = lastFinishedMatch.getCreatedAt();
+        League lastLeague = lastFinishedMatch.getLeagueId() != null ? visibleLeaguesMap.get(lastFinishedMatch.getLeagueId()) : null;
+        String lastMatchLeagueName = lastLeague != null ? lastLeague.getName() : null;
+
         return new StatsDto.PlayerCareerStatsResponse(
                 player.getId(),
                 player.getAlias(),
                 player.getImageUrl(),
                 ownedByCurrentUser,
+                lastMatchAt,
+                lastMatchLeagueName,
                 new StatsDto.PlayerCareerTotals(
                         leaguesList.size(),
                         totalSeasonsCount,
