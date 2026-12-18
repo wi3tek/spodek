@@ -19,7 +19,6 @@
   }
 }
 
-
 /* ==================== NAGŁÓWEK MODALA ==================== */
 
 .cup-modal-header {
@@ -70,7 +69,7 @@
   flex-shrink: 0;
 }
 
-/* ==================== 4-ETAPOWY STEPPER ==================== */
+/* ==================== 4/5-ETAPOWY STEPPER ==================== */
 
 .cup-stepper {
   display: flex;
@@ -1195,37 +1194,6 @@
   text-align: center;
 }
 
-.cup-picker-inline {
-  margin-top: 2px;
-
-  &--card {
-    padding-top: 8px;
-    border-top: 1px solid var(--border-color);
-  }
-
-  ::ng-deep app-player-picker-panel {
-    button {
-      color: var(--heading-color);
-      border-color: var(--border-color);
-    }
-
-    button[disabled] {
-      opacity: 0.38;
-      color: var(--text-muted);
-    }
-
-    button:not([disabled]):hover {
-      border-color: var(--beer-gold);
-      background: color-mix(in srgb, var(--beer-gold) 12%, var(--card-bg));
-    }
-
-    svg {
-      stroke: currentColor;
-      color: inherit;
-    }
-  }
-}
-
 /* ==================== KROK 4: WYBÓR METODY & DRAG & DROP ==================== */
 
 .cup-swiss-actions {
@@ -1251,7 +1219,7 @@
   align-items: flex-start;
   justify-content: flex-start;
   gap: 3px;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border-radius: 11px;
   border: 1px solid var(--border-color);
   background: var(--surface-bg);
@@ -1281,7 +1249,7 @@
     justify-content: center;
     text-align: center;
     padding: 8px 6px;
-    min-height: 40px;
+    min-height: 42px;
 
     span {
       display: none;
@@ -1301,7 +1269,7 @@
     line-height: 1.2;
 
     @media (max-width: 640px) {
-      font-size: 0.75rem;
+      font-size: 0.76rem;
     }
   }
 }
@@ -1316,8 +1284,9 @@
   border: 1px dashed color-mix(in srgb, var(--beer-gold) 50%, var(--border-color));
 
   &--compact {
-    padding: 8px 10px;
-    background: color-mix(in srgb, var(--card-bg) 70%, transparent);
+    padding: 9px 10px;
+    background: var(--card-bg);
+    border-color: color-mix(in srgb, var(--beer-gold) 42%, var(--border-color));
   }
 }
 
@@ -1345,7 +1314,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 120px;
+  max-height: 140px;
   overflow-y: auto;
   align-items: center;
 }
@@ -1374,6 +1343,16 @@
 
   &:active {
     cursor: grabbing;
+  }
+
+  &--pot {
+    background: var(--surface-bg);
+    cursor: pointer;
+
+    @media (max-width: 640px) {
+      min-height: 32px;
+      padding: 5px 10px;
+    }
   }
 }
 
@@ -1461,26 +1440,35 @@
   }
 }
 
-/* ==================== KOSZYKI UEFA & KULE DO LOSOWANIA ==================== */
-
-.cup-uefa-studio {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 11px;
-  border-radius: 12px;
-  background: var(--surface-bg);
-  border: 1px solid color-mix(in srgb, var(--beer-gold) 30%, var(--border-color));
+.cup-btn-suspense {
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--beer-gold) 28%, transparent);
 }
 
-.cup-uefa-studio-head {
+/* ==================== ZMODERNIZOWANE KOSZYKI LOSOWANIA ==================== */
+
+.cup-pots-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+
+  @media (max-width: 640px) {
+    padding: 10px;
+    gap: 9px;
+  }
+}
+
+.cup-pots-studio-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.cup-uefa-studio-title {
+.cup-pots-studio-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1488,22 +1476,30 @@
   flex-wrap: wrap;
 
   strong {
-    font-size: 0.83rem;
+    font-size: 0.88rem;
     color: var(--heading-color);
   }
 }
 
-.cup-uefa-collapse-btn {
+.cup-pots-caption-badge {
+  font-size: 0.69rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cup-pots-collapse-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 26px;
-  padding: 0 8px;
+  height: 28px;
+  padding: 0 9px;
   border-radius: 999px;
   border: 1px solid var(--border-color);
   background: var(--card-bg);
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.73rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -1515,12 +1511,45 @@
   }
 }
 
-.cup-uefa-toolbar {
+.cup-pots-config-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+}
+
+.cup-pots-count-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.cup-pots-field-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.cup-pots-count-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cup-pots-seeding-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-color);
 
   @media (max-width: 640px) {
     flex-direction: column;
@@ -1528,7 +1557,32 @@
   }
 }
 
-.cup-uefa-toolbar-group {
+.cup-pots-seeding-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  flex: 1 1 320px;
+  min-width: 0;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
+.cup-pots-select-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  select.spoda-control {
+    width: 100%;
+  }
+}
+
+.cup-pots-seeding-actions {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1536,157 +1590,217 @@
 
   @media (max-width: 640px) {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: 1fr auto;
     width: 100%;
 
-    .cup-size-label {
-      grid-column: 1 / -1;
-      justify-content: space-between;
+    .btn {
+      min-height: 38px !important;
+      height: auto;
+      justify-content: center;
     }
+  }
+}
+
+.cup-pots-split-btn {
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+.cup-pots-draw-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--beer-gold) 8%, var(--card-bg));
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 32%, var(--border-color));
+}
+
+.cup-pots-draw-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+
+  @media (max-width: 640px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 
     .btn {
       width: 100%;
-      min-height: 36px;
+      min-height: 38px;
       justify-content: center;
       text-align: center;
     }
 
-    &--draw .btn:last-child:nth-child(odd) {
+    .btn:first-child:nth-last-child(1),
+    .btn:last-child:nth-child(odd) {
       grid-column: 1 / -1;
     }
   }
 }
 
-.cup-uefa-criterion-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
+/* Zakładki koszyków widoczne tylko na mobile */
+.cup-pots-mobile-tabs {
+  display: none;
 
   @media (max-width: 640px) {
-    grid-column: 1 / -1;
     display: flex;
-    width: 100%;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
 
-    .cup-pot-criterion-select {
-      flex: 1 1 auto;
-      min-width: 0;
-      max-width: none;
+    &::-webkit-scrollbar {
+      display: none;
     }
   }
 }
 
-.cup-pot-criterion-select {
-  max-width: 220px;
-}
+.cup-pots-mobile-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 
-.cup-btn-suspense {
-  border-color: color-mix(in srgb, var(--beer-gold) 65%, var(--border-color)) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--beer-gold) 28%, transparent);
-}
-
-.cup-uefa-bowls-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
-  max-height: 280px;
-  overflow-y: auto;
-  padding-right: 2px;
-
-  @media (max-width: 820px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-height: 240px;
+  &.active {
+    background: color-mix(in srgb, var(--beer-gold) 18%, var(--card-bg));
+    border-color: var(--beer-gold);
+    color: var(--heading-color);
   }
 
-  @media (max-width: 520px) {
+  &.is-drawn {
+    border-color: rgba(22, 163, 74, 0.45);
+  }
+}
+
+.cup-pots-mobile-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  background: var(--surface-bg);
+  color: var(--heading-color);
+}
+
+/* Siatka kart koszyków — bez wewnętrznego scroll-trapa */
+.cup-pots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+
+  @media (max-width: 640px) {
     grid-template-columns: 1fr;
     gap: 8px;
-    max-height: 300px;
   }
 }
 
-.cup-uefa-bowl {
+.cup-pot-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 7px 8px;
+  gap: 8px;
+  padding: 10px;
   border-radius: 11px;
   background: var(--card-bg);
   border: 1px solid var(--border-color);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 
   &--next {
     border-color: var(--beer-gold);
-    box-shadow: 0 0 0 1px var(--beer-gold);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--beer-gold) 40%, transparent);
   }
 
   &--drawn {
     border-color: rgba(22, 163, 74, 0.45);
-    background: color-mix(in srgb, #16a34a 5%, var(--card-bg));
+    background: color-mix(in srgb, #16a34a 4%, var(--card-bg));
   }
 
   &--dragover {
-    border-color: #3b82f6;
-    background: color-mix(in srgb, #3b82f6 10%, var(--card-bg));
+    border-color: var(--beer-gold);
+    background: color-mix(in srgb, var(--beer-gold) 10%, var(--card-bg));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--beer-gold) 35%, transparent);
+  }
+
+  &--mobile-hidden {
+    @media (max-width: 640px) {
+      display: none;
+    }
   }
 }
 
-.cup-uefa-bowl-header {
+.cup-pot-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
 }
 
-.cup-uefa-bowl-title {
-  font-size: 0.74rem;
+.cup-pot-card-title {
+  font-size: 0.78rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--heading-color);
 }
 
-.cup-bowl-badge {
-  font-size: 0.65rem;
-  padding: 0 5px;
-}
-
-.cup-uefa-bowl-glass {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  justify-content: center;
-  gap: 6px;
-  min-height: 54px;
-  padding: 8px 6px 9px;
-  border-radius: 10px 10px 16px 16px;
-  background: color-mix(in srgb, var(--surface-bg) 85%, var(--card-bg));
-  border: 1px dashed color-mix(in srgb, var(--beer-gold) 32%, var(--border-color));
-}
-
-.cup-uefa-ball {
-  position: relative;
+.cup-pot-card-badges {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+}
+
+.cup-bowl-badge {
+  font-size: 0.66rem;
+  padding: 0 6px;
+}
+
+.cup-pot-next-badge {
+  background: color-mix(in srgb, var(--beer-gold) 18%, transparent);
+  color: var(--beer-gold);
+  border-color: color-mix(in srgb, var(--beer-gold) 45%, transparent);
+}
+
+.cup-pot-rows {
+  display: flex;
+  flex-direction: column;
   gap: 5px;
-  max-width: 100%;
-  padding: 4px 8px 4px 9px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--beer-gold) 10%, var(--card-bg));
-  color: var(--heading-color);
-  border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
-  font-size: 0.74rem;
-  font-weight: 700;
+}
+
+.cup-pot-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: var(--surface-bg);
+  border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
   cursor: grab;
   user-select: none;
-  animation: uefaBallPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-  transition: transform 0.14s ease, border-color 0.14s ease;
+  animation: uefaBallPop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 
   &:hover {
-    transform: translateY(-1px);
-    border-color: var(--beer-gold);
+    border-color: color-mix(in srgb, var(--beer-gold) 55%, var(--border-color));
   }
 
   &:active {
@@ -1694,90 +1808,131 @@
   }
 
   &--drawn {
-    opacity: 0.75;
-    background: color-mix(in srgb, #16a34a 14%, var(--card-bg));
-    border-color: rgba(22, 163, 74, 0.5);
+    opacity: 0.65;
+
+    .cup-pot-row-name {
+      text-decoration: line-through;
+    }
   }
 
-  &--loose {
-    border-style: dashed;
+  @media (max-width: 640px) {
+    min-height: 40px;
+    padding: 5px 8px;
   }
 }
 
-.cup-uefa-ball-shine {
+.cup-pot-row-idx {
+  font-size: 0.71rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  min-width: 16px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cup-pot-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--beer-gold) 0%, #d97706 100%);
+  background: var(--beer-gold);
   flex-shrink: 0;
 }
 
-.cup-uefa-ball-text {
+.cup-pot-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--heading-color);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 112px;
 
-  @media (max-width: 520px) {
-    max-width: none;
+  @media (max-width: 480px) {
     white-space: normal;
-    overflow: visible;
-    text-overflow: unset;
-    word-break: break-word;
     line-height: 1.25;
+    word-break: break-word;
   }
 }
 
-.cup-uefa-ball-move {
-  display: none;
-  height: 22px;
-  padding: 0 6px;
+.cup-pot-metric-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
   border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background: var(--surface-bg);
-  color: var(--text-dark);
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   flex-shrink: 0;
+  background: color-mix(in srgb, var(--beer-gold) 14%, var(--card-bg));
+  border: 1px solid color-mix(in srgb, var(--beer-gold) 36%, var(--border-color));
+  color: var(--heading-color);
 
-  @media (max-width: 900px), (hover: none) {
-    display: inline-block;
+  &.is-missing {
+    background: var(--card-bg);
+    border-color: var(--border-color);
+    color: var(--text-muted);
   }
 }
 
-.cup-uefa-ball-remove {
-  border: none;
-  background: color-mix(in srgb, var(--text-muted) 18%, transparent);
-  color: var(--text-muted);
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+.cup-pot-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cup-pot-move-select {
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-dark);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  @media (max-width: 640px), (hover: none) {
+    height: 30px;
+    padding: 0 7px;
+    font-size: 0.76rem;
+  }
+}
+
+.cup-pot-row-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.82rem;
-  line-height: 1;
+  width: 24px;
+  height: 24px;
   padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-muted);
   cursor: pointer;
   flex-shrink: 0;
-
-  @media (max-width: 640px), (hover: none) {
-    width: 22px;
-    height: 22px;
-    font-size: 0.88rem;
-  }
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 
   &:hover {
-    background: #ef4444;
-    color: #ffffff;
+    border-color: #dc2626;
+    background: color-mix(in srgb, #dc2626 10%, var(--card-bg));
+    color: #dc2626;
+  }
+
+  @media (max-width: 640px), (hover: none) {
+    width: 30px;
+    height: 30px;
   }
 }
 
-.cup-uefa-bowl-empty {
-  margin: auto;
-  font-size: 0.7rem;
+.cup-pot-empty {
+  padding: 14px 10px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-color);
+  font-size: 0.74rem;
   font-weight: 600;
   color: var(--text-muted);
   text-align: center;
@@ -2091,25 +2246,6 @@
   }
 }
 
-.cup-size-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.77rem;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.cup-size-input {
-  width: 54px !important;
-  flex: 0 0 54px !important;
-  min-height: 28px !important;
-  height: 28px;
-  padding: 2px 6px !important;
-  text-align: center;
-}
-
-
 .spoda-control--sm {
   min-height: 30px;
   padding: 4px 8px;
@@ -2164,18 +2300,6 @@
   @media (max-width: 640px) {
     text-align: center;
   }
-}
-
-.cup-pair-builder-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
 }
 
 .cup-pot-badge {
@@ -2408,7 +2532,7 @@
 @keyframes uefaBallPop {
   0% {
     opacity: 0;
-    transform: scale(0.86) translateY(3px);
+    transform: scale(0.94) translateY(3px);
   }
   100% {
     opacity: 1;

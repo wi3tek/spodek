@@ -65,13 +65,13 @@
           [class.completed]="canProceedFromBasics() && activeSection() !== 'basics'"
           (click)="goToStep('basics')"
         >
-        <span class="cup-step-num">
-          @if (canProceedFromBasics() && activeSection() !== 'basics') {
-            <app-spoda-icon name="check" [size]="12" />
-          } @else {
-            1
-          }
-        </span>
+          <span class="cup-step-num">
+            @if (canProceedFromBasics() && activeSection() !== 'basics') {
+              <app-spoda-icon name="check" [size]="12" />
+            } @else {
+              1
+            }
+          </span>
           <span class="cup-step-label">{{ i18n.pick('Podstawy', 'Basics') }}</span>
         </button>
 
@@ -87,23 +87,23 @@
           [disabled]="!isEdit() && !canProceedFromBasics()"
           (click)="goToStep('pool')"
         >
-        <span class="cup-step-num">
-          @if (canProceedFromPool() && !poolNeedsWarningBadge() && activeSection() !== 'pool') {
-            <app-spoda-icon name="check" [size]="12" />
-          } @else {
-            2
-          }
-        </span>
-          <span class="cup-step-label">
-          {{ isTwoVsTwoParticipants() ? i18n.pick('Gracze', 'Players') : i18n.pick('Uczestnicy', 'Participants') }}
-            <span class="cup-step-counter">
-            @if (isTwoVsTwoParticipants()) {
-              {{ selectedSinglePlayerIds().length }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount()! * 2 }}}
+          <span class="cup-step-num">
+            @if (canProceedFromPool() && !poolNeedsWarningBadge() && activeSection() !== 'pool') {
+              <app-spoda-icon name="check" [size]="12" />
             } @else {
-              {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount() }}}
+              2
             }
           </span>
-        </span>
+          <span class="cup-step-label">
+            {{ isTwoVsTwoParticipants() ? i18n.pick('Gracze', 'Players') : i18n.pick('Uczestnicy', 'Participants') }}
+            <span class="cup-step-counter">
+              @if (isTwoVsTwoParticipants()) {
+                {{ selectedSinglePlayerIds().length }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount()! * 2 }}}
+              } @else {
+                {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) {/{{ targetParticipantsCount() }}}
+              }
+            </span>
+          </span>
           @if (poolNeedsWarningBadge()) {
             <span class="spoda-badge spoda-badge--danger cup-tab-badge">!</span>
           } @else if (unmatchedRows().length > 0) {
@@ -124,17 +124,17 @@
             [disabled]="!isEdit() && (!canProceedFromBasics() || !canProceedFromPool())"
             (click)="goToStep('pairing')"
           >
-        <span class="cup-step-num">
-          @if (canProceedFromPool() && canProceedFromPairing() && activeSection() !== 'pairing') {
-            <app-spoda-icon name="check" [size]="12" />
-          } @else {
-            3
-          }
-        </span>
+            <span class="cup-step-num">
+              @if (canProceedFromPool() && canProceedFromPairing() && activeSection() !== 'pairing') {
+                <app-spoda-icon name="check" [size]="12" />
+              } @else {
+                3
+              }
+            </span>
             <span class="cup-step-label">
-          {{ i18n.pick('Parowanie', 'Pairing') }}
+              {{ i18n.pick('Parowanie', 'Pairing') }}
               <span class="cup-step-counter">{{ poolEntries().length }}/{{ expectedPairsCount() }}</span>
-        </span>
+            </span>
           </button>
         }
 
@@ -150,13 +150,13 @@
           [disabled]="!isEdit() && (!canProceedFromBasics() || !canProceedFromPool() || (isTwoVsTwoParticipants() && !canProceedFromPairing()))"
           (click)="goToStep('rules')"
         >
-        <span class="cup-step-num">
-          @if (canProceedFromPool() && (!isTwoVsTwoParticipants() || canProceedFromPairing()) && canProceedFromRules() && !poolNeedsWarningBadge() && activeSection() !== 'rules') {
-            <app-spoda-icon name="check" [size]="12" />
-          } @else {
-            {{ isTwoVsTwoParticipants() ? 4 : 3 }}
-          }
-        </span>
+          <span class="cup-step-num">
+            @if (canProceedFromPool() && (!isTwoVsTwoParticipants() || canProceedFromPairing()) && canProceedFromRules() && !poolNeedsWarningBadge() && activeSection() !== 'rules') {
+              <app-spoda-icon name="check" [size]="12" />
+            } @else {
+              {{ isTwoVsTwoParticipants() ? 4 : 3 }}
+            }
+          </span>
           <span class="cup-step-label">{{ i18n.pick('Zasady', 'Rules') }}</span>
         </button>
 
@@ -172,13 +172,13 @@
           [disabled]="!isEdit() && (!canProceedFromPool() || (isTwoVsTwoParticipants() && !canProceedFromPairing()) || !canProceedFromRules() || poolNeedsWarningBadge())"
           (click)="goToStep('allocation')"
         >
-        <span class="cup-step-num">
-          @if (isAllocationComplete() && activeSection() !== 'allocation') {
-            <app-spoda-icon name="check" [size]="12" />
-          } @else {
-            {{ isTwoVsTwoParticipants() ? 5 : 4 }}
-          }
-        </span>
+          <span class="cup-step-num">
+            @if (isAllocationComplete() && activeSection() !== 'allocation') {
+              <app-spoda-icon name="check" [size]="12" />
+            } @else {
+              {{ isTwoVsTwoParticipants() ? 5 : 4 }}
+            }
+          </span>
           <span class="cup-step-label">{{ i18n.pick('Losowanie', 'Draw & Setup') }}</span>
         </button>
       </nav>
@@ -269,10 +269,10 @@
 
           @if (editorCandidates().length > 0) {
             <div class="spoda-field">
-          <span class="spoda-label">
-            <app-spoda-icon name="edit" [size]="13" />
-            {{ i18n.pick('Edytorzy pucharu (mogą dodawać i edytować mecze)', 'Cup editors (can add & edit matches)') }}
-          </span>
+              <span class="spoda-label">
+                <app-spoda-icon name="edit" [size]="13" />
+                {{ i18n.pick('Edytorzy pucharu (mogą dodawać i edytować mecze)', 'Cup editors (can add & edit matches)') }}
+              </span>
               <div class="spoda-editor-chips">
                 @for (u of editorCandidates(); track u.id) {
                   <label class="spoda-editor-chip">
@@ -417,18 +417,18 @@
                 <span class="cup-live-preview-kicker">{{ i18n.pick('Podgląd karty turnieju', 'Tournament card preview') }}</span>
                 <strong>{{ name().trim() || i18n.pick('Twój nowy puchar', 'Your new cup') }}</strong>
                 <div class="cup-live-preview-badges">
-                <span class="spoda-badge">
-                  {{
-                    bracketMode() === 'CLUB_TEAMS'
-                      ? i18n.pick('Turniej drużynowy', 'Team tournament')
-                      : i18n.pick('Puchar graczy', 'Players cup')
-                  }}
-                </span>
+                  <span class="spoda-badge">
+                    {{
+                      bracketMode() === 'CLUB_TEAMS'
+                        ? i18n.pick('Turniej drużynowy', 'Team tournament')
+                        : i18n.pick('Puchar graczy', 'Players cup')
+                    }}
+                  </span>
                   <span class="spoda-badge">{{ cupMatchFormat() === 'ONE_VS_ONE' ? '1v1' : '2v2' }}</span>
                   @if (totalPoolCount() > 0) {
                     <span class="spoda-badge">
-                    {{ totalPoolCount() }} {{ i18n.pick('uczestników', 'participants') }}
-                  </span>
+                      {{ totalPoolCount() }} {{ i18n.pick('uczestników', 'participants') }}
+                    </span>
                   }
                 </div>
               </div>
@@ -464,10 +464,10 @@
 
               @if (editorCandidates().length > 0) {
                 <div class="spoda-field">
-                <span class="spoda-label">
-                  <app-spoda-icon name="edit" [size]="13" />
-                  {{ i18n.pick('Edytorzy pucharu (mogą dodawać i edytować mecze)', 'Cup editors (can add & edit matches)') }}
-                </span>
+                  <span class="spoda-label">
+                    <app-spoda-icon name="edit" [size]="13" />
+                    {{ i18n.pick('Edytorzy pucharu (mogą dodawać i edytować mecze)', 'Cup editors (can add & edit matches)') }}
+                  </span>
                   <div class="spoda-editor-chips">
                     @for (u of editorCandidates(); track u.id) {
                       <label class="spoda-editor-chip">
@@ -494,14 +494,14 @@
               <div class="cup-alert cup-alert--error cup-pool-mismatch-alert">
                 <app-spoda-icon name="alert" [size]="16" />
                 <div class="cup-pool-mismatch-body">
-                <span>
-                  {{
-                    i18n.pick(
-                      'Wybrany szablon wymaga ' + reqCount + ' uczestników, a w puli jest obecnie ' + totalPoolCount() + '. Uzupełnij brakujących uczestników lub zatwierdź obecny skład.',
-                      'Selected preset requires ' + reqCount + ' participants, while pool currently has ' + totalPoolCount() + '. Add missing participants or confirm current count.'
-                    )
-                  }}
-                </span>
+                  <span>
+                    {{
+                      i18n.pick(
+                        'Wybrany szablon wymaga ' + reqCount + ' uczestników, a w puli jest obecnie ' + totalPoolCount() + '. Uzupełnij brakujących uczestników lub zatwierdź obecny skład.',
+                        'Selected preset requires ' + reqCount + ' participants, while pool currently has ' + totalPoolCount() + '. Add missing participants or confirm current count.'
+                      )
+                    }}
+                  </span>
                   @if (totalPoolCount() >= 2) {
                     <button
                       type="button"
@@ -525,14 +525,14 @@
                   (click)="playerImportExpanded.set(!playerImportExpanded()); playerImportExpanded() && importCandidates().length === 0 && loadImportCandidates()"
                   [attr.aria-expanded]="playerImportExpanded()"
                 >
-                <span class="cup-accordion-title">
-                  <app-spoda-icon name="users" [size]="14" />
-                  <span>{{ i18n.pick('Importuj graczy z ligi, sezonu lub innego pucharu', 'Import players from league, season, or another cup') }}</span>
-                </span>
+                  <span class="cup-accordion-title">
+                    <app-spoda-icon name="users" [size]="14" />
+                    <span>{{ i18n.pick('Importuj graczy z ligi, sezonu lub innego pucharu', 'Import players from league, season, or another cup') }}</span>
+                  </span>
                   <span class="cup-accordion-action">
-                  {{ playerImportExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
+                    {{ playerImportExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
                     <app-spoda-icon [name]="playerImportExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
-                </span>
+                  </span>
                 </button>
 
                 @if (playerImportExpanded()) {
@@ -594,13 +594,13 @@
                       <span class="spoda-hint">{{ i18n.pick('Ładowanie listy graczy...', 'Loading players list...') }}</span>
                     } @else if (importCandidates().length > 0) {
                       <div class="cup-import-toolbar">
-                      <span class="spoda-hint">
-                        {{
-                          isTwoVsTwoParticipants()
-                            ? i18n.pick('Kliknij gracza, aby dodać go do puli (parowanie w kolejnym kroku).', 'Click a player to add them to the pool (pairing next).')
-                            : i18n.pick('Kliknij gracza, aby dodać go z metrykami do puli.', 'Click a player to add them with metrics.')
-                        }}
-                      </span>
+                        <span class="spoda-hint">
+                          {{
+                            isTwoVsTwoParticipants()
+                              ? i18n.pick('Kliknij gracza, aby dodać go do puli (parowanie w kolejnym kroku).', 'Click a player to add them to the pool (pairing next).')
+                              : i18n.pick('Kliknij gracza, aby dodać go z metrykami do puli.', 'Click a player to add them with metrics.')
+                          }}
+                        </span>
                         <button
                           type="button"
                           class="btn btn--secondary btn--sm cup-compact-action-btn"
@@ -644,17 +644,17 @@
                 (click)="csvExpanded.set(!csvExpanded())"
                 [attr.aria-expanded]="csvExpanded()"
               >
-              <span class="cup-accordion-title">
-                <app-spoda-icon name="table" [size]="14" />
-                <span>{{ i18n.pick('Import / Eksport .CSV (Excel)', 'Import / Export .CSV (Excel)') }}</span>
-                @if (unmatchedRows().length > 0) {
-                  <span class="spoda-badge spoda-badge--warn">{{ unmatchedRows().length }}</span>
-                }
-              </span>
+                <span class="cup-accordion-title">
+                  <app-spoda-icon name="table" [size]="14" />
+                  <span>{{ i18n.pick('Import / Eksport .CSV (Excel)', 'Import / Export .CSV (Excel)') }}</span>
+                  @if (unmatchedRows().length > 0) {
+                    <span class="spoda-badge spoda-badge--warn">{{ unmatchedRows().length }}</span>
+                  }
+                </span>
                 <span class="cup-accordion-action">
-                {{ csvExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
+                  {{ csvExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
                   <app-spoda-icon [name]="csvExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
-              </span>
+                </span>
               </button>
 
               @if (csvExpanded()) {
@@ -896,13 +896,13 @@
 
               <!-- LISTA DODANYCH DO WSPÓLNEJ PULI -->
               <div class="cup-pool-roster-header">
-              <span>
-                @if (isTwoVsTwoParticipants()) {
-                  {{ i18n.pick('Wybrani gracze', 'Selected players') }} ({{ selectedSinglePlayerIds().length }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount()! * 2 }}})
-                } @else {
-                  {{ i18n.pick('Dodani do puli', 'Added to pool') }} ({{ totalPoolCount() }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount() }}})
-                }
-              </span>
+                <span>
+                  @if (isTwoVsTwoParticipants()) {
+                    {{ i18n.pick('Wybrani gracze', 'Selected players') }} ({{ selectedSinglePlayerIds().length }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount()! * 2 }}})
+                  } @else {
+                    {{ i18n.pick('Dodani do puli', 'Added to pool') }} ({{ totalPoolCount() }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount() }}})
+                  }
+                </span>
                 @if ((isTwoVsTwoParticipants() ? selectedSinglePlayerIds().length : totalPoolCount()) > 0) {
                   <button
                     type="button"
@@ -1078,13 +1078,13 @@
 
               @if (unpairedPlayerIds().length > 0) {
                 <div class="cup-pairing-unpaired-box">
-            <span class="spoda-hint">
-              {{
-                pendingPairPlayerIds().length === 1
-                  ? i18n.pick('Kliknij drugiego gracza, aby połączyć go z: ' + getPlayerAliasById(pendingPairPlayerIds()[0]), 'Click a second player to pair with: ' + getPlayerAliasById(pendingPairPlayerIds()[0]))
-                  : i18n.pick('Gracze bez pary (' + unpairedPlayerIds().length + ') — kliknij kolejno dwóch lub przeciągnij na siebie:', 'Unpaired players (' + unpairedPlayerIds().length + ') — click two in a row or drag onto each other:')
-              }}
-            </span>
+                  <span class="spoda-hint">
+                    {{
+                      pendingPairPlayerIds().length === 1
+                        ? i18n.pick('Kliknij drugiego gracza, aby połączyć go z: ' + getPlayerAliasById(pendingPairPlayerIds()[0]), 'Click a second player to pair with: ' + getPlayerAliasById(pendingPairPlayerIds()[0]))
+                        : i18n.pick('Gracze bez pary (' + unpairedPlayerIds().length + ') — kliknij kolejno dwóch lub przeciągnij na siebie:', 'Unpaired players (' + unpairedPlayerIds().length + ') — click two in a row or drag onto each other:')
+                    }}
+                  </span>
                   <div class="cup-pairing-chips">
                     @for (pid of unpairedPlayerIds(); track pid) {
                       @let isSelected = pendingPairPlayerIds().includes(pid);
@@ -1119,8 +1119,8 @@
                         <strong>{{ entry.displayName }}</strong>
                         @if (entry.playerIds.length === 2 && playerEloById()[entry.playerIds[0]] != null && playerEloById()[entry.playerIds[1]] != null) {
                           <span class="spoda-hint">
-                    {{ i18n.pick('Śr. ELO:', 'Avg ELO:') }} {{ ((playerEloById()[entry.playerIds[0]] + playerEloById()[entry.playerIds[1]]) / 2) | number:'1.0-0' }}
-                  </span>
+                            {{ i18n.pick('Śr. ELO:', 'Avg ELO:') }} {{ ((playerEloById()[entry.playerIds[0]] + playerEloById()[entry.playerIds[1]]) / 2) | number:'1.0-0' }}
+                          </span>
                         }
                       </div>
                     </div>
@@ -1150,25 +1150,25 @@
             <!-- SZACOWANA LICZBA MECZÓW -->
             @let matchEst = estimatedMatchBreakdown();
             <div class="cup-match-estimate-bar">
-          <span class="cup-match-estimate-main">
-            ⚽ {{ i18n.pick('Łącznie:', 'Total:') }}
-            <strong>{{ matchEst.total }}</strong>
-            {{
-              i18n.pick(
-                matchEst.total === 1
-                  ? 'mecz'
-                  : (matchEst.total % 10 >= 2 && matchEst.total % 10 <= 4 && (matchEst.total % 100 < 12 || matchEst.total % 100 > 14) ? 'mecze' : 'meczów'),
-                matchEst.total === 1 ? 'match' : 'matches'
-              )
-            }}
-          </span>
+              <span class="cup-match-estimate-main">
+                ⚽ {{ i18n.pick('Łącznie:', 'Total:') }}
+                <strong>{{ matchEst.total }}</strong>
+                {{
+                  i18n.pick(
+                    matchEst.total === 1
+                      ? 'mecz'
+                      : (matchEst.total % 10 >= 2 && matchEst.total % 10 <= 4 && (matchEst.total % 100 < 12 || matchEst.total % 100 > 14) ? 'mecze' : 'meczów'),
+                    matchEst.total === 1 ? 'match' : 'matches'
+                  )
+                }}
+              </span>
               <span class="cup-match-estimate-detail">
-            @if (matchEst.phaseMatches > 0) {
-              ({{ matchEst.phaseMatches }} {{ matchEst.structure === 'SWISS_PLUS_BRACKET' ? i18n.pick('w fazie ligowej', 'league phase') : i18n.pick('w grupach', 'group stage') }} + {{ matchEst.knockoutMatches }} {{ i18n.pick('w pucharze', 'knockout') }})
-            } @else {
-              ({{ i18n.pick('faza pucharowa', 'knockout only') }})
-            }
-          </span>
+                @if (matchEst.phaseMatches > 0) {
+                  ({{ matchEst.phaseMatches }} {{ matchEst.structure === 'SWISS_PLUS_BRACKET' ? i18n.pick('w fazie ligowej', 'league phase') : i18n.pick('w grupach', 'group stage') }} + {{ matchEst.knockoutMatches }} {{ i18n.pick('w pucharze', 'knockout') }})
+                } @else {
+                  ({{ i18n.pick('faza pucharowa', 'knockout only') }})
+                }
+              </span>
             </div>
 
             <!-- ZWIJANY PASEK PRESETÓW -->
@@ -1179,15 +1179,15 @@
                 (click)="presetsExpanded.set(!presetsExpanded())"
                 [attr.aria-expanded]="presetsExpanded()"
               >
-              <span class="cup-accordion-title">
-                <app-spoda-icon name="trophy" [size]="14" />
-                <span>{{ i18n.pick('Szybki format:', 'Quick format:') }}</span>
-                <span class="spoda-badge">{{ activePresetLabel() }}</span>
-              </span>
+                <span class="cup-accordion-title">
+                  <app-spoda-icon name="trophy" [size]="14" />
+                  <span>{{ i18n.pick('Szybki format:', 'Quick format:') }}</span>
+                  <span class="spoda-badge">{{ activePresetLabel() }}</span>
+                </span>
                 <span class="cup-accordion-action">
-                {{ presetsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Wybierz format', 'Choose preset') }}
+                  {{ presetsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Wybierz format', 'Choose preset') }}
                   <app-spoda-icon [name]="presetsExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
-              </span>
+                </span>
               </button>
 
               @if (presetsExpanded()) {
@@ -1267,13 +1267,13 @@
             <div class="cup-structure-flow-card">
               <div class="cup-structure-flow-grid">
                 <div class="spoda-field">
-                <span class="spoda-label">
-                  {{
-                    stageStructure() === 'BRACKET_ONLY'
-                      ? i18n.pick('Uczestnicy w turnieju', 'Tournament participants')
-                      : i18n.pick('1. Uczestnicy w turnieju', '1. Tournament participants')
-                  }}
-                </span>
+                  <span class="spoda-label">
+                    {{
+                      stageStructure() === 'BRACKET_ONLY'
+                        ? i18n.pick('Uczestnicy w turnieju', 'Tournament participants')
+                        : i18n.pick('1. Uczestnicy w turnieju', '1. Tournament participants')
+                    }}
+                  </span>
                   <div class="cup-readonly-pill-box">
                     <strong>
                       {{ totalPoolCount() }}@if (targetParticipantsCount() !== null) { / {{ targetParticipantsCount() }}}
@@ -1290,9 +1290,9 @@
 
                 @if (stageStructure() === 'GROUPS_PLUS_BRACKET') {
                   <div class="spoda-field">
-                  <span class="spoda-label">
-                    {{ i18n.pick('2. Liczba grup (min. 3/grupę)', '2. Groups (min. 3/group)') }}
-                  </span>
+                    <span class="spoda-label">
+                      {{ i18n.pick('2. Liczba grup (min. 3/grupę)', '2. Groups (min. 3/group)') }}
+                    </span>
                     <div class="cup-number-grid">
                       @for (gNum of allowedGroupCounts(); track gNum) {
                         <button
@@ -1315,9 +1315,9 @@
                         </button>
                         <app-info-tooltip
                           [text]="i18n.pick(
-                    'Automatycznie wyrównuje docelowe rozmiary grup, aby różnica między grupami wynosiła najwyżej 1 uczestnika.',
-                    'Automatically balances target group sizes so groups differ by at most 1 participant.'
-                  )"
+                            'Automatycznie wyrównuje docelowe rozmiary grup, aby różnica między grupami wynosiła najwyżej 1 uczestnika.',
+                            'Automatically balances target group sizes so groups differ by at most 1 participant.'
+                          )"
                         />
                       }
                     </div>
@@ -1326,9 +1326,9 @@
 
                 @if (stageStructure() === 'SWISS_PLUS_BRACKET') {
                   <div class="spoda-field">
-                  <span class="spoda-label">
-                    {{ i18n.pick('2. Liczba kolejek (meczów dla każdego)', '2. Matchdays (matches per team)') }}
-                  </span>
+                    <span class="spoda-label">
+                      {{ i18n.pick('2. Liczba kolejek (meczów dla każdego)', '2. Matchdays (matches per team)') }}
+                    </span>
                     <div class="cup-number-grid">
                       @for (rNum of allowedSwissRounds(); track rNum) {
                         <button
@@ -1345,13 +1345,13 @@
                 }
 
                 <div class="spoda-field">
-                <span class="spoda-label">
-                  {{
-                    stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
-                      ? i18n.pick('3. Runda startowa drabinki', '3. Starting knockout round')
-                      : i18n.pick('Runda startowa drabinki', 'Starting knockout round')
-                  }}
-                </span>
+                  <span class="spoda-label">
+                    {{
+                      stageStructure() === 'GROUPS_PLUS_BRACKET' || stageStructure() === 'SWISS_PLUS_BRACKET'
+                        ? i18n.pick('3. Runda startowa drabinki', '3. Starting knockout round')
+                        : i18n.pick('Runda startowa drabinki', 'Starting knockout round')
+                    }}
+                  </span>
                   <div class="cup-number-grid">
                     @for (opt of knockoutSizeOptions; track opt.value) {
                       <button
@@ -1432,9 +1432,9 @@
                   <span>{{ i18n.pick('Dwumecz w finale (mecz i rewanż)', 'Two-legged final (home & away)') }}</span>
                   <app-info-tooltip
                     [text]="i18n.pick(
-                'Finał rozgrywany jest w formie dwóch meczów (mecz i rewanż). O zwycięzcy decyduje łączny wynik bramek.',
-                'The final is played over two legs (home and away). Aggregate goals decide the winner.'
-              )"
+                      'Finał rozgrywany jest w formie dwóch meczów (mecz i rewanż). O zwycięzcy decyduje łączny wynik bramek.',
+                      'The final is played over two legs (home and away). Aggregate goals decide the winner.'
+                    )"
                   />
                 </label>
               } @else {
@@ -1443,9 +1443,9 @@
                   <span>{{ i18n.pick('Mecz o 3. miejsce', 'Third place match') }}</span>
                   <app-info-tooltip
                     [text]="i18n.pick(
-                'Dodaje dodatkowy mecz o brązowy medal pomiędzy przegranymi obu półfinałów.',
-                'Adds a third-place playoff between the two losing semifinalists.'
-              )"
+                      'Dodaje dodatkowy mecz o brązowy medal pomiędzy przegranymi obu półfinałów.',
+                      'Adds a third-place playoff between the two losing semifinalists.'
+                    )"
                   />
                 </label>
                 <label class="cup-toggle-row">
@@ -1453,9 +1453,9 @@
                   <span>{{ i18n.pick('Mecz i rewanż w fazie pucharowej (bez goli wyjazdowych)', 'Two-legged knockout ties (no away goals)') }}</span>
                   <app-info-tooltip
                     [text]="i18n.pick(
-                'Każda runda pucharowa składa się z meczu i rewanżu. Bramki na wyjeździe nie mają dodatkowej wagi.',
-                'Each knockout tie is played over two legs. Away goals do not count double.'
-              )"
+                      'Każda runda pucharowa składa się z meczu i rewanżu. Bramki na wyjeździe nie mają dodatkowej wagi.',
+                      'Each knockout tie is played over two legs. Away goals do not count double.'
+                    )"
                   />
                 </label>
                 @if (twoLeggedKnockout()) {
@@ -1464,9 +1464,9 @@
                     <span>{{ i18n.pick('Finał jako jeden mecz', 'Single-match final') }}</span>
                     <app-info-tooltip
                       [text]="i18n.pick(
-                'Mimo dwumeczów we wcześniejszych rundach, wielki finał rozstrzyga się w jednym spotkaniu.',
-                'Even with two-legged earlier rounds, the grand final is decided in a single match.'
-              )"
+                        'Mimo dwumeczów we wcześniejszych rundach, wielki finał rozstrzyga się w jednym spotkaniu.',
+                        'Even with two-legged earlier rounds, the grand final is decided in a single match.'
+                      )"
                     />
                   </label>
                 }
@@ -1477,9 +1477,9 @@
                   <span>{{ i18n.pick('Zakaz powtarzania klubów w tej samej fazie', 'No duplicate clubs within a stage') }}</span>
                   <app-info-tooltip
                     [text]="i18n.pick(
-                'Uniemożliwia wybranie tego samego klubu przez dwóch graczy lub w kolejnych meczach w ramach tej samej fazy.',
-                'Prevents two players or matches from using the same club within the same phase.'
-              )"
+                      'Uniemożliwia wybranie tego samego klubu przez dwóch graczy lub w kolejnych meczach w ramach tej samej fazy.',
+                      'Prevents two players or matches from using the same club within the same phase.'
+                    )"
                   />
                 </label>
               }
@@ -1494,17 +1494,17 @@
                   (click)="advancedRulesExpanded.set(!advancedRulesExpanded())"
                   [attr.aria-expanded]="advancedRulesExpanded()"
                 >
-            <span class="cup-accordion-title">
-              <app-spoda-icon name="sliders" [size]="14" />
-              <span>{{ i18n.pick('Zaawansowane zasady tabel i parowania', 'Advanced table & pairing rules') }}</span>
-              @if (advancedRulesSummary()) {
-                <span class="cup-accordion-summary">{{ advancedRulesSummary() }}</span>
-              }
-            </span>
+                  <span class="cup-accordion-title">
+                    <app-spoda-icon name="sliders" [size]="14" />
+                    <span>{{ i18n.pick('Zaawansowane zasady tabel i parowania', 'Advanced table & pairing rules') }}</span>
+                    @if (advancedRulesSummary()) {
+                      <span class="cup-accordion-summary">{{ advancedRulesSummary() }}</span>
+                    }
+                  </span>
                   <span class="cup-accordion-action">
-              {{ advancedRulesExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
+                    {{ advancedRulesExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Rozwiń', 'Open') }}
                     <app-spoda-icon [name]="advancedRulesExpanded() ? 'chevron-up' : 'chevron-down'" [size]="14" />
-            </span>
+                  </span>
                 </button>
 
                 @if (advancedRulesExpanded()) {
@@ -1529,9 +1529,9 @@
                             <span>{{ i18n.pick('Kolejność przy równej liczbie punktów', 'Ranking rule on equal points') }}</span>
                             <app-info-tooltip
                               [text]="i18n.pick(
-                      'Określa co decyduje przy równej liczbie punktów w tabeli: najpierw bilans bezpośrednich spotkań między zainteresowanymi zespołami (jak w pucharach klubowych), czy ogólny bilans bramek z całej tabeli (jak na mundialu).',
-                      'Determines what breaks equal points: direct head-to-head results between tied teams first, or overall goal difference across the whole table.'
-                    )"
+                                'Określa co decyduje przy równej liczbie punktów w tabeli: najpierw bilans bezpośrednich spotkań między zainteresowanymi zespołami (jak w pucharach klubowych), czy ogólny bilans bramek z całej tabeli (jak na mundialu).',
+                                'Determines what breaks equal points: direct head-to-head results between tied teams first, or overall goal difference across the whole table.'
+                              )"
                             />
                           </label>
                           <select
@@ -1554,9 +1554,9 @@
                               }
                               <app-info-tooltip
                                 [text]="i18n.pick(
-                      'Gdy grupy mają różną liczbę zespołów (np. 3 i 4 drużyny), wyrównuje szanse awansu z 2./3. miejsca: albo nie liczy meczów z ostatnim zespołem w większych grupach, albo dzieli punkty przez liczbę rozegranych spotkań.',
-                      'Balances 2nd/3rd-place rankings when groups have different sizes: either discards matches against the bottom team in larger groups, or compares points per match.'
-                    )"
+                                  'Gdy grupy mają różną liczbę zespołów (np. 3 i 4 drużyny), wyrównuje szanse awansu z 2./3. miejsca: albo nie liczy meczów z ostatnim zespołem w większych grupach, albo dzieli punkty przez liczbę rozegranych spotkań.',
+                                  'Balances 2nd/3rd-place rankings when groups have different sizes: either discards matches against the bottom team in larger groups, or compares points per match.'
+                                )"
                               />
                             </label>
                             <select
@@ -1629,12 +1629,12 @@
                     >
                       <app-spoda-icon name="sliders" [size]="13" />
                       <span>
-                      {{
+                        {{
                           bracketMode() === 'CLUB_TEAMS'
                             ? i18n.pick('Rozstaw wg siły drużyny', 'Seed by team rating')
                             : (loadingEloPots() ? i18n.pick('Ładowanie...', 'Loading...') : i18n.pick('Rozstaw wg ELO', 'Seed by ELO'))
                         }}
-                    </span>
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -1663,7 +1663,7 @@
                 </div>
               </div>
             } @else {
-              <!-- WYBÓR METODY PRZYDZIAŁU: SEGMENTED CONTROL -->
+              <!-- WYBÓR METODY PRZYDZIAŁU -->
               <div class="cup-method-selector" role="tablist" [attr.aria-label]="i18n.pick('Metoda przydziału', 'Allocation method')">
                 <button
                   type="button"
@@ -1705,12 +1705,13 @@
                 >
                   <div class="cup-method-card-head">
                     <app-spoda-icon name="trophy" [size]="15" />
-                    <strong>{{ i18n.pick('Losowanie z koszyków', 'Seeded pot draw') }}</strong>
+                    <strong>{{ i18n.pick('Z koszyków', 'Seeded pots') }}</strong>
                   </div>
-                  <span>{{ i18n.pick('Podziel na koszyki i losuj kule etapami lub naraz.', 'Split into pots and draw balls step-by-step or all at once.') }}</span>
+                  <span>{{ i18n.pick('Podziel na koszyki wg rankingu i losuj etapami lub naraz.', 'Split into ranked pots and draw pot-by-pot or all at once.') }}</span>
                 </button>
               </div>
 
+              <!-- PRZEŁĄCZNIK LOSOWANIA LIVE -->
               <label class="cup-live-draw-card" [class.is-active]="liveDrawPending()">
                 <input
                   type="checkbox"
@@ -1721,17 +1722,17 @@
                   <div class="cup-live-draw-card-head">
                     <strong>{{ i18n.pick('Losowanie LIVE (utwórz puchar przed losowaniem)', 'LIVE Draw (save cup before drawing)') }}</strong>
                     <span class="spoda-badge" [class.spoda-badge--active]="liveDrawPending()">
-                {{ liveDrawPending() ? i18n.pick('PRZED LOSOWANIEM', 'PRE-DRAW') : 'LIVE' }}
-              </span>
+                      {{ liveDrawPending() ? i18n.pick('PRZED LOSOWANIEM', 'PRE-DRAW') : 'LIVE' }}
+                    </span>
                   </div>
                   <span class="spoda-hint">
-              {{
+                    {{
                       i18n.pick(
                         'Zapisze koszyki i pulę uczestników bez rozlosowania grup/par. Losowanie przeprowadzisz kulą po kuli na widoku pucharu — z transmisją na żywo w Kiosk LIVE.',
                         'Saves pots and entry pool without drawing groups/pairs yet. Run the ball-by-ball draw on the cup screen with live Kiosk broadcast.'
                       )
                     }}
-            </span>
+                  </span>
                 </div>
               </label>
 
@@ -1773,10 +1774,10 @@
                         (dragstart)="onPoolDragStart($event, entry.entryId)"
                         (click)="stageStructure() === 'GROUPS_PLUS_BRACKET' ? assignPoolEntryToFirstAvailableGroup(entry.entryId) : assignPoolEntryToFirstAvailableBracketSlot(entry.entryId)"
                         [title]="
-                        stageStructure() === 'GROUPS_PLUS_BRACKET'
-                          ? i18n.pick('Przeciągnij do grupy lub kliknij, aby dodać do pierwszej wolnej', 'Drag to group or click to add to first free group')
-                          : i18n.pick('Przeciągnij do pary poniżej lub kliknij, aby wstawić do pierwszej wolnej pary', 'Drag to pair below or tap to fill first free pair')
-                      "
+                          stageStructure() === 'GROUPS_PLUS_BRACKET'
+                            ? i18n.pick('Przeciągnij do grupy lub kliknij, aby dodać do pierwszej wolnej', 'Drag to group or click to add to first free group')
+                            : i18n.pick('Przeciągnij do pary poniżej lub kliknij, aby wstawić do pierwszej wolnej pary', 'Drag to pair below or tap to fill first free pair')
+                        "
                       >
                         <span class="cup-drag-grip">⋮⋮</span>
                         @if (entry.teamId && getTeamById(entry.teamId); as teamObj) {
@@ -1786,9 +1787,9 @@
                       </div>
                     } @empty {
                       <span class="cup-footer-ready">
-                      <app-spoda-icon name="check" [size]="14" />
+                        <app-spoda-icon name="check" [size]="14" />
                         {{ i18n.pick('Wszyscy uczestnicy z puli zostali przydzieleni!', 'All pool participants have been assigned!') }}
-                    </span>
+                      </span>
                     }
                   </div>
                 </div>
@@ -1812,111 +1813,220 @@
                   @if (!liveDrawPending()) {
                     <button
                       type="button"
-                      class="btn btn--secondary btn--sm cup-btn-suspense"
+                      class="btn btn--primary btn--sm cup-btn-suspense"
                       (click)="stageStructure() === 'GROUPS_PLUS_BRACKET' ? drawGroups() : drawPairs()"
                     >
                       <app-spoda-icon name="refresh" [size]="14" />
                       <span>
-                    {{
+                        {{
                           unassignedPoolEntries().length === 0
                             ? i18n.pick('Losuj ponownie', 'Re-draw')
                             : i18n.pick('Losuj teraz', 'Draw now')
                         }}
-                  </span>
+                      </span>
                     </button>
                   }
                 </div>
               }
 
-              <!-- TRYB 3: KOSZYKI UEFA (KULE DO LOSOWANIA) -->
+              <!-- TRYB 3: KOSZYKI LOSOWANIA (ZMODERNIZOWANE) -->
               @if (allocationMethod() === 'POTS') {
-                <div class="cup-uefa-studio">
-                  <div class="cup-uefa-studio-head">
-                    <div class="cup-uefa-studio-title">
-                      <app-spoda-icon name="trophy" [size]="14" />
+                <section class="cup-pots-studio" [attr.aria-label]="i18n.pick('Konfiguracja koszyków losowania', 'Draw pots setup')">
+                  <!-- NAGŁÓWEK SEKCJI KOSZYKÓW -->
+                  <div class="cup-pots-studio-head">
+                    <div class="cup-pots-studio-title">
+                      <app-spoda-icon name="trophy" [size]="15" />
                       <strong>{{ i18n.pick('Koszyki losowania', 'Draw pots') }}</strong>
-                      <span class="spoda-badge">
-                      {{ potCount() }} {{ i18n.pick('kosz.', 'pots') }} • {{ poolEntries().length - unassignedPotEntries().length }}/{{ poolEntries().length }}
-                    </span>
+                      <span class="spoda-badge tabular-nums">
+                        {{ potCount() }} {{ i18n.pick('kosz.', 'pots') }} • {{ poolEntries().length - unassignedPotEntries().length }}/{{ poolEntries().length }}
+                      </span>
+                      @if (potMetricCaption(); as caption) {
+                        <span class="spoda-badge spoda-badge--active cup-pots-caption-badge">{{ caption }}</span>
+                      }
                     </div>
                     <button
                       type="button"
-                      class="cup-uefa-collapse-btn"
+                      class="cup-pots-collapse-btn"
                       (click)="potsExpanded.set(!potsExpanded())"
                       [attr.aria-expanded]="potsExpanded()"
                     >
-                      <span>{{ potsExpanded() ? i18n.pick('Zwiń koszyki', 'Hide pots') : i18n.pick('Pokaż koszyki', 'Show pots') }}</span>
+                      <span>{{ potsExpanded() ? i18n.pick('Zwiń', 'Hide') : i18n.pick('Pokaż', 'Show') }}</span>
                       <app-spoda-icon [name]="potsExpanded() ? 'chevron-up' : 'chevron-down'" [size]="13" />
                     </button>
                   </div>
 
-                  <!-- PASEK STEROWANIA KOSZYKAMI I LOSOWANIEM -->
-                  <div class="cup-uefa-toolbar">
-                    <div class="cup-uefa-toolbar-group">
-                      <label class="cup-size-label">
-                        <span>{{ i18n.pick('Koszyki:', 'Pots:') }}</span>
-                        <input
-                          type="number"
-                          min="2"
-                          max="8"
-                          class="spoda-control spoda-control--sm cup-size-input"
-                          [ngModel]="potCount()"
-                          (ngModelChange)="onPotCountChange($event)"
-                        />
-                      </label>
+                  <!-- PANEL KONFIGURACJI PODZIAŁU NA KOSZYKI -->
+                  <div class="cup-pots-config-panel">
+                    <!-- Wiersz 1: Liczba koszyków -->
+                    <div class="cup-pots-count-row">
+                      <span class="cup-pots-field-label">{{ i18n.pick('Liczba koszyków:', 'Number of pots:') }}</span>
+                      <div class="cup-pots-count-pills" role="group" [attr.aria-label]="i18n.pick('Liczba koszyków', 'Number of pots')">
+                        @for (pNum of potCountOptions; track pNum) {
+                          <button
+                            type="button"
+                            class="cup-num-pill cup-num-pill--xs"
+                            [class.active]="potCount() === pNum"
+                            (click)="onPotCountChange(pNum)"
+                          >
+                            {{ pNum }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Wiersz 2: Kryterium i źródło rozstawienia -->
+                    <div class="cup-pots-seeding-row">
+                      @if (bracketMode() === 'CLUB_TEAMS') {
+                        <button
+                          type="button"
+                          class="btn btn--primary btn--sm cup-pots-split-btn"
+                          [disabled]="poolEntries().length === 0"
+                          (click)="autoAssignPotsByRating()"
+                        >
+                          <app-spoda-icon name="sliders" [size]="13" />
+                          <span>{{ i18n.pick('Podziel wg siły drużyny (OVR)', 'Split by team rating (OVR)') }}</span>
+                        </button>
+                      } @else {
+                        <div class="cup-pots-seeding-controls">
+                          <div class="cup-pots-select-group">
+                            <label class="cup-pots-field-label cup-label-with-tip" for="cupPotCriterionSelect">
+                              <span>{{ i18n.pick('Kryterium rozstawienia', 'Seeding criterion') }}</span>
+                              <app-info-tooltip
+                                [text]="i18n.pick(
+                                  'Najlepsi trafiają do Koszyka 1, kolejni do Koszyka 2 itd. ELO ligowe: aktualny ranking z ligi dla wybranego formatu (dla 2v2 średnia pary). Współczynnik: średnia punktów na mecz (0.00–3.00) globalnie lub z wybranego sezonu. Pozycja: miejsce w tabeli wybranego sezonu (brakujące osoby trafiają na koniec).',
+                                  'Top-ranked entries go to Pot 1, next to Pot 2, etc. League ELO: current league rating for this format (pair average for 2v2). Average points: points per match (0.00–3.00) globally or from a selected season. Season rank: table position from a chosen season (absent players go last).'
+                                )"
+                              />
+                            </label>
+                            <select
+                              id="cupPotCriterionSelect"
+                              class="spoda-control spoda-control--sm"
+                              [ngModel]="potSortCriterion()"
+                              (ngModelChange)="onPotSortCriterionChange($event)"
+                            >
+                              <option value="ELO">
+                                {{
+                                  isTwoVsTwoParticipants()
+                                    ? i18n.pick('ELO ligowe (średnia pary)', 'League ELO (pair avg)')
+                                    : i18n.pick('ELO ligowe', 'League ELO')
+                                }}
+                              </option>
+                              <option value="WIN_RATIO">{{ i18n.pick('Współczynnik (pkt/mecz)', 'Coefficient (pts/match)') }}</option>
+                              <option value="SEASON_RANK">{{ i18n.pick('Pozycja z sezonu', 'Season table rank') }}</option>
+                            </select>
+                          </div>
+
+                          @if (potSortCriterion() === 'WIN_RATIO') {
+                            <div class="cup-pots-select-group">
+                              <label class="cup-pots-field-label" for="cupPotWinRatioSourceSelect">
+                                {{ i18n.pick('Źródło współczynnika', 'Coefficient source') }}
+                              </label>
+                              <select
+                                id="cupPotWinRatioSourceSelect"
+                                class="spoda-control spoda-control--sm"
+                                [ngModel]="potWinRatioSource()"
+                                (ngModelChange)="potWinRatioSource.set($event)"
+                              >
+                                <option value="GLOBAL">{{ i18n.pick('Globalny (cała liga — wszystkie mecze)', 'Global (entire league — all matches)') }}</option>
+                                <option value="GLOBAL_FORMAT">
+                                  {{
+                                    cupMatchFormat() === 'ONE_VS_ONE'
+                                      ? i18n.pick('Globalny (tylko mecze 1v1)', 'Global (1v1 matches only)')
+                                      : i18n.pick('Globalny (tylko mecze 2v2)', 'Global (2v2 matches only)')
+                                  }}
+                                </option>
+                                @if (availableSeasonSources().length > 0) {
+                                  <optgroup [label]="i18n.pick('Wybrany sezon', 'Selected season')">
+                                    @for (s of availableSeasonSources(); track s.id) {
+                                      <option [value]="s.id">{{ s.name }}</option>
+                                    }
+                                  </optgroup>
+                                }
+                                @if (availableCupSources().length > 0) {
+                                  <optgroup [label]="i18n.pick('Inny puchar', 'Other cup')">
+                                    @for (c of availableCupSources(); track c.id) {
+                                      <option [value]="c.id">{{ c.name }}</option>
+                                    }
+                                  </optgroup>
+                                }
+                              </select>
+                            </div>
+                          }
+
+                          @if (potSortCriterion() === 'SEASON_RANK') {
+                            <div class="cup-pots-select-group">
+                              <label class="cup-pots-field-label" for="cupPotRankSourceSelect">
+                                {{ i18n.pick('Sezon / puchar źródłowy', 'Source season / cup') }}
+                              </label>
+                              <select
+                                id="cupPotRankSourceSelect"
+                                class="spoda-control spoda-control--sm"
+                                [ngModel]="potRankSourceId()"
+                                (ngModelChange)="potRankSourceId.set($event)"
+                              >
+                                <option value="">{{ i18n.pick('-- Wybierz sezon --', '-- Select season --') }}</option>
+                                @if (availableSeasonSources().length > 0) {
+                                  <optgroup [label]="i18n.pick('Sezony ligowe', 'League seasons')">
+                                    @for (s of availableSeasonSources(); track s.id) {
+                                      <option [value]="s.id">{{ s.name }}</option>
+                                    }
+                                  </optgroup>
+                                }
+                                @if (availableCupSources().length > 0) {
+                                  <optgroup [label]="i18n.pick('Puchary graczy', 'Players cups')">
+                                    @for (c of availableCupSources(); track c.id) {
+                                      <option [value]="c.id">{{ c.name }}</option>
+                                    }
+                                  </optgroup>
+                                }
+                              </select>
+                            </div>
+                          }
+                        </div>
+
+                        <div class="cup-pots-seeding-actions">
+                          <button
+                            type="button"
+                            class="btn btn--primary btn--sm cup-pots-split-btn"
+                            [disabled]="!canSplitParticipantPots()"
+                            (click)="autoAssignPotsForParticipants()"
+                          >
+                            <app-spoda-icon name="sliders" [size]="13" />
+                            <span>{{ loadingEloPots() ? i18n.pick('Pobieranie danych...', 'Loading data...') : i18n.pick('Podziel na koszyki', 'Split into pots') }}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            class="btn btn--secondary btn--sm cup-compact-action-btn"
+                            (click)="clearPots()"
+                          >
+                            <app-spoda-icon name="trash" [size]="13" />
+                            <span>{{ i18n.pick('Wyczyść', 'Clear') }}</span>
+                          </button>
+                        </div>
+                      }
 
                       @if (bracketMode() === 'CLUB_TEAMS') {
                         <button
                           type="button"
                           class="btn btn--secondary btn--sm cup-compact-action-btn"
-                          (click)="autoAssignPotsByRating()"
+                          (click)="clearPots()"
                         >
-                          {{ i18n.pick('Podziel wg siły drużyny', 'Split by team rating') }}
-                        </button>
-                      } @else {
-                        <div class="cup-uefa-criterion-wrap">
-                          <select
-                            class="spoda-control spoda-control--sm cup-pot-criterion-select"
-                            [ngModel]="potSortCriterion()"
-                            (ngModelChange)="potSortCriterion.set($event)"
-                            [attr.aria-label]="i18n.pick('Kryterium koszyków', 'Pot seeding criterion')"
-                          >
-                            <option value="ELO">{{ i18n.pick('ELO ligowe (śr. dla 2v2)', 'League ELO (avg for 2v2)') }}</option>
-                            <option value="WIN_RATIO">{{ i18n.pick('Punkty na mecz (śr.)', 'Average points per match') }}</option>
-                            <option value="SOURCE_RANK">{{ i18n.pick('Miejsce z importowanego sezonu/pucharu', 'Imported season/cup rank') }}</option>
-                          </select>
-                          <app-info-tooltip
-                            [text]="i18n.pick(
-                    'ELO ligowe: aktualny ranking ELO graczy z wybranego sezonu/formatu (dla 2v2 średnia). Punkty na mecz (śr.): średnia punktów na spotkanie (0.00–3.00) z importu. Miejsce z importu: pozycja w tabeli źródłowej. Remisy rozstrzygane są kolejnością na liście.',
-                    'League ELO: current ELO from selected season/format (avg for 2v2). Average points per match: points per game (0.00–3.00) from import. Imported rank: source table position. Ties keep list order.'
-                  )"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          class="btn btn--secondary btn--sm cup-compact-action-btn"
-                          [disabled]="loadingEloPots()"
-                          (click)="autoAssignPotsForParticipants()"
-                        >
-                          {{ loadingEloPots() ? i18n.pick('Ładowanie...', 'Loading...') : i18n.pick('Podziel na koszyki', 'Split into pots') }}
+                          <app-spoda-icon name="trash" [size]="13" />
+                          <span>{{ i18n.pick('Wyczyść', 'Clear') }}</span>
                         </button>
                       }
-
-                      <button
-                        type="button"
-                        class="btn btn--secondary btn--sm cup-compact-action-btn"
-                        (click)="clearPots()"
-                      >
-                        {{ i18n.pick('Wyczyść', 'Clear') }}
-                      </button>
                     </div>
+                  </div>
 
+                  <!-- PASEK AKCJI LOSOWANIA Z KOSZYKÓW -->
+                  <div class="cup-pots-draw-bar">
                     @if (!liveDrawPending()) {
-                      <div class="cup-uefa-toolbar-group cup-uefa-toolbar-group--draw">
+                      <div class="cup-pots-draw-actions">
                         @if (currentDrawPot(); as nextPot) {
                           <button
                             type="button"
-                            class="btn btn--secondary btn--sm cup-compact-action-btn cup-btn-suspense"
+                            class="btn btn--primary btn--sm cup-btn-suspense"
                             [disabled]="isDrawingAnimation()"
                             (click)="drawNextPot()"
                           >
@@ -1927,47 +2037,48 @@
 
                         <button
                           type="button"
-                          class="btn btn--secondary btn--sm cup-compact-action-btn"
-                          [disabled]="isDrawingAnimation()"
+                          class="btn btn--secondary btn--sm"
+                          [disabled]="isDrawingAnimation() || loadingEloPots()"
                           (click)="drawAllPots()"
                         >
                           <app-spoda-icon name="refresh" [size]="13" />
                           <span>
-                        {{
+                            {{
                               drawnPots().length > 0 && !currentDrawPot()
                                 ? i18n.pick('Losuj ponownie', 'Re-draw all')
-                                : i18n.pick('Losuj wszystko', 'Draw all')
+                                : i18n.pick('Losuj wszystkie koszyki', 'Draw all pots')
                             }}
-                      </span>
+                          </span>
                         </button>
 
                         @if (drawnPots().length > 0) {
                           <button
                             type="button"
-                            class="btn btn--secondary btn--sm cup-compact-action-btn"
+                            class="btn btn--secondary btn--sm"
                             (click)="resetPotDraw()"
                           >
-                            {{ i18n.pick('Resetuj', 'Reset') }}
+                            {{ i18n.pick('Resetuj wyniki', 'Reset draw') }}
                           </button>
                         }
                       </div>
                     } @else {
                       <span class="spoda-badge spoda-badge--active">
-              {{ i18n.pick('Losowanie odbędzie się LIVE po zapisie', 'Draw will run LIVE after saving') }}
-            </span>
+                        {{ i18n.pick('Losowanie odbędzie się LIVE po zapisaniu pucharu', 'Draw will run LIVE after saving the cup') }}
+                      </span>
                     }
                   </div>
 
                   @if (potsExpanded()) {
                     @if (unassignedPotEntries().length > 0) {
                       <div class="cup-unassigned-tray cup-unassigned-tray--compact">
-                      <span class="spoda-hint">
-                        {{ i18n.pick('Poza koszykami (kliknij kulę lub przeciągnij do misy):', 'Unassigned to pots (tap ball or drag into bowl):') }}
-                      </span>
+                        <span class="spoda-hint">
+                          {{ i18n.pick('Poza koszykami (' + unassignedPotEntries().length + ') — kliknij, aby dodać do najmniej licznego koszyka lub przeciągnij:', 'Unassigned to pots (' + unassignedPotEntries().length + ') — tap to add to smallest pot or drag:') }}
+                        </span>
                         <div class="cup-draggable-pool">
                           @for (entry of unassignedPotEntries(); track entry.entryId) {
-                            <div
-                              class="cup-uefa-ball cup-uefa-ball--loose"
+                            <button
+                              type="button"
+                              class="cup-drag-chip cup-drag-chip--pot"
                               draggable="true"
                               (dragstart)="onBallDragStart($event, entry.entryId)"
                               (click)="assignEntryToNextPot(entry.entryId)"
@@ -1975,79 +2086,129 @@
                               @if (entry.teamId && getTeamById(entry.teamId); as teamObj) {
                                 <app-team-crest [team]="teamObj" [teamName]="entry.displayName" [size]="14" />
                               } @else {
-                                <span class="cup-uefa-ball-shine"></span>
+                                <span class="cup-pot-dot"></span>
                               }
-                              <span class="cup-uefa-ball-text">{{ entry.displayName }}</span>
-                            </div>
+                              <span class="cup-drag-chip-label">{{ entry.displayName }}</span>
+                              @if (getEntryPotMetric(entry); as metric) {
+                                <span class="cup-pot-metric-tag">{{ metric.label }}</span>
+                              }
+                            </button>
                           }
                         </div>
                       </div>
                     }
 
-                    <!-- MISY UEFA Z KULAMI DO LOSOWANIA -->
-                    <div class="cup-uefa-bowls-grid">
+                    <!-- ZAKŁADKI FILTROWANIA KOSZYKÓW NA MOBILE -->
+                    <div class="cup-pots-mobile-tabs" role="tablist" [attr.aria-label]="i18n.pick('Przełącz widok koszyka', 'Switch pot view')">
+                      <button
+                        type="button"
+                        role="tab"
+                        class="cup-pots-mobile-tab"
+                        [class.active]="mobileSelectedPot() === 'ALL'"
+                        [attr.aria-selected]="mobileSelectedPot() === 'ALL'"
+                        (click)="mobileSelectedPot.set('ALL')"
+                      >
+                        {{ i18n.pick('Wszystkie', 'All') }}
+                      </button>
+                      @for (bucket of potsBuckets(); track bucket.potNumber) {
+                        @let isDrawnTab = drawnPots().includes(bucket.potNumber);
+                        <button
+                          type="button"
+                          role="tab"
+                          class="cup-pots-mobile-tab"
+                          [class.active]="mobileSelectedPot() === bucket.potNumber"
+                          [class.is-drawn]="isDrawnTab"
+                          [attr.aria-selected]="mobileSelectedPot() === bucket.potNumber"
+                          (click)="mobileSelectedPot.set(bucket.potNumber)"
+                        >
+                          <span>K{{ bucket.potNumber }}</span>
+                          <span class="cup-pots-mobile-tab-count tabular-nums">{{ bucket.entries.length }}</span>
+                        </button>
+                      }
+                    </div>
+
+                    <!-- SIATKA KART KOSZYKÓW (SPÓJNA Z KARTAMI GRUP I PANELU LIVE) -->
+                    <div class="cup-pots-grid">
                       @for (bucket of potsBuckets(); track bucket.potNumber) {
                         @let isDrawn = drawnPots().includes(bucket.potNumber);
                         @let isNext = currentDrawPot() === bucket.potNumber;
                         <div
-                          class="cup-uefa-bowl"
-                          [class.cup-uefa-bowl--drawn]="isDrawn"
-                          [class.cup-uefa-bowl--next]="isNext"
-                          [class.cup-uefa-bowl--dragover]="dragOverPotNumber() === bucket.potNumber"
+                          class="cup-pot-card"
+                          [class.cup-pot-card--drawn]="isDrawn"
+                          [class.cup-pot-card--next]="isNext"
+                          [class.cup-pot-card--dragover]="dragOverPotNumber() === bucket.potNumber"
+                          [class.cup-pot-card--mobile-hidden]="mobileSelectedPot() !== 'ALL' && mobileSelectedPot() !== bucket.potNumber"
                           (dragover)="onPotBowlDragOver($event, bucket.potNumber)"
                           (dragleave)="dragOverPotNumber.set(null)"
                           (drop)="onPotBowlDrop($event, bucket.potNumber)"
                         >
-                          <div class="cup-uefa-bowl-header">
-                          <span class="cup-uefa-bowl-title">
-                            {{ i18n.pick('Koszyk', 'Pot') }} {{ bucket.potNumber }}
-                          </span>
-                            @if (isDrawn) {
-                              <span class="spoda-badge spoda-badge--active cup-bowl-badge">
-                              <app-spoda-icon name="check" [size]="10" />
-                                {{ i18n.pick('Wylosowany', 'Drawn') }}
+                          <div class="cup-pot-card-head">
+                            <span class="cup-pot-card-title">
+                              {{ i18n.pick('Koszyk', 'Pot') }} {{ bucket.potNumber }}
                             </span>
-                            } @else if (isNext) {
-                              <span class="spoda-badge cup-bowl-badge">{{ i18n.pick('Następny', 'Next') }}</span>
-                            } @else {
-                              <span class="spoda-badge cup-bowl-badge">{{ bucket.entries.length }}</span>
-                            }
+                            <div class="cup-pot-card-badges">
+                              @if (isDrawn) {
+                                <span class="spoda-badge spoda-badge--active cup-bowl-badge">
+                                  <app-spoda-icon name="check" [size]="10" />
+                                  {{ i18n.pick('Wylosowany', 'Drawn') }}
+                                </span>
+                              } @else if (isNext && !liveDrawPending()) {
+                                <span class="spoda-badge cup-pot-next-badge cup-bowl-badge">{{ i18n.pick('Następny', 'Next') }}</span>
+                              }
+                              <span class="spoda-badge cup-bowl-badge tabular-nums">{{ bucket.entries.length }}</span>
+                            </div>
                           </div>
 
-                          <div class="cup-uefa-bowl-glass">
-                            @for (entry of bucket.entries; track entry.entryId) {
+                          <div class="cup-pot-rows">
+                            @for (entry of bucket.entries; track entry.entryId; let idx = $index) {
                               <div
-                                class="cup-uefa-ball"
-                                [class.cup-uefa-ball--drawn]="isDrawn"
+                                class="cup-pot-row"
+                                [class.cup-pot-row--drawn]="isDrawn"
                                 draggable="true"
                                 (dragstart)="onBallDragStart($event, entry.entryId)"
                               >
+                                <span class="cup-pot-row-idx tabular-nums">{{ idx + 1 }}.</span>
                                 @if (entry.teamId && getTeamById(entry.teamId); as teamObj) {
-                                  <app-team-crest [team]="teamObj" [teamName]="entry.displayName" [size]="14" />
+                                  <app-team-crest [team]="teamObj" [teamName]="entry.displayName" [size]="16" />
                                 } @else {
-                                  <span class="cup-uefa-ball-shine"></span>
+                                  <span class="cup-pot-dot"></span>
                                 }
-                                <span class="cup-uefa-ball-text" [title]="entry.displayName">{{ entry.displayName }}</span>
-                                <select
-                                  class="cup-uefa-ball-move"
-                                  [ngModel]="bucket.potNumber"
-                                  (ngModelChange)="setEntryPot(entry.entryId, $event)"
-                                  [attr.aria-label]="i18n.pick('Przenieś do koszyka', 'Move to pot')"
-                                >
-                                  @for (pNum of potNumbers(); track pNum) {
-                                    <option [ngValue]="pNum">K{{ pNum }}</option>
-                                  }
-                                </select>
-                                <button
-                                  type="button"
-                                  class="cup-uefa-ball-remove"
-                                  (click)="setEntryPot(entry.entryId, null)"
-                                  [attr.aria-label]="i18n.pick('Wyjmij kulę z koszyka', 'Remove ball from pot')"
-                                >×</button>
+                                <span class="cup-pot-row-name" [title]="entry.displayName">{{ entry.displayName }}</span>
+
+                                @if (getEntryPotMetric(entry); as metric) {
+                                  <span
+                                    class="cup-pot-metric-tag tabular-nums"
+                                    [class.is-missing]="!metric.hasData"
+                                  >
+                                    {{ metric.label }}
+                                  </span>
+                                }
+
+                                <div class="cup-pot-row-actions">
+                                  <select
+                                    class="cup-pot-move-select"
+                                    [ngModel]="bucket.potNumber"
+                                    (ngModelChange)="setEntryPot(entry.entryId, $event)"
+                                    [attr.aria-label]="i18n.pick('Przenieś do koszyka', 'Move to pot')"
+                                  >
+                                    @for (pNum of potNumbers(); track pNum) {
+                                      <option [ngValue]="pNum">K{{ pNum }}</option>
+                                    }
+                                  </select>
+                                  <button
+                                    type="button"
+                                    class="cup-pot-row-remove"
+                                    (click)="setEntryPot(entry.entryId, null)"
+                                    [title]="i18n.pick('Wyjmij z koszyka', 'Remove from pot')"
+                                    [attr.aria-label]="i18n.pick('Wyjmij z koszyka', 'Remove from pot')"
+                                  >
+                                    <app-spoda-icon name="x" [size]="11" />
+                                  </button>
+                                </div>
                               </div>
                             } @empty {
-                              <div class="cup-uefa-bowl-empty">
-                                {{ i18n.pick('Przeciągnij kule', 'Drop balls') }}
+                              <div class="cup-pot-empty">
+                                {{ i18n.pick('Przeciągnij uczestnika lub kliknij „Podziel na koszyki”', 'Drop entry here or click “Split into pots”') }}
                               </div>
                             }
                           </div>
@@ -2055,7 +2216,7 @@
                       }
                     </div>
                   }
-                </div>
+                </section>
               }
 
               @if (drawWarning()) {
@@ -2086,8 +2247,8 @@
                           [attr.aria-label]="i18n.pick('Nazwa grupy', 'Group name')"
                         />
                         <span class="spoda-badge cup-group-count-badge" [class.spoda-badge--active]="group.entries.length === group.maxSize">
-                        {{ group.entries.length }}/{{ group.maxSize }}
-                      </span>
+                          {{ group.entries.length }}/{{ group.maxSize }}
+                        </span>
                       </div>
 
                       <div class="cup-entries-list">
@@ -2133,13 +2294,13 @@
                     <strong>
                       <app-spoda-icon name="sliders" [size]="14" />
                       <span>
-                      {{
+                        {{
                           i18n.pick(
                             'Pary 1. rundy (' + manualPairCount() + ' par, ' + Math.max(0, manualBracketSize() - poolEntries().length) + ' wolnych losów)',
                             '1st-round pairs (' + manualPairCount() + ' pairs, ' + Math.max(0, manualBracketSize() - poolEntries().length) + ' byes)'
                           )
                         }}
-                    </span>
+                      </span>
                     </strong>
                     <div class="cup-tray-actions">
                       <button
@@ -2244,12 +2405,12 @@
             >
               <app-spoda-icon name="trash" [size]="14" />
               <span>
-            {{
+                {{
                   deleting()
                     ? i18n.pick('Usuwanie...', 'Deleting...')
                     : i18n.pick('Usuń puchar', 'Delete cup')
                 }}
-          </span>
+              </span>
             </button>
           }
           <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
@@ -2263,73 +2424,73 @@
           >
             <app-spoda-icon name="check" [size]="14" />
             <span>
-            {{
+              {{
                 saving()
                   ? i18n.pick('Zapisywanie...', 'Saving...')
                   : i18n.pick('Zapisz zmiany', 'Save changes')
               }}
-          </span>
+            </span>
           </button>
         </div>
       } @else {
         <div class="cup-footer-status">
           @if (!canProceedFromPool() || poolNeedsWarningBadge()) {
             <span class="spoda-hint">
-            @if (isTwoVsTwoParticipants()) {
-              {{
-                i18n.pick(
-                  'Gracze: ' + selectedSinglePlayerIds().length + (targetParticipantsCount() !== null ? ' / ' + (targetParticipantsCount()! * 2) : ' (min. 4, parzysta liczba)'),
-                  'Players: ' + selectedSinglePlayerIds().length + (targetParticipantsCount() !== null ? ' / ' + (targetParticipantsCount()! * 2) : ' (min. 4, even)')
-                )
-              }}
-            } @else {
-              {{
-                i18n.pick(
-                  'Pula: ' + totalPoolCount() + (targetParticipantsCount() !== null ? ' / ' + targetParticipantsCount() : ' (min. 2)'),
-                  'Pool: ' + totalPoolCount() + (targetParticipantsCount() !== null ? ' / ' + targetParticipantsCount() : ' (min. 2)')
-                )
-              }}
-            }
-          </span>
+              @if (isTwoVsTwoParticipants()) {
+                {{
+                  i18n.pick(
+                    'Gracze: ' + selectedSinglePlayerIds().length + (targetParticipantsCount() !== null ? ' / ' + (targetParticipantsCount()! * 2) : ' (min. 4, parzysta liczba)'),
+                    'Players: ' + selectedSinglePlayerIds().length + (targetParticipantsCount() !== null ? ' / ' + (targetParticipantsCount()! * 2) : ' (min. 4, even)')
+                  )
+                }}
+              } @else {
+                {{
+                  i18n.pick(
+                    'Pula: ' + totalPoolCount() + (targetParticipantsCount() !== null ? ' / ' + targetParticipantsCount() : ' (min. 2)'),
+                    'Pool: ' + totalPoolCount() + (targetParticipantsCount() !== null ? ' / ' + targetParticipantsCount() : ' (min. 2)')
+                  )
+                }}
+              }
+            </span>
           } @else if (isTwoVsTwoParticipants() && !canProceedFromPairing()) {
             <span class="spoda-hint">
-            {{
+              {{
                 i18n.pick(
                   'Do sparowania: ' + unpairedPlayerIds().length + ' graczy',
                   'To pair: ' + unpairedPlayerIds().length + ' players'
                 )
               }}
-          </span>
+            </span>
           } @else if (!isAllocationComplete()) {
             <span class="spoda-hint">
-            @if (allocationMethod() === 'POTS') {
-              {{
-                unassignedPotEntries().length > 0
-                  ? i18n.pick('Przydziel wszystkie kule do koszyków (' + unassignedPotEntries().length + ' poza)', 'Assign all balls to pots (' + unassignedPotEntries().length + ' left)')
-                  : i18n.pick('Wylosuj koszyki powyżej lub zaznacz Losowanie LIVE', 'Draw pots above or enable LIVE Draw')
-              }}
-            } @else if (allocationMethod() === 'RANDOM') {
-              {{ i18n.pick('Kliknij „Losuj teraz” lub włącz Losowanie LIVE', 'Click “Draw now” or enable LIVE Draw') }}
-            } @else {
-              {{
-                i18n.pick(
-                  'Do przydzielenia: ' + unassignedPoolEntries().length,
-                  'Unassigned: ' + unassignedPoolEntries().length
-                )
-              }}
-            }
-          </span>
+              @if (allocationMethod() === 'POTS') {
+                {{
+                  unassignedPotEntries().length > 0
+                    ? i18n.pick('Przydziel wszystkich do koszyków (' + unassignedPotEntries().length + ' poza)', 'Assign all to pots (' + unassignedPotEntries().length + ' left)')
+                    : i18n.pick('Wylosuj koszyki powyżej lub zaznacz Losowanie LIVE', 'Draw pots above or enable LIVE Draw')
+                }}
+              } @else if (allocationMethod() === 'RANDOM') {
+                {{ i18n.pick('Kliknij „Losuj teraz” lub włącz Losowanie LIVE', 'Click “Draw now” or enable LIVE Draw') }}
+              } @else {
+                {{
+                  i18n.pick(
+                    'Do przydzielenia: ' + unassignedPoolEntries().length,
+                    'Unassigned: ' + unassignedPoolEntries().length
+                  )
+                }}
+              }
+            </span>
           } @else {
             <span class="cup-footer-ready">
-            <app-spoda-icon name="check" [size]="13" />
-            <span>
-              {{
-                liveDrawPending() && stageStructure() !== 'SWISS_PLUS_BRACKET'
-                  ? i18n.pick('Gotowy do zapisu przed losowaniem (Losowanie LIVE)', 'Ready to save in pre-draw state (LIVE Draw)')
-                  : i18n.pick('Turniej gotowy do zapisu', 'Tournament ready to save')
-              }}
+              <app-spoda-icon name="check" [size]="13" />
+              <span>
+                {{
+                  liveDrawPending() && stageStructure() !== 'SWISS_PLUS_BRACKET'
+                    ? i18n.pick('Gotowy do zapisu przed losowaniem (Losowanie LIVE)', 'Ready to save in pre-draw state (LIVE Draw)')
+                    : i18n.pick('Turniej gotowy do zapisu', 'Tournament ready to save')
+                }}
+              </span>
             </span>
-          </span>
           }
         </div>
 
@@ -2343,12 +2504,12 @@
             >
               <app-spoda-icon name="trash" [size]="14" />
               <span>
-              {{
+                {{
                   deleting()
                     ? i18n.pick('Usuwanie...', 'Deleting...')
                     : i18n.pick('Usuń puchar', 'Delete cup')
                 }}
-            </span>
+              </span>
             </button>
           }
           <button type="button" class="btn btn--secondary btn--sm" (click)="closeOut.emit()">
@@ -2364,13 +2525,13 @@
               type="button"
               class="btn btn--primary btn--sm"
               [disabled]="
-              !isEdit() && (
-                (activeSection() === 'basics' && !canProceedFromBasics()) ||
-                (activeSection() === 'pool' && !canProceedFromPool()) ||
-                (activeSection() === 'pairing' && !canProceedFromPairing()) ||
-                (activeSection() === 'rules' && (!canProceedFromRules() || poolNeedsWarningBadge()))
-              )
-            "
+                !isEdit() && (
+                  (activeSection() === 'basics' && !canProceedFromBasics()) ||
+                  (activeSection() === 'pool' && !canProceedFromPool()) ||
+                  (activeSection() === 'pairing' && !canProceedFromPairing()) ||
+                  (activeSection() === 'rules' && (!canProceedFromRules() || poolNeedsWarningBadge()))
+                )
+              "
               (click)="nextStep()"
             >
               {{ i18n.pick('Dalej', 'Next') }}
@@ -2385,14 +2546,14 @@
             >
               <app-spoda-icon [name]="isEdit() ? 'check' : 'trophy'" [size]="14" />
               <span>
-              {{
+                {{
                   saving()
                     ? i18n.pick('Zapisywanie...', 'Saving...')
                     : (liveDrawPending() && stageStructure() !== 'SWISS_PLUS_BRACKET'
                       ? (isEdit() ? i18n.pick('Zapisz przed losowaniem', 'Save pre-draw') : i18n.pick('Utwórz przed losowaniem', 'Create pre-draw'))
                       : (isEdit() ? i18n.pick('Zapisz zmiany', 'Save changes') : i18n.pick('Utwórz puchar', 'Create cup')))
                 }}
-            </span>
+              </span>
             </button>
           }
         </div>
