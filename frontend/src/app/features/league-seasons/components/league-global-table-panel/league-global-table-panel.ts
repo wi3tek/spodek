@@ -9,17 +9,26 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import {GlobalLeagueTableResponse, GlobalTableEntry, League} from "../../../../core/models/league.model";
-import {I18nService} from '../../../../core/services/i18n.service';
-import {PlayerAvatarComponent} from '../../../../shared/components/player-avatar/player-avatar.component';
-import {SpodaIconComponent} from '../../../../shared/components/spoda-icon/spoda-icon.component';
-import {InfoTooltipComponent} from '../../../../shared/components/info-tooltip/info-tooltip.component';
-import {EloHowToModalComponent} from '../../../../shared/components/elo-how-to-modal/elo-how-to-modal.component';
+import {
+  GlobalLeagueTableResponse,
+  GlobalTableEntry,
+  League,
+} from '../../../../core/models/league.model';
+import { I18nService } from '../../../../core/services/i18n.service';
+import { PlayerAvatarComponent } from '../../../../shared/components/player-avatar/player-avatar.component';
+import { SpodaIconComponent } from '../../../../shared/components/spoda-icon/spoda-icon.component';
+import { InfoTooltipComponent } from '../../../../shared/components/info-tooltip/info-tooltip.component';
+import { EloHowToModalComponent } from '../../../../shared/components/elo-how-to-modal/elo-how-to-modal.component';
 import {
   PLAYER_INDIVIDUAL_STATS_SINCE,
   PLAYER_OWN_GOALS_STATS_SINCE,
   getStatsCutoffFootnote,
 } from '../../../../core/config/app-stats.config';
+import {
+  ELO_CHART_PALETTE,
+  EloComparePreset,
+  LeagueEloTimelineChartComponent,
+} from '../../../../shared/components/league-elo-timeline-chart/league-elo-timeline-chart';
 
 
 export type GlobalTableSortKey =
@@ -43,7 +52,14 @@ export type GlobalTableSortKey =
 @Component({
   selector: 'app-league-global-table-panel',
   standalone: true,
-  imports: [CommonModule, PlayerAvatarComponent, SpodaIconComponent, InfoTooltipComponent, EloHowToModalComponent],
+  imports: [
+    CommonModule,
+    PlayerAvatarComponent,
+    SpodaIconComponent,
+    InfoTooltipComponent,
+    EloHowToModalComponent,
+    LeagueEloTimelineChartComponent,
+  ],
   templateUrl: './league-global-table-panel.html',
   styleUrls: ['./league-global-table-panel.scss'],
 })
@@ -72,6 +88,9 @@ export class LeagueGlobalTablePanelComponent {
   showHiddenModal = signal<boolean>(false);
   showEloHowToModal = signal<boolean>(false);
   expandedPlayerId = signal<string | null>(null);
+
+  comparePreset = signal<EloComparePreset>('top8');
+  customComparedIds = signal<string[]>([]);
 
   availableCompetitionTypes = computed<('SEASON' | 'CUP' | 'ALL')[]>(
     () => this.data()?.availableCompetitionTypes ?? ['SEASON'],
@@ -146,12 +165,48 @@ export class LeagueGlobalTablePanelComponent {
     });
   });
 
+  // Stały kolor dla każdego gracza niezależny od sortowania tabeli i zaznaczenia
+  playerColorMap = computed(() => {
+    const byElo = [...this.activeRawRows()].sort(
+      (a, b) =>
+        b.currentElo - a.currentElo ||
+        b.matchesPlayed - a.matchesPlayed ||
+        String(a.alias ?? '').localeCompare(String(b.alias ?? ''), 'pl', {
+          sensitivity: 'base',
+        }),
+    );
+    const map = new Map<string, string>();
+    byElo.forEach((row, idx) => {
+      map.set(row.playerId, ELO_CHART_PALETTE[idx % ELO_CHART_PALETTE.length]);
+    });
+    return map;
+  });
+
+  effectiveComparedIds = computed(() => {
+    const visible = this.visibleSortedRows();
+    const preset = this.comparePreset();
+    if (preset === 'all') {
+      return new Set(visible.map((r) => r.playerId));
+    }
+    if (preset === 'top5' || preset === 'top8') {
+      const count = preset === 'top5' ? 5 : 8;
+      const byElo = [...visible].sort(
+        (a, b) => b.currentElo - a.currentElo || b.matchesPlayed - a.matchesPlayed,
+      );
+      return new Set(byElo.slice(0, count).map((r) => r.playerId));
+    }
+    const visibleSet = new Set(visible.map((r) => r.playerId));
+    return new Set(this.customComparedIds().filter((id) => visibleSet.has(id)));
+  });
+
   constructor() {
     effect(() => {
       const id = this.leagueId();
       if (!id) return;
       this.hiddenPlayerIds.set(this.loadHiddenFromStorage(id));
       this.expandedPlayerId.set(null);
+      this.comparePreset.set('top8');
+      this.customComparedIds.set([]);
     });
 
     effect(() => {
@@ -161,7 +216,9 @@ export class LeagueGlobalTablePanelComponent {
       if (!availComps.includes(this.selectedCompetitionType())) {
         this.selectedCompetitionType.set(availComps[0] ?? 'SEASON');
       }
-      const formats = d.formatsByCompetitionType?.[this.selectedCompetitionType()] ?? ['TWO_VS_TWO'];
+      const formats = d.formatsByCompetitionType?.[this.selectedCompetitionType()] ?? [
+        'TWO_VS_TWO',
+      ];
       if (!formats.includes(this.selectedMatchFormat())) {
         const preferred = formats.includes('TWO_VS_TWO') ? 'TWO_VS_TWO' : formats[0];
         this.selectedMatchFormat.set(preferred);
@@ -206,6 +263,31 @@ export class LeagueGlobalTablePanelComponent {
 
   toggleRowExpand(playerId: string): void {
     this.expandedPlayerId.update((curr) => (curr === playerId ? null : playerId));
+  }
+
+  togglePlayerCompare(playerId: string, event?: Event): void {
+    event?.stopPropagation();
+    const next = new Set(this.effectiveComparedIds());
+    if (next.has(playerId)) {
+      next.delete(playerId);
+    } else {
+      next.add(playerId);
+    }
+    this.comparePreset.set('custom');
+    this.customComparedIds.set([...next]);
+  }
+
+  applyComparePreset(preset: 'top5' | 'top8' | 'all' | 'none'): void {
+    if (preset === 'none') {
+      this.comparePreset.set('custom');
+      this.customComparedIds.set([]);
+      return;
+    }
+    this.comparePreset.set(preset);
+  }
+
+  getPlayerColor(playerId: string): string {
+    return this.playerColorMap().get(playerId) ?? ELO_CHART_PALETTE[0];
   }
 
   hidePlayer(playerId: string, event?: Event): void {

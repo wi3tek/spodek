@@ -1,0 +1,145 @@
+<section class="elo-timeline-section" [attr.aria-label]="i18n.pick('Kroczący wykres ELO', 'Rolling ELO chart')">
+  <div class="elo-timeline-header">
+    <button
+      type="button"
+      class="elo-timeline-title-btn"
+      (click)="toggleExpanded()"
+      [attr.aria-expanded]="isExpanded()"
+    >
+      <span class="elo-timeline-title">
+        <span aria-hidden="true">📈</span>
+        {{ i18n.pick('Historia ELO w czasie', 'ELO rating over time') }}
+      </span>
+      <span class="elo-timeline-subtitle">
+        {{
+          competitionType() === 'CUP'
+            ? i18n.pick('Puchary', 'Cups')
+            : competitionType() === 'ALL'
+              ? i18n.pick('Sezony i puchary', 'Seasons & cups')
+              : i18n.pick('Sezony ligowe', 'League seasons')
+        }}
+        · {{ matchFormat() === 'ONE_VS_ONE' ? '1v1' : '2v2' }}
+        · {{ i18n.pick('Zaznaczonych:', 'Selected:') }} {{ selectedCount() }}
+      </span>
+      <span class="elo-chevron" [class.rotated]="!isExpanded()" aria-hidden="true">▾</span>
+    </button>
+
+    @if (isExpanded()) {
+      <div class="elo-timeline-controls">
+        <!-- Interwał -->
+        <div class="elo-pill-group" role="group" [attr.aria-label]="i18n.pick('Interwał', 'Interval')">
+          <button type="button" class="elo-pill" [class.active]="granularity() === 'month'" (click)="setGranularity('month')">
+            {{ i18n.pick('Miesiąc', 'Month') }}
+          </button>
+          <button type="button" class="elo-pill" [class.active]="granularity() === 'quarter'" (click)="setGranularity('quarter')">
+            {{ i18n.pick('Kwartał', 'Quarter') }}
+          </button>
+          <button type="button" class="elo-pill" [class.active]="granularity() === 'year'" (click)="setGranularity('year')">
+            {{ i18n.pick('Rok', 'Year') }}
+          </button>
+          @if (hasSeasons()) {
+            <button type="button" class="elo-pill" [class.active]="granularity() === 'season'" (click)="setGranularity('season')">
+              {{ i18n.pick('Sezon', 'Season') }}
+            </button>
+          }
+        </div>
+
+        <!-- Tryb osi Y -->
+        <div class="elo-pill-group" role="group" [attr.aria-label]="i18n.pick('Tryb wykresu', 'Chart mode')">
+          <button type="button" class="elo-pill" [class.active]="chartMode() === 'value'" (click)="setChartMode('value')">
+            {{ i18n.pick('Poziom ELO', 'ELO level') }}
+          </button>
+          <button type="button" class="elo-pill" [class.active]="chartMode() === 'delta'" (click)="setChartMode('delta')">
+            {{ i18n.pick('Zmiana (Δ)', 'Change (Δ)') }}
+          </button>
+        </div>
+
+        <!-- Zakres -->
+        @if (availableRanges().length > 0) {
+          <div class="elo-pill-group" role="group" [attr.aria-label]="i18n.pick('Zakres czasu', 'Time range')">
+            @for (r of availableRanges(); track r.value) {
+              <button
+                type="button"
+                class="elo-pill"
+                [class.active]="rangeLimit() === r.value"
+                (click)="setRangeLimit(r.value)"
+              >
+                {{ r.label }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  @if (isExpanded()) {
+    @if (isLoading() || isTableLoading()) {
+      <div class="elo-state-box">
+        <spoda-loader></spoda-loader>
+      </div>
+    } @else if (loadError()) {
+      <div class="elo-state-box elo-state-box--error">
+        <span>{{ i18n.pick('Nie udało się pobrać historii ELO.', 'Failed to load ELO history.') }}</span>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="retryLoad()">
+          {{ i18n.pick('Spróbuj ponownie', 'Retry') }}
+        </button>
+      </div>
+    } @else if (!timeline() || timeline()!.lines.length === 0) {
+      <div class="elo-state-box">
+        {{ i18n.pick('Brak historii zmian ELO dla wybranego zakresu.', 'No ELO history for the selected scope.') }}
+      </div>
+    } @else {
+      <!-- Szybkie presety + klikalne chipy graczy (działają też wygodnie na telefonie) -->
+      <div class="elo-legend-bar">
+        <div class="elo-preset-btns" role="group" [attr.aria-label]="i18n.pick('Wybór graczy', 'Player selection')">
+          <button type="button" class="elo-preset-btn" [class.active]="comparePreset() === 'top5'" (click)="presetChangeOut.emit('top5')">
+            Top 5
+          </button>
+          <button type="button" class="elo-preset-btn" [class.active]="comparePreset() === 'top8'" (click)="presetChangeOut.emit('top8')">
+            Top 8
+          </button>
+          <button type="button" class="elo-preset-btn" [class.active]="comparePreset() === 'all'" (click)="presetChangeOut.emit('all')">
+            {{ i18n.pick('Wszyscy', 'All') }}
+          </button>
+          <button type="button" class="elo-preset-btn" (click)="presetChangeOut.emit('none')">
+            {{ i18n.pick('Wyczyść', 'Clear') }}
+          </button>
+        </div>
+
+        <div class="elo-player-chips">
+          @for (chip of chipPlayers(); track chip.playerId) {
+            <button
+              type="button"
+              class="elo-player-chip"
+              [class.selected]="chip.selected"
+              [attr.aria-pressed]="chip.selected"
+              [style.--chip-color]="chip.color"
+              (click)="togglePlayerOut.emit(chip.playerId)"
+            >
+              <span class="chip-dot" aria-hidden="true"></span>
+              <span class="chip-name">{{ chip.alias }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (selectedCount() === 0) {
+        <div class="elo-state-box">
+          {{ i18n.pick('Zaznacz graczy powyżej lub przy wierszach w tabeli, aby porównać ich przebieg ELO.', 'Select players above or in the table rows to compare their ELO progression.') }}
+        </div>
+      } @else {
+        <div class="elo-canvas-wrap">
+          <canvas #eloCanvas></canvas>
+        </div>
+      }
+
+      <p class="elo-chart-footnote">
+        {{ i18n.pick(
+        'Linia każdego gracza zaczyna się w okresie jego debiutu. Okresy bez rozegranych meczów przenoszą ostatnią wartość ELO.',
+        'Each player line starts in their debut period. Periods with no matches carry forward the last known ELO rating.'
+      ) }}
+      </p>
+    }
+  }
+</section>

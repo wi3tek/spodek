@@ -474,6 +474,36 @@ export interface MilestoneEvent {
   achievedAt: string;
 }
 
+export interface EloTimelineSeason {
+  seasonId: string;
+  name: string;
+  competitionType: 'SEASON' | 'CUP' | string;
+  status: string;
+  firstMatchAt?: string | null;
+}
+
+export interface EloTimelinePoint {
+  date: string;
+  elo: number;
+  eloBefore?: number | null;
+  seasonId?: string | null;
+}
+
+export interface EloTimelineLine {
+  playerId: string;
+  alias: string;
+  imageUrl?: string | null;
+  points: EloTimelinePoint[];
+}
+
+export interface EloTimelineResponse {
+  leagueId: string;
+  competitionType: string;
+  matchFormat: string;
+  seasons: EloTimelineSeason[];
+  lines: EloTimelineLine[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class StatsService {
   private http = inject(HttpClient);
@@ -526,6 +556,16 @@ export class StatsService {
     const query = seasonId ? `?seasonId=${encodeURIComponent(seasonId)}` : '';
     return this.http.get<LeagueMilestonesResponse>(
       `${environment.apiUrl}/stats/league/${encodeURIComponent(leagueId)}/milestones${query}`,
+    );
+  }
+
+  getEloTimeline(
+    leagueId: string,
+    competitionType: 'SEASON' | 'CUP' | 'ALL',
+    matchFormat: string,
+  ): Observable<EloTimelineResponse> {
+    return this.http.get<EloTimelineResponse>(
+      `${environment.apiUrl}/stats/${encodeURIComponent(leagueId)}/elo-timeline?competitionType=${encodeURIComponent(competitionType)}&matchFormat=${encodeURIComponent(matchFormat)}`,
     );
   }
 }

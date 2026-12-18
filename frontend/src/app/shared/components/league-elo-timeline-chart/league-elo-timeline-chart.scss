@@ -1,0 +1,234 @@
+.elo-timeline-section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 2px dashed var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.elo-timeline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.elo-timeline-title-btn {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+
+  &:focus-visible {
+    outline: 2px solid var(--beer-gold);
+    border-radius: 6px;
+  }
+}
+
+.elo-timeline-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--heading-color);
+}
+
+.elo-timeline-subtitle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.elo-chevron {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  transition: transform 0.16s ease;
+
+  &.rotated {
+    transform: rotate(-90deg);
+  }
+}
+
+.elo-timeline-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+
+  @media (max-width: 720px) {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
+.elo-pill-group {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.elo-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(.active) {
+    color: var(--text-dark);
+    background: color-mix(in srgb, var(--surface-hover) 70%, transparent);
+  }
+
+  &.active {
+    background: var(--card-bg);
+    color: var(--heading-color);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.elo-legend-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-bg);
+  border: 1px solid var(--border-color);
+}
+
+.elo-preset-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.elo-preset-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--heading-color);
+    border-color: var(--beer-gold);
+  }
+
+  &.active {
+    background: var(--beer-gold-soft);
+    border-color: var(--beer-gold);
+    color: var(--heading-color);
+  }
+}
+
+.elo-player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+.elo-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 0.14s ease, border-color 0.14s ease;
+
+  .chip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--chip-color);
+    flex-shrink: 0;
+  }
+
+  .chip-name {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    opacity: 1;
+  }
+
+  &.selected {
+    opacity: 1;
+    color: var(--heading-color);
+    border-color: var(--chip-color);
+    background: color-mix(in srgb, var(--chip-color) 11%, var(--card-bg));
+  }
+}
+
+.elo-canvas-wrap {
+  position: relative;
+  height: 360px;
+  width: 100%;
+  min-width: 0;
+
+  @media (max-width: 600px) {
+    height: 290px;
+  }
+}
+
+.elo-state-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 120px;
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--surface-bg);
+  border: 1px dashed var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  text-align: center;
+
+  &--error {
+    color: #ef4444;
+  }
+}
+
+.elo-chart-footnote {
+  margin: 0;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}

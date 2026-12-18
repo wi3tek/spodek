@@ -91,4 +91,13 @@ public class StatsController {
         }
         return ResponseEntity.ok(statsService.generateLeagueMilestones(leagueId, seasonId));
     }
+
+    @GetMapping("/{leagueId}/elo-timeline")
+    public StatsDto.EloTimelineResponse getEloTimeline(
+            @PathVariable String leagueId,
+            @RequestParam(defaultValue = "SEASON") String competitionType,
+            @RequestParam(defaultValue = "TWO_VS_TWO") String matchFormat
+    ) {
+        return statsService.generateEloTimeline(leagueId, competitionType, matchFormat);
+    }
 }

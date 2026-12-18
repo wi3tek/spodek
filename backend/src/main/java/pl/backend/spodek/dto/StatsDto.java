@@ -459,4 +459,34 @@ public class StatsDto {
             List<String> seasonPlayerIds,
             boolean seasonFinished
     ) {}
+
+    public record EloTimelineSeason(
+            String seasonId,
+            String name,
+            String competitionType,
+            String status,
+            LocalDateTime firstMatchAt
+    ) {}
+
+    public record EloTimelinePoint(
+            LocalDateTime date,
+            BigDecimal elo,
+            BigDecimal eloBefore,
+            String seasonId
+    ) {}
+
+    public record EloTimelineLine(
+            String playerId,
+            String alias,
+            String imageUrl,
+            List<EloTimelinePoint> points
+    ) {}
+
+    public record EloTimelineResponse(
+            String leagueId,
+            String competitionType,
+            String matchFormat,
+            List<EloTimelineSeason> seasons,
+            List<EloTimelineLine> lines
+    ) {}
 }

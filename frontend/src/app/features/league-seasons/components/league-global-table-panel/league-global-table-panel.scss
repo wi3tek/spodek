@@ -391,6 +391,57 @@ body.theme-dark .elo-main {
   font-weight: 700;
 }
 
+.row-actions-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.compare-row-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-color);
+  background: var(--card-bg);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:hover {
+    border-color: var(--chip-color, var(--beer-gold));
+  }
+
+  &.selected {
+    background: var(--chip-color, var(--beer-gold));
+    border-color: var(--chip-color, var(--beer-gold));
+  }
+
+  @media (max-width: 559px) {
+    display: none;
+  }
+}
+
+.mobile-compare-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--chip-color, var(--beer-gold));
+  background: transparent;
+
+  &.selected {
+    background: var(--chip-color, var(--beer-gold));
+  }
+}
+
 .hide-row-btn {
   display: inline-flex;
   align-items: center;
@@ -458,7 +509,7 @@ body.theme-dark .elo-main {
   }
 
   .col-actions {
-    width: 36px;
+    width: 60px;
     padding-left: 2px;
     padding-right: 4px;
     text-align: center;
@@ -485,6 +536,12 @@ body.theme-dark .elo-main {
   .global-table td {
     padding: 9px 5px;
     font-size: 0.82rem;
+  }
+}
+
+@media (min-width: 560px) {
+  .col-actions {
+    width: 60px;
   }
 }
 

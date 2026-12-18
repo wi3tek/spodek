@@ -2405,4 +2405,122 @@ public class StatsService {
                         .thenComparing(StatsDto.LeaderboardEntry::alias))
                 .toList();
     }
+
+    @Cacheable(
+            value = "stats",
+            key = "'elo-timeline-' + #leagueId + '-' + (#competitionType != null ? #competitionType.toUpperCase() : 'ALL') + '-' + (#matchFormat != null ? #matchFormat.toUpperCase() : 'TWO_VS_TWO')"
+    )
+    public StatsDto.EloTimelineResponse generateEloTimeline(
+            String leagueId,
+            String competitionType,
+            String matchFormat
+    ) {
+        String normalizedCompetitionType = normalizeCompetitionType(competitionType);
+        String normalizedMatchFormat = normalizeMatchFormatFilter(matchFormat);
+        String targetFormat = "ALL".equals(normalizedMatchFormat)
+                ? LeagueMatchFormat.DEFAULT.name()
+                : normalizedMatchFormat;
+
+        Map<String, Player> playersMap = adminService.getPlayersMapForLeague(leagueId);
+        List<Season> leagueSeasons = seasonRepository.findByLeagueId(leagueId);
+        Map<String, Season> seasonsById = leagueSeasons.stream()
+                .filter(s -> s.getId() != null)
+                .collect(Collectors.toMap(Season::getId, s -> s, (a, b) -> a));
+
+        Set<String> allowedSeasonIds = leagueSeasons.stream()
+                .filter(s -> matchesCompetitionType(s, normalizedCompetitionType))
+                .map(Season::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Set<String> allowedMatchIds = new HashSet<>();
+        Map<String, String> matchToSeasonId = new HashMap<>();
+        for (Match m : matchRepository.findByLeagueIdAndFinished(leagueId, true)) {
+            if (!m.isFinished() || m.getId() == null) {
+                continue;
+            }
+            String fmt = resolveMatchFormat(m, seasonsById);
+            if (!targetFormat.equals(fmt)) {
+                continue;
+            }
+            if (!"ALL".equals(normalizedCompetitionType)
+                    && (m.getSeasonId() == null || !allowedSeasonIds.contains(m.getSeasonId()))) {
+                continue;
+            }
+            allowedMatchIds.add(m.getId());
+            if (m.getSeasonId() != null) {
+                matchToSeasonId.put(m.getId(), m.getSeasonId());
+            }
+        }
+
+        List<PlayerRatingHistory> history = ratingHistoryRepository.findByLeagueIdOrderByLastMatchAtAsc(leagueId).stream()
+                .filter(rh -> targetFormat.equals(rh.getEffectiveMatchFormat()))
+                .filter(rh -> "ALL".equals(normalizedCompetitionType)
+                        || (rh.getMatchId() != null && allowedMatchIds.contains(rh.getMatchId())))
+                .filter(rh -> rh.getPlayerId() != null && rh.getRatingAfter() != null)
+                .toList();
+
+        Map<String, List<StatsDto.EloTimelinePoint>> pointsByPlayer = new LinkedHashMap<>();
+        Map<String, LocalDateTime> seasonFirstMatchAt = new HashMap<>();
+
+        for (PlayerRatingHistory rh : history) {
+            String sId = rh.getMatchId() != null ? matchToSeasonId.get(rh.getMatchId()) : null;
+            LocalDateTime pointDate = rh.getEffectiveMatchAt();
+            if (sId != null && pointDate != null) {
+                seasonFirstMatchAt.merge(sId, pointDate, (a, b) -> a.isBefore(b) ? a : b);
+            }
+            pointsByPlayer
+                    .computeIfAbsent(rh.getPlayerId(), k -> new ArrayList<>())
+                    .add(new StatsDto.EloTimelinePoint(
+                            pointDate,
+                            rh.getRatingAfter(),
+                            rh.getRatingBefore(),
+                            sId
+                    ));
+        }
+
+        List<StatsDto.EloTimelineLine> lines = pointsByPlayer.entrySet().stream()
+                .filter(e -> !e.getValue().isEmpty())
+                .map(e -> {
+                    Player p = playersMap.get(e.getKey());
+                    String alias = (p != null && p.getAlias() != null) ? p.getAlias() : "Nieznany";
+                    String imageUrl = p != null ? p.getImageUrl() : null;
+                    List<StatsDto.EloTimelinePoint> sortedPts = e.getValue().stream()
+                            .sorted(Comparator.comparing(
+                                    StatsDto.EloTimelinePoint::date,
+                                    Comparator.nullsLast(Comparator.naturalOrder())
+                            ))
+                            .toList();
+                    return new StatsDto.EloTimelineLine(e.getKey(), alias, imageUrl, sortedPts);
+                })
+                .sorted(Comparator.comparing(
+                        line -> line.points().getLast().elo(),
+                        Comparator.reverseOrder()
+                ))
+                .toList();
+
+        List<StatsDto.EloTimelineSeason> seasons = seasonFirstMatchAt.keySet().stream()
+                .map(seasonsById::get)
+                .filter(Objects::nonNull)
+                .sorted(Comparator
+                        .comparing(Season::getStartDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(s -> seasonFirstMatchAt.get(s.getId()), Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(Season::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .map(s -> new StatsDto.EloTimelineSeason(
+                        s.getId(),
+                        s.getName() != null ? s.getName() : "Sezon",
+                        s.getEffectiveCompetitionType(),
+                        s.getStatus(),
+                        seasonFirstMatchAt.get(s.getId())
+                ))
+                .toList();
+
+        return new StatsDto.EloTimelineResponse(
+                leagueId,
+                normalizedCompetitionType,
+                targetFormat,
+                seasons,
+                lines
+        );
+    }
 }
