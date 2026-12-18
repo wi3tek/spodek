@@ -1705,7 +1705,7 @@
                 >
                   <div class="cup-method-card-head">
                     <app-spoda-icon name="trophy" [size]="15" />
-                    <strong>{{ i18n.pick('Z koszyków', 'Seeded pots') }}</strong>
+                    <strong>{{ i18n.pick('Koszyki', 'Pots') }}</strong>
                   </div>
                   <span>{{ i18n.pick('Podziel na koszyki wg rankingu i losuj etapami lub naraz.', 'Split into ranked pots and draw pot-by-pot or all at once.') }}</span>
                 </button>
@@ -1829,7 +1829,7 @@
                 </div>
               }
 
-              <!-- TRYB 3: KOSZYKI LOSOWANIA (ZMODERNIZOWANE) -->
+              <!-- TRYB 3: KOSZYKI LOSOWANIA -->
               @if (allocationMethod() === 'POTS') {
                 <section class="cup-pots-studio" [attr.aria-label]="i18n.pick('Konfiguracja koszyków losowania', 'Draw pots setup')">
                   <!-- NAGŁÓWEK SEKCJI KOSZYKÓW -->
@@ -1893,8 +1893,8 @@
                               <span>{{ i18n.pick('Kryterium rozstawienia', 'Seeding criterion') }}</span>
                               <app-info-tooltip
                                 [text]="i18n.pick(
-                                  'Najlepsi trafiają do Koszyka 1, kolejni do Koszyka 2 itd. ELO ligowe: aktualny ranking z ligi dla wybranego formatu (dla 2v2 średnia pary). Współczynnik: średnia punktów na mecz (0.00–3.00) globalnie lub z wybranego sezonu. Pozycja: miejsce w tabeli wybranego sezonu (brakujące osoby trafiają na koniec).',
-                                  'Top-ranked entries go to Pot 1, next to Pot 2, etc. League ELO: current league rating for this format (pair average for 2v2). Average points: points per match (0.00–3.00) globally or from a selected season. Season rank: table position from a chosen season (absent players go last).'
+                                  'Najlepsi trafiają do Koszyka 1, kolejni do Koszyka 2 itd. ELO ligowe: ranking z ligi 2v2 lub 1v1 (w trybie Automatycznie używa formatu pucharu lub drugiego przy braku historii; dla 2v2 średnia pary). Współczynnik: średnia punktów na mecz (0.00–3.00) globalnie lub z wybranego sezonu. Pozycja: miejsce w tabeli wybranego sezonu.',
+                                  'Top-ranked entries go to Pot 1, next to Pot 2, etc. League ELO: 2v2 or 1v1 league rating (Auto uses cup format or falls back if empty; pair average for 2v2). Coefficient: points per match (0.00–3.00) globally or from a selected season. Season rank: table position from a chosen season.'
                                 )"
                               />
                             </label>
@@ -1915,6 +1915,24 @@
                               <option value="SEASON_RANK">{{ i18n.pick('Pozycja z sezonu', 'Season table rank') }}</option>
                             </select>
                           </div>
+
+                          @if (potSortCriterion() === 'ELO') {
+                            <div class="cup-pots-select-group">
+                              <label class="cup-pots-field-label" for="cupPotEloFormatSelect">
+                                {{ i18n.pick('Ranking ELO', 'ELO ranking') }}
+                              </label>
+                              <select
+                                id="cupPotEloFormatSelect"
+                                class="spoda-control spoda-control--sm"
+                                [ngModel]="potEloFormatSource()"
+                                (ngModelChange)="potEloFormatSource.set($event)"
+                              >
+                                <option value="AUTO">{{ i18n.pick('Automatycznie (format pucharu lub dostępny)', 'Auto (cup format or available)') }}</option>
+                                <option value="TWO_VS_TWO">{{ i18n.pick('ELO ligowe 2v2', 'League ELO 2v2') }}</option>
+                                <option value="ONE_VS_ONE">{{ i18n.pick('ELO ligowe 1v1', 'League ELO 1v1') }}</option>
+                              </select>
+                            </div>
+                          }
 
                           @if (potSortCriterion() === 'WIN_RATIO') {
                             <div class="cup-pots-select-group">
@@ -2127,7 +2145,7 @@
                       }
                     </div>
 
-                    <!-- SIATKA KART KOSZYKÓW (SPÓJNA Z KARTAMI GRUP I PANELU LIVE) -->
+                    <!-- SIATKA KART KOSZYKÓW -->
                     <div class="cup-pots-grid">
                       @for (bucket of potsBuckets(); track bucket.potNumber) {
                         @let isDrawn = drawnPots().includes(bucket.potNumber);
