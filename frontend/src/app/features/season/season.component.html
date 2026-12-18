@@ -909,11 +909,11 @@
 @if (viewingMatch()) {
 <div class="spoda-modal-overlay" (click)="closeMatchDetails()">
   <div
-    class="spoda-modal-card animate-in"
+    class="spoda-modal-card spoda-modal-card--match-details animate-in"
     role="dialog"
     aria-modal="true"
     [attr.aria-label]="i18n.pick('Szczegóły Meczu', 'Match Details')"
-    (click)="$event.stopPropagation()"
+    (click)="$event.stopPropagation(); clearCommentTooltip()"
   >
     <div class="spoda-modal-header">
       <h3>{{ i18n.pick('Szczegóły Meczu', 'Match Details') }} ({{ i18n.t('season.matchweek') }} {{ viewingMatch()?.matchweek || '-' }})</h3>
@@ -936,7 +936,7 @@
       </div>
     </div>
 
-    <div class="spoda-modal-body">
+    <div class="spoda-modal-body" (scroll)="clearCommentTooltip()">
 
       <div class="scoreboard-container modal-banner-wrap">
         <app-match-banner
@@ -1007,45 +1007,92 @@
         </div>
       </div>
 
-      @if ((viewingMatch().comments && viewingMatch().comments.length > 0) || canComment() || isSeasonFinished()) {
-      <div class="match-comments-display">
-        <h4 class="commentary-heading">
-          <svg class="commentary-mic-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-            <line x1="12" y1="19" x2="12" y2="22"/>
-          </svg>
-          {{ i18n.pick('Komentarz meczowy', 'Match commentary') }}
-        </h4>
-        @if (viewingMatch().comments && viewingMatch().comments.length > 0) {
-        <ul>
-          @for (c of viewingMatch().comments; track $index) {
-          <li>{{ c }}</li>
+      @if (parsedMatchComments().length > 0 || canComment() || isSeasonFinished()) {
+        <div #commentsHostEl class="match-comments-display">
+          <h4 class="commentary-heading">
+            <svg class="commentary-mic-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+            {{ i18n.pick('Komentarz meczowy', 'Match commentary') }}
+          </h4>
+
+          @if (isSeasonFinished()) {
+            <p class="spoda-hint commentary-locked">
+              <app-spoda-icon name="lock" [size]="12" />
+              {{ i18n.pick('Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}
+            </p>
+          } @else if (canComment()) {
+            <div class="commentary-form">
+              <input
+                type="text"
+                class="commentary-input"
+                [attr.maxlength]="maxCommentLength"
+                [ngModel]="modalCommentText()"
+                (ngModelChange)="modalCommentText.set($event)"
+                (keyup.enter)="submitModalComment()"
+                [placeholder]="i18n.pick('Dodaj komentarz...', 'Add comment...')"
+              />
+              @if (modalCommentText().length >= 80) {
+                <span
+                  class="commentary-char-count tabular-nums"
+                  [class.is-limit]="modalCommentText().length >= maxCommentLength"
+                >
+                  {{ modalCommentText().length }}/{{ maxCommentLength }}
+                </span>
+              }
+              <button
+                type="button"
+                class="commentary-send-btn"
+                [disabled]="!modalCommentText().trim()"
+                (click)="submitModalComment()"
+              >
+                {{ i18n.pick('Wyślij', 'Send') }}
+              </button>
+            </div>
           }
-        </ul>
-        }
-        @if (isSeasonFinished()) {
-        <p class="spoda-hint" style="margin: 8px 0 0; display: flex; align-items: center; gap: 6px;"><app-spoda-icon name="lock" [size]="13" /> {{ i18n.pick('Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}</p>
-        } @else if (canComment()) {
-        <div style="display: flex; gap: 8px; margin-top: 10px;">
-          <input
-            type="text"
-            [ngModel]="modalCommentText()"
-            (ngModelChange)="modalCommentText.set($event)"
-            (keyup.enter)="submitModalComment()"
-            [placeholder]="i18n.pick('Dodaj komentarz do meczu...', 'Add match comment...')"
-            style="flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-color);"
-          />
-          <button
-            class="btn-primary btn-sm"
-            [disabled]="!modalCommentText().trim()"
-            (click)="submitModalComment()"
-          >
-            {{ i18n.pick('Wyślij', 'Send') }}
-          </button>
+
+          @if (parsedMatchComments().length > 0) {
+            <ul #commentsListEl class="commentary-list" (scroll)="clearCommentTooltip()">
+              @for (item of parsedMatchComments(); track item.id) {
+                <li
+                  class="commentary-item"
+                  [class.has-date]="!!item.dateTime"
+                  [class.is-active]="activeCommentTooltip()?.id === item.id"
+                  [class.is-highlighted]="highlightedCommentId() === item.id"
+                  [attr.aria-describedby]="activeCommentTooltip()?.id === item.id ? 'comment-date-tooltip' : null"
+                  (pointerenter)="onCommentPointerEnter($event, item)"
+                  (pointerleave)="onCommentPointerLeave($event)"
+                  (click)="onCommentClick($event, item)"
+                >
+                  @if (item.dateTime) {
+                    <span class="commentary-date-label tabular-nums">{{ item.dateTime }}</span>
+                  }
+                  <span class="commentary-content">
+                    @if (item.author) {
+                      <strong class="commentary-author">{{ item.author }}:</strong>
+                    }
+                    <span class="commentary-text">{{ item.text }}</span>
+                  </span>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (activeCommentTooltip(); as tip) {
+            <span
+              id="comment-date-tooltip"
+              role="tooltip"
+              class="commentary-tooltip"
+              [class.is-below]="tip.below"
+              [style.top.px]="tip.top"
+              [style.left.px]="tip.left"
+            >
+          {{ tip.dateTime }}
+        </span>
+          }
         </div>
-        }
-      </div>
       }
     </div>
   </div>

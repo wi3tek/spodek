@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { CommonService } from '../../../core/services/common.service';
 import { I18nService } from '../../../core/services/i18n.service';
@@ -15,7 +24,11 @@ export interface TeamTooltipDetails {
   standalone: true,
   imports: [CommonModule, DatePipe, TeamCrestComponent],
   template: `
-    <div class="spoda-banner" [class.is-live]="!isFinished()" [class.spoda-banner--compact]="compact()">
+    <div
+      class="spoda-banner"
+      [class.is-live]="!isFinished()"
+      [class.spoda-banner--compact]="compact()"
+    >
       <!-- Górny pasek meta: Emblemat sezonu + Data i godzina -->
       @if (!compact()) {
         <div class="banner-meta">
@@ -40,10 +53,10 @@ export interface TeamTooltipDetails {
       <!-- Główna arena wyniku -->
       <div class="banner-stage">
         <!-- Gospodarze -->
-        <button
-          type="button"
+        <div
           class="side-slot home"
           [class.is-winner]="winner() === 'home'"
+          [class.has-alias]="!!homeDetails()?.alias"
           (click)="onTeamClick('home', $event)"
         >
           <span class="crest-plate">
@@ -53,20 +66,17 @@ export interface TeamTooltipDetails {
               [logoUrl]="homeLogoUrl()"
               [teamName]="homeTeamName()"
               [teamId]="homeTeamId() || 'banner-home'"
-              [size]="28"
+              [size]="38"
             />
           </span>
           <span class="team-label" [title]="homeTeamName()">{{ homeTeamName() }}</span>
 
-          @if (activeTooltipSide() === 'home' && homeDetails(); as details) {
+          @if (internalTooltipSide() === 'home' && homeDetails()?.alias; as alias) {
             <div class="team-popover home-pop" role="tooltip">
-              <div class="pop-name">{{ details.name }}</div>
-              @if (details.alias) {
-                <div class="pop-alias">"{{ details.alias }}"</div>
-              }
+              <div class="pop-alias">"{{ alias }}"</div>
             </div>
           }
-        </button>
+        </div>
 
         <!-- Centralna kapsuła wyniku ŚPODA•FC -->
         <div class="score-pill-wrap">
@@ -91,10 +101,10 @@ export interface TeamTooltipDetails {
         </div>
 
         <!-- Goście -->
-        <button
-          type="button"
+        <div
           class="side-slot away"
           [class.is-winner]="winner() === 'away'"
+          [class.has-alias]="!!awayDetails()?.alias"
           (click)="onTeamClick('away', $event)"
         >
           <span class="team-label" [title]="awayTeamName()">{{ awayTeamName() }}</span>
@@ -105,19 +115,16 @@ export interface TeamTooltipDetails {
               [logoUrl]="awayLogoUrl()"
               [teamName]="awayTeamName()"
               [teamId]="awayTeamId() || 'banner-away'"
-              [size]="28"
+              [size]="38"
             />
           </span>
 
-          @if (activeTooltipSide() === 'away' && awayDetails(); as details) {
+          @if (internalTooltipSide() === 'away' && awayDetails()?.alias; as alias) {
             <div class="team-popover away-pop" role="tooltip">
-              <div class="pop-name">{{ details.name }}</div>
-              @if (details.alias) {
-                <div class="pop-alias">"{{ details.alias }}"</div>
-              }
+              <div class="pop-alias">"{{ alias }}"</div>
             </div>
           }
-        </button>
+        </div>
       </div>
     </div>
   `,
@@ -256,13 +263,21 @@ export interface TeamTooltipDetails {
         border: none;
         padding: 4px 6px;
         border-radius: 10px;
-        cursor: pointer;
+        cursor: default;
         text-align: left;
         color: var(--text-dark);
         transition: background-color 0.15s ease;
 
-        &:hover {
-          background: var(--surface-hover);
+        &.has-alias {
+          cursor: pointer;
+
+          &:hover {
+            background: var(--surface-hover);
+
+            .crest-plate {
+              transform: scale(1.06);
+            }
+          }
         }
 
         &.home {
@@ -280,30 +295,23 @@ export interface TeamTooltipDetails {
         }
 
         &.is-winner .crest-plate {
-          border-color: color-mix(in srgb, var(--beer-gold) 65%, var(--border-color));
-          box-shadow: 0 0 0 2px var(--beer-gold-soft);
+          filter: drop-shadow(0 0 6px color-mix(in srgb, var(--beer-gold) 45%, transparent));
         }
       }
 
       .crest-plate {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: #ffffff;
-        border: 1px solid var(--border-color);
+        width: 40px;
+        height: 40px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
-        padding: 4px;
-        box-sizing: border-box;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
-      }
-
-      .crest-img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
+        background: transparent;
+        border: none;
+        padding: 0;
+        transition:
+          transform 0.16s ease,
+          filter 0.16s ease;
       }
 
       .team-label {
@@ -386,7 +394,7 @@ export interface TeamTooltipDetails {
         background: linear-gradient(180deg, rgba(251, 191, 36, 0.9), rgba(251, 191, 36, 0.25));
       }
 
-      /* Popover z pełną nazwą i aliasem */
+      /* Popover z aliasem */
       .team-popover {
         position: absolute;
         bottom: calc(100% + 8px);
@@ -411,17 +419,10 @@ export interface TeamTooltipDetails {
           right: 0;
         }
 
-        .pop-name {
-          font-weight: 800;
-          font-size: 0.82rem;
-          line-height: 1.25;
-        }
-
         .pop-alias {
           font-size: 0.73rem;
           color: #fbbf24;
           font-style: italic;
-          margin-top: 2px;
         }
       }
 
@@ -464,8 +465,8 @@ export interface TeamTooltipDetails {
         }
 
         .crest-plate {
-          width: 36px;
-          height: 36px;
+          width: 38px;
+          height: 38px;
         }
 
         .team-label {
@@ -473,27 +474,7 @@ export interface TeamTooltipDetails {
           line-height: 1.15;
         }
 
-        .score-pill-wrap {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        flex-shrink: 0;
-      }
-
-      .penalty-pill {
-        font-size: 0.7rem;
-        font-weight: 800;
-        font-variant-numeric: tabular-nums;
-        color: var(--heading-color);
-        background: color-mix(in srgb, var(--beer-gold) 18%, var(--surface-bg));
-        border: 1px solid color-mix(in srgb, var(--beer-gold) 45%, var(--border-color));
-        padding: 1px 7px;
-        border-radius: 999px;
-        white-space: nowrap;
-      }
-
-      .score-pill {
+        .score-pill {
           min-width: 74px;
           padding: 7px 10px;
           gap: 7px;
@@ -517,6 +498,8 @@ export interface TeamTooltipDetails {
 export class MatchBannerComponent {
   public commonService = inject(CommonService);
   public i18n = inject(I18nService);
+  private hostEl = inject(ElementRef<HTMLElement>);
+  private destroyRef = inject(DestroyRef);
 
   homeTeamName = input.required<string>();
   awayTeamName = input.required<string>();
@@ -544,6 +527,8 @@ export class MatchBannerComponent {
 
   teamClick = output<{ side: 'home' | 'away'; event: Event }>();
 
+  internalTooltipSide = signal<'home' | 'away' | null>(null);
+
   winner = computed<'home' | 'away' | 'draw'>(() => {
     const h = Number(this.homeGoals() ?? 0);
     const a = Number(this.awayGoals() ?? 0);
@@ -555,7 +540,30 @@ export class MatchBannerComponent {
     return 'draw';
   });
 
+  constructor() {
+    if (typeof document !== 'undefined') {
+      const onDocClick = (event: Event) => {
+        if (!this.internalTooltipSide()) return;
+        const target = event.target instanceof Element ? event.target : null;
+        const clickedAliasSlot = target?.closest('.side-slot.has-alias');
+        if (!clickedAliasSlot || !this.hostEl.nativeElement.contains(clickedAliasSlot)) {
+          this.internalTooltipSide.set(null);
+        }
+      };
+
+      document.addEventListener('click', onDocClick, true);
+      this.destroyRef.onDestroy(() => {
+        document.removeEventListener('click', onDocClick, true);
+      });
+    }
+  }
+
   onTeamClick(side: 'home' | 'away', event: Event) {
+    const alias = side === 'home' ? this.homeDetails()?.alias : this.awayDetails()?.alias;
+    if (alias) {
+      event.stopPropagation();
+      this.internalTooltipSide.update((curr) => (curr === side ? null : side));
+    }
     this.teamClick.emit({ side, event });
   }
 }

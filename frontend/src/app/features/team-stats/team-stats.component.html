@@ -1,144 +1,130 @@
 <div class="stats-container card">
   <div class="panel-header">
-    <h2>🛡️ {{ i18n.pick('Statystyki drużyn (cała liga)', 'Team Stats (all-time league)') }}</h2>
+    <h2>
+      <app-spoda-icon name="shield" [size]="20" />
+      <span>{{ i18n.pick('Statystyki drużyn (cała liga)', 'Team Stats (all-time league)') }}</span>
+    </h2>
+    @if (statsData() && statsData()!.leaderboards.mostPlayed.length > 0) {
+      <span class="spoda-badge teams-total-badge">
+        {{ statsData()!.leaderboards.mostPlayed.length }}
+        {{ i18n.pick('drużyn', 'teams') }}
+      </span>
+    }
   </div>
 
   @if (isLoading()) {
     <div class="loader-wrapper"><spoda-loader></spoda-loader></div>
   } @else if (statsData()) {
     <div class="stats-content animate-in">
-
       @if (statsData()!.mapPoints.length > 0) {
         <div class="stats-section map-section">
-          <h3 class="section-title">🌍 {{ i18n.pick('Mapa Klubów', 'Club Map') }}</h3>
+          <div class="section-header">
+            <h3 class="section-title">
+              <app-spoda-icon name="globe" [size]="18" />
+              <span>{{ i18n.pick('Mapa Klubów', 'Club Map') }}</span>
+            </h3>
+            <span class="section-meta">
+              {{ statsData()!.mapPoints.length }}
+              {{ i18n.pick('lokalizacji', 'locations') }}
+            </span>
+          </div>
           <div class="map-wrapper" #mapContainer></div>
         </div>
       }
 
       <div class="stats-section leaderboards-section">
-        <h3 class="section-title">📊 {{ i18n.pick('Klasyfikacje Drużyn', 'Team Leaderboards') }}</h3>
+        <div class="section-header">
+          <h3 class="section-title">
+            <app-spoda-icon name="chart" [size]="18" />
+            <span>{{ i18n.pick('Klasyfikacje Drużyn', 'Team Leaderboards') }}</span>
+          </h3>
+          @if (minMatchesThreshold() > 0) {
+            <span class="threshold-hint">
+              <app-spoda-icon name="info" [size]="13" />
+              <span>
+                {{
+                  i18n.pick(
+                    'Rankingi % i średnich: min. ' + minMatchesThreshold() + ' meczów',
+                    '% & avg leaderboards: min. ' + minMatchesThreshold() + ' matches'
+                  )
+                }}
+              </span>
+            </span>
+          }
+        </div>
 
         <div class="leaderboards-grid">
+          @for (card of leaderboardCards(); track card.key) {
+            <article
+              class="leaderboard-block"
+              [class.leaderboard-block--featured]="card.featured"
+            >
+              <header class="board-header">
+                <h4 class="board-title">
+                  <app-spoda-icon [name]="card.icon" [size]="16" [tone]="card.tone" />
+                  <span>{{ card.title }}</span>
+                </h4>
+                <div class="subtitle">{{ card.subtitle }}</div>
+              </header>
 
-          <div class="leaderboard-block">
-            <h4 class="board-title"><span aria-hidden="true">✅</span> {{ i18n.pick('KS Wygrywy', 'Win Leaders') }}</h4>
-            <div class="subtitle">{{ i18n.pick('Najwięcej wygranych %', 'Highest win %') }}</div>
-            <ul class="leaderboard-list">
-              @for (t of statsData()!.leaderboards.highestWinRatio; track t.teamId; let i = $index) {
-                <li [class.top-three]="i < 3">
-                  <span class="rank">{{ i + 1 }}.</span>
-                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
-                 <span class="name" [title]="t.alias">
-  {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
-</span>
-                  <span class="value win-color">{{ (t.winRatio * 100) | number:'1.0-0' }}%</span>
-                </li>
+              @if (card.visibleEntries.length > 0) {
+                <ul class="leaderboard-list">
+                  @for (t of card.visibleEntries; track t.teamId; let i = $index) {
+                    <li [class.top-three]="card.highlightTopThree && i < 3">
+                      <span class="rank">{{ i + 1 }}.</span>
+                      <app-team-crest
+                        class="crest"
+                        [team]="t"
+                        [teamName]="t.alias"
+                        [size]="24"
+                      />
+                      <span class="team-label" [title]="t.alias">
+                        <span class="name">{{ t.alias }}</span>
+                        @if (card.key !== 'mostPlayed') {
+                          <span class="matches-count">({{ t.matches }})</span>
+                        }
+                      </span>
+                      <span
+                        class="value"
+                        [class.win-color]="card.valueVariant === 'win'"
+                        [class.lose-color]="card.valueVariant === 'lose'"
+                      >
+                        {{ formatCardValue(card.key, t) }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+
+                @if (card.hasMore) {
+                  <button
+                    type="button"
+                    class="board-expand-btn"
+                    (click)="toggleBoardExpanded(card.key)"
+                  >
+                    <span>
+                      {{
+                        card.expanded
+                          ? i18n.pick('Zwiń listę', 'Show less')
+                          : i18n.pick(
+                            'Pokaż wszystkie (+' + card.hiddenCount + ')',
+                            'Show all (+' + card.hiddenCount + ')'
+                          )
+                      }}
+                    </span>
+                    <app-spoda-icon
+                      [name]="card.expanded ? 'chevron-up' : 'chevron-down'"
+                      [size]="14"
+                      tone="none"
+                    />
+                  </button>
+                }
+              } @else {
+                <div class="board-empty">
+                  {{ i18n.pick('Brak drużyn w tej klasyfikacji.', 'No teams in this leaderboard.') }}
+                </div>
               }
-            </ul>
-          </div>
-
-          <div class="leaderboard-block">
-            <h4 class="board-title"><span aria-hidden="true">❌</span> {{ i18n.pick('KS Przegrywy', 'Strugglers') }}</h4>
-            <div class="subtitle">{{ i18n.pick('Najmniej wygranych %', 'Lowest win %') }}</div>
-            <ul class="leaderboard-list">
-              @for (t of statsData()!.leaderboards.lowestWinRatio; track t.teamId; let i = $index) {
-                <li [class.top-three]="i < 3">
-                  <span class="rank">{{ i + 1 }}.</span>
-                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
-                 <span class="name" [title]="t.alias">
-  {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
-</span>
-                  <span class="value lose-color">{{ (t.winRatio * 100) | number:'1.0-0' }}%</span>
-                </li>
-              }
-            </ul>
-          </div>
-
-          <div class="leaderboard-block">
-            <h4 class="board-title"><span aria-hidden="true">⚽</span> {{ i18n.pick('Do przodka', 'Goal Machines') }}</h4>
-            <div class="subtitle">{{ i18n.pick('Średnia Goli Strzelonych', 'Avg Goals Scored') }}</div>
-            <ul class="leaderboard-list">
-              @for (t of statsData()!.leaderboards.highestAvgScored; track t.teamId; let i = $index) {
-                <li>
-                  <span class="rank">{{ i + 1 }}.</span>
-                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
-                 <span class="name" [title]="t.alias">
-  {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
-</span>
-                  <span class="value">{{ t.avgScored | number:'1.1-1' }}</span>
-                </li>
-              }
-            </ul>
-          </div>
-
-          <div class="leaderboard-block">
-            <h4 class="board-title"><span aria-hidden="true">🥅</span> {{ i18n.pick('Do tyłka', 'Iron Defense') }}</h4>
-            <div class="subtitle">{{ i18n.pick('Średnia Goli Straconych (najniższa)', 'Lowest Avg Goals Conceded') }}</div>
-            <ul class="leaderboard-list">
-              @for (t of statsData()!.leaderboards.lowestAvgConceded; track t.teamId; let i = $index) {
-                <li>
-                  <span class="rank">{{ i + 1 }}.</span>
-                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
-                 <span class="name" [title]="t.alias">
-  {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
-</span>
-                  <span class="value">{{ t.avgConceded | number:'1.1-1' }}</span>
-                </li>
-              }
-            </ul>
-          </div>
-
-          <div class="leaderboard-block">
-            <h4 class="board-title"><span aria-hidden="true">🧤</span> {{ i18n.pick('Top ręczniki', 'Leaky Defense') }}</h4>
-            <div class="subtitle">{{ i18n.pick('Średnia Goli Straconych (najwyższa)', 'Highest Avg Goals Conceded') }}</div>
-            <ul class="leaderboard-list">
-              @for (t of statsData()!.leaderboards.highestAvgConceded; track t.teamId; let i = $index) {
-                <li>
-                  <span class="rank">{{ i + 1 }}.</span>
-                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
-                 <span class="name" [title]="t.alias">
-  {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
-</span>
-                  <span class="value">{{ t.avgConceded | number:'1.1-1' }}</span>
-                </li>
-              }
-            </ul>
-          </div>
-
-          <div class="leaderboard-block">
-            <h4 class="board-title"><span aria-hidden="true">🤝</span> {{ i18n.pick('Gramy na remis', 'Draw Specialists') }}</h4>
-            <div class="subtitle">{{ i18n.pick('Najwięcej Remisów', 'Most Draws') }}</div>
-            <ul class="leaderboard-list">
-              @for (t of statsData()!.leaderboards.mostDraws; track t.teamId; let i = $index) {
-                <li>
-                  <span class="rank">{{ i + 1 }}.</span>
-                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
-                 <span class="name" [title]="t.alias">
-  {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
-</span>
-                  <span class="value">{{ t.draws }}</span>
-                </li>
-              }
-            </ul>
-          </div>
-
-          <div class="leaderboard-block">
-            <h4 class="board-title"><span aria-hidden="true">❤️</span> {{ i18n.pick('Własne drużyny', 'Most Picked') }}</h4>
-            <div class="subtitle">{{ i18n.pick('Najczęściej wybierane zespoły', 'Most frequently picked teams') }}</div>
-            <ul class="leaderboard-list">
-              @for (t of statsData()!.leaderboards.mostPlayed; track t.teamId; let i = $index) {
-                <li>
-                  <span class="rank">{{ i + 1 }}.</span>
-                  <app-team-crest class="crest" [team]="t" [teamName]="t.alias" [size]="24" />
-                 <span class="name" [title]="t.alias">
-  {{ t.alias.length > 20 ? (t.alias | slice:0:20) + '...' : t.alias }} ({{ t.matches }})
-</span>
-                  <span class="value">{{ t.matches }}</span>
-                </li>
-              }
-            </ul>
-          </div>
-
+            </article>
+          }
         </div>
       </div>
     </div>

@@ -126,6 +126,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   private cupTieModalDismissed = false;
   private pendingAutoSwitchToBracket = false;
   private liveDrawCountdownTimer: ReturnType<typeof setInterval> | null = null;
+  readonly maxCommentLength = 100;
 
   seasonId = signal<string | null>(null);
   season = signal<any>(null);
@@ -136,7 +137,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
   tableData = signal<any[]>([]);
   leagueTeamAliases = signal<Record<string, string>>({});
 
-  activeTab = signal<'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones'>('all');
+  activeTab = signal<
+    'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones'
+  >('all');
   activeMatchweek = signal<number>(1);
   isReadOnly = signal<boolean>(false);
   liveError = signal<string | null>(null);
@@ -191,7 +194,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
   showCupChampionOverlay = signal(false);
   finishingCup = signal(false);
   scheduleWalkoverTarget = signal<
-    { kind: 'GROUP'; fixture: CupGroupFixtureDto } | { kind: 'BRACKET'; fixture: CupBracketFixtureDto } | null
+    | { kind: 'GROUP'; fixture: CupGroupFixtureDto }
+    | { kind: 'BRACKET'; fixture: CupBracketFixtureDto }
+    | null
   >(null);
   scheduleWalkoverWinnerSide = signal<'HOME' | 'AWAY'>('HOME');
   scheduleWalkoverReason = signal<CupWalkoverReason>('WALKOVER');
@@ -211,7 +216,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     () => this.liveCupBracket()?.championName || this.season()?.cupChampionName || null,
   );
   cupPlayerChampionAlias = computed(
-    () => this.liveCupBracket()?.cupPlayerChampionAlias || this.season()?.cupPlayerChampionAlias || null,
+    () =>
+      this.liveCupBracket()?.cupPlayerChampionAlias ||
+      this.season()?.cupPlayerChampionAlias ||
+      null,
   );
   isClubTeamsCup = computed(
     () => this.isCup() && this.season()?.cupConfig?.bracketMode === 'CLUB_TEAMS',
@@ -239,7 +247,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
     Boolean(
       this.liveCupBracket()?.hasBracket ||
       this.season()?.cupConfig?.cupBracketSlots?.length ||
-      (this.cupSchedule() && !this.cupSchedule()!.projected && (this.cupSchedule()!.bracketFixtures?.length ?? 0) > 0),
+      (this.cupSchedule() &&
+        !this.cupSchedule()!.projected &&
+        (this.cupSchedule()!.bracketFixtures?.length ?? 0) > 0),
     ),
   );
   isCup = computed(() => this.season()?.competitionType === 'CUP');
@@ -256,7 +266,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     return this.isCupDrawLocked() || this.isLiveDrawHoldActive();
   });
   hasPlayedCupActivity = computed(
-    () => this.matches().length > 0 || Boolean(this.season()?.hasPlayedMatches) || this.cupMaxPlayedSeq() > 0,
+    () =>
+      this.matches().length > 0 ||
+      Boolean(this.season()?.hasPlayedMatches) ||
+      this.cupMaxPlayedSeq() > 0,
   );
   finishedMatchesCount = computed(() => this.matches().filter((m) => m.finished).length);
   effectiveMatchFormat = computed<LeagueMatchFormat>(() => {
@@ -280,7 +293,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const ids: string[] = this.season()?.editorUserIds ?? [];
     if (ids.length === 0) return [];
     const candidates = this.editorCandidates();
-    return ids.map((id) => candidates.find((c) => c.id === id)?.name).filter((n): n is string => Boolean(n));
+    return ids
+      .map((id) => candidates.find((c) => c.id === id)?.name)
+      .filter((n): n is string => Boolean(n));
   });
 
   cupStructureLabel = computed(() => {
@@ -289,7 +304,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
       return this.i18n.pick('Faza grupowa + Drabinka pucharowa', 'Group Stage + Knockout Bracket');
     }
     if (stage === 'SWISS_PLUS_BRACKET') {
-      return this.i18n.pick('Faza ligowa (Swiss) + Drabinka pucharowa', 'League Phase (Swiss) + Knockout Bracket');
+      return this.i18n.pick(
+        'Faza ligowa (Swiss) + Drabinka pucharowa',
+        'League Phase (Swiss) + Knockout Bracket',
+      );
     }
     return this.i18n.pick('Tylko drabinka pucharowa', 'Knockout Bracket only');
   });
@@ -297,9 +315,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
   cupTieBreakerLabel = computed(() => {
     const tb = this.season()?.cupConfig?.groupTieBreaker;
     if (tb === 'FIFA_GD_FIRST') {
-      return this.i18n.pick('Bilans bramek (FIFA) przed meczami bezpośrednimi', 'Goal difference (FIFA) before H2H');
+      return this.i18n.pick(
+        'Bilans bramek (FIFA) przed meczami bezpośrednimi',
+        'Goal difference (FIFA) before H2H',
+      );
     }
-    return this.i18n.pick('Mecze bezpośrednie (UEFA H2H) przed bilansem bramek', 'Head-to-head (UEFA H2H) before goal difference');
+    return this.i18n.pick(
+      'Mecze bezpośrednie (UEFA H2H) przed bilansem bramek',
+      'Head-to-head (UEFA H2H) before goal difference',
+    );
   });
 
   tableSortMethodLabel = computed(() => {
@@ -540,17 +564,23 @@ export class SeasonComponent implements OnInit, OnDestroy {
         this.season.set(navSeason);
       }
       this.loadSeasonData(id);
-      this.adminService.getTeams().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((t) => this.allTeams.set(t));
+      this.adminService
+        .getTeams()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((t) => this.allTeams.set(t));
     }
   }
 
   ngOnDestroy() {
     this.liveSubscription?.unsubscribe();
     this.clearLiveDrawCompletionHold();
+    this.clearCommentHighlight();
+    this.clearCommentTooltip();
   }
 
   @HostListener('window:resize')
   onWindowResize() {
+    this.clearCommentTooltip();
     if (this.isCompactViewport() && this.activeTab() === 'all') {
       this.activeTab.set('matches');
     }
@@ -559,6 +589,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   @HostListener('document:click')
   onDocumentClick() {
     this.activeTooltip.set(null);
+    this.clearCommentTooltip();
     if (this.showSeasonActionsMenu()) {
       this.showSeasonActionsMenu.set(false);
     }
@@ -721,7 +752,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
         if (season) {
           this.season.set(season);
           if (season.competitionType === 'CUP') {
-            if (season.cupConfig?.drawStatus === 'PENDING' || season.cupConfig?.drawStatus === 'IN_PROGRESS') {
+            if (
+              season.cupConfig?.drawStatus === 'PENDING' ||
+              season.cupConfig?.drawStatus === 'IN_PROGRESS'
+            ) {
               this.hasAppliedInitialCupTab = true;
               this.activeTab.set('draw');
             }
@@ -881,7 +915,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
       });
   }
 
-  setActiveTab(tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones') {
+  setActiveTab(
+    tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones',
+  ) {
     if (
       tab === 'bracket' &&
       this.showCupGroupsTab() &&
@@ -1030,7 +1066,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.onCupBracketChanged();
     this.activeTab.set('bracket');
     this.toast.show(
-      this.i18n.pick('Rozstrzygnięto remis i wygenerowano drabinkę.', 'Tie resolved and bracket generated.'),
+      this.i18n.pick(
+        'Rozstrzygnięto remis i wygenerowano drabinkę.',
+        'Tie resolved and bracket generated.',
+      ),
     );
   }
 
@@ -1075,7 +1114,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
     navigator.clipboard.writeText(this.liveUrl()).then(() => {
       this.linkCopied.set(true);
       if (this.commonService.shouldShowCopyToast()) {
-        this.toast.show(this.i18n.pick('Skopiowano link do śledzenia na żywo', 'Live tracking link copied'));
+        this.toast.show(
+          this.i18n.pick('Skopiowano link do śledzenia na żywo', 'Live tracking link copied'),
+        );
       }
       setTimeout(() => this.linkCopied.set(false), 2000);
     });
@@ -1172,7 +1213,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
             `Poprzedni mecz w kolejce ${week} odbył się innego dnia. Czy przejść do kolejki ${week + 1}?`,
             `Previous match in matchweek ${week} was on a different day. Advance to matchweek ${week + 1}?`,
           ),
-          confirmText: this.i18n.pick(`Przejdź do ${week + 1}. kolejki`, `Go to matchweek ${week + 1}`),
+          confirmText: this.i18n.pick(
+            `Przejdź do ${week + 1}. kolejki`,
+            `Go to matchweek ${week + 1}`,
+          ),
           cancelText: this.i18n.pick(`Zostań w ${week}.`, `Stay in ${week}`),
         });
         if (moveNext) {
@@ -1186,7 +1230,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   playScheduleGroupFixture(gf: CupGroupFixtureDto) {
-    if (this.isCupDrawLocked() || !this.canEdit() || this.isSeasonFinished() || gf.status !== 'SCHEDULED') return;
+    if (
+      this.isCupDrawLocked() ||
+      !this.canEdit() ||
+      this.isSeasonFinished() ||
+      gf.status !== 'SCHEDULED'
+    )
+      return;
     if (
       this.isClubTeamsCup() &&
       this.nextScheduleFixtureKey() !== gf.fixtureId &&
@@ -1198,7 +1248,14 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   playScheduleBracketFixture(bf: CupBracketFixtureDto) {
-    if (this.isCupDrawLocked() || !this.canEdit() || this.isSeasonFinished() || bf.projected || bf.status !== 'SCHEDULED') return;
+    if (
+      this.isCupDrawLocked() ||
+      !this.canEdit() ||
+      this.isSeasonFinished() ||
+      bf.projected ||
+      bf.status !== 'SCHEDULED'
+    )
+      return;
     if (!bf.homeEntryId || !bf.awayEntryId) return;
     if (
       this.isClubTeamsCup() &&
@@ -1316,9 +1373,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     if (tieId) {
       const targetLeg = ctx.legNumber ?? 1;
       return (
-        unfinished.find(
-          (m) => m.cupTieId === tieId && (m.legNumber ?? 1) === targetLeg,
-        ) ?? null
+        unfinished.find((m) => m.cupTieId === tieId && (m.legNumber ?? 1) === targetLeg) ?? null
       );
     }
     return null;
@@ -1332,7 +1387,11 @@ export class SeasonComponent implements OnInit, OnDestroy {
     const tieId = bf.tieId || bf.slotId;
     if (!tieId) return null;
     const leg = bf.legNumber ?? 1;
-    return this.matches().find((m) => !m.finished && m.cupTieId === tieId && (m.legNumber ?? 1) === leg) ?? null;
+    return (
+      this.matches().find(
+        (m) => !m.finished && m.cupTieId === tieId && (m.legNumber ?? 1) === leg,
+      ) ?? null
+    );
   }
 
   resolveScheduleEntryName(entry?: CupScheduleEntryDto | null): string {
@@ -1456,12 +1515,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
             this.submittingScheduleWalkover.set(false);
             this.closeScheduleWalkoverModal();
             this.onCupBracketChanged();
-            this.toast.show(this.i18n.pick('Zapisano wynik techniczny 3:0.', 'Technical 3:0 result saved.'));
+            this.toast.show(
+              this.i18n.pick('Zapisano wynik techniczny 3:0.', 'Technical 3:0 result saved.'),
+            );
           },
           error: (err) => {
             this.submittingScheduleWalkover.set(false);
             this.toast.show(
-              err?.error?.message || this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
+              err?.error?.message ||
+                this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
               'error',
             );
           },
@@ -1475,12 +1537,15 @@ export class SeasonComponent implements OnInit, OnDestroy {
             this.submittingScheduleWalkover.set(false);
             this.closeScheduleWalkoverModal();
             this.onCupBracketChanged();
-            this.toast.show(this.i18n.pick('Zapisano wynik techniczny 3:0.', 'Technical 3:0 result saved.'));
+            this.toast.show(
+              this.i18n.pick('Zapisano wynik techniczny 3:0.', 'Technical 3:0 result saved.'),
+            );
           },
           error: (err) => {
             this.submittingScheduleWalkover.set(false);
             this.toast.show(
-              err?.error?.message || this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
+              err?.error?.message ||
+                this.i18n.pick('Nie udało się zapisać walkowera.', 'Failed to save walkover.'),
               'error',
             );
           },
@@ -1513,7 +1578,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
         },
         error: (err) =>
           this.toast.show(
-            err?.error?.message || this.i18n.pick('Nie udało się cofnąć walkowera.', 'Failed to undo walkover.'),
+            err?.error?.message ||
+              this.i18n.pick('Nie udało się cofnąć walkowera.', 'Failed to undo walkover.'),
             'error',
           ),
       });
@@ -1543,7 +1609,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
         },
         error: (err) =>
           this.toast.show(
-            err?.error?.message || this.i18n.pick('Nie udało się cofnąć walkowera.', 'Failed to undo walkover.'),
+            err?.error?.message ||
+              this.i18n.pick('Nie udało się cofnąć walkowera.', 'Failed to undo walkover.'),
             'error',
           ),
       });
@@ -1693,7 +1760,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   async confirmAndFinishCup() {
     const currentSeason = this.season() as Season | null;
-    if (!currentSeason?.id || this.finishingCup() || !this.canManage() || this.isSeasonFinished()) return;
+    if (!currentSeason?.id || this.finishingCup() || !this.canManage() || this.isSeasonFinished())
+      return;
 
     const ok = await this.confirmDialog.confirm({
       title: this.i18n.pick('Zakończyć puchar?', 'Finish cup?'),
@@ -1724,7 +1792,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.finishingCup.set(false);
           this.toast.show(
-            err?.error?.message || this.i18n.pick('Nie udało się zakończyć pucharu.', 'Failed to finish cup.'),
+            err?.error?.message ||
+              this.i18n.pick('Nie udało się zakończyć pucharu.', 'Failed to finish cup.'),
             'error',
           );
         },
@@ -1757,10 +1826,10 @@ export class SeasonComponent implements OnInit, OnDestroy {
       list.map((m) =>
         m.id === evt.matchId
           ? {
-            ...m,
-            homeSide: { ...m.homeSide, goals: evt.homeGoals },
-            awaySide: { ...m.awaySide, goals: evt.awayGoals },
-          }
+              ...m,
+              homeSide: { ...m.homeSide, goals: evt.homeGoals },
+              awaySide: { ...m.awaySide, goals: evt.awayGoals },
+            }
           : m,
       ),
     );
@@ -1805,7 +1874,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
         },
         error: (err) =>
           this.toast.show(
-            err?.error?.message || this.i18n.pick('Nie udało się usunąć meczu.', 'Failed to delete match.'),
+            err?.error?.message ||
+              this.i18n.pick('Nie udało się usunąć meczu.', 'Failed to delete match.'),
             'error',
           ),
       });
@@ -1813,20 +1883,25 @@ export class SeasonComponent implements OnInit, OnDestroy {
 
   submitModalComment() {
     const match = this.viewingMatch();
-    const text = this.modalCommentText().trim();
+    const text = this.modalCommentText().trim().slice(0, this.maxCommentLength);
     if (!this.canComment() || !match?.id || !text) return;
 
+    const payload = `${this.formatCommentTimestamp()} ${text}`;
+
     this.matchService
-      .addComment(match.id, text)
+      .addComment(match.id, payload)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {
-          const comments = updated.comments || [...(match.comments || []), text];
+          const comments = updated.comments || [...(match.comments || []), payload];
           this.viewingMatch.set({ ...match, comments });
           this.matches.update((list) =>
             list.map((m) => (m.id === match.id ? { ...m, comments } : m)),
           );
           this.modalCommentText.set('');
+          if (comments.length > 0) {
+            this.focusNewestComment(comments.length - 1);
+          }
         },
         error: (err) =>
           this.toast.show(
@@ -1836,16 +1911,182 @@ export class SeasonComponent implements OnInit, OnDestroy {
       });
   }
 
+  private formatCommentTimestamp(): string {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const date = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${String(now.getFullYear()).slice(-2)}`;
+    const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    return `${date} ${time}`;
+  }
+
+  parseMatchComment(raw: string): { dateTime: string | null; author: string | null; text: string } {
+    const value = (raw ?? '').trim();
+
+    const fullBracket = value.match(
+      /^(\d{2}\.\d{2}\.\d{2}\s+\d{2}:\d{2})\s+\[([^\]]+)\]:\s*([\s\S]*)$/,
+    );
+    if (fullBracket) {
+      return {
+        dateTime: fullBracket[1],
+        author: fullBracket[2].trim() || null,
+        text: fullBracket[3],
+      };
+    }
+
+    const legacyDouble = value.match(
+      /^([^:\n]{1,40}):\s+(\d{2}\.\d{2}\.\d{2}\s+\d{2}:\d{2})\s+\[[^\]]+\]:\s*([\s\S]*)$/,
+    );
+    if (legacyDouble) {
+      return {
+        dateTime: legacyDouble[2],
+        author: legacyDouble[1].trim() || null,
+        text: legacyDouble[3],
+      };
+    }
+
+    const authorAndDate = value.match(
+      /^([^:\n]{1,40}):\s+(\d{2}\.\d{2}\.\d{2}\s+\d{2}:\d{2})\s+([\s\S]*)$/,
+    );
+    if (authorAndDate) {
+      return {
+        dateTime: authorAndDate[2],
+        author: authorAndDate[1].trim() || null,
+        text: authorAndDate[3],
+      };
+    }
+
+    const bracketOnly = value.match(/^\[([^\]]+)\]:\s*([\s\S]*)$/);
+    if (bracketOnly) {
+      return { dateTime: null, author: bracketOnly[1].trim() || null, text: bracketOnly[2] };
+    }
+
+    const authorOnly = value.match(/^([^:\n]{1,40}):\s+([\s\S]*)$/);
+    if (authorOnly) {
+      return { dateTime: null, author: authorOnly[1].trim() || null, text: authorOnly[2] };
+    }
+
+    return { dateTime: null, author: null, text: value };
+  }
+
+  private focusNewestComment(commentId: number) {
+    this.clearCommentTooltip();
+    this.clearCommentHighlight();
+    this.highlightedCommentId.set(commentId);
+    setTimeout(() => {
+      const listEl = this.commentsListEl()?.nativeElement;
+      if (!listEl) return;
+      listEl.scrollTo({ top: 0, behavior: 'smooth' });
+      const newestItem = listEl.querySelector('.commentary-item') as HTMLElement | null;
+      newestItem?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 0);
+    this.commentHighlightTimer = setTimeout(() => {
+      this.highlightedCommentId.set(null);
+    }, 1400);
+  }
+
+  private clearCommentHighlight() {
+    if (this.commentHighlightTimer) {
+      clearTimeout(this.commentHighlightTimer);
+      this.commentHighlightTimer = undefined;
+    }
+    this.highlightedCommentId.set(null);
+  }
+
+  private isDesktopCommentsLayout(): boolean {
+    return typeof window !== 'undefined' && window.matchMedia('(min-width: 641px)').matches;
+  }
+
+  onCommentPointerEnter(event: PointerEvent, item: { id: number; dateTime: string | null }) {
+    if (this.isDesktopCommentsLayout() || event.pointerType !== 'mouse' || !item.dateTime) return;
+    if (this.activeCommentTooltip()?.pinned) return;
+    this.showCommentTooltip(event.currentTarget as HTMLElement, item.id, item.dateTime, false);
+  }
+
+  onCommentPointerLeave(event: PointerEvent) {
+    if (this.isDesktopCommentsLayout() || event.pointerType !== 'mouse') return;
+    if (!this.activeCommentTooltip()?.pinned) {
+      this.clearCommentTooltip();
+    }
+  }
+
+  onCommentClick(event: MouseEvent, item: { id: number; dateTime: string | null }) {
+    if (this.isDesktopCommentsLayout()) return;
+    event.stopPropagation();
+    if (!item.dateTime) {
+      this.clearCommentTooltip();
+      return;
+    }
+    const current = this.activeCommentTooltip();
+    if (current?.id === item.id && current.pinned) {
+      this.clearCommentTooltip();
+      return;
+    }
+    this.showCommentTooltip(event.currentTarget as HTMLElement, item.id, item.dateTime, true);
+  }
+
+  private showCommentTooltip(itemEl: HTMLElement, id: number, dateTime: string, pinned: boolean) {
+    const hostEl = this.commentsHostEl()?.nativeElement;
+    if (!hostEl) return;
+
+    const hostRect = hostEl.getBoundingClientRect();
+    const itemRect = itemEl.getBoundingClientRect();
+    const listRect = this.commentsListEl()?.nativeElement.getBoundingClientRect();
+    const modalBodyRect = hostEl.closest('.spoda-modal-body')?.getBoundingClientRect();
+    const visibleTop = listRect ? listRect.top : (modalBodyRect ? modalBodyRect.top : 0);
+
+    const below = itemRect.top - visibleTop < 32;
+    const top = below
+      ? itemRect.bottom - hostRect.top + 4
+      : itemRect.top - hostRect.top - 4;
+    const maxLeft = Math.max(0, hostRect.width - 120);
+    const left = Math.min(Math.max(0, itemRect.left - hostRect.left), maxLeft);
+
+    this.activeCommentTooltip.set({ id, dateTime, top, left, below, pinned });
+  }
+
+  clearCommentTooltip() {
+    if (this.activeCommentTooltip()) {
+      this.activeCommentTooltip.set(null);
+    }
+  }
+
+  commentsHostEl = viewChild<ElementRef<HTMLElement>>('commentsHostEl');
+  commentsListEl = viewChild<ElementRef<HTMLUListElement>>('commentsListEl');
+  highlightedCommentId = signal<number | null>(null);
+  activeCommentTooltip = signal<{
+    id: number;
+    dateTime: string;
+    top: number;
+    left: number;
+    below: boolean;
+    pinned: boolean;
+  } | null>(null);
+  private commentHighlightTimer?: ReturnType<typeof setTimeout>;
+
+  parsedMatchComments = computed(() => {
+    const comments: string[] = this.viewingMatch()?.comments ?? [];
+    return [...comments].reverse().map((raw, idx) => ({
+      id: comments.length - 1 - idx,
+      ...this.parseMatchComment(raw),
+    }));
+  });
+
   openPlayerProfile(playerId: string) {
     if (this.isReadOnly() || !playerId) return;
     this.selectedProfilePlayerId.set(playerId);
   }
 
   viewMatchDetails(match: any) {
+    this.clearCommentHighlight();
+    this.clearCommentTooltip();
+    this.modalCommentText.set('');
     this.viewingMatch.set(match);
   }
 
   closeMatchDetails() {
+    this.clearCommentHighlight();
+    this.clearCommentTooltip();
+    this.modalCommentText.set('');
     this.viewingMatch.set(null);
   }
 
@@ -1903,13 +2144,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
         : this.i18n.pick('Usuwanie sezonu', 'Delete season'),
       message: isCup
         ? this.i18n.pick(
-          `Czy na pewno chcesz usunąć puchar "${s.name}"? (Dozwolone tylko bez rozegranych meczów i walkowerów).`,
-          `Are you sure you want to delete cup "${s.name}"? (Only allowed when no matches or walkovers exist).`,
-        )
+            `Czy na pewno chcesz usunąć puchar "${s.name}"? (Dozwolone tylko bez rozegranych meczów i walkowerów).`,
+            `Are you sure you want to delete cup "${s.name}"? (Only allowed when no matches or walkovers exist).`,
+          )
         : this.i18n.pick(
-          `Czy na pewno chcesz usunąć sezon "${s.name}"? (Dozwolone tylko bez rozegranych meczów).`,
-          `Are you sure you want to delete season "${s.name}"? (Only allowed when no matches were played).`,
-        ),
+            `Czy na pewno chcesz usunąć sezon "${s.name}"? (Dozwolone tylko bez rozegranych meczów).`,
+            `Are you sure you want to delete season "${s.name}"? (Only allowed when no matches were played).`,
+          ),
       confirmText: isCup
         ? this.i18n.pick('Usuń puchar', 'Delete cup')
         : this.i18n.pick('Usuń sezon', 'Delete season'),
@@ -1940,9 +2181,9 @@ export class SeasonComponent implements OnInit, OnDestroy {
           this.deletingSeason.set(false);
           this.toast.show(
             err?.error?.message ||
-            (isCup
-              ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
-              : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
+              (isCup
+                ? this.i18n.pick('Nie można usunąć pucharu.', 'Cannot delete cup.')
+                : this.i18n.pick('Nie można usunąć sezonu.', 'Cannot delete season.')),
             'error',
           );
         },

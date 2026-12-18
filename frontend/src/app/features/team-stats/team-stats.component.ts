@@ -1,61 +1,215 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Input,
   OnChanges,
+  OnDestroy,
   SimpleChanges,
+  ViewChild,
+  ViewEncapsulation,
+  computed,
   effect,
   inject,
   signal,
-  AfterViewInit,
-  ViewChild,
-  ElementRef,
-  OnDestroy,
-  ViewEncapsulation,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule, DecimalPipe } from '@angular/common';
-import { TeamStatsResponse, TeamStatsService } from '../../core/services/team-stats.service';
+import { Router } from '@angular/router';
+import * as L from 'leaflet';
+import {
+  TeamStatEntry,
+  TeamStatsResponse,
+  TeamStatsService,
+} from '../../core/services/team-stats.service';
 import { CommonService } from '../../core/services/common.service';
+import { I18nService } from '../../core/services/i18n.service';
 import { SpodaLoaderComponent } from '../../shared/components/spoda-loader/spoda-loader.component';
 import { TeamCrestComponent } from '../../shared/components/team-crest/team-crest.component';
+import {
+  SpodaIconComponent,
+  SpodaIconName,
+  SpodaIconTone,
+} from '../../shared/components/spoda-icon/spoda-icon.component';
 import { buildTeamShieldSvgHtml } from '../../shared/components/team-shield/team-shield-svg.util';
-import { I18nService } from '../../core/services/i18n.service';
-import * as L from 'leaflet';
-import { Router } from '@angular/router';
+
+export type TeamLeaderboardKey =
+  | 'highestWinRatio'
+  | 'lowestWinRatio'
+  | 'highestAvgScored'
+  | 'lowestAvgConceded'
+  | 'highestAvgConceded'
+  | 'mostDraws'
+  | 'mostPlayed';
+
+export interface TeamLeaderboardCard {
+  key: TeamLeaderboardKey;
+  icon: SpodaIconName;
+  tone: SpodaIconTone;
+  title: string;
+  subtitle: string;
+  featured: boolean;
+  highlightTopThree: boolean;
+  valueVariant: 'win' | 'lose' | 'default';
+  visibleEntries: TeamStatEntry[];
+  totalCount: number;
+  expanded: boolean;
+  hasMore: boolean;
+  hiddenCount: number;
+}
+
+const DEFAULT_VISIBLE_ROWS = 10;
+const MIN_QUALIFIED_MATCHES = 5;
 
 @Component({
   selector: 'app-team-stats',
   standalone: true,
-  imports: [CommonModule, SpodaLoaderComponent, TeamCrestComponent],
-  providers: [DecimalPipe],
+  imports: [SpodaLoaderComponent, TeamCrestComponent, SpodaIconComponent],
   templateUrl: './team-stats.component.html',
   styleUrls: ['../../../../node_modules/leaflet/dist/leaflet.css', './team-stats.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
+export class TeamStatsComponent implements OnChanges, OnDestroy {
   @Input() leagueId?: string | null;
   @Input() seasonId?: string | null;
   @Input() seasonCode?: string | null;
-  @Input() refreshTrigger: number = 0;
+  @Input() refreshTrigger = 0;
 
-  @ViewChild('mapContainer', { static: false }) mapContainer!: ElementRef;
+  @ViewChild('mapContainer', { static: false }) mapContainer?: ElementRef<HTMLElement>;
 
-  private destroyRef = inject(DestroyRef);
-  private teamStatsService = inject(TeamStatsService);
-  private router = inject(Router);
-  public commonService = inject(CommonService);
-  public i18n = inject(I18nService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly teamStatsService = inject(TeamStatsService);
+  private readonly router = inject(Router);
+  public readonly commonService = inject(CommonService);
+  public readonly i18n = inject(I18nService);
 
   get isReadOnlyMode(): boolean {
     return this.router.url.includes('/live/');
   }
-  isLoading = signal(false);
-  statsData = signal<TeamStatsResponse | null>(null);
+
+  readonly isLoading = signal(false);
+  readonly statsData = signal<TeamStatsResponse | null>(null);
+  private readonly expandedBoards = signal<Partial<Record<TeamLeaderboardKey, boolean>>>({});
+
+  readonly minMatchesThreshold = computed<number>(() => {
+    const mostPlayed = this.statsData()?.leaderboards?.mostPlayed ?? [];
+    const maxMatches = mostPlayed.reduce((max, item) => Math.max(max, item.matches), 0);
+    return maxMatches < MIN_QUALIFIED_MATCHES ? 0 : MIN_QUALIFIED_MATCHES;
+  });
+
+  readonly leaderboardCards = computed<TeamLeaderboardCard[]>(() => {
+    const lb = this.statsData()?.leaderboards;
+    if (!lb) return [];
+
+    const expandedMap = this.expandedBoards();
+    const specs: Array<{
+      key: TeamLeaderboardKey;
+      icon: SpodaIconName;
+      tone: SpodaIconTone;
+      title: string;
+      subtitle: string;
+      featured?: boolean;
+      highlightTopThree?: boolean;
+      valueVariant?: 'win' | 'lose' | 'default';
+      entries: TeamStatEntry[];
+    }> = [
+      {
+        key: 'highestWinRatio',
+        icon: 'trophy',
+        tone: 'gold',
+        title: this.i18n.pick('KS Wygrywy', 'Win Leaders'),
+        subtitle: this.i18n.pick('Najwyższy % wygranych', 'Highest win %'),
+        highlightTopThree: true,
+        valueVariant: 'win',
+        entries: lb.highestWinRatio ?? [],
+      },
+      {
+        key: 'lowestWinRatio',
+        icon: 'alert',
+        tone: 'red',
+        title: this.i18n.pick('KS Przegrywy', 'Strugglers'),
+        subtitle: this.i18n.pick('Najniższy % wygranych', 'Lowest win %'),
+        highlightTopThree: true,
+        valueVariant: 'lose',
+        entries: lb.lowestWinRatio ?? [],
+      },
+      {
+        key: 'highestAvgScored',
+        icon: 'football',
+        tone: 'green',
+        title: this.i18n.pick('Do przodka', 'Goal Machines'),
+        subtitle: this.i18n.pick('Średnia goli strzelonych', 'Avg goals scored'),
+        entries: lb.highestAvgScored ?? [],
+      },
+      {
+        key: 'lowestAvgConceded',
+        icon: 'shield',
+        tone: 'teal',
+        title: this.i18n.pick('Mur obronny', 'Iron Defense'),
+        subtitle: this.i18n.pick('Najmniej traconych goli (śr.)', 'Lowest avg goals conceded'),
+        entries: lb.lowestAvgConceded ?? [],
+      },
+      {
+        key: 'highestAvgConceded',
+        icon: 'flame',
+        tone: 'orange',
+        title: this.i18n.pick('Top ręczniki', 'Leaky Defense'),
+        subtitle: this.i18n.pick('Najwięcej traconych goli (śr.)', 'Highest avg goals conceded'),
+        entries: lb.highestAvgConceded ?? [],
+      },
+      {
+        key: 'mostDraws',
+        icon: 'handshake',
+        tone: 'blue',
+        title: this.i18n.pick('Gramy na remis', 'Draw Specialists'),
+        subtitle: this.i18n.pick('Najwięcej remisów (% meczów)', 'Most draws (% of matches)'),
+        entries: lb.mostDraws ?? [],
+      },
+      {
+        key: 'mostPlayed',
+        icon: 'star',
+        tone: 'gold',
+        title: this.i18n.pick('Ulubione kluby', 'Most Picked'),
+        subtitle: this.i18n.pick('Najczęściej wybierane drużyny', 'Most frequently picked teams'),
+        featured: true,
+        entries: lb.mostPlayed ?? [],
+      },
+    ];
+
+    return specs.map((spec) => {
+      const expanded = Boolean(expandedMap[spec.key]);
+      const limit = spec.featured ? 12 : DEFAULT_VISIBLE_ROWS;
+      const totalCount = spec.entries.length;
+      const visibleEntries = expanded ? spec.entries : spec.entries.slice(0, limit);
+      return {
+        key: spec.key,
+        icon: spec.icon,
+        tone: spec.tone,
+        title: spec.title,
+        subtitle: spec.subtitle,
+        featured: Boolean(spec.featured),
+        highlightTopThree: Boolean(spec.highlightTopThree),
+        valueVariant: spec.valueVariant ?? 'default',
+        visibleEntries,
+        totalCount,
+        expanded,
+        hasMore: totalCount > limit,
+        hiddenCount: Math.max(0, totalCount - limit),
+      };
+    });
+  });
 
   private map: L.Map | null = null;
+  private tileLayer: L.TileLayer | null = null;
+  private markersLayer: L.LayerGroup | null = null;
+  private lastMarkersSignature = '';
+
+  private mapInitTimer: ReturnType<typeof setTimeout> | null = null;
+  private mapResizeTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private pendingVisibilityRefresh = false;
+
   private readonly visibilityHandler = () => {
     if (document.visibilityState === 'visible' && this.pendingVisibilityRefresh) {
       this.pendingVisibilityRefresh = false;
@@ -65,17 +219,28 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
 
   constructor() {
     document.addEventListener('visibilitychange', this.visibilityHandler);
+
     effect(() => {
+      const stats = this.statsData();
       this.commonService.useTeamShield();
-      if (this.statsData()) {
-        setTimeout(() => this.initMap(), 0);
+      this.i18n.lang();
+
+      if (this.mapInitTimer) clearTimeout(this.mapInitTimer);
+      if (stats?.mapPoints?.length) {
+        this.mapInitTimer = setTimeout(() => this.syncMap(), 0);
+      } else {
+        this.destroyMap();
       }
     });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    const contextChanged = Boolean(changes['leagueId'] || changes['seasonId'] || changes['seasonCode']);
+    const contextChanged = Boolean(
+      changes['leagueId'] || changes['seasonId'] || changes['seasonCode'],
+    );
     if (contextChanged) {
+      this.expandedBoards.set({});
+      this.lastMarkersSignature = '';
       this.loadStats();
       return;
     }
@@ -92,21 +257,15 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
     }
   }
 
-  ngAfterViewInit() {
-    // Inicjalizacja następuje w callbacku gdy załadujemy dane i zniknie loader
-  }
-
-  ngOnDestroy() {
+  ngOnDestroy(): void {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    if (this.mapInitTimer) clearTimeout(this.mapInitTimer);
+    if (this.mapResizeTimer) clearTimeout(this.mapResizeTimer);
     document.removeEventListener('visibilitychange', this.visibilityHandler);
-    if (this.map) {
-      this.map.off();
-      this.map.remove();
-      this.map = null;
-    }
+    this.destroyMap();
   }
 
-  loadStats() {
+  loadStats(): void {
     if (!this.leagueId) return;
     if (this.isReadOnlyMode && !this.seasonCode) return;
     if (!this.statsData()) {
@@ -125,8 +284,54 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
       });
   }
 
+  toggleBoardExpanded(key: TeamLeaderboardKey): void {
+    this.expandedBoards.update((current) => ({
+      ...current,
+      [key]: !current[key],
+    }));
+  }
+
+  formatCardValue(key: TeamLeaderboardKey, entry: TeamStatEntry): string {
+    switch (key) {
+      case 'highestWinRatio':
+      case 'lowestWinRatio':
+        return `${Math.round((entry.winRatio ?? 0) * 100)}%`;
+      case 'highestAvgScored':
+        return (entry.avgScored ?? 0).toFixed(1);
+      case 'lowestAvgConceded':
+      case 'highestAvgConceded':
+        return (entry.avgConceded ?? 0).toFixed(1);
+      case 'mostDraws': {
+        const pct = entry.matches > 0 ? Math.round((entry.draws / entry.matches) * 100) : 0;
+        return `${entry.draws} (${pct}%)`;
+      }
+      case 'mostPlayed':
+        return `${entry.matches}`;
+    }
+  }
+
   getTeamCrest(assetId: number, logoUrl?: string | null): string {
     return this.commonService.getTeamCrestUrl(assetId, logoUrl);
+  }
+
+  private destroyMap(): void {
+    if (this.map) {
+      this.map.off();
+      this.map.remove();
+      this.map = null;
+    }
+    this.tileLayer = null;
+    this.markersLayer = null;
+    this.lastMarkersSignature = '';
+  }
+
+  private syncMapTileLayer(): void {
+    if (!this.map || this.tileLayer) return;
+
+    this.tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(this.map);
   }
 
   private escapeHtml(value: unknown): string {
@@ -138,117 +343,143 @@ export class TeamStatsComponent implements OnChanges, AfterViewInit, OnDestroy {
       .replace(/'/g, '&#39;');
   }
 
-  private initMap(): void {
+  private syncMap(): void {
     const mapElement = this.mapContainer?.nativeElement;
-    if (!mapElement) return;
-
-    if (this.map) {
-      this.map.off();
-      this.map.remove();
-      this.map = null;
+    const stats = this.statsData();
+    if (!mapElement || !stats?.mapPoints?.length) {
+      this.destroyMap();
+      return;
     }
 
-    this.map = L.map(mapElement, {
-      zoomControl: true,
-      attributionControl: true,
-    }).setView([52.0693, 19.4803], 6);
+    const isNewInstance = !this.map || this.map.getContainer() !== mapElement;
+    if (isNewInstance) {
+      this.destroyMap();
+      this.map = L.map(mapElement, {
+        zoomControl: true,
+        attributionControl: true,
+      }).setView([52.0693, 19.4803], 5);
+      this.markersLayer = L.layerGroup().addTo(this.map);
+    }
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(this.map);
+    this.syncMapTileLayer();
 
-    const stats = this.statsData();
+    const useShieldPref = this.commonService.useTeamShield();
+    const lang = this.i18n.lang();
+    const statsByTeamId = new Map<string, TeamStatEntry>(
+      (stats.leaderboards?.mostPlayed ?? []).map((t) => [t.teamId, t]),
+    );
 
-    if (stats?.mapPoints && stats.leaderboards) {
-      const markers: L.Marker[] = [];
+    const signature = [
+      lang,
+      useShieldPref ? '1' : '0',
+      stats.mapPoints
+        .map((p) => {
+          const st = statsByTeamId.get(p.teamId);
+          return `${p.teamId}:${p.lat}:${p.lng}:${st?.matches ?? 0}:${st?.wins ?? 0}:${st?.draws ?? 0}`;
+        })
+        .join('|'),
+    ].join('#');
 
-      const allAvailableStats = [
-        ...stats.leaderboards.mostPlayed,
-        ...stats.leaderboards.highestWinRatio,
-        ...stats.leaderboards.lowestWinRatio,
-        ...stats.leaderboards.highestAvgScored,
-        ...stats.leaderboards.highestAvgConceded,
-        ...stats.leaderboards.lowestAvgConceded,
-        ...stats.leaderboards.mostDraws,
-      ];
+    if (!isNewInstance && signature === this.lastMarkersSignature) {
+      return;
+    }
+    this.lastMarkersSignature = signature;
 
-      stats.mapPoints.forEach((point) => {
-        if (point.lat && point.lng) {
-          const lat = typeof point.lat === 'string' ? parseFloat(point.lat) : point.lat;
-          const lng = typeof point.lng === 'string' ? parseFloat(point.lng) : point.lng;
+    this.markersLayer?.clearLayers();
+    const markers: L.Marker[] = [];
 
-          if (!isNaN(lat) && !isNaN(lng)) {
-            const teamStats = allAvailableStats.find((t) => t.teamId === point.teamId);
-            const matches = teamStats ? teamStats.matches : 0;
+    const matchesLbl = this.escapeHtml(this.i18n.pick('Mecze:', 'Matches:'));
+    const wrpLbl = this.escapeHtml(this.i18n.pick('W/R/P:', 'W/D/L:'));
+    const goalsLbl = this.escapeHtml(this.i18n.pick('Bramki (śr.):', 'Goals (avg):'));
 
-            const wRatio =
-              teamStats && matches > 0 ? Math.round((teamStats.wins / matches) * 100) : 0;
-            const dRatio =
-              teamStats && matches > 0 ? Math.round((teamStats.draws / matches) * 100) : 0;
-            const lRatio =
-              teamStats && matches > 0 ? Math.round((teamStats.losses / matches) * 100) : 0;
+    for (const point of stats.mapPoints) {
+      if (point.lat == null || point.lng == null) continue;
+      const lat = Number(point.lat);
+      const lng = Number(point.lng);
+      if (Number.isNaN(lat) || Number.isNaN(lng)) continue;
 
-            const scored = teamStats ? teamStats.avgScored.toFixed(1) : '0.0';
-            const conceded = teamStats ? teamStats.avgConceded.toFixed(1) : '0.0';
+      const teamStats = statsByTeamId.get(point.teamId);
+      const matches = teamStats?.matches ?? 0;
+      const wRatio = teamStats && matches > 0 ? Math.round((teamStats.wins / matches) * 100) : 0;
+      const dRatio = teamStats && matches > 0 ? Math.round((teamStats.draws / matches) * 100) : 0;
+      const lRatio = teamStats && matches > 0 ? Math.round((teamStats.losses / matches) * 100) : 0;
+      const scored = teamStats ? teamStats.avgScored.toFixed(1) : '0.0';
+      const conceded = teamStats ? teamStats.avgConceded.toFixed(1) : '0.0';
 
-            const safeAlias = this.escapeHtml(point.alias);
-            const useShield = this.commonService.useTeamShield() && Boolean(point.shield);
-            const markerGraphicHtml = useShield
-              ? buildTeamShieldSvgHtml(point.shield!, point.alias, 24, `map-${point.teamId}`)
-              : `<img src="${this.escapeHtml(this.getTeamCrest(point.assetId, point.logoUrl))}" style="width: 30px; height: 30px; object-fit: contain;">`;
+      const safeAlias = this.escapeHtml(point.alias);
+      const initials = this.escapeHtml((point.alias || '?').trim().slice(0, 2).toUpperCase());
+      const fallbackGraphic = point.shield
+        ? buildTeamShieldSvgHtml(point.shield, point.alias, 22, `map-${point.teamId}`)
+        : `<span class="map-club-initials">${initials}</span>`;
 
-            const customIcon = L.divIcon({
-              className: 'custom-leaflet-marker',
-              html: `
-                <div style="
-                  background-color: var(--surface-bg, #f1f5f9);
-                  width: 38px;
-                  height: 38px;
-                  border-radius: 50%;
-                  display: flex;
-                  justify-content: center;
-                  align-items: center;
-                  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-                ">
-                  ${markerGraphicHtml}
-                </div>
-              `,
-              iconSize: [38, 38],
-              iconAnchor: [19, 19],
-              popupAnchor: [0, -19],
-            });
+      const useShield = useShieldPref && Boolean(point.shield);
+      const crestUrl = this.getTeamCrest(point.assetId, point.logoUrl);
+      const markerGraphicHtml =
+        useShield || !crestUrl
+          ? fallbackGraphic
+          : `<img class="map-club-img" src="${this.escapeHtml(crestUrl)}" alt="" loading="lazy" decoding="async"><span class="map-club-fallback" style="display:none;">${fallbackGraphic}</span>`;
 
-            const marker = L.marker([lat, lng], { icon: customIcon }).bindTooltip(
-              `
-                <div style="text-align: center; min-width: 150px;">
-                  <div style="font-weight: 800; font-size: 1rem; color: var(--primary-brown, #2A398D); border-bottom: 1px dashed #cbd5e1; padding-bottom: 6px; margin-bottom: 6px;">
-                    ${safeAlias}
-                  </div>
-                  <div style="font-size: 0.85rem; color: var(--text-dark, #0f172a); line-height: 1.6; text-align: left;">
-                    Mecze: <b style="float: right;">${matches}</b><br>
-                    W/R/P: <b style="float: right;">
-                      <span style="color: #3CAC3B;">${wRatio}%</span> /
-                      <span style="color: #64748b;">${dRatio}%</span> /
-                      <span style="color: #ef4444;">${lRatio}%</span>
-                    </b><br>
-                    Bramki (śr): <b style="float: right;"><span style="color: #0284c7;">${scored}</span> : <span style="color: #b45309;">${conceded}</span></b>
-                  </div>
-                </div>
-              `,
-              { direction: 'top', offset: [0, -20], className: 'custom-map-tooltip' },
-            );
-
-            markers.push(marker);
-            marker.addTo(this.map!);
-          }
-        }
+      const customIcon = L.divIcon({
+        className: 'custom-leaflet-marker',
+        html: `<div class="map-club-pin">${markerGraphicHtml}</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+        popupAnchor: [0, -17],
       });
 
-      if (markers.length > 0) {
-        const group = L.featureGroup(markers);
-        this.map.fitBounds(group.getBounds(), { padding: [20, 20] });
+      const marker = L.marker([lat, lng], {
+        icon: customIcon,
+        zIndexOffset: matches,
+      }).bindTooltip(
+        `
+          <div class="map-tooltip-card">
+            <div class="map-tooltip-title">${safeAlias}</div>
+            <div class="map-tooltip-row"><span>${matchesLbl}</span><b>${matches}</b></div>
+            <div class="map-tooltip-row">
+              <span>${wrpLbl}</span>
+              <b>
+                <span class="t-win">${wRatio}%</span> /
+                <span class="t-draw">${dRatio}%</span> /
+                <span class="t-loss">${lRatio}%</span>
+              </b>
+            </div>
+            <div class="map-tooltip-row">
+              <span>${goalsLbl}</span>
+              <b><span class="t-gf">${scored}</span> : <span class="t-ga">${conceded}</span></b>
+            </div>
+          </div>
+        `,
+        { direction: 'top', offset: [0, -18], className: 'custom-map-tooltip' },
+      );
+
+      if (!useShield && crestUrl) {
+        marker.on('add', () => {
+          const el = marker.getElement();
+          const img = el?.querySelector<HTMLImageElement>('img.map-club-img');
+          const fallback = el?.querySelector<HTMLElement>('.map-club-fallback');
+          if (img && fallback) {
+            img.addEventListener(
+              'error',
+              () => {
+                img.style.display = 'none';
+                fallback.style.display = 'flex';
+              },
+              { once: true },
+            );
+          }
+        });
       }
+
+      markers.push(marker);
+      marker.addTo(this.markersLayer!);
     }
+
+    if (markers.length > 0 && isNewInstance) {
+      const group = L.featureGroup(markers);
+      this.map!.fitBounds(group.getBounds(), { padding: [24, 24] });
+    }
+
+    if (this.mapResizeTimer) clearTimeout(this.mapResizeTimer);
+    this.mapResizeTimer = setTimeout(() => this.map?.invalidateSize(), 150);
   }
 }

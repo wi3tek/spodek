@@ -1,5 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { CommonService } from '../../../core/services/common.service';
 import { getNationalTeamFlagAssetId, TeamShieldStyle } from '../../../core/models/team.model';
 import { TeamShieldComponent } from '../team-shield/team-shield.component';
@@ -8,7 +7,12 @@ import { extractTeamShield } from '../team-shield/team-shield-svg.util';
 @Component({
   selector: 'app-team-crest',
   standalone: true,
-  imports: [CommonModule, TeamShieldComponent],
+  imports: [TeamShieldComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[style.width.px]': 'size()',
+    '[style.height.px]': 'size()',
+  },
   template: `
     @if (shouldShowShield()) {
       @let s = resolvedShield()!;
@@ -35,9 +39,10 @@ import { extractTeamShield } from '../team-shield/team-shield-svg.util';
         [src]="primaryCrestUrl()"
         (error)="onImageError($event)"
         [alt]="resolvedAlt()"
-        [style.width.px]="size()"
-        [style.height.px]="size()"
-        class="crest-fallback-img"
+        loading="lazy"
+        decoding="async"
+        class="crest-img"
+        [class.crest-img--flag]="isFlag()"
       />
     }
   `,
@@ -51,9 +56,34 @@ import { extractTeamShield } from '../team-shield/team-shield-svg.util';
         line-height: 0;
       }
 
-      .crest-fallback-img {
+      .crest-img {
         display: block;
+        width: 100%;
+        height: 100%;
         object-fit: contain;
+        filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16));
+      }
+
+      :host-context(body.theme-dark) .crest-img:not(.crest-img--flag) {
+        filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.24))
+          drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+      }
+
+      .crest-img--flag {
+        width: 100%;
+        height: auto;
+        max-height: 100%;
+        border-radius: 3px;
+        filter: none;
+        box-shadow:
+          0 0 0 1px rgba(15, 23, 42, 0.14),
+          0 1px 3px rgba(0, 0, 0, 0.16);
+      }
+
+      :host-context(body.theme-dark) .crest-img--flag {
+        box-shadow:
+          0 0 0 1px rgba(255, 255, 255, 0.16),
+          0 2px 5px rgba(0, 0, 0, 0.42);
       }
     `,
   ],
@@ -104,6 +134,13 @@ export class TeamCrestComponent {
       if (flagFallback) return flagFallback;
     }
     return this.commonService.getTeamCrestUrl(asset, logo);
+  });
+
+  isFlag = computed<boolean>(() => {
+    const t = this.team();
+    if (t && (t.type === 1 || t.type === 3)) return true;
+    const url = this.primaryCrestUrl().toLowerCase();
+    return url.includes('flagcdn.com') || url.includes('/flags/');
   });
 
   onImageError(event: Event): void {

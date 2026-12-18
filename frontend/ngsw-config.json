@@ -3,7 +3,7 @@
   "index": "/index.html",
   "appData": {
     "version": "4.2.18",
-    "changelog": "Ręczne wydanie produkcyjne "
+    "changelog": "Ręczne wydanie produkcyjne"
   },
   "assetGroups": [
     {
@@ -23,7 +23,7 @@
     {
       "name": "assets",
       "installMode": "lazy",
-      "updateMode": "prefetch",
+      "updateMode": "lazy",
       "resources": {
         "files": [
           "/**/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"
