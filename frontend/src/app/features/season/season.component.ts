@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
@@ -71,6 +72,7 @@ import { SeasonFormModalComponent } from '../../shared/components/season-form-mo
 @Component({
   selector: 'app-season',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     CommonModule,
     FormsModule,
@@ -159,6 +161,30 @@ export class SeasonComponent implements OnInit, OnDestroy {
     }
     return map;
   });
+  playersAliasMap = computed(
+    () => new Map<string, string>(this.allPlayers().map((p) => [p.id, p.alias])),
+  );
+  liveMatchesByGroupFixtureId = computed(() => {
+    const map = new Map<string, any>();
+    for (const m of this.matches()) {
+      if (!m.finished && m.cupFixtureId && !map.has(m.cupFixtureId)) {
+        map.set(m.cupFixtureId, m);
+      }
+    }
+    return map;
+  });
+  liveMatchesByBracketKey = computed(() => {
+    const map = new Map<string, any>();
+    for (const m of this.matches()) {
+      if (!m.finished && m.cupTieId) {
+        const key = `${m.cupTieId}:${m.legNumber ?? 1}`;
+        if (!map.has(key)) {
+          map.set(key, m);
+        }
+      }
+    }
+    return map;
+  });
   tablePanel = viewChild(SeasonTablePanelComponent);
   seasonTabsBar = viewChild<ElementRef<HTMLElement>>('seasonTabsBar');
   tabsCanScrollLeft = signal(false);
@@ -181,6 +207,8 @@ export class SeasonComponent implements OnInit, OnDestroy {
   showSeasonDetailsModal = signal(false);
   showSeasonActionsMenu = signal(false);
   editorCandidates = signal<EditorCandidate[]>([]);
+  private loadedEditorCandidatesLeagueId: string | null = null;
+  private editorCandidatesLoading = false;
   showCupEditModal = signal(false);
   showSeasonEditModal = signal(false);
   deletingSeason = signal(false);
@@ -538,6 +566,13 @@ export class SeasonComponent implements OnInit, OnDestroy {
         onCleanup(() => ro.disconnect());
       }
     });
+
+    effect(() => {
+      const s = this.season();
+      if (!this.isReadOnly() && this.canManage() && (s?.editorUserIds?.length ?? 0) > 0) {
+        this.ensureEditorCandidatesLoaded();
+      }
+    });
   }
 
   ngOnInit() {
@@ -565,7 +600,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       }
       this.loadSeasonData(id);
       this.adminService
-        .getTeams()
+        .getTeams(true)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((t) => this.allTeams.set(t));
     }
@@ -697,7 +732,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     this.cupTieModalDismissed = false;
     this.showAllAdvancedStats.set(false);
     this.seasonService
-      .getPermissions(id)
+      .getPermissions(id, true)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((p) => this.permissions.set(p));
 
@@ -706,35 +741,26 @@ export class SeasonComponent implements OnInit, OnDestroy {
       if (!leagueId || loadedLeagueMetaId === leagueId) return;
       loadedLeagueMetaId = leagueId;
       this.leagueService
-        .getLeagueById(leagueId)
+        .getLeagueById(leagueId, true)
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((l) => {
-          this.league.set(l);
-          if (l.canManage) {
-            this.seasonService
-              .getEditorCandidates(leagueId)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe((list) => {
-                this.editorCandidates.set(list.filter((u) => u.id !== l.ownerId));
-              });
-          }
-        });
+        .subscribe((l) => this.league.set(l));
       this.adminService
-        .getPlayers(leagueId)
+        .getPlayers(leagueId, true)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((p) => this.allPlayers.set(p));
       this.leagueService
-        .getLeagueTeamAliases(leagueId)
+        .getLeagueTeamAliases(leagueId, true)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe((map) => this.leagueTeamAliases.set(map || {}));
     };
 
     const navSeason = this.season();
-    if (navSeason?.id === id && navSeason?.leagueId) {
-      loadLeagueMeta(navSeason.leagueId);
+    const hasPrefetchedSeason = Boolean(navSeason?.id === id && navSeason?.leagueId);
+    if (hasPrefetchedSeason) {
+      loadLeagueMeta(navSeason!.leagueId);
     }
 
-    let seasonDone = Boolean(navSeason?.id === id);
+    let seasonDone = hasPrefetchedSeason;
     let dataDone = false;
     const tryFinishLoading = () => {
       if (seasonDone && dataDone) {
@@ -743,7 +769,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
     };
 
     this.seasonService
-      .getSeasonById(id)
+      .getSeasonById(id, hasPrefetchedSeason)
       .pipe(
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyRef),
@@ -1380,25 +1406,21 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   findLiveMatchForGroupFixture(fixtureId: string): any | null {
-    return this.matches().find((m) => !m.finished && m.cupFixtureId === fixtureId) ?? null;
+    return this.liveMatchesByGroupFixtureId().get(fixtureId) ?? null;
   }
 
   findLiveMatchForBracketFixture(bf: CupBracketFixtureDto): any | null {
     const tieId = bf.tieId || bf.slotId;
     if (!tieId) return null;
     const leg = bf.legNumber ?? 1;
-    return (
-      this.matches().find(
-        (m) => !m.finished && m.cupTieId === tieId && (m.legNumber ?? 1) === leg,
-      ) ?? null
-    );
+    return this.liveMatchesByBracketKey().get(`${tieId}:${leg}`) ?? null;
   }
 
   resolveScheduleEntryName(entry?: CupScheduleEntryDto | null): string {
     if (!entry) return this.i18n.pick('Oczekuje (TBD)', 'TBD');
     if (entry.displayName?.trim()) return entry.displayName;
     if (entry.playerIds?.length) {
-      const map = new Map(this.allPlayers().map((p) => [p.id, p.alias]));
+      const map = this.playersAliasMap();
       const names = entry.playerIds.map((id) => map.get(id)).filter(Boolean);
       if (names.length > 0) return names.join(' / ');
     }
@@ -1694,22 +1716,12 @@ export class SeasonComponent implements OnInit, OnDestroy {
         this.refreshCupBracket(sid, true);
       }
     }
-    const leagueId = this.league()?.id;
-    if (leagueId) {
+    const currentLeague = this.league();
+    if (currentLeague?.id && currentLeague.maxMatchesPerDay && currentLeague.maxMatchesPerDay > 0) {
       this.leagueService
-        .getLeagueById(leagueId)
+        .getLeagueById(currentLeague.id, true)
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((l) => {
-          this.league.set(l);
-          if (l.canManage) {
-            this.seasonService
-              .getEditorCandidates(leagueId)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe((list) => {
-                this.editorCandidates.set(list.filter((u) => u.id !== l.ownerId));
-              });
-          }
-        });
+        .subscribe((l) => this.league.set(l));
     }
     this.statsRefreshTrigger.update((v) => v + 1);
   }
@@ -2104,11 +2116,44 @@ export class SeasonComponent implements OnInit, OnDestroy {
   openEditCompetition() {
     const current = this.season() as Season | null;
     if (!current || !this.canManage()) return;
+    this.ensureEditorCandidatesLoaded();
     if (this.isCup()) {
       this.showCupEditModal.set(true);
       return;
     }
     this.showSeasonEditModal.set(true);
+  }
+
+  openSeasonDetailsModal() {
+    this.ensureEditorCandidatesLoaded();
+    this.showSeasonDetailsModal.set(true);
+  }
+
+  private ensureEditorCandidatesLoaded() {
+    if (this.isReadOnly() || !this.canManage()) return;
+    const leagueId = this.season()?.leagueId || this.league()?.id;
+    if (
+      !leagueId ||
+      this.loadedEditorCandidatesLeagueId === leagueId ||
+      this.editorCandidatesLoading
+    ) {
+      return;
+    }
+    this.editorCandidatesLoading = true;
+    this.seasonService
+      .getEditorCandidates(leagueId, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (list) => {
+          const ownerId = this.league()?.ownerId;
+          this.editorCandidates.set(ownerId ? list.filter((u) => u.id !== ownerId) : list);
+          this.loadedEditorCandidatesLeagueId = leagueId;
+          this.editorCandidatesLoading = false;
+        },
+        error: () => {
+          this.editorCandidatesLoading = false;
+        },
+      });
   }
 
   closeEditSeasonModal() {

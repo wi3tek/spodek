@@ -75,9 +75,10 @@ export class SeasonService {
     );
   }
 
-  getSeasonById(id: string): Observable<Season> {
+  getSeasonById(id: string, skipLoading = false): Observable<Season> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
     return this.dedupeGet(`seasons:id:${id}`, () =>
-      this.http.get<Season>(`${this.apiUrl}/${id}`),
+      this.http.get<Season>(`${this.apiUrl}/${id}`, { context }),
     );
   }
 
@@ -109,13 +110,17 @@ export class SeasonService {
     return this.http.get<SeasonTableEntry[]>(`${this.apiUrl}/${seasonId}/table`, { context });
   }
 
-  getPermissions(seasonId: string): Observable<SeasonPermissions> {
-    return this.http.get<SeasonPermissions>(`${this.apiUrl}/${seasonId}/permissions`);
+  getPermissions(seasonId: string, skipLoading = false): Observable<SeasonPermissions> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+    return this.dedupeGet(`seasons:permissions:${seasonId}`, () =>
+      this.http.get<SeasonPermissions>(`${this.apiUrl}/${seasonId}/permissions`, { context }),
+    );
   }
 
-  getEditorCandidates(leagueId: string): Observable<EditorCandidate[]> {
+  getEditorCandidates(leagueId: string, skipLoading = false): Observable<EditorCandidate[]> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
     return this.dedupeGet(`seasons:candidates:${leagueId}`, () =>
-      this.http.get<EditorCandidate[]>(`${this.apiUrl}/league/${leagueId}/editor-candidates`),
+      this.http.get<EditorCandidate[]>(`${this.apiUrl}/league/${leagueId}/editor-candidates`, { context }),
     );
   }
   getCupStandings(
@@ -143,12 +148,16 @@ export class SeasonService {
 
   getCupBracket(seasonId: string, skipLoading = false): Observable<CupBracketResponse> {
     const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
-    return this.http.get<CupBracketResponse>(`${this.apiUrl}/${seasonId}/cup-bracket`, { context });
+    return this.dedupeGet(`seasons:cup-bracket:${seasonId}`, () =>
+      this.http.get<CupBracketResponse>(`${this.apiUrl}/${seasonId}/cup-bracket`, { context }),
+    );
   }
 
   getCupSchedule(seasonId: string, skipLoading = false): Observable<CupScheduleResponse> {
     const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
-    return this.http.get<CupScheduleResponse>(`${this.apiUrl}/${seasonId}/cup-schedule`, { context });
+    return this.dedupeGet(`seasons:cup-schedule:${seasonId}`, () =>
+      this.http.get<CupScheduleResponse>(`${this.apiUrl}/${seasonId}/cup-schedule`, { context }),
+    );
   }
 
   generateCupBracketView(

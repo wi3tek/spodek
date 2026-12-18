@@ -2,6 +2,8 @@ package pl.backend.spodek.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import pl.backend.spodek.config.LimitsProperties;
 import pl.backend.spodek.dto.MatchDTO;
@@ -57,6 +59,7 @@ public class MatchService {
     private final CupBracketService cupBracketService;
     private final CupScheduleService cupScheduleService;
     private final CacheEvictionService cacheEvictionService;
+    private final CacheManager cacheManager;
 
     private static final long RECENT_MILESTONE_TTL_MINUTES = 5;
     private final Cache<String, List<MilestoneEventDto>> recentSeasonMilestones = Caffeine.newBuilder()
@@ -106,6 +109,7 @@ public class MatchService {
 
         if (cacheEvictionService != null) {
             cacheEvictionService.evictForMatchChange(leagueId, savedMatch.getSeasonId(), extractMatchPlayerIds(savedMatch));
+            cacheEvictionService.evictLeagueMatchNumbers(leagueId);
         }
         liveEventPublisher.publishEvent(match.getSeasonId(), match.getLeagueId());
         notifyMatchParticipants(savedMatch, leagueId);
@@ -632,6 +636,7 @@ public class MatchService {
         return new MatchSaveResult(updatedMatch, detectedMilestones);
     }
 
+    @Cacheable(value = "matchesBySeason", key = "#seasonId")
     public List<MatchDTO> getMatchesBySeason(String seasonId) {
         List<Match> matches = matchRepository.findBySeasonIdOrderByCreatedAtDesc(seasonId);
         if (matches.isEmpty()) {
@@ -642,11 +647,26 @@ public class MatchService {
         Map<String, Team> teamMap = adminService.getTeamsMap();
         Map<String, Player> playerMap = adminService.getPlayersMapForLeague(leagueId);
         Map<String, String> leagueAliases = leagueTeamAliasService.getAliasMap(leagueId);
-        Map<String, Integer> leagueMatchNumbers = buildLeagueMatchNumberMap(leagueId);
+        Map<String, Integer> leagueMatchNumbers = getOrBuildLeagueMatchNumberMap(leagueId);
 
         return matches.stream()
                 .map(m -> matchMapper.toDto(m, teamMap, playerMap, leagueAliases, leagueMatchNumbers))
                 .toList();
+    }
+
+    private Map<String, Integer> getOrBuildLeagueMatchNumberMap(String leagueId) {
+        if (leagueId == null || leagueId.isBlank()) {
+            return Map.of();
+        }
+        if (cacheManager != null) {
+            org.springframework.cache.Cache cache = cacheManager.getCache("leagueMatchNumbers");
+            if (cache != null) {
+                @SuppressWarnings("unchecked")
+                Map<String, Integer> cached = cache.get(leagueId, () -> buildLeagueMatchNumberMap(leagueId));
+                return cached != null ? cached : Map.of();
+            }
+        }
+        return buildLeagueMatchNumberMap(leagueId);
     }
 
     private Map<String, Integer> buildLeagueMatchNumberMap(String leagueId) {
@@ -782,6 +802,7 @@ public class MatchService {
 
         if (cacheEvictionService != null) {
             cacheEvictionService.evictForMatchChange(leagueId, seasonId, extractMatchPlayerIds(existingMatch));
+            cacheEvictionService.evictLeagueMatchNumbers(leagueId);
         }
         liveEventPublisher.publishEvent(existingMatch.getSeasonId(), existingMatch.getLeagueId());
     }
@@ -890,6 +911,7 @@ public class MatchService {
         existingMatch.getComments().add(commentText.trim());
         Match saved = matchRepository.save(existingMatch);
         if (cacheEvictionService != null) {
+            cacheEvictionService.evictMatchesBySeason(saved.getSeasonId());
             cacheEvictionService.evictLiveResponseBySeasonId(saved.getSeasonId());
         }
         liveEventPublisher.publishEvent(saved.getSeasonId(), saved.getLeagueId());

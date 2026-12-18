@@ -35,6 +35,8 @@ public class CacheEvictionService {
             "seasonByCode",
             "leagueIdBySeason",
             "seasonTable",
+            "matchesBySeason",
+            "leagueMatchNumbers",
             "liveResponse",
             "stats",
             "teamStats",
@@ -89,12 +91,14 @@ public class CacheEvictionService {
             evictKey("seasonById", seasonId);
             evictKey("leagueIdBySeason", seasonId);
             evictKey("seasonTable", seasonId);
+            evictKey("matchesBySeason", seasonId);
         }
         if (seasonCode != null && !seasonCode.isBlank()) {
             evictKey("seasonByCode", seasonCode);
             evictKey("liveResponse", seasonCode);
         }
         if (leagueId != null && !leagueId.isBlank()) {
+            evictKey("leagueMatchNumbers", leagueId);
             evictLeagueAggregates(leagueId);
             evictPlayerCareerStatsForLeagueIfCached(leagueId);
         }
@@ -146,6 +150,7 @@ public class CacheEvictionService {
         for (String sId : affectedSeasonIds) {
             if (sId != null && !sId.isBlank()) {
                 evictKey("seasonTable", sId);
+                evictKey("matchesBySeason", sId);
                 evictLiveResponseBySeasonId(sId);
             }
         }
@@ -179,7 +184,31 @@ public class CacheEvictionService {
         for (String seasonId : mongoTemplate.findDistinct(teamMatchQuery, "seasonId", Match.class, String.class)) {
             if (seasonId != null && !seasonId.isBlank()) {
                 evictKey("seasonTable", seasonId);
+                evictKey("matchesBySeason", seasonId);
                 evictLiveResponseBySeasonId(seasonId);
+            }
+        }
+    }
+
+    public void evictMatchesBySeason(String seasonId) {
+        if (seasonId != null && !seasonId.isBlank()) {
+            evictKey("matchesBySeason", seasonId);
+        }
+    }
+
+    public void evictLeagueMatchNumbers(String leagueId) {
+        if (leagueId != null && !leagueId.isBlank()) {
+            evictKey("leagueMatchNumbers", leagueId);
+        }
+    }
+
+    public void evictMatchesByLeague(String leagueId) {
+        if (leagueId == null || leagueId.isBlank()) {
+            return;
+        }
+        for (Season s : seasonRepository.findByLeagueId(leagueId)) {
+            if (s.getId() != null) {
+                evictKey("matchesBySeason", s.getId());
             }
         }
     }
@@ -201,6 +230,7 @@ public class CacheEvictionService {
         if (seasonId != null && !seasonId.isBlank()) {
             evictKey("seasonById", seasonId);
             evictKey("seasonTable", seasonId);
+            evictKey("matchesBySeason", seasonId);
         }
         String resolvedCode = seasonCode;
         if ((resolvedCode == null || resolvedCode.isBlank()) && seasonId != null && !seasonId.isBlank()) {
@@ -232,6 +262,7 @@ public class CacheEvictionService {
         for (Season s : seasonRepository.findByLeagueId(leagueId)) {
             if (s.getId() != null) {
                 evictKey("seasonTable", s.getId());
+                evictKey("matchesBySeason", s.getId());
             }
             if (s.getLiveCode() != null && !s.getLiveCode().isBlank()) {
                 evictKey("liveResponse", s.getLiveCode());

@@ -24,6 +24,8 @@ public class CacheConfig {
                 buildCache("seasonById", 30, TimeUnit.MINUTES, 500),
                 buildCache("seasonByCode", 30, TimeUnit.MINUTES, 500),
                 buildCache("seasonTable", 30, TimeUnit.MINUTES, 500),
+                buildCache("matchesBySeason", 30, TimeUnit.MINUTES, 500),
+                buildCache("leagueMatchNumbers", 30, TimeUnit.MINUTES, 300),
                 buildCache("liveResponse", 30, TimeUnit.MINUTES, 200),
                 buildCache("stats", 30, TimeUnit.MINUTES, 500),
                 buildCache("teamStats", 30, TimeUnit.MINUTES, 500),

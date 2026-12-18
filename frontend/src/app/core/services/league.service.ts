@@ -70,9 +70,10 @@ export class LeagueService {
     return this.http.delete<void>(`${this.apiUrl}/${leagueId}`);
   }
 
-  getLeagueById(leagueId: string): Observable<League> {
+  getLeagueById(leagueId: string, skipLoading = false): Observable<League> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
     return this.dedupeGet(`leagues:id:${leagueId}`, () =>
-      this.http.get<League>(`${this.apiUrl}/${leagueId}`),
+      this.http.get<League>(`${this.apiUrl}/${leagueId}`, { context }),
     );
   }
 
@@ -173,8 +174,11 @@ export class LeagueService {
     return this.http.delete<string[]>(`${this.apiUrl}/${leagueId}/watch`);
   }
 
-  getLeagueTeamAliases(leagueId: string): Observable<Record<string, string>> {
-    return this.http.get<Record<string, string>>(`${this.apiUrl}/${leagueId}/team-aliases`);
+  getLeagueTeamAliases(leagueId: string, skipLoading = false): Observable<Record<string, string>> {
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+    return this.dedupeGet(`leagues:team-aliases:${leagueId}`, () =>
+      this.http.get<Record<string, string>>(`${this.apiUrl}/${leagueId}/team-aliases`, { context }),
+    );
   }
 
   setLeagueTeamAlias(

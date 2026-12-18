@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import {
   MyPlayer,
@@ -7,8 +7,9 @@ import {
   Player,
   SelfPlayerUpsertRequest,
 } from '../models/player.model';
-import { Observable, shareReplay, tap } from 'rxjs';
+import { Observable, finalize, shareReplay, tap } from 'rxjs';
 import { CommonService, PlayerAvatarShape, normalizePlayerAvatarShape } from './common.service';
+import { SKIP_LOADING } from '../interceptors/loading.interceptor';
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
@@ -20,6 +21,7 @@ export class AdminService {
   players = signal<Player[]>([]);
   teams = signal<any[]>([]);
   private teamsCache$?: Observable<any[]>;
+  private inFlightPlayers = new Map<string, Observable<Player[]>>();
 
   // --- GRACZE ---
   loadPlayers(leagueId?: string) {
@@ -40,11 +42,22 @@ export class AdminService {
       .pipe(tap(() => this.loadPlayers(player.leagueId ?? undefined)));
   }
 
-  getPlayers(leagueId?: string): Observable<Player[]> {
+  getPlayers(leagueId?: string, skipLoading = false): Observable<Player[]> {
+    const key = leagueId ?? '__ALL__';
+    const existing = this.inFlightPlayers.get(key);
+    if (existing) {
+      return existing;
+    }
     const url = leagueId
       ? `${this.playersUrl}?leagueId=${encodeURIComponent(leagueId)}`
       : this.playersUrl;
-    return this.http.get<Player[]>(url);
+    const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+    const request$ = this.http.get<Player[]>(url, { context }).pipe(
+      finalize(() => this.inFlightPlayers.delete(key)),
+      shareReplay(1),
+    );
+    this.inFlightPlayers.set(key, request$);
+    return request$;
   }
 
   deletePlayer(id: string): Observable<void> {
@@ -88,9 +101,10 @@ export class AdminService {
     );
   }
 
-  getTeams(): Observable<any[]> {
+  getTeams(skipLoading = false): Observable<any[]> {
     if (!this.teamsCache$) {
-      this.teamsCache$ = this.http.get<any[]>(this.teamsUrl).pipe(
+      const context = skipLoading ? new HttpContext().set(SKIP_LOADING, true) : undefined;
+      this.teamsCache$ = this.http.get<any[]>(this.teamsUrl, { context }).pipe(
         tap((data) => this.teams.set(data)),
         shareReplay({ bufferSize: 1, refCount: false }),
       );

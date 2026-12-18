@@ -454,6 +454,8 @@ public class AccountService {
                 "seasonByCode",
                 "leagueIdBySeason",
                 "seasonTable",
+                "matchesBySeason",
+                "leagueMatchNumbers",
                 "liveResponse",
                 "stats",
                 "teamStats",

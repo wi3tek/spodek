@@ -64,6 +64,9 @@ export class CupBracketPanelComponent {
   goToGroupsOut = output<void>();
 
   private fetchedBracket = signal<CupBracketResponse | null>(null);
+  private lastSeasonId: string | null = null;
+  private lastRefreshTrigger = 0;
+  private lastLiveBracket: CupBracketResponse | null = null;
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
   generating = signal<boolean>(false);
@@ -93,12 +96,7 @@ export class CupBracketPanelComponent {
   showManualPairingEditor = signal<boolean>(false);
   manualPairs = signal<{ home: string; away: string }[]>([]);
 
-  bracket = computed<CupBracketResponse | null>(() => {
-    if (this.isReadOnly() && this.liveBracket()) {
-      return this.liveBracket();
-    }
-    return this.fetchedBracket();
-  });
+  bracket = computed<CupBracketResponse | null>(() => this.fetchedBracket() ?? this.liveBracket());
 
   canManageBracket = computed(
     () => !this.isReadOnly() && this.canEdit() && !this.isSeasonFinished(),
@@ -352,15 +350,34 @@ export class CupBracketPanelComponent {
       const readOnly = this.isReadOnly();
       const liveCode = this.season()?.liveCode;
       const incomingLive = this.liveBracket();
-      this.refreshTrigger();
+      const trigger = this.refreshTrigger();
 
       if (!sid) return;
+
+      const seasonChanged = sid !== this.lastSeasonId;
+      const liveChanged = incomingLive !== this.lastLiveBracket;
+      const triggerChanged = trigger !== this.lastRefreshTrigger;
+
+      this.lastSeasonId = sid;
+      this.lastLiveBracket = incomingLive;
+      this.lastRefreshTrigger = trigger;
+
+      if (seasonChanged || (liveChanged && incomingLive !== null)) {
+        this.fetchedBracket.set(null);
+      }
+
       if (readOnly && incomingLive) {
         this.error.set(null);
         this.loading.set(false);
         return;
       }
       if (readOnly && !liveCode) return;
+
+      if (!readOnly && incomingLive !== null && (!triggerChanged || liveChanged)) {
+        this.error.set(null);
+        this.loading.set(false);
+        return;
+      }
 
       this.fetchBracket(sid, readOnly, liveCode ?? null);
     });

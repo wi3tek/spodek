@@ -23,6 +23,7 @@ public class LeagueTeamAliasService {
     private final LeagueTeamAliasRepository aliasRepository;
     private final TeamRepository teamRepository;
     private final LeagueAccessService accessService;
+    private final CacheEvictionService cacheEvictionService;
 
     @Cacheable(value = "leagueTeamAliases", key = "#leagueId")
     public Map<String, String> getAliasMap(String leagueId) {
@@ -62,6 +63,9 @@ public class LeagueTeamAliasService {
             aliasRepository.save(entity);
         }
 
+        if (cacheEvictionService != null) {
+            cacheEvictionService.evictMatchesByLeague(leagueId);
+        }
         return reloadMapFresh(leagueId);
     }
 
