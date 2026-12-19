@@ -35,11 +35,19 @@ import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/
 import { CupTieResolutionModalComponent } from './cup-tie-resolution-modal.component';
 
 export type CupBracketTreeLayout = 'SYMMETRIC' | 'CLASSIC';
+type BracketViewport = 'mobile' | 'tablet' | 'desktop';
 
 export interface SymmetricBracketView {
   leftRounds: CupBracketRoundDto[];
   finalRound: CupBracketRoundDto;
   rightRounds: CupBracketRoundDto[];
+}
+
+function detectViewport(): BracketViewport {
+  if (typeof window === 'undefined') return 'desktop';
+  if (window.innerWidth < 640) return 'mobile';
+  if (window.innerWidth < 1100) return 'tablet';
+  return 'desktop';
 }
 
 @Component({
@@ -91,14 +99,13 @@ export class CupBracketPanelComponent {
   generating = signal<boolean>(false);
   submittingAction = signal<boolean>(false);
 
-  /** Mobile i tablet (< 1024px) domyślnie korzystają z nawigacji runda po rundzie */
-  isCompactViewport = signal<boolean>(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
+  viewport = signal<BracketViewport>(detectViewport());
 
-  /** 'ALL' = pełne drzewko na desktopie; konkretna nazwa rundy = widok jednej rundy */
-  selectedRoundFilter = signal<string>('ALL');
+  /** null = auto (desktop/tablet -> całe drzewko, mobile -> aktywna runda); 'ALL' = drzewko; nazwa rundy = widok 1 rundy */
+  selectedRoundFilter = signal<string | null>(null);
 
-  /** Układ drzewka na desktopie: symetryczny (lewa + prawa -> Finał) lub klasyczny (od lewej do prawej) */
-  treeLayout = signal<CupBracketTreeLayout>('SYMMETRIC');
+  /** null = auto (desktop -> SYMMETRIC, tablet/mobile -> CLASSIC) */
+  treeLayoutOverride = signal<CupBracketTreeLayout | null>(null);
 
   /** Tryb zamiany par w drabince (kliknij bok A -> kliknij bok B) */
   swapSource = signal<{ slotId: string; side: 'HOME' | 'AWAY'; label: string } | null>(null);
@@ -123,14 +130,12 @@ export class CupBracketPanelComponent {
     () => this.fetchedBracket() ?? this.liveBracket(),
   );
 
-  /** Aktywny tryb podglądu (prognoza / szkielet w trakcie fazy grupowej przed wygenerowaniem drabinki) */
   isPreviewActive = computed<boolean>(() => {
     const real = this.realBracket();
     if (real?.hasBracket) return false;
     return this.previewMode() || Boolean(this.projectedSchedule()?.projected);
   });
 
-  /** Czy prognoza ma już przypisane zespoły/graczy z aktualnych tabel */
   hasProjectedParticipants = computed<boolean>(() => {
     const sched = this.projectedSchedule();
     return Boolean(
@@ -177,7 +182,6 @@ export class CupBracketPanelComponent {
     () => this.rounds().find((r) => r.round === 'THIRD_PLACE') ?? null,
   );
 
-  /** Symetryczny widok działa, gdy mamy min. 2 rundy, Finał = 1 slot, a wcześniejsze rundy są parzyste */
   canUseSymmetricLayout = computed<boolean>(() => {
     const main = this.mainTreeRounds();
     if (main.length < 2) return false;
@@ -186,14 +190,16 @@ export class CupBracketPanelComponent {
     return main.slice(0, -1).every((r) => r.slots.length >= 2 && r.slots.length % 2 === 0);
   });
 
-  effectiveTreeLayout = computed<CupBracketTreeLayout>(() =>
-    this.canUseSymmetricLayout() ? this.treeLayout() : 'CLASSIC',
-  );
+  effectiveTreeLayout = computed<CupBracketTreeLayout>(() => {
+    if (!this.canUseSymmetricLayout()) return 'CLASSIC';
+    const override = this.treeLayoutOverride();
+    if (override) return override;
+    return this.viewport() === 'desktop' ? 'SYMMETRIC' : 'CLASSIC';
+  });
 
-  /** Czy drzewko jest duże (1/8 lub 1/16) — służy do lekkiego zagęszczenia kart w widoku symetrycznym */
-  isDenseSymmetricTree = computed<boolean>(() => {
+  isDenseTree = computed<boolean>(() => {
     const main = this.mainTreeRounds();
-    return main.length >= 4;
+    return main.length >= 4 || this.viewport() !== 'desktop';
   });
 
   symmetricBracket = computed<SymmetricBracketView | null>(() => {
@@ -208,7 +214,6 @@ export class CupBracketPanelComponent {
       return { ...r, slots: sorted.slice(0, half) };
     });
 
-    // Prawa strona od centrum na zewnątrz (np. Półfinał -> Ćwierćfinał -> 1/8)
     const rightRounds: CupBracketRoundDto[] = [...outerRounds].reverse().map((r) => {
       const sorted = [...r.slots].sort((a, b) => a.slotIndex - b.slotIndex);
       const half = sorted.length / 2;
@@ -218,7 +223,6 @@ export class CupBracketPanelComponent {
     return { leftRounds, finalRound, rightRounds };
   });
 
-  /** Domyślna aktywna runda dla widoku kompaktowego (mobile / tablet) */
   defaultActiveRound = computed<string | null>(() => {
     const all = this.rounds();
     if (all.length === 0) return null;
@@ -244,17 +248,14 @@ export class CupBracketPanelComponent {
     if (all.length === 0) return 'ALL';
     const raw = this.selectedRoundFilter();
 
-    if (!this.isCompactViewport()) {
-      if (raw === 'ALL' || all.some((r) => r.round === raw)) {
-        return raw;
-      }
-      return 'ALL';
-    }
+    if (raw === 'ALL') return 'ALL';
+    if (raw && all.some((r) => r.round === raw)) return raw;
 
-    if (raw !== 'ALL' && all.some((r) => r.round === raw)) {
-      return raw;
+    // Domyślnie: na desktopie i tablecie całe drzewko, na telefonie aktywna runda
+    if (this.viewport() === 'mobile') {
+      return this.defaultActiveRound() || all[0].round;
     }
-    return this.defaultActiveRound() || all[0].round;
+    return 'ALL';
   });
 
   currentRoundIndex = computed<number>(() => {
@@ -499,7 +500,7 @@ export class CupBracketPanelComponent {
 
   @HostListener('window:resize')
   onWindowResize(): void {
-    this.isCompactViewport.set(window.innerWidth < 1024);
+    this.viewport.set(detectViewport());
   }
 
   @HostListener('document:keydown.escape')
@@ -513,10 +514,12 @@ export class CupBracketPanelComponent {
   }
 
   setTreeLayout(layout: CupBracketTreeLayout): void {
-    this.treeLayout.set(layout);
-    if (!this.isCompactViewport()) {
-      this.selectedRoundFilter.set('ALL');
-    }
+    this.treeLayoutOverride.set(layout);
+    this.selectedRoundFilter.set('ALL');
+  }
+
+  selectRound(round: string): void {
+    this.selectedRoundFilter.set(round);
   }
 
   goPrevRound(): void {
@@ -532,6 +535,30 @@ export class CupBracketPanelComponent {
     if (idx >= 0 && idx < list.length - 1) {
       this.selectedRoundFilter.set(list[idx + 1].round);
     }
+  }
+
+  /** Grupuje sloty rundy w pary [0,1], [2,3]... pod łączniki widełkowe drzewka oraz ścieżki na mobile */
+  pairSlots(slots: CupBracketSlotViewDto[]): CupBracketSlotViewDto[][] {
+    const sorted = [...slots].sort((a, b) => a.slotIndex - b.slotIndex);
+    const pairs: CupBracketSlotViewDto[][] = [];
+    for (let i = 0; i < sorted.length; i += 2) {
+      pairs.push(sorted.slice(i, i + 2));
+    }
+    return pairs;
+  }
+
+  /** Etykieta ścieżki w widoku pojedynczej rundy (np. "→ 1/2 Finału #1"), aby było widać kto z kim zagra dalej */
+  nextRoundPathLabel(round: CupBracketRoundDto, pairIndex: number): string | null {
+    if (round.round === 'FINAL' || round.round === 'THIRD_PLACE') return null;
+    const main = this.mainTreeRounds();
+    const idx = main.findIndex((r) => r.round === round.round);
+    if (idx < 0 || idx >= main.length - 1) return null;
+    const nextRound = main[idx + 1];
+    const nextLabel = this.roundTitle(nextRound.round);
+    if (nextRound.slots.length <= 1) {
+      return `→ ${nextLabel}`;
+    }
+    return `→ ${nextLabel} #${pairIndex + 1}`;
   }
 
   private buildBracketFromProjectedFixtures(fixtures: CupBracketFixtureDto[]): CupBracketResponse {
@@ -846,7 +873,7 @@ export class CupBracketPanelComponent {
   sideDisplayName(slot: CupBracketSlotViewDto, side: 'HOME' | 'AWAY'): string {
     const bye = side === 'HOME' ? slot.homeBye : slot.awayBye;
     if (bye) {
-      return this.i18n.pick('Wolny los (BYE)', 'BYE');
+      return this.i18n.pick('Wolny los', 'BYE');
     }
     const name = side === 'HOME' ? slot.homeName : slot.awayName;
     if (name && name.trim()) return name;
@@ -854,7 +881,7 @@ export class CupBracketPanelComponent {
     if (playerIds?.length) {
       return this.resolvePlayerNames(playerIds);
     }
-    return this.i18n.pick('Oczekuje (TBD)', 'TBD');
+    return this.i18n.pick('Oczekuje', 'TBD');
   }
 
   resolvePlayerNames(playerIds: string[] | null | undefined): string {
@@ -939,8 +966,8 @@ export class CupBracketPanelComponent {
     }
     if (slot.twoLegged) {
       return slot.matches.length === 0
-        ? this.i18n.pick('Zagraj 1. mecz', 'Play 1st leg')
-        : this.i18n.pick('Zagraj rewanż', 'Play 2nd leg');
+        ? this.i18n.pick('1. mecz', '1st leg')
+        : this.i18n.pick('Rewanż', '2nd leg');
     }
     return this.i18n.pick('Zagraj', 'Play');
   }
@@ -1032,8 +1059,10 @@ export class CupBracketPanelComponent {
     if (!this.canManageBracket()) return false;
     const drawStatus = this.season()?.cupConfig?.drawStatus;
     if (drawStatus === 'PENDING' || drawStatus === 'IN_PROGRESS') return false;
+    if (slot.homeBye || slot.awayBye) return false;
+    if (slot.tieResolved && !slot.walkover) return false;
     if (this.slotLiveMatch(slot)) return false;
-    return Boolean(slot.homeEntryId || slot.awayEntryId || slot.walkover);
+    return Boolean((slot.homeEntryId && slot.awayEntryId) || slot.walkover);
   }
 
   openWalkoverModal(slot: CupBracketSlotViewDto): void {
