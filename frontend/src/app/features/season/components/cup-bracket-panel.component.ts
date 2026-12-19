@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  CupBracketFixtureDto,
   CupBracketMatchDto,
   CupBracketResponse,
   CupBracketRoundDto,
@@ -18,6 +19,7 @@ import {
   CupBracketSlotViewDto,
   CupMatchLaunchContext,
   CupNextFixtureDto,
+  CupScheduleResponse,
   CupTiedEntryDto,
   CupWalkoverReason,
   Season,
@@ -32,10 +34,25 @@ import { TeamCrestComponent } from '../../../shared/components/team-crest/team-c
 import { PlayerAvatarComponent } from '../../../shared/components/player-avatar/player-avatar.component';
 import { CupTieResolutionModalComponent } from './cup-tie-resolution-modal.component';
 
+export type CupBracketTreeLayout = 'SYMMETRIC' | 'CLASSIC';
+
+export interface SymmetricBracketView {
+  leftRounds: CupBracketRoundDto[];
+  finalRound: CupBracketRoundDto;
+  rightRounds: CupBracketRoundDto[];
+}
+
 @Component({
   selector: 'app-cup-bracket-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, SpodaIconComponent, TeamCrestComponent, PlayerAvatarComponent, CupTieResolutionModalComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    SpodaIconComponent,
+    TeamCrestComponent,
+    PlayerAvatarComponent,
+    CupTieResolutionModalComponent,
+  ],
   templateUrl: './cup-bracket-panel.component.html',
   styleUrls: ['./cup-bracket-panel.component.scss'],
 })
@@ -58,6 +75,8 @@ export class CupBracketPanelComponent {
   maxPlayedSeq = input<number>(0);
   nextFixture = input<CupNextFixtureDto | null>(null);
   allGroupMatchesCompleted = input<boolean>(true);
+  previewMode = input<boolean>(false);
+  projectedSchedule = input<CupScheduleResponse | null>(null);
 
   playSlotMatchOut = output<CupMatchLaunchContext>();
   bracketChangedOut = output<void>();
@@ -72,10 +91,14 @@ export class CupBracketPanelComponent {
   generating = signal<boolean>(false);
   submittingAction = signal<boolean>(false);
 
-  isMobileViewport = signal<boolean>(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
+  /** Mobile i tablet (< 1024px) domyślnie korzystają z nawigacji runda po rundzie */
+  isCompactViewport = signal<boolean>(typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
 
-  /** 'ALL' = poziome drzewko na desktopie; konkretna nazwa rundy = widok jednej rundy (Flashscore mobile) */
+  /** 'ALL' = pełne drzewko na desktopie; konkretna nazwa rundy = widok jednej rundy */
   selectedRoundFilter = signal<string>('ALL');
+
+  /** Układ drzewka na desktopie: symetryczny (lewa + prawa -> Finał) lub klasyczny (od lewej do prawej) */
+  treeLayout = signal<CupBracketTreeLayout>('SYMMETRIC');
 
   /** Tryb zamiany par w drabince (kliknij bok A -> kliknij bok B) */
   swapSource = signal<{ slotId: string; side: 'HOME' | 'AWAY'; label: string } | null>(null);
@@ -96,10 +119,49 @@ export class CupBracketPanelComponent {
   showManualPairingEditor = signal<boolean>(false);
   manualPairs = signal<{ home: string; away: string }[]>([]);
 
-  bracket = computed<CupBracketResponse | null>(() => this.fetchedBracket() ?? this.liveBracket());
+  private realBracket = computed<CupBracketResponse | null>(
+    () => this.fetchedBracket() ?? this.liveBracket(),
+  );
+
+  /** Aktywny tryb podglądu (prognoza / szkielet w trakcie fazy grupowej przed wygenerowaniem drabinki) */
+  isPreviewActive = computed<boolean>(() => {
+    const real = this.realBracket();
+    if (real?.hasBracket) return false;
+    return this.previewMode() || Boolean(this.projectedSchedule()?.projected);
+  });
+
+  /** Czy prognoza ma już przypisane zespoły/graczy z aktualnych tabel */
+  hasProjectedParticipants = computed<boolean>(() => {
+    const sched = this.projectedSchedule();
+    return Boolean(
+      sched?.projected &&
+      sched.bracketFixtures?.some((f) => Boolean(f.homeEntry || f.awayEntry)),
+    );
+  });
+
+  private previewBracket = computed<CupBracketResponse | null>(() => {
+    if (!this.isPreviewActive()) return null;
+    const sched = this.projectedSchedule();
+    if (sched?.projected && (sched.bracketFixtures?.length ?? 0) > 0) {
+      return this.buildBracketFromProjectedFixtures(sched.bracketFixtures);
+    }
+    return this.buildSkeletonBracketFromConfig();
+  });
+
+  bracket = computed<CupBracketResponse | null>(() => {
+    const real = this.realBracket();
+    if (real?.hasBracket) return real;
+    const preview = this.previewBracket();
+    if (preview) return preview;
+    return real;
+  });
 
   canManageBracket = computed(
-    () => !this.isReadOnly() && this.canEdit() && !this.isSeasonFinished(),
+    () =>
+      !this.isPreviewActive() &&
+      !this.isReadOnly() &&
+      this.canEdit() &&
+      !this.isSeasonFinished(),
   );
 
   rounds = computed<CupBracketRoundDto[]>(() => {
@@ -115,10 +177,55 @@ export class CupBracketPanelComponent {
     () => this.rounds().find((r) => r.round === 'THIRD_PLACE') ?? null,
   );
 
-  /** Domyślna aktywna runda dla widoku mobilnego (z meczem LIVE lub pierwsza nierozstrzygnięta) */
+  /** Symetryczny widok działa, gdy mamy min. 2 rundy, Finał = 1 slot, a wcześniejsze rundy są parzyste */
+  canUseSymmetricLayout = computed<boolean>(() => {
+    const main = this.mainTreeRounds();
+    if (main.length < 2) return false;
+    const finalRound = main[main.length - 1];
+    if (!finalRound || finalRound.slots.length !== 1) return false;
+    return main.slice(0, -1).every((r) => r.slots.length >= 2 && r.slots.length % 2 === 0);
+  });
+
+  effectiveTreeLayout = computed<CupBracketTreeLayout>(() =>
+    this.canUseSymmetricLayout() ? this.treeLayout() : 'CLASSIC',
+  );
+
+  /** Czy drzewko jest duże (1/8 lub 1/16) — służy do lekkiego zagęszczenia kart w widoku symetrycznym */
+  isDenseSymmetricTree = computed<boolean>(() => {
+    const main = this.mainTreeRounds();
+    return main.length >= 4;
+  });
+
+  symmetricBracket = computed<SymmetricBracketView | null>(() => {
+    if (!this.canUseSymmetricLayout()) return null;
+    const main = this.mainTreeRounds();
+    const finalRound = main[main.length - 1];
+    const outerRounds = main.slice(0, -1);
+
+    const leftRounds: CupBracketRoundDto[] = outerRounds.map((r) => {
+      const sorted = [...r.slots].sort((a, b) => a.slotIndex - b.slotIndex);
+      const half = sorted.length / 2;
+      return { ...r, slots: sorted.slice(0, half) };
+    });
+
+    // Prawa strona od centrum na zewnątrz (np. Półfinał -> Ćwierćfinał -> 1/8)
+    const rightRounds: CupBracketRoundDto[] = [...outerRounds].reverse().map((r) => {
+      const sorted = [...r.slots].sort((a, b) => a.slotIndex - b.slotIndex);
+      const half = sorted.length / 2;
+      return { ...r, slots: sorted.slice(half) };
+    });
+
+    return { leftRounds, finalRound, rightRounds };
+  });
+
+  /** Domyślna aktywna runda dla widoku kompaktowego (mobile / tablet) */
   defaultActiveRound = computed<string | null>(() => {
     const all = this.rounds();
     if (all.length === 0) return null;
+
+    if (this.isPreviewActive()) {
+      return this.mainTreeRounds()[0]?.round ?? all[0].round;
+    }
 
     const liveRound = all.find((r) => r.slots.some((s) => Boolean(this.slotLiveMatch(s))));
     if (liveRound) return liveRound.round;
@@ -137,7 +244,7 @@ export class CupBracketPanelComponent {
     if (all.length === 0) return 'ALL';
     const raw = this.selectedRoundFilter();
 
-    if (!this.isMobileViewport()) {
+    if (!this.isCompactViewport()) {
       if (raw === 'ALL' || all.some((r) => r.round === raw)) {
         return raw;
       }
@@ -186,7 +293,7 @@ export class CupBracketPanelComponent {
   firstRound = computed<CupBracketRoundDto | null>(() => this.mainTreeRounds()[0] ?? null);
 
   hasAnyPlayedKnockoutMatch = computed<boolean>(() => {
-    const br = this.bracket();
+    const br = this.realBracket();
     if (!br?.hasBracket) return false;
     return br.rounds.some((r) =>
       r.slots.some((s) => (s.matches && s.matches.length > 0) || s.walkover),
@@ -194,7 +301,7 @@ export class CupBracketPanelComponent {
   });
 
   canConfigureFirstRoundPairing = computed<boolean>(() => {
-    const br = this.bracket();
+    const br = this.realBracket();
     const first = this.firstRound();
     return (
       this.canManageBracket() &&
@@ -351,6 +458,7 @@ export class CupBracketPanelComponent {
       const liveCode = this.season()?.liveCode;
       const incomingLive = this.liveBracket();
       const trigger = this.refreshTrigger();
+      const preview = this.previewMode();
 
       if (!sid) return;
 
@@ -364,6 +472,12 @@ export class CupBracketPanelComponent {
 
       if (seasonChanged || (liveChanged && incomingLive !== null)) {
         this.fetchedBracket.set(null);
+      }
+
+      if (preview && !incomingLive?.hasBracket) {
+        this.error.set(null);
+        this.loading.set(false);
+        return;
       }
 
       if (readOnly && incomingLive) {
@@ -385,7 +499,7 @@ export class CupBracketPanelComponent {
 
   @HostListener('window:resize')
   onWindowResize(): void {
-    this.isMobileViewport.set(window.innerWidth < 768);
+    this.isCompactViewport.set(window.innerWidth < 1024);
   }
 
   @HostListener('document:keydown.escape')
@@ -395,6 +509,13 @@ export class CupBracketPanelComponent {
       this.closeWalkoverModal();
     } else if (this.swapSource()) {
       this.swapSource.set(null);
+    }
+  }
+
+  setTreeLayout(layout: CupBracketTreeLayout): void {
+    this.treeLayout.set(layout);
+    if (!this.isCompactViewport()) {
+      this.selectedRoundFilter.set('ALL');
     }
   }
 
@@ -411,6 +532,215 @@ export class CupBracketPanelComponent {
     if (idx >= 0 && idx < list.length - 1) {
       this.selectedRoundFilter.set(list[idx + 1].round);
     }
+  }
+
+  private buildBracketFromProjectedFixtures(fixtures: CupBracketFixtureDto[]): CupBracketResponse {
+    const cfg = this.season()?.cupConfig;
+    const byRound = new Map<string, CupBracketRoundDto>();
+    const seenSlotIds = new Set<string>();
+
+    for (const bf of fixtures) {
+      if (seenSlotIds.has(bf.slotId)) continue;
+      seenSlotIds.add(bf.slotId);
+
+      let roundEntry = byRound.get(bf.round);
+      if (!roundEntry) {
+        roundEntry = {
+          round: bf.round,
+          roundOrder: bf.roundOrder,
+          twoLegged: bf.twoLegged,
+          slots: [],
+        };
+        byRound.set(bf.round, roundEntry);
+      }
+
+      const slotView: CupBracketSlotViewDto = {
+        slotId: bf.slotId,
+        round: bf.round,
+        slotIndex: bf.slotIndex,
+        tieId: bf.tieId || bf.slotId,
+        twoLegged: bf.twoLegged,
+        homeEntryId: bf.homeEntryId ?? null,
+        awayEntryId: bf.awayEntryId ?? null,
+        homeTeamId: bf.homeEntry?.teamId ?? null,
+        awayTeamId: bf.awayEntry?.teamId ?? null,
+        homeAssetId: bf.homeEntry?.assetId ?? null,
+        awayAssetId: bf.awayEntry?.assetId ?? null,
+        homeLogoUrl: bf.homeEntry?.logoUrl ?? null,
+        awayLogoUrl: bf.awayEntry?.logoUrl ?? null,
+        homeShield: bf.homeEntry?.shield ?? null,
+        awayShield: bf.awayEntry?.shield ?? null,
+        homeName: bf.homeEntry?.displayName ?? null,
+        awayName: bf.awayEntry?.displayName ?? null,
+        homePlayerIds: bf.homeEntry?.playerIds ?? [],
+        awayPlayerIds: bf.awayEntry?.playerIds ?? [],
+        homePlayerImageUrls: bf.homeEntry?.playerImageUrls ?? [],
+        awayPlayerImageUrls: bf.awayEntry?.playerImageUrls ?? [],
+        homeBye: Boolean(bf.homeBye),
+        awayBye: Boolean(bf.awayBye),
+        walkover: false,
+        walkoverReason: null,
+        walkoverNote: null,
+        tieResolved: false,
+        penaltiesRequired: false,
+        winnerSide: null,
+        matches: [],
+        aggregateHomeGoals: null,
+        aggregateAwayGoals: null,
+        playedSeq: null,
+      } as unknown as CupBracketSlotViewDto;
+
+      roundEntry.slots.push(slotView);
+    }
+
+    const rounds = Array.from(byRound.values())
+      .sort((a, b) => a.roundOrder - b.roundOrder)
+      .map((r) => ({
+        ...r,
+        slots: [...r.slots].sort((a, b) => a.slotIndex - b.slotIndex),
+      }));
+
+    return {
+      hasBracket: true,
+      bracketMode: cfg?.bracketMode ?? 'CLUB_TEAMS',
+      stageStructure: cfg?.stageStructure ?? 'GROUPS_PLUS_BRACKET',
+      twoLeggedKnockout: Boolean(cfg?.twoLeggedKnockout),
+      singleMatchFinal: cfg?.singleMatchFinal !== false,
+      thirdPlaceMatch: Boolean(cfg?.thirdPlaceMatch),
+      rounds,
+      championName: null,
+      championEntryId: null,
+      thirdPlaceName: null,
+      cupPlayerChampionAlias: null,
+      requiresTieResolution: false,
+      pendingTieBreakEntries: [],
+      tiedEntries: [],
+    } as unknown as CupBracketResponse;
+  }
+
+  private buildSkeletonBracketFromConfig(): CupBracketResponse | null {
+    const cfg = this.season()?.cupConfig;
+    if (!cfg) return null;
+
+    const targetSize = Math.max(2, Math.min(32, Number(cfg.knockoutTargetSize) || 8));
+    const roundKeys: string[] = [];
+    if (targetSize >= 32) roundKeys.push('ROUND_OF_32');
+    if (targetSize >= 16) roundKeys.push('ROUND_OF_16');
+    if (targetSize >= 8) roundKeys.push('QUARTER_FINAL');
+    if (targetSize >= 4) roundKeys.push('SEMI_FINAL');
+    roundKeys.push('FINAL');
+
+    const twoLeggedBase = Boolean(cfg.twoLeggedKnockout);
+    const singleFinal = cfg.singleMatchFinal !== false;
+
+    const rounds: CupBracketRoundDto[] = roundKeys.map((round, idx) => {
+      const slotCount = Math.max(1, Math.floor(targetSize / Math.pow(2, idx + 1)));
+      const twoLegged = twoLeggedBase && !(round === 'FINAL' && singleFinal);
+      const slots: CupBracketSlotViewDto[] = Array.from({ length: slotCount }, (_, slotIdx) => ({
+        slotId: `preview-${round}-${slotIdx + 1}`,
+        round,
+        slotIndex: slotIdx,
+        tieId: `preview-${round}-${slotIdx + 1}`,
+        twoLegged,
+        homeEntryId: null,
+        awayEntryId: null,
+        homeTeamId: null,
+        awayTeamId: null,
+        homeAssetId: null,
+        awayAssetId: null,
+        homeLogoUrl: null,
+        awayLogoUrl: null,
+        homeShield: null,
+        awayShield: null,
+        homeName: null,
+        awayName: null,
+        homePlayerIds: [],
+        awayPlayerIds: [],
+        homePlayerImageUrls: [],
+        awayPlayerImageUrls: [],
+        homeBye: false,
+        awayBye: false,
+        walkover: false,
+        walkoverReason: null,
+        walkoverNote: null,
+        tieResolved: false,
+        penaltiesRequired: false,
+        winnerSide: null,
+        matches: [],
+        aggregateHomeGoals: null,
+        aggregateAwayGoals: null,
+        playedSeq: null,
+      }) as unknown as CupBracketSlotViewDto);
+
+      return {
+        round,
+        roundOrder: idx + 1,
+        twoLegged,
+        slots,
+      };
+    });
+
+    if (cfg.thirdPlaceMatch && targetSize >= 4) {
+      rounds.push({
+        round: 'THIRD_PLACE',
+        roundOrder: rounds.length + 1,
+        twoLegged: false,
+        slots: [
+          {
+            slotId: 'preview-THIRD_PLACE-1',
+            round: 'THIRD_PLACE',
+            slotIndex: 0,
+            tieId: 'preview-THIRD_PLACE-1',
+            twoLegged: false,
+            homeEntryId: null,
+            awayEntryId: null,
+            homeTeamId: null,
+            awayTeamId: null,
+            homeAssetId: null,
+            awayAssetId: null,
+            homeLogoUrl: null,
+            awayLogoUrl: null,
+            homeShield: null,
+            awayShield: null,
+            homeName: null,
+            awayName: null,
+            homePlayerIds: [],
+            awayPlayerIds: [],
+            homePlayerImageUrls: [],
+            awayPlayerImageUrls: [],
+            homeBye: false,
+            awayBye: false,
+            walkover: false,
+            walkoverReason: null,
+            walkoverNote: null,
+            tieResolved: false,
+            penaltiesRequired: false,
+            winnerSide: null,
+            matches: [],
+            aggregateHomeGoals: null,
+            aggregateAwayGoals: null,
+            playedSeq: null,
+          } as unknown as CupBracketSlotViewDto,
+        ],
+      });
+    }
+
+    return {
+      hasBracket: true,
+      bracketMode: cfg.bracketMode ?? 'CLUB_TEAMS',
+      stageStructure: cfg.stageStructure ?? 'GROUPS_PLUS_BRACKET',
+      twoLeggedKnockout: twoLeggedBase,
+      singleMatchFinal: singleFinal,
+      thirdPlaceMatch: Boolean(cfg.thirdPlaceMatch),
+      rounds,
+      championName: null,
+      championEntryId: null,
+      thirdPlaceName: null,
+      cupPlayerChampionAlias: null,
+      requiresTieResolution: false,
+      pendingTieBreakEntries: [],
+      tiedEntries: [],
+    } as unknown as CupBracketResponse;
   }
 
   private fetchBracket(seasonId: string, readOnly: boolean, liveCode: string | null): void {
@@ -484,7 +814,7 @@ export class CupBracketPanelComponent {
   }
 
   openTieResolutionModal(): void {
-    const br = this.bracket();
+    const br = this.realBracket();
     const entries = br?.pendingTieBreakEntries?.length
       ? br.pendingTieBreakEntries
       : (br?.tiedEntries ?? []);
@@ -605,7 +935,7 @@ export class CupBracketPanelComponent {
           live.legNumber === 2 ? 'Edytuj rewanż' : 'Edytuj 1. mecz',
           live.legNumber === 2 ? 'Edit 2nd leg' : 'Edit 1st leg',
         )
-        : this.i18n.pick('Edytuj LIVE', 'Edit LIVE');
+        : this.i18n.pick('Edytuj', 'Edit');
     }
     if (slot.twoLegged) {
       return slot.matches.length === 0
@@ -616,6 +946,7 @@ export class CupBracketPanelComponent {
   }
 
   onPlaySlot(slot: CupBracketSlotViewDto): void {
+    if (this.isPreviewActive()) return;
     const live = this.slotLiveMatch(slot);
     const legNumber: 1 | 2 = live
       ? live.legNumber === 2
@@ -706,6 +1037,7 @@ export class CupBracketPanelComponent {
   }
 
   openWalkoverModal(slot: CupBracketSlotViewDto): void {
+    if (this.isPreviewActive()) return;
     this.walkoverSlot.set(slot);
     if (slot.winnerSide === 'AWAY' || (!slot.homeEntryId && slot.awayEntryId)) {
       this.walkoverWinnerSide.set('AWAY');

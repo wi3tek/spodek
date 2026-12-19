@@ -189,81 +189,6 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
                 }
               </div>
             </section>
-
-            <!-- 4b. POWROTY -->
-            <section class="card milestone-card">
-              <div class="milestone-card-header">
-                <div class="milestone-title-group">
-                  <h3><app-spoda-icon name="clock" [size]="17" /> {{ i18n.pick('Powroty', 'Comebacks') }}</h3>
-                  <p class="milestone-subtitle">
-                    {{
-                      scope() === 'SEASON'
-                        ? i18n.pick('Gracze obecnego sezonu wracający po przerwie > 60 dni', 'Current season players returning after > 60 days')
-                        : i18n.pick('Obecni dziś gracze wracający po przerwie > 60 dni', 'Players present today returning after > 60 days')
-                    }}
-                  </p>
-                </div>
-                @if (filteredComebacks().length > 0) {
-                  <span class="count-pill count-pill--gold">{{ filteredComebacks().length }}</span>
-                }
-              </div>
-
-              <div class="milestone-list">
-                @for (cb of visibleComebacks(); track cb.playerId) {
-                  <div class="milestone-row">
-                    <div class="row-left row-left--col">
-                      <div class="player-badge-wrap">
-                        <button
-                          type="button"
-                          class="clickable-player-btn"
-                          [disabled]="isReadOnly()"
-                          (click)="playerClickOut.emit(cb.playerId)"
-                        >
-                          <app-player-avatar [alias]="cb.playerAlias" [imageUrl]="cb.imageUrl" fontSize="0.9rem" />
-                        </button>
-                      </div>
-                      <span class="ann-meta">
-                        @if (cb.onCouchOnly) {
-                          {{ i18n.pick('poprzednio', 'prev') }} {{ cb.previousMatchDate | date:'dd.MM.yyyy' }} • {{ i18n.pick('dziś na kanapie', 'on couch today') }}
-                        } @else {
-                          {{ i18n.pick('poprzednio', 'prev') }} {{ cb.previousMatchDate | date:'dd.MM.yyyy' }} → {{ i18n.pick('powrót', 'back') }} {{ cb.returnDate | date:'dd.MM.yyyy' }}
-                        }
-                      </span>
-                    </div>
-                    <div class="row-right">
-                      <span class="ann-years-pill" [class.ann-years-pill--today]="cb.gapDays >= 180">
-                        {{ comebackGapLabel(cb.gapDays) }}
-                      </span>
-                    </div>
-                  </div>
-                } @empty {
-                  <div class="empty-inline">
-                    <app-spoda-icon name="clock" [size]="20" />
-                    <span>
-                      @if (scope() === 'PRESENT') {
-                        {{ i18n.pick('Brak powrotów (> 60 dni) wśród obecnych dziś graczy.', 'No comebacks (> 60 days) among players present today.') }}
-                      } @else {
-                        {{ i18n.pick('Brak powrotów (> 60 dni) wśród graczy obecnego sezonu.', 'No comebacks (> 60 days) among current season players.') }}
-                      }
-                    </span>
-                  </div>
-                }
-              </div>
-
-              @if (filteredComebacks().length > 5) {
-                <button
-                  type="button"
-                  class="comebacks-toggle-btn"
-                  (click)="showAllComebacks.set(!showAllComebacks())"
-                >
-                  {{
-                    showAllComebacks()
-                      ? i18n.pick('Zwiń', 'Collapse')
-                      : i18n.pick('Pokaż wszystkie (' + filteredComebacks().length + ')', 'Show all (' + filteredComebacks().length + ')')
-                  }}
-                </button>
-              }
-            </section>
           }
 
           <!-- 2. ZDOBYTE W TYM SEZONIE -->
@@ -676,81 +601,6 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
                 }
               </div>
             </section>
-
-            <!-- 4b. POWROTY -->
-            <section class="card milestone-card">
-              <div class="milestone-card-header">
-                <div class="milestone-title-group">
-                  <h3><app-spoda-icon name="clock" [size]="17" /> {{ i18n.pick('Powroty', 'Comebacks') }}</h3>
-                  <p class="milestone-subtitle">
-                    {{
-                      scope() === 'SEASON'
-                        ? i18n.pick('Gracze obecnego sezonu wracający po przerwie > 60 dni', 'Current season players returning after > 60 days')
-                        : i18n.pick('Obecni dziś gracze wracający po przerwie > 60 dni', 'Players present today returning after > 60 days')
-                    }}
-                  </p>
-                </div>
-                @if (filteredComebacks().length > 0) {
-                  <span class="count-pill count-pill--gold">{{ filteredComebacks().length }}</span>
-                }
-              </div>
-
-              <div class="milestone-list">
-                @for (cb of visibleComebacks(); track cb.playerId) {
-                  <div class="milestone-row">
-                    <div class="row-left row-left--col">
-                      <div class="player-badge-wrap">
-                        <button
-                          type="button"
-                          class="clickable-player-btn"
-                          [disabled]="isReadOnly()"
-                          (click)="playerClickOut.emit(cb.playerId)"
-                        >
-                          <app-player-avatar [alias]="cb.playerAlias" [imageUrl]="cb.imageUrl" fontSize="0.9rem" />
-                        </button>
-                      </div>
-                      <span class="ann-meta">
-                        @if (cb.onCouchOnly) {
-                          {{ i18n.pick('poprzednio', 'prev') }} {{ cb.previousMatchDate | date:'dd.MM.yyyy' }} • {{ i18n.pick('dziś na kanapie', 'on couch today') }}
-                        } @else {
-                          {{ i18n.pick('poprzednio', 'prev') }} {{ cb.previousMatchDate | date:'dd.MM.yyyy' }} → {{ i18n.pick('powrót', 'back') }} {{ cb.returnDate | date:'dd.MM.yyyy' }}
-                        }
-                      </span>
-                    </div>
-                    <div class="row-right">
-                      <span class="ann-years-pill" [class.ann-years-pill--today]="cb.gapDays >= 180">
-                        {{ comebackGapLabel(cb.gapDays) }}
-                      </span>
-                    </div>
-                  </div>
-                } @empty {
-                  <div class="empty-inline">
-                    <app-spoda-icon name="clock" [size]="20" />
-                    <span>
-                      @if (scope() === 'PRESENT') {
-                        {{ i18n.pick('Brak powrotów (> 60 dni) wśród obecnych dziś graczy.', 'No comebacks (> 60 days) among players present today.') }}
-                      } @else {
-                        {{ i18n.pick('Brak powrotów (> 60 dni) wśród graczy obecnego sezonu.', 'No comebacks (> 60 days) among current season players.') }}
-                      }
-                    </span>
-                  </div>
-                }
-              </div>
-
-              @if (filteredComebacks().length > 5) {
-                <button
-                  type="button"
-                  class="comebacks-toggle-btn"
-                  (click)="showAllComebacks.set(!showAllComebacks())"
-                >
-                  {{
-                    showAllComebacks()
-                      ? i18n.pick('Zwiń', 'Collapse')
-                      : i18n.pick('Pokaż wszystkie (' + filteredComebacks().length + ')', 'Show all (' + filteredComebacks().length + ')')
-                  }}
-                </button>
-              }
-            </section>
           }
 
           <!-- 7. DEBIUTANCI SEZONU -->
@@ -798,81 +648,6 @@ type MilestoneScope = 'PRESENT' | 'SEASON';
                   </div>
                 }
               </div>
-            </section>
-
-            <!-- 4b. POWROTY -->
-            <section class="card milestone-card">
-              <div class="milestone-card-header">
-                <div class="milestone-title-group">
-                  <h3><app-spoda-icon name="clock" [size]="17" /> {{ i18n.pick('Powroty', 'Comebacks') }}</h3>
-                  <p class="milestone-subtitle">
-                    {{
-                      scope() === 'SEASON'
-                        ? i18n.pick('Gracze obecnego sezonu wracający po przerwie > 60 dni', 'Current season players returning after > 60 days')
-                        : i18n.pick('Obecni dziś gracze wracający po przerwie > 60 dni', 'Players present today returning after > 60 days')
-                    }}
-                  </p>
-                </div>
-                @if (filteredComebacks().length > 0) {
-                  <span class="count-pill count-pill--gold">{{ filteredComebacks().length }}</span>
-                }
-              </div>
-
-              <div class="milestone-list">
-                @for (cb of visibleComebacks(); track cb.playerId) {
-                  <div class="milestone-row">
-                    <div class="row-left row-left--col">
-                      <div class="player-badge-wrap">
-                        <button
-                          type="button"
-                          class="clickable-player-btn"
-                          [disabled]="isReadOnly()"
-                          (click)="playerClickOut.emit(cb.playerId)"
-                        >
-                          <app-player-avatar [alias]="cb.playerAlias" [imageUrl]="cb.imageUrl" fontSize="0.9rem" />
-                        </button>
-                      </div>
-                      <span class="ann-meta">
-                        @if (cb.onCouchOnly) {
-                          {{ i18n.pick('poprzednio', 'prev') }} {{ cb.previousMatchDate | date:'dd.MM.yyyy' }} • {{ i18n.pick('dziś na kanapie', 'on couch today') }}
-                        } @else {
-                          {{ i18n.pick('poprzednio', 'prev') }} {{ cb.previousMatchDate | date:'dd.MM.yyyy' }} → {{ i18n.pick('powrót', 'back') }} {{ cb.returnDate | date:'dd.MM.yyyy' }}
-                        }
-                      </span>
-                    </div>
-                    <div class="row-right">
-                      <span class="ann-years-pill" [class.ann-years-pill--today]="cb.gapDays >= 180">
-                        {{ comebackGapLabel(cb.gapDays) }}
-                      </span>
-                    </div>
-                  </div>
-                } @empty {
-                  <div class="empty-inline">
-                    <app-spoda-icon name="clock" [size]="20" />
-                    <span>
-                      @if (scope() === 'PRESENT') {
-                        {{ i18n.pick('Brak powrotów (> 60 dni) wśród obecnych dziś graczy.', 'No comebacks (> 60 days) among players present today.') }}
-                      } @else {
-                        {{ i18n.pick('Brak powrotów (> 60 dni) wśród graczy obecnego sezonu.', 'No comebacks (> 60 days) among current season players.') }}
-                      }
-                    </span>
-                  </div>
-                }
-              </div>
-
-              @if (filteredComebacks().length > 5) {
-                <button
-                  type="button"
-                  class="comebacks-toggle-btn"
-                  (click)="showAllComebacks.set(!showAllComebacks())"
-                >
-                  {{
-                    showAllComebacks()
-                      ? i18n.pick('Zwiń', 'Collapse')
-                      : i18n.pick('Pokaż wszystkie (' + filteredComebacks().length + ')', 'Show all (' + filteredComebacks().length + ')')
-                  }}
-                </button>
-              }
             </section>
           }
         </div>
@@ -1589,6 +1364,7 @@ export class SeasonMilestonesPanelComponent implements OnDestroy {
         return 'target';
     }
   }
+
 
   duoTargetLabel(category: DuoMilestoneCategory, threshold: number): string {
     switch (category) {

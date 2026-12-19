@@ -944,14 +944,6 @@ export class SeasonComponent implements OnInit, OnDestroy {
   setActiveTab(
     tab: 'all' | 'matches' | 'table' | 'groups' | 'bracket' | 'draw' | 'stats' | 'milestones',
   ) {
-    if (
-      tab === 'bracket' &&
-      this.showCupGroupsTab() &&
-      !this.allGroupMatchesCompleted() &&
-      !this.hasCupBracket()
-    ) {
-      return;
-    }
     if (tab === 'all' && this.isCompactViewport()) {
       tab = 'matches';
     }
@@ -1464,7 +1456,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
   }
 
   formatScheduleStatus(status: string, isLive: boolean, walkoverReason?: string | null): string {
-    if (isLive) return this.i18n.pick('Na żywo', 'LIVE');
+    if (isLive) return this.i18n.pick('-->', 'LIVE');
     switch ((status || '').toUpperCase()) {
       case 'PLAYED':
         return this.i18n.pick('Rozegrany', 'Played');
@@ -1475,7 +1467,7 @@ export class SeasonComponent implements OnInit, OnDestroy {
       case 'PENDING':
         return this.i18n.pick('Oczekuje', 'Pending');
       default:
-        return this.i18n.pick('Zaplanowany', 'Scheduled');
+        return this.i18n.pick('-->', 'Scheduled');
     }
   }
 

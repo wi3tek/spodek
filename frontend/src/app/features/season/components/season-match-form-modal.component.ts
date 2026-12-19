@@ -695,19 +695,22 @@ export class SeasonMatchFormModalComponent implements OnInit {
 
   usedTeamIdsSet = computed<Set<string>>(() => {
     if (!this.season()?.uniqueTeams) return new Set<string>();
+    if (this.isCupTeamsLocked()) return new Set<string>();
+    const isCupCompetition = this.isCup();
     const week = this.activeMatchweek();
     const editingId = this.editingMatch()?.id;
     const used = new Set<string>();
     for (const m of this.matches()) {
-      if (m.matchweek === week && m.id !== editingId) {
-        const homeId = m.homeSide?.teamId || m.homeSide?.assetId;
-        const awayId = m.awaySide?.teamId || m.awaySide?.assetId;
-        if (homeId) used.add(homeId);
-        if (awayId) used.add(awayId);
-      }
+      if (m.id === editingId) continue;
+      if (!isCupCompetition && m.matchweek !== week) continue;
+      const homeId = m.homeSide?.teamId || m.homeSide?.assetId;
+      const awayId = m.awaySide?.teamId || m.awaySide?.assetId;
+      if (homeId) used.add(homeId);
+      if (awayId) used.add(awayId);
     }
     return used;
   });
+
 
   homeTeamSuggestions = computed(() => {
     const query = this.searchHomeTeam().trim().toLowerCase();

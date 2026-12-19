@@ -1,4 +1,4 @@
-<div class="cup-bracket-root">
+<div class="cup-bracket-root" [class.is-preview-mode]="isPreviewActive()">
   @if (loading() && !bracket()) {
   <div class="card cup-bracket-empty">
     <p>{{ i18n.pick('Ładowanie drabinki pucharowej...', 'Loading cup bracket...') }}</p>
@@ -10,7 +10,7 @@
   </div>
   } @else if (bracket(); as br) {
   <!-- CHAMPION / PODIUM BANNER -->
-  @if (br.championName || br.thirdPlaceName || playerChampionAlias()) {
+  @if (!isPreviewActive() && (br.championName || br.thirdPlaceName || playerChampionAlias())) {
   <section class="card cup-champion-banner animate-in">
     @if (br.championName) {
     <div class="champion-item">
@@ -43,17 +43,22 @@
   }
 
   <!-- TOOLBAR -->
-  <section class="card cup-bracket-toolbar">
+  <section class="card cup-bracket-toolbar" [class.cup-bracket-toolbar--preview]="isPreviewActive()">
     <div class="bracket-toolbar-head">
       <div class="bracket-toolbar-title">
         <h2>
           <app-spoda-icon name="trophy" [size]="18" />
           <span>{{ i18n.pick('Drabinka pucharowa', 'Knockout Bracket') }}</span>
+          @if (isPreviewActive()) {
+          <span class="cup-chip cup-chip--preview">
+            {{ hasProjectedParticipants() ? i18n.pick('PROGNOZA', 'FORECAST') : i18n.pick('PODGLĄD', 'PREVIEW') }}
+          </span>
+          }
         </h2>
         <div class="bracket-badges">
-            <span class="cup-chip cup-chip--info">
-              {{ br.twoLeggedKnockout ? i18n.pick('Dwumecze', 'Two-legged') : i18n.pick('1 mecz', 'Single match') }}
-            </span>
+          <span class="cup-chip cup-chip--info">
+            {{ br.twoLeggedKnockout ? i18n.pick('Dwumecze', 'Two-legged') : i18n.pick('1 mecz', 'Single match') }}
+          </span>
           @if (br.twoLeggedKnockout && br.singleMatchFinal) {
           <span class="cup-chip">{{ i18n.pick('Finał: 1 mecz', 'Single-leg Final') }}</span>
           }
@@ -63,42 +68,87 @@
         </div>
       </div>
 
-      @if (canConfigureFirstRoundPairing()) {
-      <div class="bracket-pairing-actions">
-        <button
-          type="button"
-          class="btn btn--secondary btn--sm"
-          [disabled]="submittingAction()"
-          (click)="randomizeFirstRoundPairs()"
+      <div class="bracket-toolbar-right">
+        @if (br.hasBracket && canUseSymmetricLayout() && effectiveSelectedRound() === 'ALL') {
+        <div
+          class="bracket-layout-toggle"
+          role="group"
+          [attr.aria-label]="i18n.pick('Układ drabinki', 'Bracket layout')"
         >
-          <app-spoda-icon name="refresh" [size]="14" />
-          {{ i18n.pick('Losuj pary (z wolnymi losami)', 'Draw pairs (with BYEs)') }}
-        </button>
-        <button
-          type="button"
-          class="btn btn--sm"
-          [class.btn--primary]="showManualPairingEditor()"
-          [class.btn--secondary]="!showManualPairingEditor()"
-          [disabled]="submittingAction()"
-          (click)="showManualPairingEditor() ? closeManualPairingEditor() : openManualPairingEditor()"
-        >
-          <app-spoda-icon name="sliders" [size]="14" />
-          {{ i18n.pick('Ułóż pary ręcznie', 'Manual pairing') }}
-        </button>
+          <button
+            type="button"
+            class="layout-toggle-btn"
+            [class.active]="effectiveTreeLayout() === 'SYMMETRIC'"
+            (click)="setTreeLayout('SYMMETRIC')"
+            [title]="i18n.pick('Drabinka dwustronna — lewa i prawa strona zbiegają się do finału', 'Two-sided bracket converging to the final')"
+          >
+            {{ i18n.pick('Symetryczna', 'Symmetric') }}
+          </button>
+          <button
+            type="button"
+            class="layout-toggle-btn"
+            [class.active]="effectiveTreeLayout() === 'CLASSIC'"
+            (click)="setTreeLayout('CLASSIC')"
+            [title]="i18n.pick('Drabinka klasyczna od lewej do prawej', 'Classic left-to-right bracket')"
+          >
+            {{ i18n.pick('Klasyczna', 'Classic') }}
+          </button>
+        </div>
+        }
+
+        @if (canConfigureFirstRoundPairing()) {
+        <div class="bracket-pairing-actions">
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="submittingAction()"
+            (click)="randomizeFirstRoundPairs()"
+          >
+            <app-spoda-icon name="refresh" [size]="14" />
+            {{ i18n.pick('Losuj pary (z wolnymi losami)', 'Draw pairs (with BYEs)') }}
+          </button>
+          <button
+            type="button"
+            class="btn btn--sm"
+            [class.btn--primary]="showManualPairingEditor()"
+            [class.btn--secondary]="!showManualPairingEditor()"
+            [disabled]="submittingAction()"
+            (click)="showManualPairingEditor() ? closeManualPairingEditor() : openManualPairingEditor()"
+          >
+            <app-spoda-icon name="sliders" [size]="14" />
+            {{ i18n.pick('Ułóż pary ręcznie', 'Manual pairing') }}
+          </button>
+        </div>
+        }
       </div>
-      }
 
       @if (swapSource(); as src) {
       <div class="swap-active-pill">
-            <span>
-              {{ i18n.pick('Zamiana:', 'Swapping:') }} <strong>{{ src.label }}</strong> — {{ i18n.pick('kliknij drugi slot (⇄)', 'click target slot (⇄)') }}
-            </span>
+        <span>
+          {{ i18n.pick('Zamiana:', 'Swapping:') }} <strong>{{ src.label }}</strong> — {{ i18n.pick('kliknij drugi slot (⇄)', 'click target slot (⇄)') }}
+        </span>
         <button type="button" class="btn btn--secondary btn--sm" (click)="swapSource.set(null)">
           {{ i18n.t('common.cancel') }}
         </button>
       </div>
       }
     </div>
+
+    @if (isPreviewActive()) {
+    <p class="bracket-preview-note">
+      {{
+      hasProjectedParticipants()
+      ? i18n.pick(
+      'Podgląd drabinki na podstawie aktualnych tabel — gdyby faza przed-pucharowa zakończyła się teraz. Edycja i rozgrywanie meczów odblokują się po jej zakończeniu.',
+      'Projected bracket based on current standings — if the group/league phase ended now. Playing matches unlocks once the phase finishes.'
+      )
+      : i18n.pick(
+      'Podgląd układu drabinki pucharowej. Uczestnicy oraz możliwość rozgrywania meczów pojawią się po zakończeniu fazy przed-pucharowej.',
+      'Preview of the knockout bracket structure. Participants and match actions will unlock once the group/league phase completes.'
+      )
+      }}
+    </p>
+    }
 
     @if (showManualPairingEditor() && canConfigureFirstRoundPairing()) {
     <div class="bracket-manual-pairing-panel">
@@ -171,7 +221,7 @@
     }
 
     @if (br.hasBracket && rounds().length > 1) {
-    <!-- Desktop: Całe drzewko + zakładki rund -->
+    <!-- Desktop (>= 1024px): Całe drzewko + zakładki rund -->
     <div class="bracket-round-pills bracket-round-pills--desktop" role="tablist" [attr.aria-label]="i18n.pick('Filtr rund drabinki', 'Bracket round filter')">
       <button
         type="button"
@@ -193,7 +243,7 @@
       }
     </div>
 
-    <!-- Mobile (Flashscore style): Nawigacja ◀ rundy ▶ bez poziomego scrolla -->
+    <!-- Mobile & Tablet (< 1024px): Nawigacja ◀ rundy ▶ -->
     <div class="bracket-round-nav-mobile" role="tablist" [attr.aria-label]="i18n.pick('Rundy drabinki', 'Bracket rounds')">
       <button
         type="button"
@@ -285,13 +335,93 @@
     }
   </section>
   } @else {
-  <!-- DRZEWKO DRABINKI -->
+  <!-- WIDOK SYMETRYCZNY (DESKTOP: LEWA + FINAŁ + PRAWA) -->
+  @if (effectiveSelectedRound() === 'ALL' && effectiveTreeLayout() === 'SYMMETRIC' && symmetricBracket(); as sym) {
+  <div class="cup-bracket-scroll cup-bracket-scroll--symmetric">
+    <div class="cup-bracket-tree cup-bracket-tree--symmetric" [class.is-dense]="isDenseSymmetricTree()">
+      <!-- LEWA GAŁĄŹ (do centrum) -->
+      @for (round of sym.leftRounds; track 'L-' + round.round; let rIdx = $index) {
+      <section
+        class="bracket-round-col bracket-round-col--left has-next-round"
+        [attr.data-round]="round.round"
+      >
+        <header class="round-col-header">
+          <h3>{{ roundTitle(round.round) }}</h3>
+          @if (round.twoLegged) {
+          <span class="round-leg-badge">{{ i18n.pick('2m', '2L') }}</span>
+          }
+        </header>
+        <div class="round-slots-stack" [style.--round-depth]="rIdx">
+          @for (slot of round.slots; track slot.slotId) {
+          <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: false, isFinal: false }" />
+          }
+        </div>
+      </section>
+      }
+
+      <!-- CENTRUM: FINAŁ (+ opcjonalny mecz o 3. miejsce) -->
+      <section class="bracket-round-col bracket-round-col--center" data-round="FINAL">
+        <header class="round-col-header round-col-header--final">
+          <h3>
+            <app-spoda-icon name="trophy" [size]="14" />
+            <span>{{ roundTitle(sym.finalRound.round) }}</span>
+          </h3>
+          @if (sym.finalRound.twoLegged) {
+          <span class="round-leg-badge">{{ i18n.pick('Dwumecz', '2 legs') }}</span>
+          }
+        </header>
+        <div class="round-slots-stack round-slots-stack--center">
+          @for (slot of sym.finalRound.slots; track slot.slotId) {
+          <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: false, isFinal: true }" />
+          }
+
+          @if (thirdPlaceRound(); as thirdRound) {
+          <div class="center-third-place-wrap">
+            <div class="center-third-place-label">
+              {{ roundTitle(thirdRound.round) }}
+            </div>
+            @for (slot of thirdRound.slots; track slot.slotId) {
+            <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: true, isFinal: false }" />
+            }
+          </div>
+          }
+        </div>
+      </section>
+
+      <!-- PRAWA GAŁĄŹ (od centrum na zewnątrz) -->
+      @for (round of sym.rightRounds; track 'R-' + round.round; let rIdx = $index) {
+      <section
+        class="bracket-round-col bracket-round-col--right has-prev-round"
+        [attr.data-round]="round.round"
+      >
+        <header class="round-col-header">
+          <h3>{{ roundTitle(round.round) }}</h3>
+          @if (round.twoLegged) {
+          <span class="round-leg-badge">{{ i18n.pick('2m', '2L') }}</span>
+          }
+        </header>
+        <div class="round-slots-stack" [style.--round-depth]="sym.rightRounds.length - 1 - rIdx">
+          @for (slot of round.slots; track slot.slotId) {
+          <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: false, isFinal: false }" />
+          }
+        </div>
+      </section>
+      }
+    </div>
+  </div>
+  } @else {
+  <!-- WIDOK KLASYCZNY (L → P) ORAZ WIDOK POJEDYNCZEJ RUNDY (MOBILE / TABLET) -->
   <div class="cup-bracket-scroll" [class.single-round-mode]="effectiveSelectedRound() !== 'ALL'">
     <div class="cup-bracket-tree">
       @for (round of visibleRounds(); track round.round; let rIdx = $index; let isLast = $last) {
       <section class="bracket-round-col" [attr.data-round]="round.round" [class.has-next-round]="effectiveSelectedRound() === 'ALL' && !isLast">
-        <header class="round-col-header">
-          <h3>{{ roundTitle(round.round) }}</h3>
+        <header class="round-col-header" [class.round-col-header--final]="round.round === 'FINAL'">
+          <h3>
+            @if (round.round === 'FINAL') {
+            <app-spoda-icon name="trophy" [size]="14" />
+            }
+            <span>{{ roundTitle(round.round) }}</span>
+          </h3>
           @if (round.twoLegged) {
           <span class="round-leg-badge">{{ i18n.pick('Dwumecz', '2 legs') }}</span>
           }
@@ -299,7 +429,7 @@
 
         <div class="round-slots-stack" [style.--round-depth]="effectiveSelectedRound() === 'ALL' ? rIdx : 0">
           @for (slot of round.slots; track slot.slotId) {
-          <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: false }" />
+          <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: round.round === 'THIRD_PLACE', isFinal: round.round === 'FINAL' }" />
           }
         </div>
       </section>
@@ -307,7 +437,7 @@
     </div>
   </div>
 
-  <!-- MECZ O 3. MIEJSCE (w widoku Całe drzewko jako osobna karta pod drzewkiem) -->
+  <!-- MECZ O 3. MIEJSCE (w widoku klasycznym jako osobna karta pod drzewkiem) -->
   @if (effectiveSelectedRound() === 'ALL' && thirdPlaceRound(); as thirdRound) {
   <section class="card third-place-card">
     <div class="round-col-header">
@@ -318,27 +448,34 @@
     </div>
     <div class="third-place-slots">
       @for (slot of thirdRound.slots; track slot.slotId) {
-      <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: true }" />
+      <ng-container *ngTemplateOutlet="slotCardTpl; context: { $implicit: slot, isThirdPlace: true, isFinal: false }" />
       }
     </div>
   </section>
   }
+  }
 
-  <ng-template #slotCardTpl let-slot let-isThirdPlace="isThirdPlace">
+  <ng-template #slotCardTpl let-slot let-isThirdPlace="isThirdPlace" let-isFinal="isFinal">
     <article
       class="bracket-slot-card"
+      [class.bracket-slot-card--preview]="isPreviewActive()"
+      [class.bracket-slot-card--final]="isFinal"
       [class.is-resolved]="slot.tieResolved"
-      [class.is-live]="!!slotLiveMatch(slot)"
+      [class.is-live]="!isPreviewActive() && !!slotLiveMatch(slot)"
       [class.is-penalties-req]="slot.penaltiesRequired"
       [class.is-walkover]="slot.walkover"
     >
       <div class="slot-card-top">
-            <span class="slot-index">
-              {{ isThirdPlace ? i18n.pick('O 3. miejsce', '3rd Place') : '#' + (slot.slotIndex + 1) }}
-            </span>
+        <span class="slot-index">
+          {{ isThirdPlace ? i18n.pick('O 3. miejsce', '3rd Place') : (isFinal ? i18n.pick('Finał', 'Final') : '#' + (slot.slotIndex + 1)) }}
+        </span>
         <div class="slot-top-right">
           <div class="slot-badges">
-            @if (slotLiveMatch(slot)) {
+            @if (isPreviewActive()) {
+            <span class="slot-pill slot-pill--preview">
+              {{ hasProjectedParticipants() ? i18n.pick('Prognoza', 'Forecast') : i18n.pick('Podgląd', 'Preview') }}
+            </span>
+            } @else if (slotLiveMatch(slot)) {
             <span class="slot-pill slot-pill--live">{{ i18n.pick('LIVE', 'LIVE') }}</span>
             } @else if (slot.walkover) {
             <span class="slot-pill slot-pill--wo" [title]="slot.walkoverNote || ''">{{ formatWalkoverReason(slot.walkoverReason) }}</span>
@@ -347,19 +484,19 @@
             } @else if (slot.penaltiesRequired) {
             <span class="slot-pill slot-pill--pk">{{ i18n.pick('Wymagane PK', 'PK req.') }}</span>
             }
-            @if (latestPenaltyBadge(slot); as pkBadge) {
+            @if (!isPreviewActive() && latestPenaltyBadge(slot); as pkBadge) {
             <span class="slot-pill slot-pill--pk-done">{{ i18n.pick('k.', 'pen.') }} {{ pkBadge }}</span>
             }
           </div>
         </div>
       </div>
 
-
       <!-- HOME SIDE -->
       <div
         class="slot-team-row"
         [class.is-winner]="slot.winnerSide === 'HOME'"
         [class.is-bye]="slot.homeBye"
+        [class.is-tbd]="!slot.homeBye && !slot.homeEntryId && !slot.homeName"
         [class.is-swap-selected]="isSwapSelected(slot.slotId, 'HOME')"
       >
         <div class="slot-team-identity">
@@ -399,25 +536,27 @@
         </div>
 
         <div class="slot-score-cells">
+          @if (!isPreviewActive()) {
           @if (slot.twoLegged) {
           @for (m of slot.matches; track m.matchId) {
           <span class="score-cell score-cell--leg" [title]="i18n.pick('Mecz', 'Leg') + ' ' + (m.legNumber || 1)">
-                    {{ matchGoalsForSlotSide(slot, m, 'HOME') }}
-                  </span>
+                {{ matchGoalsForSlotSide(slot, m, 'HOME') }}
+              </span>
           }
           @if (slot.aggregateHomeGoals != null) {
           <span class="score-cell score-cell--agg" [class.is-winner]="slot.winnerSide === 'HOME'">
-                    {{ slot.aggregateHomeGoals }}
-                  </span>
+                {{ slot.aggregateHomeGoals }}
+              </span>
           }
           } @else if (slot.matches.length > 0) {
           <span class="score-cell" [class.is-winner]="slot.winnerSide === 'HOME'">
-                  {{ matchGoalsForSlotSide(slot, slot.matches[0], 'HOME') }}
-                </span>
+                {{ matchGoalsForSlotSide(slot, slot.matches[0], 'HOME') }}
+              </span>
           } @else if (slot.walkover && slot.aggregateHomeGoals != null) {
           <span class="score-cell" [class.is-winner]="slot.winnerSide === 'HOME'">
-                  {{ slot.aggregateHomeGoals }}
-                </span>
+                {{ slot.aggregateHomeGoals }}
+              </span>
+          }
           }
           @if (canManageBracket() && !isThirdPlace) {
           <button
@@ -437,6 +576,7 @@
         class="slot-team-row"
         [class.is-winner]="slot.winnerSide === 'AWAY'"
         [class.is-bye]="slot.awayBye"
+        [class.is-tbd]="!slot.awayBye && !slot.awayEntryId && !slot.awayName"
         [class.is-swap-selected]="isSwapSelected(slot.slotId, 'AWAY')"
       >
         <div class="slot-team-identity">
@@ -476,25 +616,27 @@
         </div>
 
         <div class="slot-score-cells">
+          @if (!isPreviewActive()) {
           @if (slot.twoLegged) {
           @for (m of slot.matches; track m.matchId) {
           <span class="score-cell score-cell--leg" [title]="i18n.pick('Mecz', 'Leg') + ' ' + (m.legNumber || 1)">
-                    {{ matchGoalsForSlotSide(slot, m, 'AWAY') }}
-                  </span>
+                {{ matchGoalsForSlotSide(slot, m, 'AWAY') }}
+              </span>
           }
           @if (slot.aggregateAwayGoals != null) {
           <span class="score-cell score-cell--agg" [class.is-winner]="slot.winnerSide === 'AWAY'">
-                    {{ slot.aggregateAwayGoals }}
-                  </span>
+                {{ slot.aggregateAwayGoals }}
+              </span>
           }
           } @else if (slot.matches.length > 0) {
           <span class="score-cell" [class.is-winner]="slot.winnerSide === 'AWAY'">
-                  {{ matchGoalsForSlotSide(slot, slot.matches[0], 'AWAY') }}
-                </span>
+                {{ matchGoalsForSlotSide(slot, slot.matches[0], 'AWAY') }}
+              </span>
           } @else if (slot.walkover && slot.aggregateAwayGoals != null) {
           <span class="score-cell" [class.is-winner]="slot.winnerSide === 'AWAY'">
-                  {{ slot.aggregateAwayGoals }}
-                </span>
+                {{ slot.aggregateAwayGoals }}
+              </span>
+          }
           }
           @if (canManageBracket() && !isThirdPlace) {
           <button
@@ -509,38 +651,37 @@
         </div>
       </div>
 
-      @if (slot.walkover && slot.walkoverNote) {
+      @if (!isPreviewActive() && slot.walkover && slot.walkoverNote) {
       <div class="slot-wo-note">{{ slot.walkoverNote }}</div>
       }
 
       @if (canManageBracket() && (canPlaySlotMatch(slot) || canOpenWalkover(slot))) {
-        <div class="slot-card-actions">
-          @if (canPlaySlotMatch(slot)) {
-            <button
-              type="button"
-              class="btn btn--xs slot-play-btn"
-              [class.btn--live]="!!slotLiveMatch(slot)"
-              [class.btn--primary]="!slotLiveMatch(slot) && isPrimarySlotAction(slot)"
-              [class.btn--secondary]="!slotLiveMatch(slot) && !isPrimarySlotAction(slot)"
-              (click)="onPlaySlot(slot)"
-            >
-              <app-spoda-icon [name]="slotLiveMatch(slot) ? 'edit' : 'football'" [size]="12" />
-              {{ playButtonLabel(slot) }}
-            </button>
-          }
-          @if (canOpenWalkover(slot)) {
-            <button
-              type="button"
-              class="btn btn--secondary btn--xs slot-wo-btn"
-              (click)="openWalkoverModal(slot)"
-              [title]="i18n.pick('Pomiń (walkower / rezygnacja)', 'Skip (walkover / resignation)')"
-            >
-              {{ i18n.pick('Pomiń', 'Advance') }}
-            </button>
-          }
-        </div>
+      <div class="slot-card-actions">
+        @if (canPlaySlotMatch(slot)) {
+        <button
+          type="button"
+          class="btn btn--xs slot-play-btn"
+          [class.btn--live]="!!slotLiveMatch(slot)"
+          [class.btn--primary]="!slotLiveMatch(slot) && isPrimarySlotAction(slot)"
+          [class.btn--secondary]="!slotLiveMatch(slot) && !isPrimarySlotAction(slot)"
+          (click)="onPlaySlot(slot)"
+        >
+          <app-spoda-icon [name]="slotLiveMatch(slot) ? 'edit' : 'football'" [size]="12" />
+          {{ playButtonLabel(slot) }}
+        </button>
+        }
+        @if (canOpenWalkover(slot)) {
+        <button
+          type="button"
+          class="btn btn--secondary btn--xs slot-wo-btn"
+          (click)="openWalkoverModal(slot)"
+          [title]="i18n.pick('Pomiń (walkower / rezygnacja)', 'Skip (walkover / resignation)')"
+        >
+          {{ i18n.pick('Pomiń', 'Advance') }}
+        </button>
+        }
+      </div>
       }
-
     </article>
   </ng-template>
   }
@@ -548,7 +689,7 @@
 </div>
 
 <!-- MODAL WALKOWERA / AWANSU RĘCZNEGO -->
-@if (walkoverSlot(); as slot) {
+@if (!isPreviewActive() && walkoverSlot(); as slot) {
 <div class="spoda-modal-overlay" (click)="closeWalkoverModal()">
   <div
     class="spoda-modal-card spoda-modal-card--sm animate-in"
@@ -652,7 +793,7 @@
 }
 
 <!-- MODAL ROZSTRZYGNIĘCIA IDEALNEGO REMISU -->
-@if (showTieResolutionModal() && tieEntriesForModal().length > 0) {
+@if (!isPreviewActive() && showTieResolutionModal() && tieEntriesForModal().length > 0) {
 <app-cup-tie-resolution-modal
   [seasonId]="seasonId()"
   [tiedEntries]="tieEntriesForModal()"

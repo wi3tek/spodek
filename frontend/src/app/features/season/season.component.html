@@ -321,8 +321,7 @@
           type="button"
           class="season-tab-btn"
           [class.active]="activeTab() === 'bracket'"
-          [disabled]="showCupGroupsTab() && !allGroupMatchesCompleted() && !hasCupBracket()"
-          [title]="showCupGroupsTab() && !allGroupMatchesCompleted() && !hasCupBracket() ? i18n.pick('Drabinka będzie dostępna po rozegraniu wszystkich meczów grupowych', 'Bracket will be available after all group matches are completed') : ''"
+          [title]="showCupGroupsTab() && !hasCupBracket() ? i18n.pick('Podgląd drabinki pucharowej', 'Knockout bracket preview') : ''"
           (click)="setActiveTab('bracket')"
         ><app-spoda-icon name="trophy" [size]="14" /> {{ i18n.pick('Drabinka', 'Bracket') }}</button>
         }
@@ -575,15 +574,15 @@
           </div>
 
           <div class="cup-fixture-right">
-                  <span
-                    class="fixture-status-pill"
-                    [class.is-live]="!!liveMatch"
-                    [class.is-played]="gf.status === 'PLAYED'"
-                    [class.is-wo]="gf.status === 'WALKOVER'"
-                    [title]="gf.walkoverNote || ''"
-                  >
-                    {{ formatScheduleStatus(gf.status, !!liveMatch, gf.walkoverReason) }}
-                  </span>
+            <span
+              class="fixture-status-pill"
+              [class.is-live]="!!liveMatch"
+              [class.is-played]="gf.status === 'PLAYED'"
+              [class.is-wo]="gf.status === 'WALKOVER'"
+              [title]="gf.walkoverNote || ''"
+            >
+              {{ formatScheduleStatus(gf.status, !!liveMatch, gf.walkoverReason) }}
+            </span>
             @if (canEdit() && !isSeasonFinished() && gf.status === 'SCHEDULED' && !isCupDrawLocked()) {
             <button
               type="button"
@@ -596,7 +595,7 @@
               (click)="playScheduleGroupFixture(gf)"
             >
               <app-spoda-icon [name]="liveMatch ? 'edit' : 'football'" [size]="12" />
-              {{ liveMatch ? i18n.pick('Edytuj LIVE', 'Edit LIVE') : i18n.pick('Zagraj', 'Play') }}
+              {{ liveMatch ? i18n.pick('Edytuj', 'Edit') : i18n.pick('Zagraj', 'Play') }}
             </button>
             @if (!liveMatch) {
             <button
@@ -677,104 +676,7 @@
     </section>
     }
 
-    @if (cupSchedule()?.projected && projectedBracketRounds().length > 0) {
-    <section class="card cup-projection-card animate-in">
-      <div class="cup-projection-header">
-        <div class="cup-projection-title">
-          <h2>
-            <app-spoda-icon name="trophy" [size]="18" />
-            <span>{{ i18n.pick('Drabinka pucharowa', 'Knockout Bracket') }}</span>
-            <span class="cup-forecast-badge">{{ i18n.pick('PROGNOZA', 'FORECAST') }}</span>
-          </h2>
-          <p class="spoda-hint">
-            {{ i18n.pick('Prognoza drabinki na podstawie aktualnych tabel — gdyby faza grupowa zakończyła się teraz.', 'Projected bracket based on current group standings — if the group stage ended now.') }}
-          </p>
-        </div>
-      </div>
-
-      <div class="cup-projection-scroll">
-        <div class="cup-projection-tree">
-          @for (round of projectedBracketRounds(); track round.round) {
-          <section class="proj-round-col">
-            <header class="proj-round-header">
-              <h4>{{ round.label }}</h4>
-              @if (round.twoLegged) {
-              <span class="fixture-tag">{{ i18n.pick('Dwumecz', '2 legs') }}</span>
-              }
-            </header>
-            <div class="proj-slots-stack">
-              @for (slot of round.slots; track slot.slotId) {
-              <article class="proj-slot-card">
-                <div class="proj-slot-top">
-                  <span>#{{ slot.slotIndex + 1 }}</span>
-                  <span class="cup-forecast-badge cup-forecast-badge--sm">{{ i18n.pick('Prognoza', 'Forecast') }}</span>
-                </div>
-                <div class="proj-side-row" [class.is-bye]="slot.homeBye">
-                  @if (hasScheduleEntryCrest(slot.homeEntry)) {
-                  <app-team-crest
-                    [teamId]="slot.homeEntry?.teamId"
-                    [assetId]="slot.homeEntry?.assetId"
-                    [logoUrl]="slot.homeEntry?.logoUrl"
-                    [shield]="slot.homeEntry?.shield"
-                    [teamName]="resolveScheduleEntryName(slot.homeEntry)"
-                    [size]="20"
-                  />
-                  <span>{{ slot.homeBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.homeEntry) }}</span>
-                  } @else if (!slot.homeBye && slot.homeEntry?.playerIds?.length === 1) {
-                  <app-player-avatar
-                    [alias]="resolveScheduleEntryName(slot.homeEntry)"
-                    [imageUrl]="resolveEntryPlayerImages(slot.homeEntry)[0] || null"
-                    fontSize="0.82rem"
-                  />
-                  } @else if (!slot.homeBye && (slot.homeEntry?.playerIds?.length ?? 0) >= 2) {
-                  <div class="fixture-avatar-stack">
-                    @for (img of resolveEntryPlayerImages(slot.homeEntry); track $index) {
-                    <app-player-avatar [alias]="resolveScheduleEntryName(slot.homeEntry)" [imageUrl]="img || null" [showAlias]="false" avatarSize="18px" />
-                    }
-                  </div>
-                  <span>{{ resolveScheduleEntryName(slot.homeEntry) }}</span>
-                  } @else {
-                  <span>{{ slot.homeBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.homeEntry) }}</span>
-                  }
-                </div>
-                <div class="proj-side-row" [class.is-bye]="slot.awayBye">
-                  @if (hasScheduleEntryCrest(slot.awayEntry)) {
-                  <app-team-crest
-                    [teamId]="slot.awayEntry?.teamId"
-                    [assetId]="slot.awayEntry?.assetId"
-                    [logoUrl]="slot.awayEntry?.logoUrl"
-                    [shield]="slot.awayEntry?.shield"
-                    [teamName]="resolveScheduleEntryName(slot.awayEntry)"
-                    [size]="20"
-                  />
-                  <span>{{ slot.awayBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.awayEntry) }}</span>
-                  } @else if (!slot.awayBye && slot.awayEntry?.playerIds?.length === 1) {
-                  <app-player-avatar
-                    [alias]="resolveScheduleEntryName(slot.awayEntry)"
-                    [imageUrl]="resolveEntryPlayerImages(slot.awayEntry)[0] || null"
-                    fontSize="0.82rem"
-                  />
-                  } @else if (!slot.awayBye && (slot.awayEntry?.playerIds?.length ?? 0) >= 2) {
-                  <div class="fixture-avatar-stack">
-                    @for (img of resolveEntryPlayerImages(slot.awayEntry); track $index) {
-                    <app-player-avatar [alias]="resolveScheduleEntryName(slot.awayEntry)" [imageUrl]="img || null" [showAlias]="false" avatarSize="18px" />
-                    }
-                  </div>
-                  <span>{{ resolveScheduleEntryName(slot.awayEntry) }}</span>
-                  } @else {
-                  <span>{{ slot.awayBye ? i18n.pick('Wolny los (BYE)', 'BYE') : resolveScheduleEntryName(slot.awayEntry) }}</span>
-                  }
-                </div>
-              </article>
-              }
-            </div>
-          </section>
-          }
-        </div>
-      </div>
-    </section>
-    } @else {
-    @defer (when activeTab() === 'bracket' && showCupBracketTab() && seasonId() && !(cupSchedule()?.projected && projectedBracketRounds().length > 0)) {
+    @defer (when activeTab() === 'bracket' && showCupBracketTab() && seasonId()) {
     <app-cup-bracket-panel
       [seasonId]="seasonId()!"
       [season]="season()"
@@ -789,11 +691,12 @@
       [maxPlayedSeq]="cupMaxPlayedSeq()"
       [nextFixture]="cupSchedule()?.nextFixture ?? null"
       [allGroupMatchesCompleted]="allGroupMatchesCompleted()"
+      [previewMode]="showCupGroupsTab() && !hasCupBracket()"
+      [projectedSchedule]="cupSchedule()"
       (playSlotMatchOut)="onPlayBracketSlotMatch($event)"
       (bracketChangedOut)="onCupBracketChanged()"
       (goToGroupsOut)="setActiveTab('groups')"
     ></app-cup-bracket-panel>
-    }
     }
     }
 
@@ -1008,91 +911,91 @@
       </div>
 
       @if (parsedMatchComments().length > 0 || canComment() || isSeasonFinished()) {
-        <div #commentsHostEl class="match-comments-display">
-          <h4 class="commentary-heading">
-            <svg class="commentary-mic-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-              <line x1="12" y1="19" x2="12" y2="22"/>
-            </svg>
-            {{ i18n.pick('Komentarz meczowy', 'Match commentary') }}
-          </h4>
+      <div #commentsHostEl class="match-comments-display">
+        <h4 class="commentary-heading">
+          <svg class="commentary-mic-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+          {{ i18n.pick('Komentarz meczowy', 'Match commentary') }}
+        </h4>
 
-          @if (isSeasonFinished()) {
-            <p class="spoda-hint commentary-locked">
-              <app-spoda-icon name="lock" [size]="12" />
-              {{ i18n.pick('Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}
-            </p>
-          } @else if (canComment()) {
-            <div class="commentary-form">
-              <input
-                type="text"
-                class="commentary-input"
-                [attr.maxlength]="maxCommentLength"
-                [ngModel]="modalCommentText()"
-                (ngModelChange)="modalCommentText.set($event)"
-                (keyup.enter)="submitModalComment()"
-                [placeholder]="i18n.pick('Dodaj komentarz...', 'Add comment...')"
-              />
-              @if (modalCommentText().length >= 80) {
-                <span
-                  class="commentary-char-count tabular-nums"
-                  [class.is-limit]="modalCommentText().length >= maxCommentLength"
-                >
+        @if (isSeasonFinished()) {
+        <p class="spoda-hint commentary-locked">
+          <app-spoda-icon name="lock" [size]="12" />
+          {{ i18n.pick('Sezon jest zakończony — dodawanie nowych komentarzy jest zablokowane.', 'Season is finished — adding new comments is locked.') }}
+        </p>
+        } @else if (canComment()) {
+        <div class="commentary-form">
+          <input
+            type="text"
+            class="commentary-input"
+            [attr.maxlength]="maxCommentLength"
+            [ngModel]="modalCommentText()"
+            (ngModelChange)="modalCommentText.set($event)"
+            (keyup.enter)="submitModalComment()"
+            [placeholder]="i18n.pick('Dodaj komentarz...', 'Add comment...')"
+          />
+          @if (modalCommentText().length >= 80) {
+          <span
+            class="commentary-char-count tabular-nums"
+            [class.is-limit]="modalCommentText().length >= maxCommentLength"
+          >
                   {{ modalCommentText().length }}/{{ maxCommentLength }}
                 </span>
-              }
-              <button
-                type="button"
-                class="commentary-send-btn"
-                [disabled]="!modalCommentText().trim()"
-                (click)="submitModalComment()"
-              >
-                {{ i18n.pick('Wyślij', 'Send') }}
-              </button>
-            </div>
           }
+          <button
+            type="button"
+            class="commentary-send-btn"
+            [disabled]="!modalCommentText().trim()"
+            (click)="submitModalComment()"
+          >
+            {{ i18n.pick('Wyślij', 'Send') }}
+          </button>
+        </div>
+        }
 
-          @if (parsedMatchComments().length > 0) {
-            <ul #commentsListEl class="commentary-list" (scroll)="clearCommentTooltip()">
-              @for (item of parsedMatchComments(); track item.id) {
-                <li
-                  class="commentary-item"
-                  [class.has-date]="!!item.dateTime"
-                  [class.is-active]="activeCommentTooltip()?.id === item.id"
-                  [class.is-highlighted]="highlightedCommentId() === item.id"
-                  [attr.aria-describedby]="activeCommentTooltip()?.id === item.id ? 'comment-date-tooltip' : null"
-                  (pointerenter)="onCommentPointerEnter($event, item)"
-                  (pointerleave)="onCommentPointerLeave($event)"
-                  (click)="onCommentClick($event, item)"
-                >
-                  @if (item.dateTime) {
-                    <span class="commentary-date-label tabular-nums">{{ item.dateTime }}</span>
-                  }
-                  <span class="commentary-content">
+        @if (parsedMatchComments().length > 0) {
+        <ul #commentsListEl class="commentary-list" (scroll)="clearCommentTooltip()">
+          @for (item of parsedMatchComments(); track item.id) {
+          <li
+            class="commentary-item"
+            [class.has-date]="!!item.dateTime"
+            [class.is-active]="activeCommentTooltip()?.id === item.id"
+            [class.is-highlighted]="highlightedCommentId() === item.id"
+            [attr.aria-describedby]="activeCommentTooltip()?.id === item.id ? 'comment-date-tooltip' : null"
+            (pointerenter)="onCommentPointerEnter($event, item)"
+            (pointerleave)="onCommentPointerLeave($event)"
+            (click)="onCommentClick($event, item)"
+          >
+            @if (item.dateTime) {
+            <span class="commentary-date-label tabular-nums">{{ item.dateTime }}</span>
+            }
+            <span class="commentary-content">
                     @if (item.author) {
                       <strong class="commentary-author">{{ item.author }}:</strong>
                     }
                     <span class="commentary-text">{{ item.text }}</span>
                   </span>
-                </li>
-              }
-            </ul>
+          </li>
           }
+        </ul>
+        }
 
-          @if (activeCommentTooltip(); as tip) {
-            <span
-              id="comment-date-tooltip"
-              role="tooltip"
-              class="commentary-tooltip"
-              [class.is-below]="tip.below"
-              [style.top.px]="tip.top"
-              [style.left.px]="tip.left"
-            >
-          {{ tip.dateTime }}
-        </span>
-          }
-        </div>
+        @if (activeCommentTooltip(); as tip) {
+        <span
+          id="comment-date-tooltip"
+          role="tooltip"
+          class="commentary-tooltip"
+          [class.is-below]="tip.below"
+          [style.top.px]="tip.top"
+          [style.left.px]="tip.left"
+        >
+              {{ tip.dateTime }}
+            </span>
+        }
+      </div>
       }
     </div>
   </div>

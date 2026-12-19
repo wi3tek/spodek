@@ -247,6 +247,7 @@ export class CupFormModalComponent implements OnInit {
   potsExpanded = signal(true);
   playerImportExpanded = signal(false);
 
+
   readonly hasUnequalGroupSizes = computed<boolean>(() => {
     const groups = this.cupGroups();
     if (groups.length <= 1) return false;
@@ -403,7 +404,7 @@ export class CupFormModalComponent implements OnInit {
   logoUrl = signal('');
   status = signal<'ACTIVE' | 'FINISHED'>('ACTIVE');
   endDate = signal<string | null>(null);
-  uniqueTeams = signal(true);
+  uniqueTeams = signal(false);
   minPlayerMatchAmount = signal(0);
   editorUserIds = signal<string[]>([]);
 
@@ -4414,7 +4415,7 @@ export class CupFormModalComponent implements OnInit {
       competitionType: 'CUP',
       image: trimmedLogo || null,
       logoUrl: trimmedLogo || undefined,
-      uniqueTeams: this.bracketMode() === 'CLUB_TEAMS' ? this.uniqueTeams() : false,
+      uniqueTeams: this.uniqueTeams(),
       minPlayerMatchAmount: isClubTeams
         ? Math.max(0, Number(this.minPlayerMatchAmount()) || 0)
         : 0,

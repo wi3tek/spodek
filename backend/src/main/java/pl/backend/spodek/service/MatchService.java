@@ -562,7 +562,7 @@ public class MatchService {
         sanitizeAndValidateCupMatchFields(matchDetails);
         Match existingMatch = matchRepository.findById(matchId).orElseThrow();
         Set<String> affectedPlayerIds = new HashSet<>(extractMatchPlayerIds(existingMatch));
-        validateMatchSides(matchDetails, existingMatch.getLeagueId(), existingMatch.getSeasonId());
+        validateMatchSides(matchDetails, existingMatch.getLeagueId(), existingMatch.getSeasonId(), matchId);
         validatePlayersAvailability(matchDetails, matchId);
         assertDailyMatchAndRosterLimits(existingMatch.getLeagueId(), matchDetails, false);
 
@@ -1019,13 +1019,17 @@ public class MatchService {
     }
 
     private void validateMatchSides(Match match, String leagueId, String seasonId) {
+        validateMatchSides(match, leagueId, seasonId, null);
+    }
+
+    private void validateMatchSides(Match match, String leagueId, String seasonId, String currentMatchId) {
         String effectiveSeasonId = (match.getSeasonId() != null && !match.getSeasonId().isBlank())
                 ? match.getSeasonId()
                 : seasonId;
         SideBounds bounds = resolveSideBounds(leagueId, effectiveSeasonId);
         sanitizeSide(match.getHomeSide(), bounds);
         sanitizeSide(match.getAwaySide(), bounds);
-        validateParticipantsCupTeams(match, effectiveSeasonId);
+        validateParticipantsCupTeams(match, effectiveSeasonId, currentMatchId);
 
         Set<String> seen = new HashSet<>();
         for (Match.MatchSide side : List.of(match.getHomeSide(), match.getAwaySide())) {
@@ -1045,7 +1049,7 @@ public class MatchService {
         accessService.validateLeaguePlayerIds(leagueId, seen);
     }
 
-    private void validateParticipantsCupTeams(Match match, String seasonId) {
+    private void validateParticipantsCupTeams(Match match, String seasonId, String currentMatchId) {
         if (seasonId == null || seasonId.isBlank()) {
             return;
         }
@@ -1061,7 +1065,29 @@ public class MatchService {
         if (homeTeamId == null || homeTeamId.isBlank() || awayTeamId == null || awayTeamId.isBlank()) {
             throw new IllegalArgumentException("W trybie Puchar graczy wymagany jest wybór drużyny FIFA dla obu stron.");
         }
+        if (!season.isUniqueTeams()) {
+            return;
+        }
+        if (homeTeamId.equals(awayTeamId)) {
+            throw new IllegalArgumentException("W pucharze z unikalnymi drużynami obie strony muszą wybrać różne kluby.");
+        }
+        Set<String> usedTeamIds = new HashSet<>();
+        for (Match existing : matchRepository.findBySeasonId(seasonId)) {
+            if (currentMatchId != null && currentMatchId.equals(existing.getId())) {
+                continue;
+            }
+            if (existing.getHomeSide() != null && existing.getHomeSide().getTeamId() != null) {
+                usedTeamIds.add(existing.getHomeSide().getTeamId());
+            }
+            if (existing.getAwaySide() != null && existing.getAwaySide().getTeamId() != null) {
+                usedTeamIds.add(existing.getAwaySide().getTeamId());
+            }
+        }
+        if (usedTeamIds.contains(homeTeamId) || usedTeamIds.contains(awayTeamId)) {
+            throw new IllegalArgumentException("W tym pucharze włączono unikalne drużyny — wybrany klub został już użyty w innym meczu.");
+        }
     }
+
 
     private void sanitizeSide(Match.MatchSide side, SideBounds bounds) {
         if (side == null) {

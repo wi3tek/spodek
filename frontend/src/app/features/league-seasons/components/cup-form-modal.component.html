@@ -1471,18 +1471,16 @@
                   </label>
                 }
               }
-              @if (bracketMode() === 'CLUB_TEAMS') {
-                <label class="cup-toggle-row">
-                  <input type="checkbox" [ngModel]="uniqueTeams()" (ngModelChange)="uniqueTeams.set($event)" />
-                  <span>{{ i18n.pick('Zakaz powtarzania klubów w tej samej fazie', 'No duplicate clubs within a stage') }}</span>
-                  <app-info-tooltip
-                    [text]="i18n.pick(
-                      'Uniemożliwia wybranie tego samego klubu przez dwóch graczy lub w kolejnych meczach w ramach tej samej fazy.',
-                      'Prevents two players or matches from using the same club within the same phase.'
-                    )"
-                  />
-                </label>
-              }
+              <label class="cup-toggle-row">
+                <input type="checkbox" [ngModel]="uniqueTeams()" (ngModelChange)="uniqueTeams.set($event)" />
+                <span>{{ i18n.pick('Unikalne drużyny (zakaz powtarzania w całym pucharze)', 'Unique teams (no repeats across the cup)') }}</span>
+                <app-info-tooltip
+                  [text]="i18n.pick(
+                    'Uniemożliwia ponowne wybranie tego samego klubu w całym pucharze — każdy klub może zostać użyty tylko raz.',
+                    'Prevents selecting the same club again across the entire cup — each club can only be used once.'
+                  )"
+                />
+              </label>
             </div>
 
             @if (stageStructure() !== 'BRACKET_ONLY' || bracketMode() === 'CLUB_TEAMS') {

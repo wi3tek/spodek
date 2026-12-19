@@ -446,7 +446,7 @@
                        (blur)="hideDropdown('homeTeam')"
                        [placeholder]="i18n.pick('Szukaj drużyny (min. 2 znaki)...', 'Search team (min. 2 chars)...')">
                 <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('home')" [title]="i18n.pick('Przeglądaj listę klubów', 'Browse club list')">
-                  <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz klub', 'Choose club') }}
+                  <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz drużynę', 'Choose club') }}
                 </button>
                 @if (permissions().canManageLeague) {
                   <button
@@ -646,7 +646,7 @@
                        (blur)="hideDropdown('awayTeam')"
                        [placeholder]="i18n.pick('Szukaj drużyny (min. 2 znaki)...', 'Search team (min. 2 chars)...')">
                 <button type="button" class="btn-browse-teams" (click)="openTeamBrowser('away')" [title]="i18n.pick('Przeglądaj listę klubów', 'Browse club list')">
-                  <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz klub', 'Choose club') }}
+                  <app-spoda-icon name="shield" [size]="13" /> {{ i18n.pick('Wybierz drużynę', 'Choose club') }}
                 </button>
                 @if (permissions().canManageLeague) {
                   <button
